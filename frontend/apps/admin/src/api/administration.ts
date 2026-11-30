@@ -1,9 +1,10 @@
+import Axios from "axios";
 import {http} from "@/utils/http";
 import type {AdministrationApi,DirectoryUser,DirectoryTenant,DirectoryMember,DirectoryPage,IntegrationClient,IntegrationSecret} from "@appnexus/tenant/administration";
 /** 固定平台端点写入都读取当前 CSRF，不携带客户端操作者或租户业务上下文。 */
-async function write(method:"post"|"put"|"delete",path:string,data:object={}){
+async function write(method:"post"|"put"|"delete",path:string,data:object={},timeout?:number){
  const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");
- return http.request(method,"/bff/platform"+path,{data,headers:{[csrf.headerName]:csrf.token}});
+ return http.request(method,"/bff/platform"+path,{data,...(timeout === undefined ? {} : {timeout}),headers:{[csrf.headerName]:csrf.token}});
 }
 /** 每页固定 20 条，后端权威分页；筛选词作为参数绑定。 */
 export const administrationApi:AdministrationApi={
@@ -13,7 +14,16 @@ export const administrationApi:AdministrationApi={
  members:(tenant,page,query)=>http.request<DirectoryPage<DirectoryMember>>("get",`/bff/platform/tenants/${encodeURIComponent(tenant)}/members`,{params:{page,size:20,query}}),
  createUser:(username,displayName,email,phoneNumber,password)=>write("post","/users",{username,displayName,email:email||null,phoneNumber:phoneNumber||null,password}) as Promise<DirectoryUser>,
  updateUser:(id,displayName,email,phoneNumber)=>write("put",`/users/${encodeURIComponent(id)}`,{displayName,email:email||null,phoneNumber:phoneNumber||null}) as Promise<DirectoryUser>,
- createTenant:(requestId,name,administratorAccountId)=>write("post","/tenants",{requestId,name,administratorAccountId}) as Promise<DirectoryTenant>,
+ /** 租户开通包含同步默认数据初始化，单次请求最长等待 120000 毫秒；超时及断网结果需用同一请求标识确认。 */
+ async createTenant(requestId,name,administratorAccountId) {
+  try {
+   return await write("post","/tenants",{requestId,name,administratorAccountId},120000) as DirectoryTenant;
+  } catch (error) {
+   if (Axios.isAxiosError(error) && (!error.response || error.response.status >= 500))
+    throw new Error("TENANT_CREATION_UNCERTAIN", {cause:error});
+   throw error;
+  }
+ },
  updateTenant:(id,name)=>write("put",`/tenants/${encodeURIComponent(id)}`,{name}) as Promise<DirectoryTenant>,
  addMember:(tenant,accountId)=>write("post",`/tenants/${encodeURIComponent(tenant)}/members`,{accountId}),
  inviteMember:(tenant,accountId)=>write("post",`/tenants/${encodeURIComponent(tenant)}/invitations`,{accountId}) as Promise<{invitation:{id:string};token:string}>,

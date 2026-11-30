@@ -252,6 +252,16 @@ public final class WorkflowController {
       return problem(409, "WORKFLOW_DUPLICATE");
     } catch (IllegalArgumentException | NullPointerException e) {
       return problem(400, "WORKFLOW_INPUT_INVALID");
+    } catch (RuntimeException e) {
+      // 异常通过事务边界后，只把已识别的 MySQL 死锁或锁等待超时映射为可重试冲突。
+      // 不在服务端自动重放，避免重复执行可能有外部副作用的业务能力。
+      for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+        if (cause instanceof java.sql.SQLException sql
+            && (sql.getErrorCode() == 1213 || sql.getErrorCode() == 1205)) {
+          return problem(409, "WORKFLOW_WRITE_CONFLICT");
+        }
+      }
+      throw e;
     }
   }
 

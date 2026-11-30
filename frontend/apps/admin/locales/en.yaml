@@ -709,6 +709,9 @@ administration:
   createUser: Create user
   editUser: Edit user
   createTenant: Create tenant
+  creatingTenant: Creating the tenant and initializing defaults…
+  tenantCreationUncertain: The creation result is unknown. Confirming reuses the original request and returns the existing tenant or completes its creation.
+  checkTenantCreation: Confirm creation result
   editTenant: Edit tenant
   removeMember: Remove member
   removed: Removed
@@ -1361,6 +1364,7 @@ workflow:
     EDGE_INVALID: Edge invalid.
     ENTRY_CAPABILITY_UNAVAILABLE: Select an available document capability.
     EXECUTION_UNAVAILABLE: Execution unavailable.
+    WORKFLOW_WRITE_CONFLICT: The workflow is handling a concurrent update. Try the operation again.
     FLOW_MATCH_CONFLICT: Multiple workflows match. Review matching rules.
     WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: Configure an approval workflow that requires review by tenant users.
     WORKFLOW_ACCOUNT_APPROVER_REQUIRED: Select another active tenant user as approver.

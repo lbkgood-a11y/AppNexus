@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VxeTable, VxeColumn } from "@appnexus/ui";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppPagination, ManagedDialog } from "@appnexus/ui";
@@ -67,21 +68,21 @@ function time(value: string) {
       </template>
     </el-result>
     <template v-else>
-      <el-table v-loading="busy" :data="data.rows">
-        <el-table-column prop="version" :label="t('productV1.version')" width="90" />
-        <el-table-column :label="t('productV1.before')" min-width="110">
+      <VxeTable :loading="busy" :data="data.rows">
+        <VxeColumn field="version" :title="t('productV1.version')" width="90" />
+        <VxeColumn :title="t('productV1.before')" min-width="110">
           <template #default="{ row }">{{ t(row.beforeEnabled ? "masterData.enabled" : "masterData.disabled") }}</template>
-        </el-table-column>
-        <el-table-column :label="t('productV1.after')" min-width="110">
+        </VxeColumn>
+        <VxeColumn :title="t('productV1.after')" min-width="110">
           <template #default="{ row }">{{ t(row.afterEnabled ? "masterData.enabled" : "masterData.disabled") }}</template>
-        </el-table-column>
-        <el-table-column :label="t('recordAudit.createdBy')" min-width="160">
+        </VxeColumn>
+        <VxeColumn :title="t('recordAudit.createdBy')" min-width="160">
           <template #default="{ row }">{{ row.createdByName || row.createdBy || t("recordAudit.unknownActor") }}</template>
-        </el-table-column>
-        <el-table-column :label="t('recordAudit.createdAt')" min-width="180">
+        </VxeColumn>
+        <VxeColumn :title="t('recordAudit.createdAt')" min-width="180">
           <template #default="{ row }">{{ time(row.createdAt) }}</template>
-        </el-table-column>
-      </el-table>
+        </VxeColumn>
+      </VxeTable>
       <AppPagination v-model:current-page="page" :page-size="size" :total="data.total" :disabled="busy" @current-change="read" />
     </template>
   </ManagedDialog>

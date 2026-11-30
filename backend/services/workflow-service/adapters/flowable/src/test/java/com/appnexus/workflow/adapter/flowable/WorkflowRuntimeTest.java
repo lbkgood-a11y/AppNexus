@@ -720,6 +720,35 @@ class WorkflowRuntimeTest {
         .isFalse();
   }
 
+  /** 真实数据库中并行维护已指派待办和完成末节点，两条路径都必须正常提交。 */
+  @Test
+  void maintenanceAndCompletionCanRunConcurrently() throws Exception {
+    publish(m("ConcurrentMaintenance", Mode.APPROVAL,
+        List.of(n("start", Kind.START, null), n("review", Kind.REVIEW, null), n("end", Kind.END, null)),
+        List.of(e("start", "review"), e("review", "end")), Map.of()));
+    String instance = start("ConcurrentMaintenance");
+    String task = jdbc.queryForObject("SELECT id FROM wf_task WHERE instance_id=?", String.class, instance);
+    var begin = new java.util.concurrent.CountDownLatch(1);
+    try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var maintenance = workers.submit(() -> {
+        begin.await();
+        runtime.maintain();
+        return null;
+      });
+      var completion = workers.submit(() -> {
+        begin.await();
+        return runtime.complete(c("reviewer"), task, "APPROVE", Map.of());
+      });
+      begin.countDown();
+      completion.get(20, java.util.concurrent.TimeUnit.SECONDS);
+      maintenance.get(20, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    assertThat(jdbc.queryForObject("SELECT state FROM wf_task WHERE id=?", String.class, task))
+        .isEqualTo("DONE");
+    assertThat(jdbc.queryForObject("SELECT state FROM wf_instance WHERE id=?", String.class, instance))
+        .isEqualTo("ENDED");
+  }
+
   @Test
   void overdueAsyncResultRequiresExplicitRecovery() {
     publish(

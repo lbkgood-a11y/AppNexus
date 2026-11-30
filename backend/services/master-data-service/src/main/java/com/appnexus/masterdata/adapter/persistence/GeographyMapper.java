@@ -1,5 +1,6 @@
 package com.appnexus.masterdata.adapter.persistence;
 import com.appnexus.persistence.mybatis.PlatformScoped;
+import com.appnexus.masterdata.domain.geography.GeographyStandards;
 import org.apache.ibatis.annotations.*;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +28,45 @@ public interface GeographyMapper {
  @Select("SELECT code,country_code FROM md_subdivision WHERE tenant_id=UUID_TO_BIN(#{tenant})") List<Map<String,Object>> subdivisions(@Param("tenant") String tenant);
  /** @param tenant 可信租户 @param code 原区划编码 @param country 领域父链计算国别 @param actor 实际账号 @return 同事务推进国别/版本/审计 */
  @Update("UPDATE md_subdivision SET country_code=#{country},version=version+1,updated_by=UUID_TO_BIN(#{actor}),updated_at=CURRENT_TIMESTAMP(6) WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND code=#{code}") int country(@Param("tenant") String tenant,@Param("code") String code,@Param("country") String country,@Param("actor") String actor);
- /** @param tenant 可信租户 @param code 不可变标准码 @param name 标准名称 @param alpha3 三字码 @param numeric 数字码文本 @param actor 开通实际账号，历史系统执行可空 @return 仅新增缺失编码，不覆盖租户定制 */
- @Insert("INSERT INTO md_country_region(id,tenant_id,code,name,english_name,alpha3_code,numeric_code,created_by,created_at,updated_by,updated_at) SELECT UUID_TO_BIN(UUID()),UUID_TO_BIN(#{tenant}),#{code},#{name},#{name},#{alpha3},#{numeric},UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6) WHERE NOT EXISTS(SELECT 1 FROM md_country_region WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND code=#{code})") int seedCountry(@Param("tenant") String tenant,@Param("code") String code,@Param("name") String name,@Param("alpha3") String alpha3,@Param("numeric") String numeric,@Param("actor") String actor);
- /** @param tenant 可信租户 @param code 标准码 @param name 标准名称 @param country 所属国家 @param type 固定区划类型 @param parent 标准父码 @param actor 可信账号，历史可空 @return 只补缺失，UTC审计由数据库生成 */
- @Insert("INSERT INTO md_subdivision(id,tenant_id,code,name,country_code,subdivision_type,parent_code,created_by,created_at,updated_by,updated_at) SELECT UUID_TO_BIN(UUID()),UUID_TO_BIN(#{tenant}),#{code},#{name},#{country},#{type},#{parent},UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6) WHERE NOT EXISTS(SELECT 1 FROM md_subdivision WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND code=#{code})") int seedSubdivision(@Param("tenant") String tenant,@Param("code") String code,@Param("name") String name,@Param("country") String country,@Param("type") String type,@Param("parent") String parent,@Param("actor") String actor);
+ /**
+  * 批量补齐国别标准编码，已有记录保留租户名称和审计信息。
+  * @param tenant 当前开通租户的可信 UUID
+  * @param entries 非空标准国别批次，由开通服务限制批次大小
+  * @param actor 开通账号 UUID，系统执行可空
+  */
+ @Insert("""
+     <script>
+     INSERT INTO md_country_region(id,tenant_id,code,name,english_name,alpha3_code,numeric_code,
+       created_by,created_at,updated_by,updated_at) VALUES
+     <foreach collection="entries" item="entry" separator=",">
+       (UUID_TO_BIN(UUID()),UUID_TO_BIN(#{tenant}),#{entry.code},#{entry.name},#{entry.name},
+        #{entry.attributes.alpha3Code},#{entry.attributes.numericCode},UUID_TO_BIN(#{actor}),
+        CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6))
+     </foreach>
+     ON DUPLICATE KEY UPDATE id=id
+     </script>
+     """)
+ void seedCountries(@Param("tenant") String tenant,@Param("entries") List<GeographyStandards.Entry> entries,
+     @Param("actor") String actor);
+
+ /**
+  * 批量补齐标准区划，数据库生成 UTC 审计时间，重复编码保持原值。
+  * @param tenant 当前开通租户的可信 UUID
+  * @param entries 非空标准区划批次，包含所属国别、区划类型与父编码
+  * @param actor 开通账号 UUID，系统执行可空
+  */
+ @Insert("""
+     <script>
+     INSERT INTO md_subdivision(id,tenant_id,code,name,country_code,subdivision_type,parent_code,
+       created_by,created_at,updated_by,updated_at) VALUES
+     <foreach collection="entries" item="entry" separator=",">
+       (UUID_TO_BIN(UUID()),UUID_TO_BIN(#{tenant}),#{entry.code},#{entry.name},
+        #{entry.attributes.countryCode},#{entry.attributes.subdivisionType},#{entry.attributes.parentCode},
+        UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6))
+     </foreach>
+     ON DUPLICATE KEY UPDATE id=id
+     </script>
+     """)
+ void seedSubdivisions(@Param("tenant") String tenant,@Param("entries") List<GeographyStandards.Entry> entries,
+     @Param("actor") String actor);
 }

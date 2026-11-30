@@ -654,6 +654,9 @@ administration:
   createUser: 创建用户
   editUser: 编辑用户
   createTenant: 创建租户
+  creatingTenant: 正在创建租户并初始化默认数据…
+  tenantCreationUncertain: 暂未收到创建结果。「确认创建结果」会沿用原请求，已创建时返回原租户，未创建时继续创建。
+  checkTenantCreation: 确认创建结果
   editTenant: 编辑租户
   removeMember: 移除成员
   removed: 已移除
@@ -1269,6 +1272,7 @@ workflow:
     EDGE_INVALID: 连接的来源或目标节点不存在，或连接指向自身。
     ENTRY_CAPABILITY_UNAVAILABLE: 请配置可用的单据接入能力。
     EXECUTION_UNAVAILABLE: 业务服务暂不可用，将按策略重试。
+    WORKFLOW_WRITE_CONFLICT: 工作流正在处理并发更新，请重试此操作。
     FLOW_MATCH_CONFLICT: 匹配到多个流程，请管理员检查适用条件。
     WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: 请配置必须经过人工审核的租户用户审批流程。
     WORKFLOW_ACCOUNT_APPROVER_REQUIRED: 请选择其他有效租户用户担任审批人。

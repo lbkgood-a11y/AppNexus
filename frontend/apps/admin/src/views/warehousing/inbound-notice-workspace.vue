@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VxeTable, VxeColumn } from "@appnexus/ui";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -476,10 +477,10 @@ async function submit() {
           <el-input v-model.trim="taskIdentifier" :maxlength="taskIdentity === 'PLATED' ? 32 : 64" />
         </el-form-item>
       </el-form>
-      <el-table v-if="taskContext?.tasks.length" :data="taskContext.tasks" :aria-label="text('最近 20 条车次', 'Latest 20 arrivals')">
-        <el-table-column prop="number" :label="text('车次号', 'Arrival number')" min-width="200" />
-        <el-table-column prop="stage" :label="text('作业节点', 'Work stage')" min-width="115" />
-      </el-table>
+      <VxeTable v-if="taskContext?.tasks.length" :data="taskContext.tasks" :aria-label="text('最近 20 条车次', 'Latest 20 arrivals')">
+        <VxeColumn field="number" :title="text('车次号', 'Arrival number')" min-width="200" />
+        <VxeColumn field="stage" :title="text('作业节点', 'Work stage')" min-width="115" />
+      </VxeTable>
       <template #footer>
         <el-button :disabled="taskPending" @click="taskDialog = false">{{ text("关闭", "Close") }}</el-button>
         <el-button v-operation="'BulkInboundTask.create_from_notice'" type="primary" :disabled="!canSaveTask" :loading="taskPending"

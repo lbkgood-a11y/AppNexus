@@ -891,32 +891,34 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
 
   /** 超时不自动通过；到期交付转人工，任务到期写告警事实但不改变业务决定。 */
   public void maintain() {
-    tx.run(()-> {
-          statements.auditExpiredAssignment();
-          statements.timeoutJobs();
-          var rows =
-              statements.tasksForMaintenance();
-          for (var t : rows) {
-            statements.markTaskChecked((String)t.get("tenant_id"),(String)t.get("id"));
-            var i = instance(str(t, "tenant_id"), str(t, "instance_id"), true);
-            if (!"RUNNING".equals(i.get("state"))) continue;
-            var n = definition(i).node(str(t, "node_id"));
-            String actor = (String) t.get("actor");
-            if (actor != null && !resolve(i, n).contains(actor)) {
-              engine.assign(str(t, "id"), null);
-              statements.unassignTask((String)t.get("tenant_id"),(String)t.get("id"));
-              auditAssignment(
-                  new WorkflowContext(
-                      str(t, "tenant_id"), str(i, "starter"), UUID.randomUUID().toString()),
-                  str(i, "id"),
-                  "REASSIGN_REQUIRED",
-                  str(t, "id"),
-                  "",
-                  actor,
-                  null);
-            }
-          }
-        });
+    // 告警和交付超时独立提交，避免把批量写锁带入任务维护。
+    tx.run(() -> statements.auditExpiredAssignment());
+    tx.run(() -> statements.timeoutJobs());
+    var candidates = tx.required(statements::tasksForMaintenance);
+    for (var candidate : candidates) {
+      tx.run(() -> {
+        String tenant = str(candidate, "tenant_id");
+        String taskId = str(candidate, "id");
+        // 与完成任务一致，先锁实例，再锁任务；每次只持有一个实例的锁。
+        var instance = instance(tenant, str(candidate, "instance_id"), true);
+        var tasks = statements.lockTaskForCompletion(tenant, taskId);
+        if (tasks.isEmpty()) return;
+        var task = tasks.getFirst();
+        if (!"OPEN".equals(task.get("state"))) return;
+
+        statements.markTaskChecked(tenant, taskId);
+        if (!"RUNNING".equals(instance.get("state"))) return;
+        var node = definition(instance).node(str(task, "node_id"));
+        String actor = (String) task.get("actor");
+        if (actor != null && !resolve(instance, node).contains(actor)) {
+          engine.assign(taskId, null);
+          statements.unassignTask(tenant, taskId);
+          auditAssignment(
+              new WorkflowContext(tenant, str(instance, "starter"), UUID.randomUUID().toString()),
+              str(instance, "id"), "REASSIGN_REQUIRED", taskId, "", actor, null);
+        }
+      });
+    }
   }
 
   private void reconcileTasks(String tenant, String id) {
