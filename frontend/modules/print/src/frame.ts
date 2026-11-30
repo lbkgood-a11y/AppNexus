@@ -131,17 +131,22 @@ export function frameBootstrap(): void {
   /** 只整理原生属性页的直属字段和按钮。移动已有节点，保留 HiPrint 持有的控件引用与事件。 */
   const settingsRoot = document.getElementById("settings");
   const selectionSummary = document.getElementById("element-selection");
+  type DesignElement = {id?: string; printElementType?: {type?: string; title?: string}};
+  let propertyElement: DesignElement | undefined;
+  let previousTextSelection: DesignElement | undefined;
   let unbindElementSummary: (() => void) | undefined;
   /** 元素身份取自 HiPrint 选中事件。引擎 ID 仅供当前设计会话识别，不写入模板。 */
   function bindElementSummary(current: {getPrintElementSelectEventKey():string;getBuildCustomOptionSettingEventKey():string}) {
     unbindElementSummary?.();
+    previousTextSelection = undefined;
     const events = scope.hinnn?.event;
     if (!selectionSummary || !events) return;
     const selectedKey = current.getPrintElementSelectEventKey();
     const paperKey = current.getBuildCustomOptionSettingEventKey();
-    const clear = () => { selectionSummary.hidden = true; };
-    const show = ({printElement}: {printElement?: {id?:string;printElementType?:{type?:string;title?:string}}}) => {
+    const clear = () => { propertyElement = undefined; selectionSummary.hidden = true; };
+    const show = ({printElement}: {printElement?: DesignElement}) => {
       if (!printElement?.id || !printElement.printElementType?.type) return clear();
+      propertyElement = printElement;
       const english = document.documentElement.lang === "en";
       const type = printElement.printElementType.type;
       const names:Record<string,[string,string]> = {
@@ -336,11 +341,22 @@ export function frameBootstrap(): void {
   }
   let template: any;
   let zoom = 1;
-  /** 只记录真实元素点击以切换面板，含表格；不据此伪造引擎选中集合。 */
+  /** 记录元素交互以切换面板，选中集合由 HiPrint 维护。 */
   let selectionRevision=0;
   document.getElementById("designer")?.addEventListener("click",event=>{
     if((event.target as HTMLElement).closest(".hiprint-printElement"))selectionRevision++;
   });
+  /** HiPrint 的选框可能先于原生点击事件更新。只在引擎切换到新的单个文本选区时补发属性事件。 */
+  function synchronizeTextProperties(selected: DesignElement[]) {
+    const element = selected.length === 1 ? selected[0] : undefined;
+    const type = element?.printElementType?.type;
+    const text = type === "text" || type === "longText" ? element : undefined;
+    const changed = text !== previousTextSelection;
+    previousTextSelection = text;
+    if (!text || !changed || text === propertyElement) return;
+    scope.hinnn.event.trigger(template.getPrintElementSelectEventKey(), {printElement:text});
+    selectionRevision++;
+  }
   // 剪贴板仅保存在本次隔离会话内，不读写系统剪贴板或浏览器存储。
   let clipboard:any[] = [];
   /** 仅调用上游 zoom，第二参数 false 防止视图缩放写入模板 JSON；所有面板保持一致。 */
@@ -443,8 +459,10 @@ export function frameBootstrap(): void {
       } else if (action === "state") {
         remember();
         const panel = template.editingPanel;
+        const selected = template.getSelectEls();
+        synchronizeTextProperties(selected);
         send({ id, value: { serialized:JSON.stringify(template.getJson()), undo:history.length>1, redo:future.length>0,
-          rightWidth:document.querySelector(".side.right")?.getBoundingClientRect().width||360, selectionRevision, selected:template.getSelectEls().length, clipboard:clipboard.length>0, width:panel.width, height:panel.height, pages:template.printPanels.length, zoom } });
+          rightWidth:document.querySelector(".side.right")?.getBoundingClientRect().width||360, selectionRevision, selected:selected.length, clipboard:clipboard.length>0, width:panel.width, height:panel.height, pages:template.printPanels.length, zoom } });
         return;
       } else if (action === "workspace") {
         if(payload.action === "toolbarInTitle") {
