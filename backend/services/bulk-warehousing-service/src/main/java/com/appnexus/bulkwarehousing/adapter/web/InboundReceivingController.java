@@ -21,12 +21,12 @@ public final class InboundReceivingController {
     this.receiving = receiving;
   }
 
-  /** @param request 经安全链的请求 @param notice 已批准的通知范围 */
+  /** @param request 经安全链的请求 @param notice 待审批通知内容，签发由流程终态完成 */
   @PostMapping("/api/bulk-inbound-receipts:issue")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @OperationBinding(id="BulkInboundReceipt.issue",reference=true)
-  public void issue(HttpServletRequest request, @RequestBody InboundReceiving.Notice notice) {
-    receiving.issue(context(request),notice);
+  public void submit(HttpServletRequest request, @RequestBody InboundReceiving.Notice notice) {
+    receiving.submit(context(request),notice);
   }
 
   /** @param request 可信租户请求 @param id 通知 UUID @param input 原版本与完整修改内容 */
@@ -47,6 +47,12 @@ public final class InboundReceivingController {
   /** @param error 仓储稳定拒绝 @return 不含原始输入的统一错误体 */
   @ExceptionHandler(Rejection.class)
   public ResponseEntity<ProblemDetail> reject(Rejection error) { return problem(error.status(),error.getMessage()); }
+
+  /** @param error 流程未配置或无可用审批人的稳定拒绝 @return 公共错误响应 */
+  @ExceptionHandler(com.appnexus.contracts.workflow.WorkflowRejection.class)
+  public ResponseEntity<ProblemDetail> rejectWorkflow(com.appnexus.contracts.workflow.WorkflowRejection error) {
+    return problem(error.status(),error.code());
+  }
 
   /** @param error 主数据稳定拒绝 @return 不含主数据原文的失败体 */
   @ExceptionHandler(MasterData.Rejection.class)

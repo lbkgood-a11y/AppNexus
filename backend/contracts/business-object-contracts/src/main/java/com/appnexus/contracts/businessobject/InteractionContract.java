@@ -53,10 +53,17 @@ public record InteractionContract(
    * @param dataContract 数据契约稳定编码，不是执行处理器标识
    * @param dataVersion 数据契约正整数版本，必须显式提供
    * @param outcomes 业务认可的结果事件编码；审批不能省略
+   * @param accountOnlyApproval 是否无组织并仅按租户账号审批，默认否，仅 WORKFLOW 支持
    */
   public record Capability(
       Service service, Completion completion, String reference, String purpose,
-      List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion) {
+      List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion,
+      boolean accountOnlyApproval) {
+    /** 既有专业能力继续使用原选人与组织约束。 */
+    public Capability(Service service, Completion completion, String reference, String purpose,
+        List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion) {
+      this(service,completion,reference,purpose,fields,outcomes,dataContract,dataVersion,false);
+    }
     /** 数据结构从同一字段声明生成，不维护第二份字段清单；必填性取自字段声明且无隐式默认值。 */
     public com.appnexus.contracts.data.DataContract schema(){
       return new com.appnexus.contracts.data.DataContract(dataContract,dataVersion,service.name(),fields.stream().map(f->new com.appnexus.contracts.data.DataContract.Field(f.key(),com.appnexus.contracts.data.DataContract.Type.valueOf(f.type()),f.required(),f.unit())).toList());
@@ -66,6 +73,8 @@ public record InteractionContract(
       if(dataContract==null||dataContract.isBlank()||dataVersion<1)throw new IllegalArgumentException("DATA_CONTRACT_INVALID");
       Objects.requireNonNull(service);
       Objects.requireNonNull(completion);
+      if(accountOnlyApproval&&service!=Service.WORKFLOW)
+        throw new IllegalArgumentException("INTERACTION_WORKFLOW_PROTOCOL_REQUIRED");
       if (reference == null || reference.isBlank()) {
         throw new IllegalArgumentException("INTERACTION_REFERENCE_REQUIRED");
       }

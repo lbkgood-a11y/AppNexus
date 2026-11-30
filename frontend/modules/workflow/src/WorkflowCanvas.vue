@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, useId, ref, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
-import { layoutGraph } from "./layout";
+import { AppIcon } from "@appnexus/icons";
+import { workflowNodeIcons } from "./nodeIcons";
+import { layoutGraph, WORKFLOW_NODE_WIDTH, WORKFLOW_NODE_HEIGHT } from "./layout";
 import { canvasPoint } from "./graphEditing";
 import type { WorkflowModel, Kind } from "./index";
 /** 指针拖动、触摸和键盘共用受控事件；只读版本不允许改图，位置在松手后一次提交。 */
@@ -47,13 +49,13 @@ const positions = computed(() => {
 const width = computed(() =>
     Math.max(
       base.value.width,
-      ...Object.values(positions.value).map((p) => p.x + 230),
+      ...Object.values(positions.value).map((p) => p.x + WORKFLOW_NODE_WIDTH + 60),
     ),
   ),
   height = computed(() =>
     Math.max(
       base.value.height,
-      ...Object.values(positions.value).map((p) => p.y + 120),
+      ...Object.values(positions.value).map((p) => p.y + WORKFLOW_NODE_HEIGHT + 60),
     ),
   );
 function point(event: { clientX: number; clientY: number }) {
@@ -67,12 +69,13 @@ function path(from: string, to: string) {
   const a = positions.value[from],
     b = positions.value[to];
   if (!a || !b) return "";
-  const x = a.x + 170,
-    y = a.y + 30,
-    endX = b.x,
-    endY = b.y + 30,
-    mid = Math.max(x + 30, (x + endX) / 2);
-  return `M ${x} ${y} H ${mid} V ${endY} H ${endX}`;
+  const x = a.x + WORKFLOW_NODE_WIDTH;
+  const y = a.y + WORKFLOW_NODE_HEIGHT / 2;
+  const endX = b.x;
+  const endY = b.y + WORKFLOW_NODE_HEIGHT / 2;
+  if (y === endY) return `M ${x} ${y} H ${endX}`;
+  const curve = Math.max(24, Math.abs(endX - x) / 2);
+  return `M ${x} ${y} C ${x + curve} ${y} ${endX - curve} ${endY} ${endX} ${endY}`;
 }
 function begin(event: PointerEvent, id: string) {
   emit("select", id);
@@ -199,7 +202,12 @@ function drop(event: DragEvent) {
     ref="host"
     class="canvas"
     :class="{ editable }"
-    :style="{ width: width * zoom + 'px', height: height * zoom + 'px' }"
+    :style="{
+      width: width * zoom + 'px',
+      height: height * zoom + 'px',
+      '--workflow-node-width': WORKFLOW_NODE_WIDTH + 'px',
+      '--workflow-node-height': WORKFLOW_NODE_HEIGHT + 'px',
+    }"
     :aria-label="t('workflow.graph')"
     @dragover="editable && $event.preventDefault()"
     @drop="drop"
@@ -255,7 +263,7 @@ function drop(event: DragEvent) {
         <path
           v-if="wire"
           class="wire-preview"
-          :d="`M ${positions[wire.from].x + 170} ${positions[wire.from].y + 30} L ${wire.x} ${wire.y}`"
+          :d="`M ${positions[wire.from].x + WORKFLOW_NODE_WIDTH} ${positions[wire.from].y + WORKFLOW_NODE_HEIGHT / 2} L ${wire.x} ${wire.y}`"
         />
       </svg>
       <div
@@ -269,12 +277,14 @@ function drop(event: DragEvent) {
       >
         <el-button
           class="node-body"
-          :type="selected === node.id ? 'primary' : 'default'"
+          :class="{ 'is-selected': selected === node.id }"
+          :data-kind="node.kind"
           :aria-pressed="selected === node.id"
           @pointerdown="begin($event, node.id)"
           @click="emit('select', node.id)"
           @keydown="moveKey($event, node.id)"
-          ><span
+          ><AppIcon :name="workflowNodeIcons[node.kind]" :size="18" class="node-card-icon" />
+          <span class="node-card-label"
             >{{ node.name
             }}<small>{{ t("workflow.kinds." + node.kind) }}</small></span
           ></el-button
@@ -315,7 +325,7 @@ function drop(event: DragEvent) {
   position: relative;
   transform-origin: top left;
 }
-.canvas svg {
+.canvas-content > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -352,19 +362,46 @@ function drop(event: DragEvent) {
 }
 .graph-node {
   position: absolute;
-  width: 170px;
-  height: 60px;
+  width: var(--workflow-node-width);
+  height: var(--workflow-node-height);
 }
 .node-body {
   margin: 0;
-  width: 170px;
-  height: 60px;
+  width: 100%;
+  height: 100%;
   white-space: normal;
   text-align: left;
   justify-content: flex-start;
-  padding: 8px 18px;
+  padding: 6px 12px;
+  border-radius: var(--app-card-radius, 8px);
+  box-shadow: 0 1px 3px var(--el-border-color-light);
   touch-action: none;
   user-select: none;
+}
+.node-body.is-selected {
+  color: var(--el-text-color-primary);
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.node-body[data-kind="START"] {
+  border-radius: var(--el-border-radius-round);
+}
+.node-card-icon {
+  box-sizing: content-box;
+  margin-inline-end: 8px;
+  padding: 4px;
+  border-radius: var(--el-border-radius-circle);
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.node-body[data-kind="START"] .node-card-icon,
+.node-body[data-kind="END"] .node-card-icon {
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
+}
+.node-body[data-kind="ACTION"] .node-card-icon {
+  color: var(--el-color-warning);
+  background: var(--el-color-warning-light-9);
 }
 .editable .node-body {
   cursor: grab;
@@ -375,10 +412,10 @@ function drop(event: DragEvent) {
 .node-body small {
   display: block;
   font-size: 12px;
-  margin-top: 4px;
+  margin-top: 3px;
   opacity: 0.8;
 }
-.node-body span {
+.node-card-label {
   overflow-wrap: anywhere;
   display: block;
   overflow: hidden;
@@ -386,7 +423,7 @@ function drop(event: DragEvent) {
 }
 .port.el-button {
   position: absolute;
-  top: 17px;
+  top: calc(50% - 13px);
   width: 26px;
   height: 26px;
   min-width: 26px;

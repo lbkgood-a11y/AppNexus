@@ -12,11 +12,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** 入仓通知 MyBatis 适配器，事务覆盖签发主单及明细。 */
 public final class MyBatisInboundReceivingStore implements InboundReceivingStore {
   private final InboundReceivingMapper mapper;
+  private final InboundNoticeApprovalMapper approvals;
   private final TransactionTemplate transaction;
 
   /** @param mapper 固定仓储语句 @param manager 组合应用共用同一数据源的事务管理器 */
-  public MyBatisInboundReceivingStore(InboundReceivingMapper mapper, PlatformTransactionManager manager) {
+  public MyBatisInboundReceivingStore(InboundReceivingMapper mapper, InboundNoticeApprovalMapper approvals, PlatformTransactionManager manager) {
     this.mapper=mapper;
+    this.approvals=approvals;
     this.transaction=new TransactionTemplate(manager);
   }
 
@@ -30,9 +32,9 @@ public final class MyBatisInboundReceivingStore implements InboundReceivingStore
   }
 
   /** {@inheritDoc} */
-  @Override public void issue(VerifiedTenantContext c,Notice notice,int flowVersion) {
+  @Override public void insertSubmitted(VerifiedTenantContext c,Notice notice,int flowVersion) {
     var legacy=notice.item();
-    mapper.issue(tenant(c),actor(c),notice,flowVersion,legacy==null?null:legacy.productId(),
+    mapper.insertSubmitted(tenant(c),actor(c),notice,flowVersion,legacy==null?null:legacy.productId(),
         legacy==null?null:legacy.kind().name(),legacy==null?null:legacy.identityId(),
         legacy==null?null:legacy.productVersion());
     for (var line:notice.lines()) mapper.issueLine(tenant(c),actor(c),notice.id(),line);
@@ -42,7 +44,7 @@ public final class MyBatisInboundReceivingStore implements InboundReceivingStore
   @Override public Existing lock(VerifiedTenantContext context,String id) {
     var row=mapper.lockHeader(tenant(context),id);
     return row==null?null:new Existing((String)row.get("warehouseId"),(String)row.get("ownerId"),
-        ((Number)row.get("version")).longValue(),(String)row.get("status"),
+        ((Number)row.get("version")).longValue(),(String)row.get("status"),(String)row.get("approvalState"),
         mapper.lockLines(tenant(context),id).stream().map(line->(String)line.get("productId")).distinct().toList(),new Driver((String)row.get("driverName"),(String)row.get("driverPhone"),(String)row.get("driverIdNumber")));
   }
 
@@ -70,6 +72,28 @@ public final class MyBatisInboundReceivingStore implements InboundReceivingStore
       if(mapper.deleteLine(tenant,notice.id(),id)!=1)throw new Rejection(409,"INBOUND_POSTED_CONTENT_CONFLICT");
     }
     if(mapper.updateHeader(tenant,actor(context),notice,version)!=1)throw new Rejection(409,"INBOUND_VERSION_CONFLICT");
+  }
+
+  /** {@inheritDoc} */
+  @Override public com.appnexus.contracts.businessobject.BusinessObjectRuntime.ApprovalRecord approval(
+      String tenant,String id,boolean lock) {
+    var row=approvals.approval(tenant,id,lock);
+    if(row==null)throw new Rejection(404,"INBOUND_APPROVAL_NOT_FOUND");
+    return new com.appnexus.contracts.businessobject.BusinessObjectRuntime.ApprovalRecord(
+        ((Number)row.get("version")).longValue(),null,(String)row.get("applicant"),
+        (String)row.get("state"),(String)row.get("instance"),(String)row.get("delivery"),
+        java.util.Map.of("noticeNo",row.get("noticeNo")));
+  }
+
+  /** {@inheritDoc} */
+  @Override public void bindApproval(String tenant,String id,String actor,String instance) {
+    if(approvals.bind(tenant,id,actor,instance)!=1)throw new Rejection(409,"INBOUND_STATE_CONFLICT");
+  }
+
+  /** {@inheritDoc} */
+  @Override public void finishApproval(String tenant,String id,String actor,long version,String invocation,String instance,String result) {
+    if(approvals.finish(tenant,id,actor,version,invocation,instance,result)!=1)
+      throw new Rejection(409,"INBOUND_STATE_CONFLICT");
   }
 
   private static byte[] tenant(VerifiedTenantContext c) {

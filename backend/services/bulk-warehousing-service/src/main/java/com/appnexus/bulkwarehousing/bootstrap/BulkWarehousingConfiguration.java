@@ -372,8 +372,8 @@ public class BulkWarehousingConfiguration {
   }
 
   /** @return 入仓履约唯一对象声明 */
-  @Bean public BusinessObjects.Provider inboundReceivingDeclaration() {
-    return new InboundReceivingDeclaration(InboundOperations.OBJECT,"入仓通知单","Inbound notice");
+  @Bean public BusinessObjects.Provider inboundReceivingDeclaration(org.springframework.beans.factory.ObjectProvider<InboundReceivingService> receiving) {
+    return new InboundReceivingDeclaration(InboundOperations.OBJECT,"入仓通知单","Inbound notice",receiving::getObject);
   }
 
   /**
@@ -384,10 +384,11 @@ public class BulkWarehousingConfiguration {
    * @param fields 平台统一司机字段保护
    * @return 入仓通知签发用例
    */
-  @Bean public InboundReceivingService inboundReceiving(InboundReceivingMapper mapper, PlatformTransactionManager manager,
+  @Bean public InboundReceivingService inboundReceiving(InboundReceivingMapper mapper, com.appnexus.bulkwarehousing.adapter.persistence.InboundNoticeApprovalMapper approvals, PlatformTransactionManager manager,
       MasterDataInboundReceiptReferences source, AccessPlanning access,
-      com.appnexus.platform.authorization.ScopedWriteGate writes,com.appnexus.platform.authorization.FieldProtection fields) {
-    return new InboundReceivingService(new MyBatisInboundReceivingStore(mapper,manager),source,access,writes,fields);
+      com.appnexus.platform.authorization.ScopedWriteGate writes,com.appnexus.platform.authorization.FieldProtection fields,
+      org.springframework.beans.factory.ObjectProvider<com.appnexus.contracts.businessobject.BusinessObjectExecution> execution) {
+    return new InboundReceivingService(new MyBatisInboundReceivingStore(mapper,approvals,manager),source,access,writes,fields,execution::getObject);
   }
 
   /** @return 受治理的主数据出站适配器 */

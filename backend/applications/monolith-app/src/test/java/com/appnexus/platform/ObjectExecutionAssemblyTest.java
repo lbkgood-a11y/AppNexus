@@ -27,7 +27,7 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
         .doesNotHaveDuplicates()
         .containsExactlyInAnyOrder(
             "Account","AuditEvent","AuthorizationTemplate","BusinessDictionary","BusinessObject","BusinessPartner",
-            "CodingEncoder","CodingRule","CountryRegion","DictionaryItemReference","IntegrationClient","LeaveRequest",
+            "CodingEncoder","CodingRule","CountryRegion","DictionaryItemReference","IntegrationClient",
             "NavigationMenu","OrganizationRelation","OrganizationType","OrganizationUnit",
             "PermissionCatalog","Person","PersonDirectory","PlatformRole","PlatformTask","Position","PositionAssignment",
             "PrintDataContract","PrintDevice","PrintDocument","PrintJob","PrintOutput","PrintScene","PrintTemplate",
@@ -58,8 +58,8 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
   }
   @Test void registersObjectRuntimeAndUsesPrimaryKeyForLockedReads(){
     assertThat(execution).isNotNull();assertThat(workflow).isNotNull();
-    assertThat(providers.stream().filter(p->Set.of("LeaveRequest","ProductApproval").contains(p.descriptor().objectType())).toList())
-        .hasSize(2).allSatisfy(p->{assertThat(p.runtime()).isNotNull();assertThat(p).isNotInstanceOf(WorkflowBusiness.class);});
+    assertThat(providers.stream().filter(p->Set.of("ProductApproval").contains(p.descriptor().objectType())).toList())
+        .hasSize(1).allSatisfy(p->{assertThat(p.runtime()).isNotNull();assertThat(p).isNotInstanceOf(WorkflowBusiness.class);});
     String tenant=UUID.randomUUID().toString(),actor=UUID.randomUUID().toString(),organization=UUID.randomUUID().toString();
     var rows=new ArrayList<Object[]>();
     for(int index=0;index<500;index++)rows.add(new Object[]{tenant,UUID.randomUUID().toString(),actor,organization,UUID.randomUUID().toString()});

@@ -43,10 +43,21 @@ export const workflowApi: WorkflowApi = {
   disable: (key, revision, reason) =>
     write("post", "/definitions/" + id(key) + "/disable", { revision, reason }),
   versions: (key) => get("/definitions/" + id(key) + "/versions"),
-  tasks: (view) => get("/tasks?view=" + id(view)),
+  workbench: (view, query) => {
+    const params = new URLSearchParams({
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+      keyword: query.keyword,
+      objectType: query.objectType,
+      overdue: String(query.overdue),
+    });
+    if (query.zone) params.set("zone", query.zone);
+    if (view === "instances") return get("/instances?" + params);
+    params.set("view", view);
+    return get("/tasks?" + params);
+  },
   task: (key) => get("/tasks/" + id(key)),
   detail: (key) => get("/instances/" + id(key)),
-  instances: () => get("/instances"),
   complete: (key, action, values, comment = "") =>
     write("post", "/tasks/" + id(key) + "/actions", {
       action,

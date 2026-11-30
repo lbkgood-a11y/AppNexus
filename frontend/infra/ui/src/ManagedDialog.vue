@@ -18,6 +18,8 @@ const props = withDefaults(defineProps<{
   height?: string | number;
   /** 是否允许最大化，默认 true。 */
   maximizable?: boolean;
+  /** 每次打开是否铺满浏览器视口，默认 false；可通过最大化按钮恢复普通窗口。 */
+  defaultMaximized?: boolean;
   /** 是否允许拖动标题栏移动窗口，默认 true；移动范围限制在后台内容区。 */
   draggable?: boolean;
   /** 桌面端是否允许从右下角手动调节宽高，默认 true。 */
@@ -54,13 +56,22 @@ defineSlots<{
   headerActions?: () => unknown;
   default: () => unknown; footer?: () => unknown }>();
 const { t } = useI18n();
-const maximized = ref(false);
+const maximized = ref(!!props.defaultMaximized);
 const dialogStyle = computed(() => props.height && !maximized.value ? { height: typeof props.height === "number" ? `${props.height}px` : props.height } : undefined);
-let stopPointer: (() => void) | undefined,stopMaximizeObserver:(()=>void)|undefined;
+let stopPointer: (() => void) | undefined;
 let restoreStyle:Partial<Record<"position"|"left"|"top"|"width"|"height"|"margin"|"transform",string>>|undefined;
+let adjustedDialog: HTMLElement | undefined;
 const restoreKeys=["position","left","top","width","height","margin","transform"] as const;
-watch(() => props.modelValue, value => { if (!value) { maximized.value = false; stopPointer?.(); stopMaximizeObserver?.(); } });
-function beforeClose(done: () => void) { if (!props.busy) done(); }
+watch(() => props.modelValue, value => {
+  if (value) {
+    if (adjustedDialog) {
+      for (const key of restoreKeys) adjustedDialog.style.removeProperty(key);
+      adjustedDialog = undefined;
+    }
+    restoreStyle = undefined;
+    maximized.value = !!props.defaultMaximized;
+  } else stopPointer?.();
+});
 function close() { if (!props.busy) emit("update:modelValue", false); }
 
 /** 内容边界排除应用壳顶部 padding 和侧栏宽度；独立夹具找不到目标时使用完整视口。 */
@@ -75,6 +86,7 @@ function contentBounds() {
 /** 调节结果限制在内容区和最小可操作尺寸内，避免标题栏或关闭按钮移出工作区。 */
 function setSize(dialog: HTMLElement, width: number, height: number) {
   const rect=dialog.getBoundingClientRect(),bounds=contentBounds();
+  adjustedDialog = dialog;
   dialog.style.width = `${Math.min(bounds.right-rect.left, Math.max(360, width))}px`;
   dialog.style.height = `${Math.min(bounds.bottom-rect.top, Math.max(240, height))}px`;
 }
@@ -102,26 +114,28 @@ function startMove(event:PointerEvent){
   if(maximized.value||!props.draggable||props.busy||(event.target as HTMLElement).closest(".app-dialog-actions"))return;
   const dialog=(event.currentTarget as HTMLElement).closest(".app-managed-dialog") as HTMLElement|null;if(!dialog)return;
   event.preventDefault();const start=dialog.getBoundingClientRect(),startX=event.clientX,startY=event.clientY,bounds=contentBounds();
+  adjustedDialog = dialog;
   dialog.style.position="fixed";dialog.style.left=`${start.left}px`;dialog.style.top=`${start.top}px`;dialog.style.margin="0";dialog.style.transform="none";
   const move=(current:PointerEvent)=>{const left=Math.min(bounds.right-start.width,Math.max(bounds.left,start.left+current.clientX-startX));const top=Math.min(bounds.bottom-start.height,Math.max(bounds.top,start.top+current.clientY-startY));dialog.style.left=`${left}px`;dialog.style.top=`${top}px`;};
   const finish=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",finish);stopPointer=undefined;};
   stopPointer?.();stopPointer=finish;window.addEventListener("pointermove",move);window.addEventListener("pointerup",finish,{once:true});
 }
-function applyMaximizedBounds(dialog:HTMLElement){Object.assign(dialog.style,{position:"fixed",left:"0",top:"0",width:`${window.innerWidth}px`,height:`${window.innerHeight}px`,margin:"0",transform:"none"});}
 /** 最大化占据完整浏览器视口；还原时恢复最大化前已拖动、调节后的窗口位置与尺寸。 */
 async function toggleMaximize(event:MouseEvent){
   const dialog=(event.currentTarget as HTMLElement).closest(".app-managed-dialog") as HTMLElement|null;if(!dialog)return;
   stopPointer?.();
   if(!maximized.value){
     restoreStyle=Object.fromEntries(restoreKeys.map(key=>[key,dialog.style[key]]));
-    maximized.value=true;await nextTick();applyMaximizedBounds(dialog);
-    const resize=()=>applyMaximizedBounds(dialog);window.addEventListener("resize",resize);stopMaximizeObserver=()=>{window.removeEventListener("resize",resize);stopMaximizeObserver=undefined;};
+    for (const key of restoreKeys) dialog.style.removeProperty(key);
+    maximized.value = true;
   }else{
-    stopMaximizeObserver?.();maximized.value=false;await nextTick();
-    if(restoreStyle)for(const key of restoreKeys)dialog.style[key]=restoreStyle[key]||"";
+    maximized.value = false;
+    await nextTick();
+    if (restoreStyle) for (const key of restoreKeys) dialog.style[key] = restoreStyle[key] || "";
+    restoreStyle = undefined;
   }
 }
-onBeforeUnmount(()=>{stopPointer?.();stopMaximizeObserver?.();});
+onBeforeUnmount(() => stopPointer?.());
 </script>
 
 <template>
@@ -132,6 +146,7 @@ onBeforeUnmount(()=>{stopPointer?.();stopMaximizeObserver?.();});
     :top="top"
     :model-value="modelValue"
     :title="title"
+    :fullscreen="maximized"
     :width="width"
     :style="dialogStyle"
     :class="['app-managed-dialog', { 'is-dialog-maximized': maximized, 'is-dialog-resizable': resizable }]"
@@ -140,7 +155,7 @@ onBeforeUnmount(()=>{stopPointer?.();stopMaximizeObserver?.();});
     :destroy-on-close="destroyOnClose"
     :close-on-click-modal="closeOnClickModal && !busy"
     :close-on-press-escape="closeOnPressEscape && !busy"
-    :before-close="beforeClose"
+    :before-close="close"
     @update:model-value="emit('update:modelValue', $event)"
     @opened="emit('opened')"
     @closed="emit('closed')"
@@ -180,7 +195,7 @@ onBeforeUnmount(()=>{stopPointer?.();stopMaximizeObserver?.();});
 .app-dialog-actions > .el-button + .el-button { margin-left: 0; }
 .app-managed-dialog .el-dialog__body { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; }
 .app-managed-dialog .el-dialog__footer { flex: none; padding: 16px 24px; border-top: 1px solid var(--el-border-color-lighter); }
-.app-managed-dialog.is-dialog-maximized { max-width: none; max-height: none; resize: none; border-radius: 0; }
+.app-managed-dialog.is-dialog-maximized { max-width: none; max-height: none; height: 100dvh; margin: 0; resize: none; border-radius: 0; }
 .app-dialog-resize-handle { position: absolute; z-index: 2; right: 2px; bottom: 2px; width: 20px; height: 20px; padding: 0; border: 0; color: var(--el-text-color-secondary); background: linear-gradient(135deg, transparent 45%, currentcolor 46%, currentcolor 52%, transparent 53%, transparent 63%, currentcolor 64%, currentcolor 70%, transparent 71%); cursor: nwse-resize; }
 .app-dialog-resize-handle:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
 @media (max-width: 760px) {

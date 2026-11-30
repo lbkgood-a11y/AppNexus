@@ -48,12 +48,12 @@ public interface WarehouseBalances {
   record DocumentHeader(String documentNo,String parentId,String warehouseId,String ownerId,String productId,
       String otherOwnerId,String unitId,BigDecimal quantity,BigDecimal completedQuantity,BigDecimal reserved,
       String evidenceId,String vehicleNumber,OverviewAudit audit,String noticeId,String status,Integer flowVersion,Instant issuedAt,Instant expectedArrivalAt,String remark,
-      String appointmentNo,String plannedConveyance,long version,InboundReceiving.Driver driver) {
+      String appointmentNo,String plannedConveyance,long version,String approvalState,InboundReceiving.Driver driver) {
     /** @param protectedDriver 公共字段投影后的司机信息 @return 保留主单其他事实的只读副本 */
     public DocumentHeader withDriver(InboundReceiving.Driver protectedDriver) {
       return new DocumentHeader(documentNo,parentId,warehouseId,ownerId,productId,otherOwnerId,unitId,
           quantity,completedQuantity,reserved,evidenceId,vehicleNumber,audit,noticeId,status,flowVersion,
-          issuedAt,expectedArrivalAt,remark,appointmentNo,plannedConveyance,version,protectedDriver);
+          issuedAt,expectedArrivalAt,remark,appointmentNo,plannedConveyance,version,approvalState,protectedDriver);
     }
   }
 

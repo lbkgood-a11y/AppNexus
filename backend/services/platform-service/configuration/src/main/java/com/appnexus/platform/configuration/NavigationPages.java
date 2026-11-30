@@ -50,7 +50,6 @@ public final class NavigationPages {
 
             platform("platform/business-objects","/platform/business-objects","业务对象目录","Business object catalog","business.object.catalog:manage"),
             new Page("business-objects/index","/business-objects/workbench","业务配置","Business configuration",MenuManagement.Scope.TENANT,"business.object.configuration:manage",Gate.PERMISSION),
-            new Page("workflow/leave","/workflow/leave","请假单 POC","Leave request POC",MenuManagement.Scope.TENANT,null,Gate.PERMISSION),
             new Page("workflow/designer","/workflow/designer","流程设计器","Workflow designer",MenuManagement.Scope.TENANT,"workflow:read",Gate.PERMISSION),
             new Page("workflow/index","/workflow/center","工作流中心","Workflow center",MenuManagement.Scope.TENANT,null,Gate.PERMISSION),
             new Page("print/index","/print/management","打印管理","Print management",MenuManagement.Scope.TENANT,"print.template:read",Gate.PERMISSION),

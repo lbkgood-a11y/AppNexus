@@ -1,5 +1,13 @@
 [
   {
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"deadlineDay = deadlineDay === day.key ? '' : day.key\",null,null,\"{{ day.label }} {{ day.day }}\"]",
+    "reason": "待办日历只按日期筛选已有授权记录的展示，不提交服务端命令。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"openApprovalSummary(item.key)\",null,null,\"{{ item.count ?? '—' }} {{ t(item.key === 'overdue' ? 'workflow.overdueTasks' : 'workflow.tabs.' + item.key) }}\"]",
+    "reason": "审批概览卡片只切换已有查询视图或筛选当前待办，不办理任务、不授予权限。"
+  },
+  {
     "key": "[\"frontend/apps/admin/src/views/platform/events.vue\",\"el-button\",\"topologyExpanded = !topologyExpanded\",null,null,\"\"]",
     "reason": "仅在当前页面展开或收起已授权的链路展示，不发起请求，也不改变查询或订阅状态。"
   },
@@ -200,7 +208,7 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/workflow/designer.vue\",\"el-button\",\"router.push('/business-objects/workbench')\",null,null,\"{{ $t('businessObject.returnWorkbench') }}\"]",
+    "key": "[\"frontend/apps/admin/src/views/workflow/designer.vue\",\"el-button\",\"router.push('/business-objects/workbench')\",null,null,\"\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -548,11 +556,11 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"action(()=>session!.undo())\",null,null,\"session!.undo())\\\">{{t('printing.undo')}}\"]",
+    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"action(()=>session!.undo())\",null,null,\"session!.undo())\\\" :aria-label=\\\"t('printing.undo')\\\" :title=\\\"t('printing.undo')\\\">\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"action(()=>session!.redo())\",null,null,\"session!.redo())\\\">{{t('printing.redo')}}\"]",
+    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"action(()=>session!.redo())\",null,null,\"session!.redo())\\\" :aria-label=\\\"t('printing.redo')\\\" :title=\\\"t('printing.redo')\\\">\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -568,7 +576,7 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"preview\",null,null,\"{{t('printing.preview')}}\"]",
+    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"preview\",null,null,\"{{t('printWorkbench.preview')}}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -640,26 +648,6 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/LeaveRequests.vue\",\"el-button\",\"load\",null,null,\"{{ t(\\\"management.refresh\\\") }}\"]",
-    "reason": "查询、刷新或展示选择；读取接口继续执行原授权，不独立授予刷新按钮权限"
-  },
-  {
-    "key": "[\"frontend/modules/workflow/src/LeaveRequests.vue\",\"el-button\",null,\"\\n          submitted = query;\\n          page = 1;\\n        \",null,\"{{ t(\\\"administration.search\\\") }}\"]",
-    "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
-  },
-  {
-    "key": "[\"frontend/modules/workflow/src/LeaveRequests.vue\",\"el-button\",\"\\n              query = '';\\n              submitted = '';\\n              page = 1;\\n            \",null,null,\"{{ t(\\\"management.reset\\\") }}\"]",
-    "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
-  },
-  {
-    "key": "[\"frontend/modules/workflow/src/LeaveRequests.vue\",\"el-button\",\"router.push('/workflow/designer')\",null,null,\"{{ t(\\\"leavePoc.configure\\\") }}\"]",
-    "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
-  },
-  {
-    "key": "[\"frontend/modules/workflow/src/LeaveRequests.vue\",\"el-button\",\"createOpen = false\",null,null,\"{{ t(\\\"leavePoc.cancel\\\") }}\"]",
-    "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
-  },
-  {
     "key": "[\"frontend/modules/workflow/src/WorkflowCanvas.vue\",\"el-button\",\"emit('select', node.id)\",null,null,\"{{ node.name }} {{ t(\\\"workflow.kinds.\\\" + node.kind) }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
@@ -676,7 +664,7 @@
     "reason": "查询、刷新或展示选择；读取接口继续执行原授权，不独立授予刷新按钮权限"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"\\n                  query = '';\\n                  submitted = '';\\n                  page = 1;\\n                \",null,null,\"{{ t(\\\"management.reset\\\") }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"resetFilters\",null,null,\"{{ t(\\\"management.reset\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -700,7 +688,7 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"\\n                model.nodes.some((n) => n.id === issue.split(':')[1])\\n                  ? selectNode(issue.split(':')[1])\\n                  : (inspector = 'flow')\\n              \",null,null,\"n.id === issue.split(':')[1]) ? selectNode(issue.split(':')[1]) : (inspector = 'flow') \\\" >{{ t(\\\"workflow.codes.\\\" + issue.split(\\\":\\\")[0], issue.split(\\\":\\\")[0]) }} {{ issue.split(\\\":\\\")[1] || \\\"\\\" }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"locateValidationIssue(issue)\",null,null,\"{{ t(\\\"workflow.codes.\\\" + issue.split(\\\":\\\")[0], issue.split(\\\":\\\")[0]) }} {{ issue.split(\\\":\\\")[1] || \\\"\\\" }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -708,7 +696,7 @@
     "reason": "查询、刷新或展示选择；读取接口继续执行原授权，不独立授予刷新按钮权限"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"add(value)\",null,null,\"n.kind === 'START')) \\\" :draggable=\\\"canEdit && !busy\\\" @dragstart=\\\"paletteDrag($event, value)\\\" @pointerdown=\\\"paletteBegin($event, value)\\\" @click=\\\"add(value)\\\" >{{ t(\\\"workflow.kinds.\\\" + value) }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"add(value)\",null,null,\"n.kind === 'START')) \\\" :draggable=\\\"canEdit && !busy\\\" @dragstart=\\\"paletteDrag($event, value)\\\" @pointerdown=\\\"paletteBegin($event, value)\\\" @click=\\\"add(value)\\\" > {{ t(\\\"workflow.kinds.\\\" + value) }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -716,12 +704,16 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"restore(undoStack, redoStack)\",null,null,\"{{ t(\\\"workflow.undoStructure\\\") }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"restore(undoStack, redoStack)\",null,null,\"\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"restore(redoStack, undoStack)\",null,null,\"{{ t(\\\"workflow.redoStructure\\\") }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"restore(redoStack, undoStack)\",null,null,\"\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"fitCanvas\",null,null,\"\"]",
+    "reason": "适应画布仅调整当前视口的缩放和滚动，不修改流程模型或调用服务。"
   },
   {
     "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"zoom = Math.max(0.5, zoom - 0.1)\",null,null,\"−\"]",
@@ -736,7 +728,7 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"removeEdge(selectedEdge)\",null,null,\"= 0\\\" type=\\\"danger\\\" :disabled=\\\"!canEdit || busy\\\" @click=\\\"removeEdge(selectedEdge)\\\" >{{ t(\\\"workflow.deleteConnection\\\") }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"removeEdge(selectedEdge)\",null,null,\"= 0\\\" type=\\\"danger\\\" :disabled=\\\"!canEdit || busy\\\" @click=\\\"removeEdge(selectedEdge)\\\" > {{ t(\\\"workflow.deleteConnection\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -760,7 +752,7 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"\\n                    (model.copies ??= []).push({\\n                      kind: 'LEADER',\\n                      reference: '',\\n                    })\\n                  \",null,null,\"{{ t(\\\"workflow.addPerson\\\") }}\"]",
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"\\n                        (model.copies ??= []).push({\\n                          kind: 'LEADER',\\n                          reference: '',\\n                        })\\n                      \",null,null,\"{{ t(\\\"workflow.addPerson\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -796,7 +788,7 @@
     "reason": "粘贴本次会话内草稿，服务端保存仍需 PrintTemplate.update"
   },
   {
-    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"deleteSelection\",null,null,\"{{t('printWorkbench.delete')}}\"]",
+    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"deleteSelection\",null,null,\"\"]",
     "reason": "删除选中草稿前确认并进入可撤销历史，不删除服务端模板"
   },
   {
@@ -1080,7 +1072,7 @@
     "reason": "删除本地打印录入草稿行，不提交打印或删除后端单据。"
   },
   {
-    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"activeTool=''\",null,null,\"×\"]",
+    "key": "[\"frontend/modules/print/src/TemplateDesigner.vue\",\"el-button\",\"activeTool=''\",null,null,\"\"]",
     "reason": "关闭设计工具编辑面板，未保存模板不写入后端。"
   },
   {
@@ -1092,8 +1084,8 @@
     "reason": "只修改当前设计器纸张/字段/文字草稿及撤销历史，持久化仍经原保存操作。"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",null,\"\\r\\n              submitted = query;\\r\\n              page = 1;\\r\\n            \",null,\"{{ t(\\\"administration.search\\\") }}\"]",
-    "reason": "提交本地已加载工作流列表的关键词过滤并重置页码，不发起工作流命令或保存配置。"
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",null,\"submitFilters\",null,\"{{ t(\\\"administration.search\\\") }}\"]",
+    "reason": "提交当前视图的关键词筛选并重置页码，复用原工作流只读列表，不执行工作流写入。"
   },
   {
     "key": "[\"frontend/apps/admin/src/views/warehousing/inbound-notice-workspace.vue\",\"el-button\",\"lineDialog = false\",null,null,\"{{ t('masterData.cancel') }}\"]",

@@ -21,6 +21,8 @@
     <dependency><groupId>org.mybatis.spring.boot</groupId><artifactId>mybatis-spring-boot-starter</artifactId><version>${mybatis-spring-boot.version}</version></dependency>
     <dependency><groupId>com.appnexus</groupId><artifactId>platform-authorization</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.appnexus</groupId><artifactId>business-object-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 仓储 HTTP 层使用工作流公开错误契约，不依赖引擎。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>workflow-contracts</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.appnexus</groupId><artifactId>mybatis-scope</artifactId><version>${project.version}</version></dependency>
     <!-- 第一方 API 和操作声明由组合应用统一发现。 -->
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>

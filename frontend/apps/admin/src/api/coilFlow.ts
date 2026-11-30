@@ -49,5 +49,5 @@ export const coilFlowApi={
     if (structure.mode==="NONE") items.unshift({id,label:product.name,kind:"PRODUCT"});
     return {unitId:unit.id,unitCode:unit.code,unitName:unit.name,version:structure.version,items};
   },
-  issue: (data: object) => post("/api/bulk-inbound-receipts:issue", data)
+  submit: (data: object) => post("/api/bulk-inbound-receipts:issue", data)
 };

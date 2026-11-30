@@ -49,7 +49,9 @@ public interface WarehouseBalanceMapper {
   @com.appnexus.persistence.mybatis.GuardedScope(tenant="__verifiedTenant",operationPermissions="warehousing.coil.stockbalance:read")
   @Select("""
       <script>
-      SELECT n.notice_no documentNo,BIN_TO_UUID(n.id) noticeId,n.status,n.flow_version flowVersion,
+      SELECT n.notice_no documentNo,BIN_TO_UUID(n.id) noticeId,
+        CASE n.approval_state WHEN 'SUBMITTED' THEN 'PENDING_APPROVAL' WHEN 'REJECTED' THEN 'REJECTED' ELSE n.status END AS status,n.approval_state AS approvalState,
+        n.flow_version flowVersion,
         n.issued_at issuedAt,n.expected_arrival_at expectedArrivalAt,n.remark,
         n.appointment_no appointmentNo,n.planned_conveyance plannedConveyance,n.version,
         BIN_TO_UUID(n.warehouse_id) warehouseId,BIN_TO_UUID(n.owner_id) ownerId,
@@ -85,7 +87,9 @@ public interface WarehouseBalanceMapper {
   @com.appnexus.persistence.mybatis.GuardedScope(tenant="__verifiedTenant",operationPermissions="warehousing.coil.stockbalance:read")
   @Select("""
       <script>
-        SELECT n.notice_no documentNo,BIN_TO_UUID(n.id) noticeId,n.status,n.flow_version flowVersion,
+        SELECT n.notice_no documentNo,BIN_TO_UUID(n.id) noticeId,
+        CASE n.approval_state WHEN 'SUBMITTED' THEN 'PENDING_APPROVAL' WHEN 'REJECTED' THEN 'REJECTED' ELSE n.status END AS status,n.approval_state AS approvalState,
+        n.flow_version flowVersion,
           n.issued_at issuedAt,n.expected_arrival_at expectedArrivalAt,n.remark,
           n.appointment_no appointmentNo,n.planned_conveyance plannedConveyance,n.version,
           n.driver_name driverName,n.driver_phone driverPhone,n.driver_id_number driverIdNumber,

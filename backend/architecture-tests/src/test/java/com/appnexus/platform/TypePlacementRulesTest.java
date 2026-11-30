@@ -96,7 +96,6 @@ class TypePlacementRulesTest {
         "com.appnexus.printing.core.PrintDataPolicy",
         "com.appnexus.printing.core.PrintTemplateReferences",
         "com.appnexus.workflow.application.WorkflowRuntime",
-        "com.appnexus.leave.application.LeavePocService",
         "com.appnexus.platform.tenant.internal.application.invitation.InvitationService",
         "com.appnexus.platform.authorization.internal.application.template.PolicyTemplateService",
         "com.appnexus.platform.audit.internal.application.query.AuditQueryService",

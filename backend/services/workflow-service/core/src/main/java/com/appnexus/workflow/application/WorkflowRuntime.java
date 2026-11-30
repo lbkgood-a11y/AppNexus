@@ -170,7 +170,7 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     return new WorkflowBusinessProfile(d.objectType(),contract.purpose(),d.nameZh(),d.nameEn(),"适用业务契约；触发策略在单据工作台配置。","Compatible business contract; configure triggers in the document workbench.",
       a.interaction().capabilities().stream().filter(c->c.service()==com.appnexus.contracts.businessobject.InteractionContract.Service.WORKFLOW).findFirst().orElseThrow().fields().stream().map(f->new WorkflowBusinessProfile.Field(f.key(),f.nameZh(),f.nameEn(),f.type(),f.unit(),f.unit())).toList(),
       contract.outcomes().stream().map(result->new WorkflowBusinessProfile.Outcome(result,contract.entry(),result,result)).toList(),
-      contract.outcomes().contains("WITHDRAWN")?contract.entry():null);
+      contract.outcomes().contains("WITHDRAWN")?contract.entry():null,contract.accountOnlyApproval());
   }
 
   /** 业务设计目录与真实选人选项；只读流程人员可查看，能力仍逐项按既有功能权限过滤。 */
@@ -209,7 +209,13 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
       var profile = entry == null ? null : businessProfile(entry, m.entryCapability());
       if (profile != null) profiles.put(m.entryCapability(), profile);
     }
-    return com.appnexus.workflow.application.WorkflowModelValidation.validate(m, caps, profiles);
+    var errors=com.appnexus.workflow.application.WorkflowModelValidation.validate(m, caps, profiles);
+    if(errors.isEmpty()&&m!=null&&profiles.containsKey(m.entryCapability())
+        &&profiles.get(m.entryCapability()).accountOnlyApproval()){
+      try { validateAccountApprovalShape(m,m.entryCapability()); }
+      catch(WorkflowRejection rejection){ errors.add(rejection.code()); }
+    }
+    return errors;
   }
 
   /** 草稿乐观锁保存；相同请求重放返回原结果，不覆盖已发布版本。 */
@@ -301,7 +307,9 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     identifier(objectType);
     identifier(purpose);
     text(objectId, 128);
-    text(organization, 64);
+    // 只有公共单据绑定可声明无归属组织；原通用流程发起仍须传入组织。
+    if(organization!=null||resolution==null)text(organization,64);
+    String storedOrganization=Objects.toString(organization,"");
     if (objectVersion < 0) throw fail("OBJECT_VERSION_INVALID", 400);
     return mutate(
         c,
@@ -360,12 +368,25 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
             throw fail(matching.isEmpty() ? "FLOW_NOT_MATCHED" : "FLOW_MATCH_CONFLICT", 409);
           var selected = matching.getFirst();
           var m = model(selected);
+          var profile=businessProfile(business,entry);
+          if(organization==null){
+            if(profile==null||!profile.accountOnlyApproval())
+              throw fail("WORKFLOW_ACCOUNT_APPROVAL_REQUIRED",409);
+            validateAccountApprovalShape(m,entry);
+            for(var node:m.nodes()){
+              if(node.kind()==Kind.REVIEW&&node.people().stream().anyMatch(rule->
+                  !platform.active(c.tenantId(),rule.reference())||rule.reference().equalsIgnoreCase(c.actorId())))
+                throw fail("WORKFLOW_ACCOUNT_APPROVER_REQUIRED",409);
+            }
+          }else if(profile!=null&&profile.accountOnlyApproval()){
+            throw fail("WORKFLOW_ACCOUNT_APPROVAL_REQUIRED",409);
+          }
           var currentSchema=dataSchema(business,entry);
           Object frozenSchema=selected.get("data_contract_schema");
           if(frozenSchema!=null&&!content.schema(frozenSchema.toString()).equals(currentSchema))throw fail("DATA_CONTRACT_CHANGED",409);
           String id = UUID.randomUUID().toString();
           platform.authorizeRecordWrite(c,"workflow:start",id,c.actorId(),objectId);
-          statements.createInstance(c.tenantId(),id,(String)selected.get("definition_id"),((Number)selected.get("version")).intValue(),objectType,objectId,objectVersion,purpose,organization,c.actorId(),hash(objectType + ":" + objectId + ":" + purpose),content.encode(snapshot),currentSchema==null?null:content.encode(currentSchema));
+          statements.createInstance(c.tenantId(),id,(String)selected.get("definition_id"),((Number)selected.get("version")).intValue(),objectType,objectId,objectVersion,purpose,storedOrganization,c.actorId(),hash(objectType + ":" + objectId + ":" + purpose),content.encode(snapshot),currentSchema==null?null:content.encode(currentSchema));
           if (m.copies() != null)
             for (var rule : m.copies())
               for (var actor :
@@ -381,6 +402,34 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
           audit(c, id, "STARTED", id, "");
           return Map.of("id", id);
         });
+  }
+
+  /** 无组织单据只允许固定有效租户账号承担人工审核，禁止绕过审核的自动节点。 */
+  private void validateAccountApprovalShape(WorkflowModel model,String entry) {
+    if(model.mode()!=Mode.APPROVAL||model.withdrawalCapability()!=null
+        ||model.terminalActions()==null||!entry.equals(model.terminalActions().get("APPROVED"))
+        ||!entry.equals(model.terminalActions().get("REJECTED"))
+        ||model.nodes().stream().anyMatch(node->Set.of(Kind.HANDLE,Kind.ACTION,Kind.WAIT).contains(node.kind()))
+        ||model.copies()!=null&&model.copies().stream().anyMatch(rule->!"MEMBER".equals(rule.kind())))
+      throw fail("WORKFLOW_ACCOUNT_APPROVAL_REQUIRED",409);
+    for(var node:model.nodes()) {
+      if(node.kind()!=Kind.REVIEW)continue;
+      if(node.allowSelf()||node.people()==null||node.people().isEmpty()||node.people().stream().anyMatch(rule->
+          !"MEMBER".equals(rule.kind())))
+        throw fail("WORKFLOW_ACCOUNT_APPROVER_REQUIRED",409);
+    }
+    // 去掉审核节点后，如果仍能从开始到达结束，定义存在跳过人工审批的路径。
+    var pending=new ArrayDeque<String>();
+    model.nodes().stream().filter(node->node.kind()==Kind.START).forEach(node->pending.add(node.id()));
+    var visited=new HashSet<String>();
+    while(!pending.isEmpty()){
+      String id=pending.removeFirst();
+      if(!visited.add(id))continue;
+      var node=model.node(id);
+      if(node.kind()==Kind.END)throw fail("WORKFLOW_ACCOUNT_APPROVAL_REQUIRED",409);
+      if(node.kind()!=Kind.REVIEW)model.edges().stream().filter(edge->id.equals(edge.from()))
+          .forEach(edge->pending.addLast(edge.to()));
+    }
   }
 
   /** 本人待办/已办/发起查询均受租户和人员约束，不按前端提供账号查询。 */
@@ -767,11 +816,10 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
       var payload=content.fields(str(job,"payload"));
       var business=deliveryBusiness(job,i,payload);
       var c = new WorkflowContext(str(i, "tenant_id"), str(i, "starter"), str(job, "id"));
-      result =
-          business.execute(
-              invocation(
-                  c, i, null, str(job, "id"), "EXECUTE", payload));
-      outputs(business, result.outputs());
+      var candidate = business.execute(invocation(c, i, null, str(job, "id"), "EXECUTE", payload));
+      // 只有通过能力输出契约的结果才能进入回写成功分支，否则按原失败策略处理。
+      outputs(business, candidate.outputs());
+      result = candidate;
     } catch (IllegalArgumentException | SecurityException e) {
       error = "BUSINESS_REJECTED";
       businessError = true;
@@ -1078,4 +1126,73 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
   private static WorkflowRejection fail(String code, int status) {
     return new WorkflowRejection(code, status);
   }
+
+  /** 读取端口的固定视图及绑定参数，由应用服务校验并从可信上下文构造。 */
+  public record WorkbenchQuery(String tenant, String actor, String view,
+      String keyword, String objectType, Instant overdueAt, Instant from, Instant until,
+      boolean deadlineOrder, int limit, long offset) {
+    /** @return 只有本人待办、已办使用任务投影，避免关联出其他参与者的任务。 */
+    public boolean task() { return "todo".equals(view) || "done".equals(view); }
+  }
+
+  @Override
+  public WorkbenchPage workbench(WorkflowContext c, String view, int page, int pageSize,
+      String keyword, String objectType, boolean overdue, String zone) {
+    if ("instances".equals(view)) require(c, "operate");
+    else requireActive(c);
+    if (!Set.of("todo","done","started","copied","instances").contains(view)
+        || page < 1 || pageSize < 1 || pageSize > 100 || (overdue && !"todo".equals(view))
+        || (keyword != null && keyword.length() > 200) || (objectType != null && objectType.length() > 100))
+      throw fail("INPUT_INVALID", 400);
+    ZoneId calendarZone = null;
+    if (zone != null) {
+      try {
+        calendarZone = ZoneId.of(zone);
+      } catch (DateTimeException invalidZone) {
+        throw fail("INPUT_INVALID", 400);
+      }
+    }
+    ZoneId selectedZone = calendarZone;
+    Instant asOf = Instant.now();
+    var query = workbenchQuery(c, view, clean(keyword, true), clean(objectType, false),
+        overdue ? asOf : null, null, null, false, pageSize, (page - 1L) * pageSize);
+    return tx.required(() -> {
+      platform.authorizeWorkbenchRead(c, view);
+      return new WorkbenchPage(statements.workbenchRows(query), statements.workbenchCount(query),
+          statements.workbenchObjectTypes(query), selectedZone == null ? null : workbenchOverview(c, selectedZone, asOf));
+    });
+  }
+
+  private static String clean(String value, boolean lower) {
+    if (value == null || value.isBlank()) return null;
+    return lower ? value.strip().toLowerCase(Locale.ROOT) : value.strip();
+  }
+
+  private static WorkbenchQuery workbenchQuery(WorkflowContext c, String view, String keyword,
+      String objectType, Instant overdueAt, Instant from, Instant until, boolean deadlineOrder,
+      int limit, long offset) {
+    return new WorkbenchQuery(c.tenantId(), c.actorId(), view,
+        keyword, objectType, overdueAt, from, until, deadlineOrder, limit, offset);
+  }
+
+  private WorkbenchOverview workbenchOverview(WorkflowContext c, ZoneId zone, Instant asOf) {
+    for (String view : List.of("todo", "done", "started")) platform.authorizeWorkbenchRead(c, view);
+    var todo = workbenchQuery(c, "todo", null, null, null, null, null, true, 4, 0);
+    var overdue = workbenchQuery(c, "todo", null, null, asOf, null, null, false, 1, 0);
+    var done = workbenchQuery(c, "done", null, null, null, null, null, false, 1, 0);
+    var started = workbenchQuery(c, "started", null, null, null, null, null, false, 1, 0);
+    var date = asOf.atZone(zone).toLocalDate();
+    var days = new ArrayList<WorkbenchDay>();
+    for (int day = 0; day < 5; day++) {
+      var tomorrow = date.plusDays(1);
+      var range = workbenchQuery(c, "todo", null, null, null, date.atStartOfDay(zone).toInstant(),
+          tomorrow.atStartOfDay(zone).toInstant(), true, 4, 0);
+      days.add(new WorkbenchDay(date.toString(), statements.workbenchCount(range), statements.workbenchRows(range)));
+      date = tomorrow;
+    }
+    return new WorkbenchOverview(statements.workbenchCount(todo), statements.workbenchCount(done),
+        statements.workbenchCount(started), statements.workbenchCount(overdue),
+        statements.workbenchOutcomes(started), statements.workbenchRows(todo), days);
+  }
+
 }

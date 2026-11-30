@@ -461,4 +461,17 @@ public interface WorkflowRecords {
   * @return 原固定投影或受影响行数；空结果不跨租户或主体回退
   */
  List<Map<String,Object>> actorTasks(String tenant,String actor,boolean todo);
+
+ /** @param query 已授权的工作台查询 @return 稳定排序的当前页 */
+ List<Map<String,Object>> workbenchRows(WorkflowRuntime.WorkbenchQuery query);
+
+ /** @param query 已授权的工作台查询 @return 同一过滤条件的总数 */
+ long workbenchCount(WorkflowRuntime.WorkbenchQuery query);
+
+ /** @param query 已授权且未按对象过滤的工作台视图 @return 对象类型选项 */
+ List<String> workbenchObjectTypes(WorkflowRuntime.WorkbenchQuery query);
+
+ /** @param query 已授权的本人发起视图 @return 按终态分类的计数 */
+ List<Map<String,Object>> workbenchOutcomes(WorkflowRuntime.WorkbenchQuery query);
+
 }

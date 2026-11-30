@@ -17,7 +17,7 @@ export function businessModel(
   start.name = names.start;
   review.name = names.review;
   end.name = names.end;
-  review.people = [{ kind: "LEADER", reference: "" }];
+  review.people = [{ kind: profile.accountOnlyApproval ? "MEMBER" : "LEADER", reference: "" }];
   review.capability = capability;
   return {
     name: names.title,
@@ -53,6 +53,7 @@ export function appendBusinessReview(
   conditional: boolean,
   names: { review: string; choice: string; merge: string },
   field?: string,
+  accountOnlyApproval = false,
 ): WorkflowNode | null {
   const ends = model.nodes.filter((n) => n.kind === "END");
   if (ends.length !== 1 || !model.edges.some((e) => e.to === ends[0].id))
@@ -62,7 +63,7 @@ export function appendBusinessReview(
   const review = newNode("review_" + suffix, "REVIEW");
   review.name = names.review;
   review.capability = model.entryCapability;
-  review.people = [{ kind: "LEADER", reference: "" }];
+  review.people = [{ kind: accountOnlyApproval ? "MEMBER" : "LEADER", reference: "" }];
   if (!conditional) {
     for (const edge of model.edges) if (edge.to === end.id) edge.to = review.id;
     model.nodes.push(review);

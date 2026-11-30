@@ -18,6 +18,15 @@ public interface WorkflowPlatform {
   boolean allowed(WorkflowContext context, String permission);
 
   /**
+   * 为工作台固定视图签发同事务的只读许可，绑定租户、账号及视图。
+   * @param context 服务端认证的租户及账号
+   * @param view 本人视图或受运维权限保护的实例视图
+   */
+  default void authorizeWorkbenchRead(WorkflowContext context, String view) {
+    throw new SecurityException("WORKFLOW_READ_AUTHORIZATION_UNAVAILABLE");
+  }
+
+  /**
    * 签发经过业务行校验后的同事务写许可。
    * @param context 可信租户与业务主体
    * @param permission 用例实际使用的现有功能权限

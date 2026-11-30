@@ -8,6 +8,10 @@ import { AppIcon } from "@appnexus/icons";
 defineProps<{
   /** 查询区标题；缺省由公共组件提供查询条件文案。 */
   searchTitle?: string;
+  /** 搜索插槽是否以单行工具区呈现；默认仍使用可折叠查询面板。 */
+  compactSearch?: boolean;
+  /** 上层已提供页面标题时省略工作区横幅；默认显示。 */
+  hideBanner?: boolean;
   /** 当前工作区业务名称，例如“租户管理”；用于区域无障碍名称。 */
   title: string;
   /** 当前业务视图说明，可随 Tab 同步变化；为空时不占据空间。 */
@@ -26,7 +30,7 @@ defineSlots<{
 
 <template>
   <section class="business-workspace" :class="{ 'is-embedded': embedded }" :aria-label="title" :aria-description="description">
-    <div v-if="!embedded" class="workspace-banner" data-page-banner><span class="workspace-banner-icon" aria-hidden="true"><AppIcon name="layers" :size="26" /></span><div><h1>{{title}}</h1><p v-if="description">{{description}}</p></div></div>
+    <div v-if="!embedded && !hideBanner" class="workspace-banner" data-page-banner><span class="workspace-banner-icon" aria-hidden="true"><AppIcon name="layers" :size="26" /></span><div><h1>{{title}}</h1><p v-if="description">{{description}}</p></div></div>
     <header v-if="$slots.navigation || $slots.context" class="business-workspace__navigation">
       <div v-if="$slots.context" class="business-workspace__context">
         <slot name="context" />
@@ -34,7 +38,10 @@ defineSlots<{
       <slot name="navigation" />
     </header>
     <div v-if="$slots.feedback" class="business-workspace__feedback"><slot name="feedback" /></div>
-    <section v-if="$slots.search" class="business-workspace__search"><SearchPanel :title="searchTitle" :scope="title"><slot name="search" /></SearchPanel></section>
+    <section v-if="$slots.search" class="business-workspace__search" :aria-label="compactSearch ? searchTitle : undefined">
+      <slot v-if="compactSearch" name="search" />
+      <SearchPanel v-else :title="searchTitle" :scope="title"><slot name="search" /></SearchPanel>
+    </section>
     <section class="business-workspace__data"><slot name="data" /></section>
   </section>
 </template>

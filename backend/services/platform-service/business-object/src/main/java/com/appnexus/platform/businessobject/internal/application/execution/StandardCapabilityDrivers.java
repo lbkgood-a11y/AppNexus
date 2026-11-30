@@ -30,8 +30,9 @@ public final class StandardCapabilityDrivers {
         var port = workflows.get();
         if (port == null)
           throw new Rejection(503, "WORKFLOW_UNAVAILABLE");
-        if (snapshot.organizationId() == null || snapshot.organizationId().isBlank())
-          throw new Rejection(409, "BUSINESS_OBJECT_ORGANIZATION_REQUIRED");
+        if(capability.accountOnlyApproval() ? snapshot.organizationId()!=null
+            : snapshot.organizationId()==null||snapshot.organizationId().isBlank())
+          throw new Rejection(409,capability.accountOnlyApproval()?"BUSINESS_OBJECT_ORGANIZATION_INVALID":"BUSINESS_OBJECT_ORGANIZATION_REQUIRED");
         var context = new WorkflowContext(c.tenantId(), c.actorId(), c.requestId(), c.personId(), c.organizationId());
         String instance = port.startBound(context, resolution.objectType(), resolution.objectId(), snapshot.version(),
             snapshot.organizationId(), capability.purpose(), capability.reference(), resolution.id());

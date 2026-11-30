@@ -3,8 +3,6 @@ import com.appnexus.masterdata.adapter.integration.partner.BusinessPartnerDeclar
 import com.appnexus.masterdata.adapter.web.masterdata.BusinessPartnerController;
 
 import static org.assertj.core.api.Assertions.*;
-import com.appnexus.leave.adapter.web.LeavePocController;
-import com.appnexus.leave.application.LeavePocService;
 import com.appnexus.platform.configuration.NavigationPages;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.*;
@@ -25,27 +23,7 @@ class BusinessObjectPageRegistrationTest {
       }
     }
   }
-  @Test void declaredPageAndPermissionExistInBuildRegistry() {
-    for(var action:java.util.List.of(com.appnexus.leave.api.LeaveOperations.SUBMIT_OPERATION,com.appnexus.leave.api.LeaveOperations.PRINT_OPERATION)){
-    var operation=action.pageOperation();var page=NavigationPages.find(operation.pageKey());
-    assertThat(page).isNotNull();assertThat(page.path()).isEqualTo(operation.pagePath());
-    if("/api/business-object-executions".equals(operation.apiPath())){
-      // 公共执行不重复逐对象标注Controller，验证真实映射和能力目录均存在。
-      var mappings=org.mockito.Mockito.mock(org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping.class);
-      var handler=new com.appnexus.platform.appapi.businessobject.ObjectExecutionController(org.mockito.Mockito.mock(com.appnexus.contracts.businessobject.BusinessObjectExecution.class));
-      var method=java.util.Arrays.stream(handler.getClass().getMethods()).filter(item->item.getName().equals("execute")).findFirst().orElseThrow();
-      var mapping=org.springframework.web.servlet.mvc.method.RequestMappingInfo.paths(operation.apiPath()).methods(org.springframework.web.bind.annotation.RequestMethod.POST).build();
-      org.mockito.Mockito.when(mappings.getHandlerMethods()).thenReturn(java.util.Map.of(mapping,new org.springframework.web.method.HandlerMethod(handler,method)));
-      assertThat(method.getAnnotation(PostMapping.class).value()).contains(operation.apiPath());
-      var registry=new com.appnexus.platform.security.operation.OperationRegistry(mappings,java.util.List.of(new com.appnexus.leave.adapter.integration.LeaveDeclaration(null)));
-      assertThat(registry.all()).anySatisfy(item->{assertThat(item.id()).isEqualTo(action.operationId());assertThat(item.permissions()).containsExactly(action.permissionCode());});
-    }else{
-      var binding=java.util.Arrays.stream(LeavePocController.class.getMethods()).flatMap(method->java.util.Arrays.stream(method.getAnnotationsByType(com.appnexus.contracts.operation.OperationBinding.class))).filter(item->item.id().equals(action.operationId())).findFirst().orElseThrow();
-      assertThat(binding.reference()).isTrue();
-    }
-    for(var alias:action.aliases()){var aliasPage=NavigationPages.find(alias.pageOperation().pageKey());assertThat(aliasPage.path()).isEqualTo(alias.pageOperation().pagePath());assertThat(alias.pageOperation().pageKey()).isEqualTo(operation.pageKey());}
-    }
-  }
+
   /** 客商维护及共用状态历史入口引用同一对象声明。 */
   @Test void partnerControllerReferencesOneAuthoritativeDeclaration(){
     var descriptor=new com.appnexus.masterdata.adapter.integration.partner.BusinessPartnerDeclaration().descriptor();
@@ -91,11 +69,20 @@ class BusinessObjectPageRegistrationTest {
     assertThat(NavigationPages.find(account.key())).isNull();
     assertThat(NavigationPages.routes()).containsOnlyOnce(account);
   }
+  /** 入仓通知查询操作声明引用真实仓储 Controller 及菜单路由。 */
   @Test void declaredApiMatchesRealControllerMapping() throws Exception {
-    var operation=com.appnexus.leave.api.LeaveOperations.SUBMIT_OPERATION.pageOperation();
-    var method=LeavePocController.class.getMethod("submit",jakarta.servlet.http.HttpServletRequest.class,String.class,LeavePocController.SubmitOperation.class);
-    String base=LeavePocController.class.getAnnotation(RequestMapping.class).value()[0];
-    assertThat(operation.method()).isEqualTo("POST");
-    assertThat(operation.apiPath()).isEqualTo(base+method.getAnnotation(PostMapping.class).value()[0]);
+    var declaration=new com.appnexus.bulkwarehousing.adapter.integration.WarehouseStockBalanceDeclaration();
+    var action=declaration.descriptor().operations().stream()
+        .filter(operation->operation.operationCode().equals("list_inbound_notices")).findFirst().orElseThrow();
+    var controller=com.appnexus.bulkwarehousing.adapter.web.WarehouseQueryController.class;
+    var handler=java.util.Arrays.stream(controller.getMethods())
+        .filter(candidate->candidate.getName().equals("inboundNotices")).findFirst().orElseThrow();
+    var page=NavigationPages.findRoute(action.pageOperation().pageKey());
+    assertThat(page.path()).isEqualTo(action.pageOperation().pagePath());
+    assertThat(handler.getAnnotation(org.springframework.web.bind.annotation.GetMapping.class).value())
+        .containsExactly(action.pageOperation().apiPath());
+    var binding=handler.getAnnotation(com.appnexus.contracts.operation.OperationBinding.class);
+    assertThat(binding.id()).isEqualTo(action.operationId());
+    assertThat(binding.reference()).isTrue();
   }
 }

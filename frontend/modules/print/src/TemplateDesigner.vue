@@ -12,7 +12,37 @@ import { createPrintDesigner, copyTemplate, type PrintDesigner, type PrintTempla
 const props=defineProps<{modelValue:PrintTemplate;language:"cn"|"en";contract?:DesignContract;name?:string}>();
 const emit=defineEmits<{"update:modelValue":[value:PrintTemplate]}>();
 const {t}=useI18n();
+const toolbarDock=ref<{center:number;width:number}|null>(null);
+const titleRow=ref<HTMLElement>(),identity=ref<HTMLElement>(),titleActions=ref<HTMLElement>(),toolbar=ref<HTMLElement>();
+const toolbarTitleTop=ref<number|null>(null);
+
+/** 同一工具栏按画布中心定位，仅在标题两侧都留有 8px 间隙时进入标题行。 */
+function measureToolbarTitle() {
+  const dock=toolbarDock.value;
+  const row=titleRow.value?.getBoundingClientRect();
+  const bar=toolbar.value?.getBoundingClientRect();
+  const name=identity.value?.getBoundingClientRect();
+  const actions=titleActions.value?.getBoundingClientRect();
+  if(!dock||dock.width<640||!row||!bar||!name||!actions||row.height<bar.height) {
+    toolbarTitleTop.value=null;
+    return;
+  }
+  const center=row.left+dock.center;
+  const fits=center-bar.width/2>=name.right+8&&center+bar.width/2<=actions.left-8;
+  toolbarTitleTop.value=fits?(row.height-bar.height)/2:null;
+}
+watch([titleRow,identity,titleActions,toolbar],(nodes,_previous,onCleanup)=>{
+  const observer=new ResizeObserver(measureToolbarTitle);
+  for(const node of nodes)if(node)observer.observe(node);
+  onCleanup(()=>observer.disconnect());
+  measureToolbarTitle();
+},{flush:"post"});
+watch(toolbarDock,measureToolbarTitle,{flush:"post"});
 const canvas=ref<HTMLElement>(),session=ref<PrintDesigner>(),mode=ref<"design"|"preview">("design");
+const toolbarInTitle=computed(()=>mode.value==="design"&&toolbarTitleTop.value!==null);
+watch([session,toolbarInTitle],([current,inTitle])=>{
+  if(current)void current.workspace("toolbarInTitle",inTitle).catch(()=>{});
+});
 const sample=ref(""),busy=ref(false),loading=ref(true),error=ref("");
 /** 快捷配置默认关闭，只展开当前工具，避免表单长期挤占纸张画布。 */
 const activeTool=ref<"field"|"text"|"paper"|"">("");
@@ -57,9 +87,9 @@ let baseline=JSON.stringify(props.modelValue);
 /** 加载期间的组件销毁在初始化返回后补做清理，不向已离开的页面安装会话。 */
 async function initialize(){
   if(!canvas.value||busy.value)return;
-  loading.value=true;error.value="";session.value?.destroy();session.value=undefined;
+  loading.value=true;error.value="";toolbarDock.value=null;session.value?.destroy();session.value=undefined;
   try{
-    const created=await createPrintDesigner(canvas.value,{template:props.modelValue,language:props.language,contract:props.contract});
+    const created=await createPrintDesigner(canvas.value,{template:props.modelValue,language:props.language,contract:props.contract,onToolbarDock:bounds=>{if(!disposed)toolbarDock.value=bounds}});
     if(disposed){created.destroy();return}
     session.value=created;mode.value="design";const initial=await created.snapshot();baseline=JSON.stringify(initial);paperWidth.value=Number(initial.panels[0]?.width)||paperWidth.value;paperHeight.value=Number(initial.panels[0]?.height)||paperHeight.value;
   }catch{session.value?.destroy();session.value=undefined;if(!disposed)error.value=t("printing.engineLoadFailed")}
@@ -94,6 +124,7 @@ async function preview(){await action(async()=>{
   }
   // 示例值只用于隔离预览，不生成打印任务，也不冒充业务授权快照。
   const data=props.contract?previewData(props.contract,previewRows.value):Object.fromEntries([...fields].map(field=>[field,sample.value||t("printing.previewSample")]));
+  activeTool.value="";
   await session.value!.preview(data);
   mode.value="preview";
 })}
@@ -130,6 +161,11 @@ async function rotatePaper(){await action(async()=>{
   paperWidth.value=height;paperHeight.value=width;
   await capture();
 })}
+/** 窄窗口的编辑菜单复用草稿剪贴板及删除确认。 */
+async function selectionCommand(command:"copy"|"paste"|"delete"){
+  if(command==="delete")await deleteSelection();
+  else await workspace(command);
+}
 /** 低频画布命令统一分发；仅改变当前草稿或视图，复用原有命令与历史。 */
 async function canvasCommand(command:string){
   if(command==='paper')toggleTool('paper');
@@ -146,9 +182,15 @@ async function design(){await action(async()=>{await session.value!.design();mod
 
 <template>
   <div v-loading="loading" class="native-designer">
-    <header class="workbench-title">
-      <div class="workbench-identity"><strong>{{name||t('printing.design')}}</strong><el-tag class="app-status-tag" v-if="session&&!loading" :type="dirty?'warning':'success'" role="status">{{t(dirty?'printWorkbench.unsaved':'printWorkbench.saved')}}</el-tag></div>
-      <div class="title-actions"><el-tooltip v-if="contract?.designOnly" :content="t('printing.designOnlyHint')"><el-tag type="info" effect="plain">{{t('printWorkbench.preview')}}</el-tag></el-tooltip><slot name="actions"/></div>
+    <header ref="titleRow" class="workbench-title">
+      <div ref="identity" class="workbench-identity"><strong>{{name||t('printing.design')}}</strong><el-tag class="app-status-tag" v-if="session&&!loading" :type="dirty?'warning':'success'" role="status">{{t(dirty?'printWorkbench.unsaved':'printWorkbench.saved')}}</el-tag></div>
+      <div ref="titleActions" class="title-actions">
+        <div class="preview-actions">
+          <el-popover v-if="mode==='design'" trigger="click" width="280"><template #reference><el-button :disabled="!ready"><AppIcon name="sampleData" :size="16"/>{{t('printWorkbench.sampleSettings')}}</el-button></template><el-form label-position="top"><el-form-item v-if="contract" :label="t('printing.previewRows')"><el-input-number v-model="previewRows" :min="1" :max="100"/></el-form-item><el-form-item v-else :label="t('printing.sampleValue')"><el-input v-model="sample"/></el-form-item></el-form><p>{{t('printing.designOnlyHint')}}</p></el-popover>
+          <el-button v-if="mode==='design'" :loading="busy" :disabled="!ready" @click="preview"><AppIcon name="preview" :size="16"/>{{t('printWorkbench.preview')}}</el-button><el-button v-else :disabled="busy" @click="design">{{t('printing.backToDesign')}}</el-button>
+        </div>
+        <slot name="actions"/>
+      </div>
     </header>
     <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" show-icon>
       <el-button v-if="!session" link :disabled="loading" @click="initialize">{{t('account.retry')}}</el-button>
@@ -156,50 +198,73 @@ async function design(){await action(async()=>{await session.value!.design();mod
 
 
     <el-alert v-if="overflow" :title="t('printing.overflowHint',{count:overflow})" type="warning" :closable="false"/>
-    <header class="native-toolbar" role="toolbar" :aria-label="t('printing.quickTools')">
-      <div class="toolbar-group" v-if="mode==='design'">
-        <el-button text :disabled="!ready||!state?.undo" @click="action(()=>session!.undo())">{{t('printing.undo')}}</el-button>
-        <el-button text :disabled="!ready||!state?.redo" @click="action(()=>session!.redo())">{{t('printing.redo')}}</el-button>
-        <el-button text :disabled="!ready||!state?.selected" @click="workspace('copy')">{{t('printWorkbench.copy')}}</el-button>
-        <el-button text :disabled="!ready||!state?.clipboard" @click="workspace('paste')">{{t('printWorkbench.paste')}}</el-button>
-        <el-button text :disabled="!ready||!state?.selected" @click="deleteSelection">{{t('printWorkbench.delete')}}</el-button>
-      </div>
-      <div v-if="mode==='design'" class="toolbar-group alignment-tools" role="group" :aria-label="t('printWorkbench.align')">
-        <span class="tool-group-label">{{t('printWorkbench.alignment')}}</span>
-        <el-tooltip v-for="tool in alignmentTools" :key="tool.command" :content="canAlign?t('printWorkbench.alignments.'+tool.command):t('printWorkbench.alignments.'+tool.command)+' · '+t('printWorkbench.alignHint')" placement="bottom">
-          <span class="tool-button-anchor">
-            <el-button text class="alignment-button" :disabled="!canAlign" :aria-label="t('printWorkbench.alignments.'+tool.command)" @click="workspace('align',tool.command)">
-              <AppIcon :name="tool.icon" :size="18"/>
-            </el-button>
-          </span>
-        </el-tooltip>
-      </div>
-      <el-dropdown v-if="mode==='design'" trigger="click" @command="canvasCommand"><el-button text :disabled="!ready">{{t('printWorkbench.canvas')}} <AppIcon name="arrowDown" :size="18" /></el-button><template #dropdown><el-dropdown-menu>
-        <el-dropdown-item command="paper">{{t('printing.pageSettings')}}</el-dropdown-item>
-        <el-dropdown-item command="rotate">{{t('printing.rotatePaper')}}</el-dropdown-item>
-      </el-dropdown-menu></template></el-dropdown>
-      <el-dropdown v-if="mode==='design'" trigger="click" @command="moreCommand"><el-button text :disabled="!ready">{{t('printWorkbench.more',english?'More':'更多')}} <AppIcon name="arrowDown" :size="18" /></el-button><template #dropdown><el-dropdown-menu>
-        <el-dropdown-item command="field">{{t('printing.businessField')}}</el-dropdown-item><el-dropdown-item command="text">{{t('printing.addText')}}</el-dropdown-item><el-dropdown-item command="arrange">{{t('printing.autoArrange')}}</el-dropdown-item><el-dropdown-item command="sync">{{t('printing.syncDesign')}}</el-dropdown-item>
-      </el-dropdown-menu></template></el-dropdown>
-      <div class="toolbar-preview">
-        <el-popover v-if="mode==='design'" trigger="click" width="280"><template #reference><el-button text :disabled="!ready">{{t('printWorkbench.sampleSettings',english?'Sample data':'示例数据')}}</el-button></template><el-form label-position="top"><el-form-item v-if="contract" :label="t('printing.previewRows')"><el-input-number v-model="previewRows" :min="1" :max="100"/></el-form-item><el-form-item v-else :label="t('printing.sampleValue')"><el-input v-model="sample"/></el-form-item></el-form><p>{{t('printing.designOnlyHint')}}</p></el-popover>
-        <el-button v-if="mode==='design'" :loading="busy" :disabled="!ready" @click="preview">{{t('printing.preview')}}</el-button><el-button v-else :disabled="busy" @click="design">{{t('printing.backToDesign')}}</el-button>
-      </div>
-    </header>
-    <div class="canvas-area">
-      <div ref="canvas" class="native-canvas"/>
-      <aside v-if="activeTool" class="quick-panel" :style="{width:(state?.rightWidth||360)+'px'}" :aria-label="t('printWorkbench.quickTitle')">
-        <header class="quick-panel-header"><div><strong>{{t('printWorkbench.quickTitle')}}</strong><p>{{t('printWorkbench.quickSubtitle')}}</p></div><el-button text :disabled="busy" :aria-label="t('organization.cancel')" @click="activeTool=''">×</el-button></header>
-        <el-tabs v-model="activeTool" stretch class="quick-panel-tabs"><el-tab-pane :label="t('printing.businessField')" name="field"/><el-tab-pane :label="t('printing.addText')" name="text"/><el-tab-pane :label="t('printing.pageSettings')" name="paper"/></el-tabs>
-        <div class="quick-panel-content">
-          <el-form label-position="top" @submit.prevent>
-            <template v-if="activeTool==='field'"><el-input v-model="fieldSearch" clearable :placeholder="t('printing.chooseField')" :aria-label="t('printing.businessField')"/><p class="quick-note">{{contract?(english?contract.nameEn:contract.nameZh):t('printing.chooseField')}}</p><el-radio-group v-model="selectedField" class="field-list"><el-radio v-for="field in filteredFields" :key="field.key" :value="field.key"><span>{{english?field.labelEn:field.labelZh}}<small>{{field.key}}</small></span></el-radio></el-radio-group><el-empty v-if="!filteredFields.length" :image-size="48"/></template>
-            <el-form-item v-if="activeTool==='text'" :label="t('printing.fixedText')"><el-input v-model="fixedText" type="textarea" :rows="5" maxlength="200" show-word-limit :disabled="!ready"/></el-form-item>
-            <template v-if="activeTool==='paper'"><el-form-item :label="t('printing.paperPreset')"><el-select v-model="paper" :disabled="!ready" @change="selectPaper"><el-option v-for="value in ['A4','A5','B5','CUSTOM']" :key="value" :value="value" :label="value==='B5'?'B5':t('printing.papers.'+value)"/></el-select></el-form-item><el-form-item :label="t('printWorkbench.orientation')"><el-select :model-value="paperWidth>paperHeight?'landscape':'portrait'" :disabled="!ready" @change="changeOrientation"><el-option value="portrait" :label="t('printWorkbench.portrait')"/><el-option value="landscape" :label="t('printWorkbench.landscape')"/></el-select></el-form-item><div class="paper-dimensions"><el-form-item :label="t('printing.paperWidth')+' (mm)'"><el-input-number v-model="paperWidth" controls-position="right" :disabled="!ready||paper!=='CUSTOM'" :min="20" :max="1000"/></el-form-item><el-form-item :label="t('printing.paperHeight')+' (mm)'"><el-input-number v-model="paperHeight" controls-position="right" :disabled="!ready||paper!=='CUSTOM'" :min="20" :max="2000"/></el-form-item></div><p class="quick-note">{{t('printWorkbench.applyHint')}}</p></template>
-          </el-form>
+    <div class="design-workspace" :class="{'toolbar-in-title':toolbarInTitle}">
+      <header v-if="mode==='design'" ref="toolbar" class="native-toolbar" :class="{'is-docked':toolbarDock,'is-compact':toolbarDock&&toolbarDock.width<640}" :style="toolbarDock?{left:toolbarDock.center+'px',maxWidth:'calc('+toolbarDock.width+'px - 16px)',top:toolbarInTitle?toolbarTitleTop+'px':undefined}:undefined" role="toolbar" :aria-label="t('printing.quickTools')">
+        <div class="toolbar-group history-tools" role="group" :aria-label="t('printWorkbench.edit')">
+          <el-button text :disabled="!ready||!state?.undo" @click="action(()=>session!.undo())" :aria-label="t('printing.undo')" :title="t('printing.undo')"><AppIcon name="undo" :size="18"/></el-button>
+          <el-button text :disabled="!ready||!state?.redo" @click="action(()=>session!.redo())" :aria-label="t('printing.redo')" :title="t('printing.redo')"><AppIcon name="redo" :size="18"/></el-button>
         </div>
-        <footer class="quick-panel-footer"><el-button :disabled="busy" @click="activeTool=''">{{t('organization.cancel')}}</el-button><el-button type="primary" :loading="busy" :disabled="!ready||(activeTool==='field'&&!selectedField)||(activeTool==='text'&&!fixedText.trim())" @click="applyQuick">{{t(activeTool==='paper'?'printing.applyPaper':activeTool==='field'?'printing.addField':'printing.addText')}}</el-button></footer>
-      </aside>
+        <div class="toolbar-group selection-tools">
+          <el-button text :disabled="!ready||!state?.selected" @click="workspace('copy')">{{t('printWorkbench.copy')}}</el-button>
+          <el-button text :disabled="!ready||!state?.clipboard" @click="workspace('paste')">{{t('printWorkbench.paste')}}</el-button>
+          <el-button text :disabled="!ready||!state?.selected" @click="deleteSelection" :aria-label="t('printWorkbench.delete')" :title="t('printWorkbench.delete')"><AppIcon name="delete" :size="18"/></el-button>
+        </div>
+        <el-dropdown class="selection-menu" trigger="click" @command="selectionCommand">
+          <el-button text :disabled="!ready||(!state?.selected&&!state?.clipboard)">{{t('printWorkbench.edit')}} <AppIcon name="arrowDown" :size="14"/></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="copy" :disabled="!state?.selected">{{t('printWorkbench.copy')}}</el-dropdown-item>
+              <el-dropdown-item command="paste" :disabled="!state?.clipboard">{{t('printWorkbench.paste')}}</el-dropdown-item>
+              <el-dropdown-item command="delete" :disabled="!state?.selected" divided>{{t('printWorkbench.delete')}}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <div class="toolbar-group alignment-tools" role="group" :aria-label="t('printWorkbench.align')">
+
+          <el-tooltip v-for="tool in alignmentTools" :key="tool.command" :content="canAlign?t('printWorkbench.alignments.'+tool.command):t('printWorkbench.alignments.'+tool.command)+' · '+t('printWorkbench.alignHint')" placement="bottom">
+            <span class="tool-button-anchor">
+              <el-button text class="alignment-button" :disabled="!canAlign" :aria-label="t('printWorkbench.alignments.'+tool.command)" @click="workspace('align',tool.command)">
+                <AppIcon :name="tool.icon" :size="18"/>
+              </el-button>
+            </span>
+          </el-tooltip>
+        </div>
+        <el-dropdown class="alignment-menu" trigger="click" @command="command=>workspace('align',command)">
+          <el-button text :disabled="!canAlign" :aria-label="t('printWorkbench.align')" :title="canAlign?t('printWorkbench.align'):t('printWorkbench.alignHint')">
+            <AppIcon name="alignLeft" :size="18"/><AppIcon name="arrowDown" :size="14"/>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="tool in alignmentTools" :key="tool.command" :command="tool.command" :disabled="!canAlign">
+                <AppIcon :name="tool.icon" :size="16"/> {{t('printWorkbench.alignments.'+tool.command)}}
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <el-dropdown trigger="click" @command="canvasCommand"><el-button text :disabled="!ready">{{t('printWorkbench.canvas')}} <AppIcon name="arrowDown" :size="18" /></el-button><template #dropdown><el-dropdown-menu>
+          <el-dropdown-item command="paper">{{t('printing.pageSettings')}}</el-dropdown-item>
+          <el-dropdown-item command="rotate">{{t('printing.rotatePaper')}}</el-dropdown-item>
+        </el-dropdown-menu></template></el-dropdown>
+        <el-dropdown trigger="click" @command="moreCommand"><el-button text :disabled="!ready">{{t('printWorkbench.more',english?'More':'更多')}} <AppIcon name="arrowDown" :size="18" /></el-button><template #dropdown><el-dropdown-menu>
+          <el-dropdown-item command="field">{{t('printing.businessField')}}</el-dropdown-item><el-dropdown-item command="text">{{t('printing.addText')}}</el-dropdown-item><el-dropdown-item command="arrange">{{t('printing.autoArrange')}}</el-dropdown-item><el-dropdown-item command="sync">{{t('printing.syncDesign')}}</el-dropdown-item>
+        </el-dropdown-menu></template></el-dropdown>
+
+      </header>
+      <div class="canvas-area">
+        <div ref="canvas" class="native-canvas"/>
+        <aside v-if="activeTool" class="quick-panel" :style="{width:(state?.rightWidth||360)+'px'}" :aria-label="t('printWorkbench.quickTitle')">
+          <header class="quick-panel-header"><div><strong>{{t('printWorkbench.quickTitle')}}</strong><p>{{t('printWorkbench.quickSubtitle')}}</p></div><el-button text :disabled="busy" :aria-label="t('organization.cancel')" @click="activeTool=''"><AppIcon name="close" :size="18"/></el-button></header>
+          <el-tabs v-model="activeTool" stretch class="quick-panel-tabs"><el-tab-pane :label="t('printing.businessField')" name="field"/><el-tab-pane :label="t('printing.addText')" name="text"/><el-tab-pane :label="t('printing.pageSettings')" name="paper"/></el-tabs>
+          <div class="quick-panel-content">
+            <el-form label-position="top" @submit.prevent>
+              <template v-if="activeTool==='field'"><el-input v-model="fieldSearch" clearable :placeholder="t('printing.chooseField')" :aria-label="t('printing.businessField')"/><p class="quick-note">{{contract?(english?contract.nameEn:contract.nameZh):t('printing.chooseField')}}</p><el-radio-group v-model="selectedField" class="field-list"><el-radio v-for="field in filteredFields" :key="field.key" :value="field.key"><span>{{english?field.labelEn:field.labelZh}}<small>{{field.key}}</small></span></el-radio></el-radio-group><el-empty v-if="!filteredFields.length" :image-size="48"/></template>
+              <el-form-item v-if="activeTool==='text'" :label="t('printing.fixedText')"><el-input v-model="fixedText" type="textarea" :rows="5" maxlength="200" show-word-limit :disabled="!ready"/></el-form-item>
+              <template v-if="activeTool==='paper'"><el-form-item :label="t('printing.paperPreset')"><el-select v-model="paper" :disabled="!ready" @change="selectPaper"><el-option v-for="value in ['A4','A5','B5','CUSTOM']" :key="value" :value="value" :label="value==='B5'?'B5':t('printing.papers.'+value)"/></el-select></el-form-item><el-form-item :label="t('printWorkbench.orientation')"><el-select :model-value="paperWidth>paperHeight?'landscape':'portrait'" :disabled="!ready" @change="changeOrientation"><el-option value="portrait" :label="t('printWorkbench.portrait')"/><el-option value="landscape" :label="t('printWorkbench.landscape')"/></el-select></el-form-item><div class="paper-dimensions"><el-form-item :label="t('printing.paperWidth')+' (mm)'"><el-input-number v-model="paperWidth" controls-position="right" :disabled="!ready||paper!=='CUSTOM'" :min="20" :max="1000"/></el-form-item><el-form-item :label="t('printing.paperHeight')+' (mm)'"><el-input-number v-model="paperHeight" controls-position="right" :disabled="!ready||paper!=='CUSTOM'" :min="20" :max="2000"/></el-form-item></div><p class="quick-note">{{t('printWorkbench.applyHint')}}</p></template>
+            </el-form>
+          </div>
+          <footer class="quick-panel-footer"><el-button :disabled="busy" @click="activeTool=''">{{t('organization.cancel')}}</el-button><el-button type="primary" :loading="busy" :disabled="!ready||(activeTool==='field'&&!selectedField)||(activeTool==='text'&&!fixedText.trim())" @click="applyQuick">{{t(activeTool==='paper'?'printing.applyPaper':activeTool==='field'?'printing.addField':'printing.addText')}}</el-button></footer>
+        </aside>
+      </div>
     </div>
     <footer class="workbench-status">
       <span class="status-summary">{{paperWidth}} × {{paperHeight}} mm · {{t('printWorkbench.panels',{count:state?.pages??modelValue.panels.length})}} · {{t('printWorkbench.selected',{count:state?.selected??0})}}</span>
@@ -229,12 +294,23 @@ async function design(){await action(async()=>{await session.value!.design();mod
 
 <style scoped>
 /* 页面外围留白引用全局内容与区块 Token，局部字段间距和触控高度按原交互保留。 */
-.native-designer{display:flex;height:100%;min-height:0;flex-direction:column;overflow:hidden;background:var(--el-bg-color)}
-.workbench-title{height:38px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--el-border-color-lighter)}
+.native-designer{position:relative;container-type:inline-size;display:flex;height:100%;min-height:0;flex-direction:column;overflow:hidden;background:var(--el-bg-color)}
+.workbench-title{min-height:36px;flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--app-section-gap, 8px);padding:2px var(--app-content-padding, 8px);border-bottom:1px solid var(--el-border-color-lighter)}
 .workbench-title :deep(.el-button){height:28px;padding:4px 12px}.workbench-title :deep(.el-tag){height:22px}
-.workbench-identity,.title-actions{display:flex;align-items:center;gap:8px;min-width:0}.workbench-identity strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.title-actions{flex:none}
-.native-toolbar{height:50px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--el-border-color-lighter);overflow-x:auto;white-space:nowrap}
-.toolbar-group{display:flex;align-items:center;flex:none;gap:4px;padding-right:12px;border-right:1px solid var(--el-border-color-lighter)}.native-toolbar :deep(.el-button){margin:0;height:32px}.toolbar-preview{display:flex;gap:8px;margin-left:auto;align-items:center;flex:none}
+.workbench-identity,.title-actions{display:flex;align-items:center;gap:8px;min-width:0}.workbench-identity strong{font-size:16px;font-weight:600;color:var(--el-text-color-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.title-actions{flex-wrap:wrap}.title-actions :deep(.el-button + .el-button){margin-left:0}
+.native-toolbar{min-height:40px;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:3px var(--app-content-padding, 8px);border-bottom:1px solid var(--el-border-color-lighter);background:var(--el-fill-color-extra-light)}
+.design-workspace{position:relative;display:flex;flex:1;min-height:0;flex-direction:column}
+.native-toolbar.is-docked{
+  position:absolute;z-index:2;top:4px;min-height:34px;padding-block:1px;transform:translateX(-50%);width:max-content;flex-wrap:nowrap;white-space:nowrap;
+  border:1px solid var(--el-border-color-lighter);border-radius:var(--el-border-radius-base);
+  background:var(--el-bg-color);box-shadow:var(--el-box-shadow-lighter)
+}
+.design-workspace.toolbar-in-title{position:static}
+.toolbar-in-title .native-toolbar.is-docked{box-shadow:none}
+.native-toolbar :deep(.el-dropdown){flex:none}
+.native-toolbar :deep(.el-button:not(.alignment-button)){padding-inline:8px}
+.native-toolbar .alignment-menu,.native-toolbar .selection-menu{display:none}
+.toolbar-group{display:flex;align-items:center;flex:none;gap:2px;padding-right:8px;border-right:1px solid var(--el-border-color-lighter)}.native-toolbar :deep(.el-button){margin:0;height:32px}.preview-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.preview-actions:empty{display:none}.preview-actions :deep(.el-button > span){gap:6px}
 .canvas-area{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}.native-canvas{flex:1;min-width:0;min-height:0;overflow:hidden;background:var(--el-fill-color-light)}
 /* 辅助显示与缩放分别成组；只控制外壳排版，不改变 iframe 和纸张坐标。 */
 .workbench-status{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 12px;border-top:1px solid var(--el-border-color-lighter);font-size:12px;color:var(--el-text-color-secondary)}
@@ -244,14 +320,31 @@ async function design(){await action(async()=>{await session.value!.design();mod
 .canvas-aids :deep(.el-checkbox){height:28px;margin:0}.canvas-aids :deep(.el-checkbox__label){font-size:12px;padding-left:6px}
 .canvas-controls :deep(.el-button){height:28px;margin:0;padding:4px 8px}.canvas-controls :deep(.canvas-settings){width:28px;padding:4px}
 .zoom-controls{gap:4px}.zoom-percentage{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}.grid-settings-form :deep(.el-form-item){margin-bottom:0}
-.tool-group-label{margin-right:4px;color:var(--el-text-color-secondary);font-size:12px}.tool-button-anchor{display:inline-flex}.alignment-tools{gap:2px}.alignment-tools :deep(.alignment-button){width:32px;padding:0}
+.tool-button-anchor{display:inline-flex}.alignment-tools{gap:2px}.alignment-tools :deep(.alignment-button){width:32px;padding:0}
+.native-toolbar.is-compact{column-gap:4px}
+.native-toolbar.is-compact :is(.alignment-tools,.selection-tools){display:none}
+.native-toolbar.is-compact :is(.alignment-menu,.selection-menu){display:inline-flex}
+.native-toolbar.is-compact .toolbar-group{padding-right:4px}
+.native-toolbar.is-compact :deep(.el-button:not(.alignment-button)){padding-inline:5px}
+@container (max-width: 620px){
+  .native-toolbar{column-gap:4px}
+  .native-toolbar .alignment-tools,.native-toolbar .selection-tools{display:none}
+  .native-toolbar .alignment-menu,.native-toolbar .selection-menu{display:inline-flex}
+  .toolbar-group{padding-right:4px}
+  .native-toolbar :deep(.el-button:not(.alignment-button)){padding-inline:5px}
+}
 
-.authoring-grid{display:flex;flex-direction:column;gap:14px}.authoring-grid :deep(.el-form-item){margin:0}.quick-actions{display:flex;flex-wrap:wrap;gap:8px}.quick-actions :deep(.el-button){margin:0}.paper-summary{width:100%;color:var(--el-text-color-secondary)}
-@media(max-width:700px){.workbench-title{padding:0 8px}.native-toolbar{gap:4px;padding:0 4px}.toolbar-group{gap:0;padding-right:4px}.workbench-status{height:auto;min-height:40px;align-items:stretch;flex-direction:column;gap:0;padding:4px 8px}.status-summary{line-height:24px}.canvas-controls{max-width:100%;overflow-x:auto;justify-content:flex-end}.canvas-aids{gap:8px;padding-right:8px}.title-actions{gap:4px}}
+@media(max-width:700px){
+  .workbench-title{align-items:flex-start;flex-direction:column}
+  .workbench-status{height:auto;min-height:40px;align-items:stretch;flex-direction:column;gap:0;padding:4px var(--app-content-padding, 8px)}
+  .status-summary{line-height:24px}
+  .canvas-controls{max-width:100%;flex-wrap:wrap;white-space:normal}
+  .canvas-aids{gap:8px;padding-right:8px}
+}
 </style>
 
 <style scoped>
-.quick-panel{position:absolute;right:0;top:0;bottom:0;z-index:3;width:360px;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--el-border-color-lighter);background:var(--el-bg-color)}
+.quick-panel{position:absolute;right:0;top:0;bottom:0;z-index:3;width:360px;max-width:100%;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--el-border-color-lighter);background:var(--el-bg-color)}
 .quick-panel-header{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--el-border-color-lighter)}.quick-panel-header strong{font-size:16px;font-weight:600}.quick-panel-header p{margin:4px 0 0;font-size:12px;color:var(--el-text-color-secondary)}
 .quick-panel-tabs{padding:0 16px;flex:none}.quick-panel-tabs :deep(.el-tabs__header){margin:0}.quick-panel-tabs :deep(.el-tabs__item){height:40px;font-size:13px}.quick-panel-tabs :deep(.el-tabs__item.is-active){background:var(--el-color-primary-light-9)}
 .quick-panel-content{padding:var(--app-content-padding,12px) 16px;flex:1;min-height:0;overflow:auto}.quick-panel-content :deep(.el-input-number),.quick-panel-content :deep(.el-select){width:100%}.paper-dimensions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.quick-note{font-size:12px;color:var(--el-text-color-secondary);line-height:1.6}.quick-panel-footer{min-height:56px;flex:none;display:flex;align-items:center;justify-content:flex-end;padding:8px 16px;border-top:1px solid var(--el-border-color-lighter)}.field-list{display:flex;flex-direction:column;align-items:stretch}.field-list :deep(.el-radio){height:auto;min-height:44px;margin:0;padding:8px 0}.field-list small{display:block;color:var(--el-text-color-secondary);font-size:12px;margin-top:4px}

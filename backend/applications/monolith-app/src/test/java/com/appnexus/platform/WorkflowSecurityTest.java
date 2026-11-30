@@ -24,9 +24,27 @@ class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
   @Autowired com.appnexus.contracts.workflow.WorkflowPlatform workflowPlatform;
  @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired com.appnexus.workflow.adapter.persistence.WorkflowRecordMapper workbenchMapper;
 
   @Autowired
   com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
+
+  @Autowired
+  @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
+  org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping apiRoutes;
+
+  /** 真实组合应用只保留历史记录，退役接口、菜单和权限均不可再用。 */
+  @Test void leavePocDoesNotExposeRoutesOrActivePermissions() {
+    org.assertj.core.api.Assertions.assertThat(apiRoutes.getHandlerMethods().keySet().stream()
+        .flatMap(mapping->mapping.getPatternValues().stream()))
+        .noneMatch(path->path.startsWith("/api/leave-poc"));
+    org.assertj.core.api.Assertions.assertThat(
+        com.appnexus.platform.configuration.NavigationPages.findRoute("workflow/leave")).isNull();
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM platform_menu WHERE component_key='workflow/leave' AND enabled=TRUE",Integer.class)).isZero();
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+        "SELECT COUNT(*) FROM access_permission WHERE resource='leave.request' AND enabled=TRUE",Integer.class)).isZero();
+  }
 
   /** 菜单拆分不扩大任务工作台的管理权限，设计器仍以read为独立入口门槛。 */
   @Test void designerHasIndependentRegisteredPageAndOperationBoundary(){
@@ -72,21 +90,33 @@ class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
             .andReturn();
     var cookie = selected.getResponse().getCookie("JSESSIONID");
     mvc.perform(get("/api/workflow/definitions").cookie(cookie)).andExpect(status().isForbidden());
-    mvc.perform(get("/api/workflow/tasks").cookie(cookie)).andExpect(status().isOk());
-    mvc.perform(get("/api/operations/Unknown.read/objects/"+UUID.randomUUID()+"/diagnostics").cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("NOT_CHECKED"));
-    mvc.perform(get("/api/operations/LeaveRequest.submit/objects/"+UUID.randomUUID()+"/diagnostics").cookie(cookie)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("OBJECT_NOT_ACCESSIBLE"));
-    // 请假原文与列表入口只允许本人；创建仍要求独立发起权限，CSRF 不可绕过。
-    mvc.perform(get("/api/leave-poc").cookie(cookie)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PERSON_CONTEXT_REQUIRED"));
-    mvc.perform(get("/api/workflow/configuration").cookie(cookie)).andExpect(status().isForbidden());
-    mvc.perform(post("/api/leave-poc").cookie(cookie).contentType("application/json").content("{}"))
+    mvc.perform(get("/api/workflow/tasks").cookie(cookie)).andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+    seedWorkbench(tenant, account);
+    mvc.perform(get("/api/workflow/tasks").param("page", "7").param("zone", "UTC").cookie(cookie))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(5))
+        .andExpect(jsonPath("$.items[4].object_id").value("oldest-workflow-task"))
+        .andExpect(jsonPath("$.total").value(125)).andExpect(jsonPath("$.overview.todo").value(125))
+        .andExpect(jsonPath("$.overview.overdue").value(125));
+    mvc.perform(get("/api/workflow/tasks").param("page", "1")
+            .param("keyword", "oldest-workflow-task").cookie(cookie))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+    var ungranted = new com.appnexus.workflow.application.WorkflowRuntime.WorkbenchQuery(
+        tenant, account, "todo", null, null, null, null, null, false, 20, 0);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> workbenchMapper.workbenchCount(ungranted))
+        .hasRootCauseInstanceOf(SecurityException.class);
+    mvc.perform(get("/api/workflow/tasks").param("page", "1").param("pageSize", "101").cookie(cookie))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/workflow/tasks").param("page", "1").param("view", "instances").cookie(cookie))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/workflow/instances").param("page", "1").cookie(cookie))
         .andExpect(status().isForbidden());
-    mvc.perform(post("/api/leave-poc").cookie(cookie).with(csrf())
-        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content("{}"))
-        .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PERSON_CONTEXT_REQUIRED"));
+    mvc.perform(get("/api/operations/Unknown.read/objects/"+UUID.randomUUID()+"/diagnostics").cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("NOT_CHECKED"));
+    mvc.perform(get("/api/workflow/configuration").cookie(cookie)).andExpect(status().isForbidden());
     bootstrap.initialize(UUID.fromString(tenant), UUID.fromString(member));
     mvc.perform(get("/api/workflow/definitions").cookie(cookie)).andExpect(status().isOk());
     mvc.perform(get("/api/workflow/configuration").cookie(cookie)).andExpect(status().isOk())
-        .andExpect(jsonPath("$.documents[0].profile.objectType").value("LeaveRequest"))
+        .andExpect(jsonPath("$.documents[*].profile.objectType",org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("LeaveRequest"))))
         .andExpect(jsonPath("$.options.members[0].name").value("workflow-test"));
     String body =
         "{\"revision\":-1,\"model\":{\"name\":\"Draft\",\"objectType\":\"Document\",\"purpose\":\"Review\",\"mode\":\"APPROVAL\",\"entryCapability\":\"none\",\"nodes\":[],\"edges\":[],\"matches\":[],\"terminalActions\":{}}}";
@@ -126,5 +156,31 @@ class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
         .andExpect(status().isBadRequest());
     jdbc.update("UPDATE tenant_member SET enabled=FALSE WHERE id=UUID_TO_BIN(?)", member);
     mvc.perform(get("/api/workflow/tasks").cookie(cookie)).andExpect(status().isConflict());
+    mvc.perform(get("/api/workflow/tasks").param("page", "1").cookie(cookie))
+        .andExpect(status().isConflict());
+  }
+
+  /** 用全量迁移后的真实表验证 HTTP 分页和统计，跨租户和其他账号数据与前端不可见。 */
+  private void seedWorkbench(String tenant, String actor) {
+    var instanceRows = new ArrayList<Object[]>();
+    var taskRows = new ArrayList<Object[]>();
+    for (int index = 0; index < 127; index++) {
+      String rowTenant = index == 125 ? UUID.randomUUID().toString() : tenant;
+      String rowActor = index == 126 ? UUID.randomUUID().toString() : actor;
+      String id = UUID.randomUUID().toString();
+      String object = index == 0 || index >= 125 ? "oldest-workflow-task" : "other-" + index;
+      instanceRows.add(new Object[]{rowTenant, id, object, rowActor});
+      taskRows.add(new Object[]{rowTenant, id, id, rowActor, index});
+    }
+    jdbc.batchUpdate("""
+        INSERT INTO wf_instance(tenant_id,id,definition_id,definition_version,object_type,
+          object_id,object_version,purpose,organization_id,starter,snapshot)
+        VALUES (?,?,'fixture',1,'TestDocument',?,1,'fixture','fixture',?,'{}')
+        """, instanceRows);
+    jdbc.batchUpdate("""
+        INSERT INTO wf_task(tenant_id,id,instance_id,node_id,node_name,actor,deadline,created_at)
+        VALUES (?,?,?,'review','Review',?,UTC_DATE()-INTERVAL 1 DAY,
+          TIMESTAMPADD(SECOND,?,'2024-01-01 00:00:00'))
+        """, taskRows);
   }
 }

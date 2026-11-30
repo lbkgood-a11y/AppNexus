@@ -336,8 +336,8 @@ async function submit() {
       await http.request("put","/api/bulk-inbound-notices/" + encodeURIComponent(props.id),{
         data:{notice:{...payload,id:props.id},version:version.value},headers:{[csrf.headerName]:csrf.token}
       });
-    } else await api.issue({ ...payload, id: command.id });
-    ElMessage.success(t("coilFlow.submitted"));
+    } else await api.submit({ ...payload, id: command.id });
+    ElMessage.success(t(props.id ? "coilFlow.submitted" : "coilFlow.noticeApprovalSubmitted"));
     emit("saved", props.id ?? command.id);
   } catch (cause) { error.value = requestErrorMessage(cause); }
   finally { pending.value = false; }
@@ -354,10 +354,10 @@ async function submit() {
             <el-tag class="app-status-tag" type="info">{{ t('inboundNotice.states.' + header.status) }}</el-tag>
           </template>
           <template #actions>
-            <el-button v-if="props.readonly && loaded && props.id" v-operation="'BulkInboundTask.create_from_notice'"
+            <el-button v-if="props.readonly && loaded && props.id && ['ISSUED', 'RECEIVING', 'COMPLETED'].includes(String(header.status))" v-operation="'BulkInboundTask.create_from_notice'"
               type="primary" @click="openTaskDialog">{{ text("入库车次", "Inbound arrivals") }}</el-button>
             <el-button v-if="!props.readonly" v-operation="operation" type="primary" :loading="pending" :disabled="!valid" native-type="submit">
-              {{ t('masterData.save') }}
+              {{ t(props.id ? 'masterData.save' : 'coilFlow.submitNoticeApproval') }}
             </el-button>
           </template>
         </PageHeader>

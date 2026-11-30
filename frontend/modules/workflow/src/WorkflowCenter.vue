@@ -17,7 +17,7 @@ import {
   type ManagementColumn,
 } from "@appnexus/ui";
 import WorkflowDesigner from "./WorkflowDesigner.vue";
-import type { WorkflowApi, Definition, Capability, Row, BusinessConfiguration } from "./index";
+import type { WorkflowApi, Definition, Capability, Row, BusinessConfiguration, WorkbenchOverview } from "./index";
 /** 三工作区共享模板表格与反馈；只有已授权且已接通的动作才显示，任务权由后端逐次复核。 */
 const props = defineProps<{
   /** 独立设计器入口只显示流程定义，任务入口不再混入编排Tab。 */
@@ -41,6 +41,68 @@ const tab = ref(props.workspace === "designer" ? (route.query.create==='1'?"defi
   submitted = ref(""),
   page = ref(1),
   size = ref(20);
+const objectType = ref("");
+const overview = ref<WorkbenchOverview>();
+const workbenchTotal = ref(0);
+const workbenchTypes = ref<string[]>([]);
+const overdueOnly = ref(false);
+const overviewTime = ref(Date.now());
+let loadSequence = 0;
+
+/** 截止时间由任务接口提供；无有效截止时间的任务不参与超时或截止排序。 */
+function deadlineOf(row: Row) {
+  return typeof row.deadline === "string" ? Date.parse(row.deadline) : NaN;
+}
+
+const approvalSummary = computed(() => [
+  { key: "todo", count: overview.value?.todo, icon: "document", tone: "primary" },
+  { key: "started", count: overview.value?.started, icon: "send", tone: "primary" },
+  { key: "done", count: overview.value?.done, icon: "check", tone: "success" },
+  { key: "overdue", count: overview.value?.overdue, icon: "history", tone: "danger" },
+] as const);
+const selectedCount = ref(0);
+const deadlineDay = ref("");
+const nearestDeadlines = computed(() => deadlineDay.value
+  ? overview.value?.days.find(day => day.date === deadlineDay.value)?.items ?? []
+  : overview.value?.nearest ?? []);
+/** 服务端按浏览器时区返回本地日期；以本地午夜解释日期标签。 */
+const deadlineDays = computed(() => {
+  const formatter = new Intl.DateTimeFormat(locale.value, { weekday: "short" });
+  return (overview.value?.days ?? []).map((day, index) => {
+    const date = new Date(day.date + "T00:00:00");
+    return { key: day.date, label: index === 0 ? t("workflow.deadlineToday") : formatter.format(date), day: date.getDate(), count: day.count };
+  });
+});
+const startedOutcomes = computed(() => {
+  const summary = overview.value;
+  if (!summary) return undefined;
+  const groups = [
+    { key: "APPROVED", tone: "success" },
+    { key: "REJECTED", tone: "danger" },
+    { key: "RUNNING", tone: "primary" },
+    { key: "WITHDRAWN", tone: "warning" },
+    { key: "OTHER", tone: "info" },
+  ].map(group => ({ ...group, count: summary.outcomes.find(row => row.outcome === group.key)?.count ?? 0 }));
+  let cumulative = 0;
+  const segments = groups.filter(group => group.count).map(group => {
+    const start = cumulative;
+    cumulative += group.count / summary.started * 100;
+    return `var(--el-color-${group.tone}) ${start}% ${cumulative}%`;
+  });
+  return {
+    count: summary.started,
+    groups: groups.filter((group, index) => index < 3 || group.count),
+    paint: segments.length ? `conic-gradient(${segments.join(",")})` : undefined,
+  };
+});
+
+/** 概览卡片只切换现有视图；超时筛选沿用服务端本人待办范围。 */
+function openApprovalSummary(view: string) {
+  overdueOnly.value = view === "overdue";
+  const targetView = view === "overdue" ? "todo" : view;
+  if (tab.value === targetView) resetFilters();
+  else tab.value = targetView;
+}
 const contracts=ref<BusinessConfiguration["documents"]>([]), contractDetail=ref<BusinessConfiguration["documents"][number]>();
 const designer = ref(false),
   editing = ref<Definition>(),
@@ -54,41 +116,70 @@ const designer = ref(false),
   target = ref(""),
   actor = ref(""),
   reason = ref("");
-const formatTime = (value: string) =>
-  new Intl.DateTimeFormat(locale.value.startsWith("en") ? "en-US" : "zh-CN", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
+const timeFormatter = computed(() => new Intl.DateTimeFormat(
+  locale.value.startsWith("en") ? "en-US" : "zh-CN",
+  { dateStyle: "short", timeStyle: "short" },
+));
+/** 时间列仅格式化有效服务端时间；缺省或无效值以占位符显示。 */
+function formatTime(value: string) {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timeFormatter.value.format(timestamp) : "—";
+}
 const can = (a: string) => caps.value.includes(a);
 const tabs = computed(() =>
   props.workspace === "designer"
     ? ["contracts", "definitions"]
     : [
         "todo",
-        "done",
         "started",
+        "done",
         "copied",
 
         ...(can("operate") ? ["instances"] : []),
       ],
 );
 const title = computed(() => t("workflow.tabs." + tab.value));
+const serverView = computed(() => tab.value !== "contracts" && tab.value !== "definitions");
+const objectTypes = computed(() => workbenchTypes.value);
+function clearFilters() {
+  page.value = 1;
+  query.value = "";
+  submitted.value = "";
+  objectType.value = "";
+}
+function resetFilters() {
+  clearFilters();
+  if (serverView.value) void loadView(false);
+}
+function submitFilters() {
+  submitted.value = query.value;
+  page.value = 1;
+  if (serverView.value) void loadView(false);
+}
+function changeObjectType() {
+  page.value = 1;
+  void loadView(false);
+}
+function changePage(value: number) {
+  if (value === page.value) return;
+  page.value = value;
+  if (serverView.value) void loadView(false);
+}
+function changeSize(value: number) {
+  if (value === size.value) return;
+  size.value = value;
+  page.value = 1;
+  if (serverView.value) void loadView(false);
+}
 const filtered = computed(() => {
-  const q = submitted.value.toLowerCase();
-  return rows.value.filter(
-    (r) =>
-      !q ||
-      [r.name, r.code,r.objectType, r.object_type, r.object_id, r.purpose, r.state, r.node_id].some(
-        (v) =>
-          String(v || "")
-            .toLowerCase()
-            .includes(q),
-      ),
-  );
+  const q = submitted.value.trim().toLowerCase();
+  return rows.value.filter(row => !q || [row.name, row.code, row.objectType].some(
+    value => String(value || "").toLowerCase().includes(q),
+  ));
 });
-const paged = computed(() =>
-  filtered.value.slice((page.value - 1) * size.value, page.value * size.value),
-);
+const paged = computed(() => serverView.value ? rows.value
+  : filtered.value.slice((page.value - 1) * size.value, page.value * size.value));
+const total = computed(() => serverView.value ? workbenchTotal.value : filtered.value.length);
 const columns = computed<ManagementColumn[]>(() =>
   tab.value === "contracts" ? [
     {key:"name",prop:"name",label:t("workflow.name"),minWidth:160},
@@ -140,6 +231,7 @@ const columns = computed<ManagementColumn[]>(() =>
           label: t("workflow.node"),
           minWidth: 130,
         },
+        { key: "created_at", label: t("workflow.recordCreated"), width: 150 },
         {
           key: "operations",
           label: t("workflow.operations"),
@@ -149,38 +241,74 @@ const columns = computed<ManagementColumn[]>(() =>
       ],
 );
 async function load() {
+  await loadView(true);
+}
+async function loadView(refreshOverview: boolean) {
+  const sequence = ++loadSequence;
   loading.value = true;
   error.value = "";
   try {
-    caps.value = await props.api.capabilities();
-    businesses.value = await props.api.businesses();
+    const [permissions, availableBusinesses] = await Promise.all([props.api.capabilities(), props.api.businesses()]);
+    if (sequence !== loadSequence) return;
+    caps.value = permissions;
+    businesses.value = availableBusinesses;
     if (!tabs.value.includes(tab.value))
       tab.value = props.workspace === "designer" ? (route.query.create==='1'?"definitions":"contracts") : "todo";
     if(tab.value === "contracts"){
-      contracts.value=(await props.api.configuration()).documents;
+      const configuration = await props.api.configuration();
+      if (sequence !== loadSequence) return;
+      contracts.value = configuration.documents;
       rows.value=contracts.value.map((entry,index)=>({id:String(index),name:locale.value.startsWith('zh')?entry.profile.nameZh:entry.profile.nameEn,code:entry.dataContract?.code||entry.capability,version:entry.dataContract?.version||1,objectType:entry.profile.objectType}));
     } else if (tab.value === "definitions") {
-      definitions.value = await props.api.definitions();
+      const loadedDefinitions = await props.api.definitions();
+      if (sequence !== loadSequence) return;
+      definitions.value = loadedDefinitions;
       rows.value = definitions.value.map((d) => ({
         ...d,
         ...JSON.parse(d.model),
       }));
-    } else
-      rows.value =
-        tab.value === "instances"
-          ? await props.api.instances()
-          : await props.api.tasks(tab.value);
+    } else {
+      const view = tab.value;
+      const result = await props.api.workbench(view, {
+        page: page.value, pageSize: size.value, keyword: submitted.value, objectType: objectType.value,
+        overdue: view === "todo" && overdueOnly.value,
+        zone: refreshOverview || !overview.value ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
+      });
+      if (sequence !== loadSequence) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / size.value));
+      if (page.value > lastPage) {
+        page.value = lastPage;
+        await loadView(refreshOverview);
+        return;
+      }
+      rows.value = result.items;
+      workbenchTotal.value = result.total;
+      workbenchTypes.value = result.objectTypes;
+      if (result.overview) {
+        overview.value = result.overview;
+        if (!result.overview.days.some(day => day.date === deadlineDay.value)) deadlineDay.value = "";
+      }
+      overviewTime.value = Date.now();
+    }
   } catch (e) {
-    await setErrorFeedback(error, props.errorText(e));
+    if (sequence === loadSequence) {
+      rows.value = [];
+      workbenchTotal.value = 0;
+      if (refreshOverview) overview.value = undefined;
+      await setErrorFeedback(error, props.errorText(e));
+    }
   } finally {
-    loading.value = false;
+    if (sequence === loadSequence) loading.value = false;
   }
 }
+
 watch(tab, () => {
-  page.value = 1;
-  query.value = "";
-  submitted.value = "";
-  void load();
+  clearFilters();
+  rows.value = [];
+  workbenchTotal.value = 0;
+  workbenchTypes.value = [];
+  if (tab.value !== "todo") overdueOnly.value = false;
+  void loadView(false);
 });
 onMounted(async()=>{await load();if(props.workspace==='designer'&&route.query.create==='1'&&can('edit'))openDesigner();});
 async function run(action: () => Promise<void>) {
@@ -269,7 +397,7 @@ async function recover() {
 }
 </script>
 <template>
-  <div class="management-page workflow-center">
+  <div class="management-page workflow-center" :class="{ 'approval-workbench': workspace !== 'designer' }">
     <WorkflowDesigner
       v-if="workspace === 'designer' && designer"
       :key="editing?.id || 'new'"
@@ -289,12 +417,37 @@ async function recover() {
         
       </div>
     </ManagedDialog>
+    <header v-if="workspace !== 'designer'" class="page-header approval-banner" data-page-banner>
+      <AppIcon name="layers" :size="24" />
+      <h1>{{ t("workflow.approvalWorkbench") }}</h1>
+      <p>{{ t("workflow.approvalWorkbenchDescription") }}</p>
+    </header>
+    <div class="workflow-workspace-layout" :class="{ 'is-approval-layout': workspace !== 'designer' }">
+    <div class="workflow-main">
+      <section v-if="workspace !== 'designer'" class="approval-overview" :aria-label="t('workflow.approvalWorkbench')">
+        <div class="approval-summary">
+          <el-button v-for="item in approvalSummary" :key="item.key"
+            class="approval-summary-card" :data-tone="item.tone"
+            :aria-pressed="item.key === 'overdue' ? overdueOnly : tab === item.key && !overdueOnly"
+            @click="openApprovalSummary(item.key)">
+            <span class="approval-summary-icon"><AppIcon :name="item.icon" :size="21" /></span>
+            <span class="approval-summary-copy">
+              <strong>{{ item.count ?? '—' }}</strong>
+              <span>{{ t(item.key === 'overdue' ? 'workflow.overdueTasks' : 'workflow.tabs.' + item.key) }}</span>
+            </span>
+            <AppIcon name="arrowRight" :size="16" />
+          </el-button>
+        </div>
+      </section>
     <BusinessWorkspace
-      v-if="!designer"
+      class="workflow-workspace"
+      :compact-search="workspace !== 'designer'"
+      :hide-banner="workspace !== 'designer'"
       :search-title="t('workflow.query')"
       :title="
-        t(workspace === 'designer' ? 'workflow.designer' : 'workflow.title')
+        t(workspace === 'designer' ? 'workflow.designer' : 'workflow.approvalWorkbench')
       "
+      :description="workspace !== 'designer' ? t('workflow.approvalWorkbenchDescription') : undefined"
       ><template #navigation
         ><el-tabs v-model="tab" class="workflow-tabs"
           ><el-tab-pane
@@ -310,27 +463,26 @@ async function recover() {
             t("account.retry")
           }}</el-button></FloatingError></template
       ><template #search
-        ><div class="management-filter">
-          
+        ><div class="management-filter" :class="{ 'approval-filter': workspace !== 'designer' }">
           <el-form
             inline
-            @submit.prevent="
-              submitted = query;
-              page = 1;
-            "
-            ><el-form-item class="workflow-query-field" :label="t('workflow.query')"
-              ><el-input v-model="query" :placeholder="t('workflow.queryPlaceholder')" clearable
+            @submit.prevent="submitFilters"
+            ><el-form-item v-if="workspace !== 'designer'" :label="t('workflow.objectType')">
+              <el-select v-model="objectType" class="workflow-object-type" clearable filterable
+                :aria-label="t('workflow.objectType')" :placeholder="t('workflow.allObjectTypes')"
+                :disabled="loading || !objectTypes.length" @change="changeObjectType">
+                <el-option v-for="type in objectTypes" :key="type" :label="type" :value="type" />
+              </el-select>
+            </el-form-item>
+            <el-form-item class="workflow-query-field" :label="workspace === 'designer' ? t('workflow.query') : undefined"
+              ><el-input v-model="query" :aria-label="t('workflow.query')" :placeholder="t('workflow.queryPlaceholder')" :maxlength="200" clearable
             /></el-form-item>
             <div class="management-filter-actions">
               <el-button type="primary" native-type="submit"><AppIcon name="search" :size="16" />{{
                 t("administration.search")
               }}</el-button
               ><el-button
-                @click="
-                  query = '';
-                  submitted = '';
-                  page = 1;
-                "
+                @click="resetFilters"
                 ><AppIcon name="refresh" :size="16" />{{ t("management.reset") }}</el-button
               >
             </div></el-form
@@ -338,17 +490,19 @@ async function recover() {
         </div></template
       ><template #data
         ><div class="workflow-data">
+        <div class="approval-table">
         <ManagementTable
           embedded
           :title="title"
           :rows="paged"
           :columns="columns"
-          :total="filtered.length"
+          :total="total"
           :loading="loading"
           :busy="busy"
           :empty-text="t('workflow.empty')"
           @refresh="load"
-          ><template #titleHelp><InfoHint v-if="rows.length === 100" :content="t('workflow.limitHint')" /><InfoHint v-if="tab==='contracts'" :content="t('workflow.contractSourceHint')" /></template><template #actions
+          @selection-change="selectedCount = $event"
+          ><template #titleHelp><InfoHint v-if="!serverView && rows.length === 100" :content="t('workflow.limitHint')" /><InfoHint v-if="tab==='contracts'" :content="t('workflow.contractSourceHint')" /></template><template #actions
             ><el-button
               v-if="tab === 'definitions' && can('edit')"
               type="primary"
@@ -366,7 +520,9 @@ async function recover() {
             ><el-tag class="app-status-tag">{{
               t("workflow.states." + row.state, row.state)
             }}</el-tag></template
-          ><template #operations="{ row }"
+          ><template #created_at="{ row }">
+            {{ row.created_at ? formatTime(row.created_at) : "—" }}
+          </template><template #operations="{ row }"
             ><template v-if="tab==='contracts'"><el-button link @click="contractDetail=contracts[Number(row.id)]">{{t('workflow.contractFields')}}</el-button></template><template v-else-if="tab === 'definitions'"
               ><el-button link type="primary" v-operation="'WorkflowDefinition.save'" @click="openDesigner(row.id)">{{
                 t("workflow.design")
@@ -395,14 +551,87 @@ async function recover() {
               }}</el-button></template
             ></template
           ><template #pagination
-            ><AppPagination
-              v-model:current-page="page"
-              v-model:page-size="size"
+            ><div class="workflow-pagination">
+            <span v-if="workspace !== 'designer'" class="workflow-selection" aria-live="polite">
+              {{ t("workflow.selectedTasks", { count: selectedCount }) }}
+            </span>
+            <AppPagination
+              :current-page="page" @update:current-page="changePage"
+              :page-size="size" @update:page-size="changeSize"
               :page-sizes="[20, 50, 100]"
               layout="total, sizes, prev, pager, next"
-              :total="filtered.length" /></template></ManagementTable
-        ></div></template
+              :total="total" /></div></template></ManagementTable
+        >
+        </div>
+        </div></template
     ></BusinessWorkspace>
+    </div>
+        <aside v-if="workspace !== 'designer'" class="approval-sidebar">
+          <el-card shadow="never">
+            <template #header>
+              <span class="approval-deadline-heading"><AppIcon name="send" :size="17" />{{ t("workflow.commonLaunches") }}</span>
+            </template>
+            <div class="approval-launches">
+              <slot name="launch-shortcuts" />
+              <p class="approval-deadline-empty">{{ t("workflow.launchHint") }}</p>
+            </div>
+          </el-card>
+          <el-card class="approval-outcomes" shadow="never">
+            <template #header>
+              <span class="approval-deadline-heading"><AppIcon name="organization" :size="17" />{{ t("workflow.startedOutcomes") }}</span>
+            </template>
+            <div v-if="startedOutcomes" class="approval-outcomes-body">
+              <div class="approval-outcome-ring" :style="{ background: startedOutcomes.paint }" aria-hidden="true">
+                <strong>{{ startedOutcomes.count === 100 ? "≥100" : startedOutcomes.count }}</strong>
+              </div>
+              <ul :aria-label="t('workflow.startedOutcomes')">
+                <li v-for="entry in startedOutcomes.groups" :key="entry.key">
+                  <span class="approval-outcome-dot" :data-tone="entry.tone" aria-hidden="true"></span>
+                  <span>{{ t(entry.key === "OTHER" ? "workflow.otherOutcome" : "workflow.states." + entry.key) }}</span>
+                  <strong>{{ entry.count }}</strong>
+                </li>
+              </ul>
+            </div>
+            <p v-else class="approval-deadline-empty">{{ t("workflow.startedOutcomesUnavailable") }}</p>
+          </el-card>
+          <el-card class="approval-deadlines" shadow="never">
+            <template #header>
+              <span class="approval-deadline-heading"><AppIcon name="history" :size="17" />{{ t("workflow.deadlineCalendar") }}</span>
+            </template>
+            <div class="approval-calendar" role="group" :aria-label="t('workflow.deadlineCalendar')">
+              <el-button v-for="day in deadlineDays" :key="day.key" class="approval-calendar-day"
+                :aria-pressed="deadlineDay === day.key"
+                :aria-label="t('workflow.deadlineDayLabel', { label: day.label, day: day.day, count: day.count })"
+                @click="deadlineDay = deadlineDay === day.key ? '' : day.key">
+                <span>{{ day.label }}</span>
+                <strong>{{ day.day }}</strong>
+                <span v-if="day.count" class="approval-calendar-dot" aria-hidden="true"></span>
+              </el-button>
+            </div>
+            <ul v-if="nearestDeadlines.length">
+              <li v-for="entry in nearestDeadlines" :key="entry.id">
+                <strong>{{ entry.node_name || entry.object_type }}</strong>
+                <time :datetime="entry.deadline" :class="{ 'is-overdue': deadlineOf(entry) <= overviewTime }">
+                  {{ formatTime(entry.deadline) }}
+                </time>
+              </li>
+            </ul>
+            <p v-else class="approval-deadline-empty">
+              {{ t(!overview ? "workflow.taskDeadlinesUnavailable" : deadlineDay ? "workflow.noTaskDeadlinesOnDay" : "workflow.noTaskDeadlines") }}
+            </p>
+          </el-card>
+          <el-card class="approval-announcements" shadow="never">
+            <template #header>
+              <span class="approval-deadline-heading"><AppIcon name="information" :size="17" />{{ t("workflow.announcements") }}</span>
+            </template>
+            <p class="approval-deadline-empty">{{ t("workflow.builtInNotices") }}</p>
+            <ul class="approval-notices">
+              <li>{{ t("workflow.noticeOverdue") }}</li>
+              <li>{{ t("workflow.noticeProgress") }}</li>
+            </ul>
+          </el-card>
+        </aside>
+    </div>
     <ManagedDialog
       v-model="taskOpen"
       :title="selectedTask?.node.name || t('workflow.process')"
@@ -630,6 +859,326 @@ async function recover() {
 }
 /* 中间容器必须传递工作区剩余高度，否则公共表体的 flex 零基准会将列表压为 0。 */
 .workflow-data { display:flex; flex-direction:column; flex:1 1 0; min-height:0; min-width:0; gap:var(--app-section-gap,12px); }
+.approval-workbench {
+  container: approval-workbench / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-section-gap, 8px);
+}
+.approval-summary {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--app-section-gap, 8px);
+}
+.approval-summary .approval-summary-card {
+  min-width: 0;
+  min-height: 64px;
+  justify-content: flex-start;
+  margin: 0;
+  padding: var(--app-content-padding, 8px);
+  border-radius: var(--app-card-radius, 8px);
+}
+.approval-summary-card :deep(> span) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.approval-summary-card[aria-pressed="true"] {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+}
+.approval-summary-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.approval-summary-card[data-tone="success"] .approval-summary-icon {
+  color: var(--el-color-success);
+  background: var(--el-color-success-light-9);
+}
+.approval-summary-card[data-tone="danger"] .approval-summary-icon {
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+}
+.approval-summary-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  text-align: start;
+  white-space: normal;
+}
+.approval-summary-copy strong {
+  font-size: var(--el-font-size-large);
+  color: var(--el-text-color-primary);
+}
+.approval-table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.workflow-workspace-layout {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--app-section-gap, 8px);
+}
+.workflow-workspace-layout.is-approval-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(216px, 24%, 320px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.workflow-main,
+.workflow-main > .workflow-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.workflow-main {
+  gap: var(--app-section-gap, 8px);
+}
+.approval-overview {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-section-gap, 8px);
+  padding: var(--app-content-padding, 8px);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--app-card-radius, 8px);
+  background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-color-primary) 4%);
+}
+.approval-banner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.approval-banner > svg {
+  color: var(--el-color-primary);
+}
+.approval-banner h1,
+.approval-banner p {
+  margin: 0;
+}
+.approval-banner h1 {
+  font-size: var(--el-font-size-large);
+}
+.approval-banner p {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+.approval-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-section-gap, 8px);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.approval-sidebar > .el-card {
+  flex: none;
+}
+/* 双栏时由公告卡承接剩余高度；内容较多时侧栏独立滚动。 */
+@media (min-width: 1101px) {
+  .approval-sidebar > .approval-announcements {
+    flex: 1 0 auto;
+  }
+}
+.approval-launches {
+  display: grid;
+  justify-items: start;
+  gap: var(--app-section-gap, 8px);
+}
+.approval-notices {
+  margin: 0;
+  padding-inline-start: 1.25em;
+  color: var(--el-text-color-regular);
+}
+.approval-sidebar :deep(.el-card__header),
+.approval-sidebar :deep(.el-card__body) {
+  padding: var(--app-content-padding, 8px);
+}
+.approval-filter :deep(.el-form) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--app-section-gap, 8px);
+}
+.approval-filter :deep(.el-form-item),
+.approval-filter .management-filter-actions {
+  margin: 0;
+}
+.workflow-object-type {
+  width: 148px;
+}
+.approval-outcomes-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--app-section-gap, 8px);
+}
+.approval-outcomes-body ul {
+  flex: 1 1 104px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.approval-outcomes-body li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.approval-outcome-ring {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--el-fill-color-light);
+}
+.approval-outcome-ring strong {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--el-bg-color);
+  font-size: var(--el-font-size-large);
+}
+.approval-outcome-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--el-color-info);
+}
+.approval-outcome-dot[data-tone="success"] { background: var(--el-color-success); }
+.approval-outcome-dot[data-tone="danger"] { background: var(--el-color-danger); }
+.approval-outcome-dot[data-tone="primary"] { background: var(--el-color-primary); }
+.approval-outcome-dot[data-tone="warning"] { background: var(--el-color-warning); }
+.workflow-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--app-section-gap, 8px);
+  width: 100%;
+}
+.workflow-selection {
+  margin-inline-end: auto;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+.approval-calendar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: var(--app-section-gap, 8px);
+}
+.approval-calendar .approval-calendar-day {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  margin: 0;
+}
+.approval-calendar-day :deep(> span) {
+  display: grid;
+  gap: 3px;
+}
+.approval-calendar-day[aria-pressed="true"] {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.approval-calendar-dot {
+  position: absolute;
+  bottom: 3px;
+  inset-inline-end: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+}
+.approval-deadline-empty {
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+.approval-deadline-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.approval-deadline-heading svg {
+  color: var(--el-color-primary);
+}
+.approval-deadlines ul {
+  display: grid;
+  gap: var(--app-section-gap, 8px);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.approval-deadlines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.approval-deadlines time {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.approval-deadlines time.is-overdue {
+  color: var(--el-color-danger);
+}
+@media (max-width: 1100px) {
+  .workflow-workspace-layout.is-approval-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content max-content;
+    align-content: start;
+    overflow: auto;
+  }
+  .is-approval-layout .workflow-main > .workflow-workspace {
+    flex: none;
+  }
+  .is-approval-layout .workflow-workspace :deep(.business-workspace__data) {
+    flex: none;
+    min-height: calc(240px + 2 * var(--app-content-padding, 8px));
+  }
+  .is-approval-layout .approval-table {
+    min-height: 240px;
+  }
+}
+@container approval-workbench (max-width: 680px) {
+  .approval-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 /* 长说明按可用宽度换行，避免表格容器随不可断行文本向右撑开。 */
 .contract-source-hint :deep(.el-alert__content) {
   min-width: 0;

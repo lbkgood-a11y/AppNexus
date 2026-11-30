@@ -9,6 +9,8 @@ import { AppIcon } from "@appnexus/icons";
 defineProps<{
   /** 页面唯一主标题。 */
   title: string;
+  /** 标题和状态是否常显，默认遵循全局横幅设置。 */
+  alwaysShowTitle?: boolean;
   /** 页面职责与业务边界说明；为空时不占据空间。 */
   description?: string;
   /** 已按当前语言翻译的面包屑文本，最后一项表示当前页。 */
@@ -50,7 +52,7 @@ defineSlots<{
             <AppIcon name="arrowLeft" :size="18" />
           </el-button>
         </div>
-        <div class="page-header__copy" :data-page-banner="backLabel ? undefined : ''">
+        <div class="page-header__copy" :data-page-banner="backLabel || alwaysShowTitle ? undefined : ''">
           <div class="page-header__title-row"><h1>{{ title }}</h1><slot name="meta" /></div>
           <p v-if="description">{{ description }}</p>
         </div>

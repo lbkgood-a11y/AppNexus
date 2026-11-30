@@ -32,6 +32,8 @@ import Search from "~icons/ri/search-line";
 import Logout from "~icons/ri/logout-circle-r-line";
 import Organization from "~icons/ri/organization-chart";
 import Document from "~icons/ri/file-list-3-line";
+import Preview from "~icons/ri/eye-line";
+import SampleData from "~icons/ri/database-2-line";
 import Play from "~icons/ri/play-line";
 import Target from "~icons/ri/focus-3-line";
 import Refresh from "~icons/ri/refresh-line";
@@ -52,15 +54,30 @@ import AlignBottom from "~icons/ri/align-item-bottom-line";
 import AlignHorizontalCenter from "~icons/ri/align-item-horizontal-center-line";
 import AlignVerticalCenter from "~icons/ri/align-item-vertical-center-line";
 
+import Cursor from "~icons/ri/cursor-line";
+import Hand from "~icons/ri/hand";
+import Save from "~icons/ri/save-line";
+import Send from "~icons/ri/send-plane-line";
+import Undo from "~icons/ri/arrow-go-back-line";
+import Redo from "~icons/ri/arrow-go-forward-line";
+import Link from "~icons/ri/link";
+import Stop from "~icons/ri/stop-circle-line";
+import Lightning from "~icons/ri/flashlight-line";
+import Branch from "~icons/ri/git-branch-line";
+import Merge from "~icons/ri/git-merge-line";
+import Workflow from "~icons/ri/flow-chart";
+import Briefcase from "~icons/ri/briefcase-4-line";
+
 /** 平台语义图标映射；统一采用 Remix Icon 线性图标，由构建插件按需生成本地 SVG，不请求外部图标服务。 */
 export const platformIcons = {
   history: History, information: Information, edit: Edit, delete: Delete, folderAdd: FolderAdd, collapsePanel: CollapsePanel, expandPanel: ExpandPanel, folder: Folder, layers: Layers, user: User, lock: Lock, sun: Sun, moon: Moon, monitor: Monitor,
   globe: Globe, arrowLeft: ArrowLeft, arrowRight: ArrowRight, shield: Shield, home: Home,
   settings: Settings, fileDownload: FileDownload, fileUpload: FileUpload, pdfFile: PdfFile,
   spreadsheetFile: SpreadsheetFile, imageFile: ImageFile, search: Search, logout: Logout, organization: Organization,
-  document: Document, play: Play, target: Target, refresh: Refresh, density: Density, fullscreen: Fullscreen, fullscreenExit: FullscreenExit,
+  document: Document, preview: Preview, sampleData: SampleData, play: Play, target: Target, refresh: Refresh, density: Density, fullscreen: Fullscreen, fullscreenExit: FullscreenExit,
   arrowUp: ArrowUp, arrowDown: ArrowDown, pin: Pin, drag: Drag, add: Add, check: Check,
-  close: Close,
+  close: Close, cursor: Cursor, hand: Hand,
+  save: Save, send: Send, undo: Undo, redo: Redo, link: Link, stop: Stop, lightning: Lightning, branch: Branch, merge: Merge, workflow: Workflow, briefcase: Briefcase,
   alignLeft: AlignLeft, alignRight: AlignRight, alignTop: AlignTop, alignBottom: AlignBottom,
   alignHorizontalCenter: AlignHorizontalCenter, alignVerticalCenter: AlignVerticalCenter
 } as const;

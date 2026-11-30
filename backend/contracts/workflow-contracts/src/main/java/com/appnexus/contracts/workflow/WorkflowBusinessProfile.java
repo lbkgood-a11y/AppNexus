@@ -6,7 +6,13 @@ import java.util.List;
 public record WorkflowBusinessProfile(
     String objectType, String purpose, String nameZh, String nameEn,
     String descriptionZh, String descriptionEn, List<Field> fields, List<Outcome> outcomes,
-    String withdrawalCapability) {
+    String withdrawalCapability, boolean accountOnlyApproval) {
+  /** 兼容既有支持组织、岗位选人的业务配置。 */
+  public WorkflowBusinessProfile(String objectType,String purpose,String nameZh,String nameEn,
+      String descriptionZh,String descriptionEn,List<Field> fields,List<Outcome> outcomes,String withdrawalCapability) {
+    this(objectType,purpose,nameZh,nameEn,descriptionZh,descriptionEn,fields,outcomes,withdrawalCapability,false);
+  }
+
   /**
    * 可用于条件及样本的非敏感快照字段。
    * @param key 已声明输出字段，不能读取任意实体属性

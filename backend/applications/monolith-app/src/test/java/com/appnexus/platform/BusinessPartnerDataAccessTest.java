@@ -558,73 +558,21 @@ class BusinessPartnerDataAccessTest extends DatabaseTestSupport {
             @org.apache.ibatis.annotations.Param("owner") com.appnexus.persistence.mybatis.ScopedSql.OwnerPredicate owner);
     }
 
-    /** 真实请假 Mapper 验证同账号多人员、历史空人员及跨租户边界。 */
-    @Test void leaveOwnerQueryRejectsMissingOrMismatchedScope(){
-        UUID tenant=UUID.randomUUID(),foreign=UUID.randomUUID(),actor=UUID.randomUUID(),
-            person=UUID.randomUUID(),otherPerson=UUID.randomUUID(),otherAccount=UUID.randomUUID();
-        String own=seedLeaveScopeRow(tenant,actor,person);
-        String legacy=seedLeaveScopeRow(tenant,actor,null);
-        seedLeaveScopeRow(tenant,actor,otherPerson);
-        String anotherApplicantsRecord=seedLeaveScopeRow(tenant,otherAccount,person);
-        seedLeaveScopeRow(foreign,actor,person);
-        seedLeaveCycle(tenant,own);
-        seedLeaveCycle(tenant,anotherApplicantsRecord);
-        var type=com.appnexus.leave.adapter.persistence.LeaveRecordMapper.class;
-        if(!sql.getConfiguration().hasMapper(type))sql.getConfiguration().addMapper(type);
+    /** 已声明本人范围的查询漏绑本人条件时，公共守卫必须拒绝。 */
+    @Test void ownerQueryRejectsMissingFilter(){
+        UUID tenant=UUID.randomUUID(),actor=UUID.randomUUID(),person=UUID.randomUUID();
         sql.getConfiguration().addMapper(MissingOwnerFilterProbe.class);
-        var repository=new com.appnexus.leave.adapter.persistence.MyBatisLeaveRepository(sql.getMapper(type));
-        assertThatThrownBy(()->repository.ownRequests(tenant.toString(),actor.toString(),person.toString()))
-            .hasRootCauseMessage("SCOPED_SQL_OWNER_REQUIRED");
         var request=new org.springframework.mock.web.MockHttpServletRequest();
         request.setAttribute(VerifiedTenantContext.class.getName(),
             new VerifiedTenantContext(actor,tenant,UUID.randomUUID(),1,person,null));
         org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
             new org.springframework.web.context.request.ServletRequestAttributes(request));
-        try{
-            var owner=new com.appnexus.persistence.mybatis.ScopedSql.OwnerPredicate("applicant","person_id",
-                actor.toString(),person.toString());
+        try {
+            var owner=new com.appnexus.persistence.mybatis.ScopedSql.OwnerPredicate("applicant","person_id",actor.toString(),person.toString());
             assertThatThrownBy(()->sql.getMapper(MissingOwnerFilterProbe.class).count(tenant.toString(),owner))
                 .hasRootCauseMessage("SCOPED_SQL_OWNER_REQUIRED");
-            assertThat(repository.ownRequests(tenant.toString(),actor.toString(),person.toString()))
-                .extracting(row->row.get("id")).containsExactlyInAnyOrder(own,legacy);
-            assertThat(repository.approvalCycles(tenant.toString(),own,actor.toString())).hasSize(1);
-            assertThat(repository.approvalCycles(tenant.toString(),anotherApplicantsRecord,actor.toString())).isEmpty();
-            assertThat(repository.appliedApprovals(tenant.toString(),own,actor.toString())).hasSize(1);
-            assertThat(repository.appliedApprovals(tenant.toString(),anotherApplicantsRecord,actor.toString())).isEmpty();
-            assertThatThrownBy(()->repository.ownRequests(foreign.toString(),actor.toString(),person.toString()))
-                .hasRootCauseMessage("SCOPED_SQL_OWNER_REQUIRED");
-            assertThatThrownBy(()->repository.ownRequests(tenant.toString(),otherAccount.toString(),person.toString()))
-                .hasRootCauseMessage("SCOPED_SQL_OWNER_REQUIRED");
-            assertThatThrownBy(()->repository.ownRequests(tenant.toString(),actor.toString(),otherPerson.toString()))
-                .hasRootCauseMessage("SCOPED_SQL_OWNER_REQUIRED");
-            request.setAttribute(VerifiedTenantContext.class.getName(),
-                new VerifiedTenantContext(actor,tenant,UUID.randomUUID(),1));
-            assertThat(repository.ownRequests(tenant.toString(),actor.toString(),null))
-                .extracting(row->row.get("id")).containsExactly(legacy);
-        }finally{
+        } finally {
             org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         }
     }
-
-    /** 在隔离库写入一条已应用审批，供历史过滤正反向验证。 */
-    private void seedLeaveCycle(UUID tenant,String record){
-        String id=UUID.randomUUID().toString();
-        jdbc.update("""
-            INSERT INTO leave_poc_approval_cycle
-              (tenant_id,id,object_id,basis_version,instance_id,basis_snapshot,delivery_id,result)
-            VALUES(?,?,?,0,?,JSON_OBJECT(),?,'APPROVED')
-            """,tenant.toString(),id,record,id,id);
-    }
-
-    /** @return 隔离测试库中的最小请假记录键 */
-    private String seedLeaveScopeRow(UUID tenant,UUID account,UUID person){
-        String id=UUID.randomUUID().toString();
-        jdbc.update("""
-            INSERT INTO leave_poc_request
-              (tenant_id,id,applicant,person_id,organization_id,leave_type,start_date,end_date,days,reason,create_key)
-            VALUES(?,?,?,?,?,'PERSONAL','2026-11-26','2026-11-26',1,'fixture',?)
-            """,tenant.toString(),id,account.toString(),Objects.toString(person,null),UUID.randomUUID().toString(),id);
-        return id;
-    }
-
 }

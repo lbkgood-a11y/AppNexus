@@ -63,9 +63,10 @@ public final class BusinessObjectPlatformBridge implements BusinessObjectPlatfor
       var plan=planning.plan(subject,operation.permissionCode(),resource);
       boolean allowed;
       if(plan.tenantWide()){
-        // 固定租户表的无组织打印记录必须提供实际记录键；执行器核对它与请求一致。
+        // 固定租户表的无组织能力必须显式声明，并提供由执行器复核的实际记录键。
         allowed=snapshot.organizationId()==null
-            ? operation.printing()!=null&&snapshot.recordId()!=null
+            ? snapshot.recordId()!=null&&(operation.printing()!=null
+                ||operation.approval()!=null&&operation.approval().accountOnlyApproval())
             : rows.allowsOrganization(plan,UUID.fromString(snapshot.organizationId()));
       }else{
         allowed=snapshot.recordId()!=null&&rows.allowsRecordId(plan,UUID.fromString(snapshot.recordId()));

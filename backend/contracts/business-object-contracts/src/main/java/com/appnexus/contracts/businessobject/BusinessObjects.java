@@ -29,7 +29,11 @@ public final class BusinessObjects {
   /** 构建登记的页面操作；入口和 API 只用于解释已接入关系，不允许管理人员填写任意地址。 */
   public record PageOperation(String pageKey,String pagePath,String nameZh,String nameEn,String method,String apiPath) {}
   /** 操作专属审批契约；用途、业务入口及必需终态由业务声明，不能让管理员任意拼接。 */
-  public record ApprovalContract(String purpose,String entry,Set<String> outcomes) {
+  public record ApprovalContract(String purpose,String entry,Set<String> outcomes,boolean accountOnlyApproval) {
+    /** 既有审批继续按原组织与人员约束。 */
+    public ApprovalContract(String purpose,String entry,Set<String> outcomes) {
+      this(purpose,entry,outcomes,false);
+    }
     public ApprovalContract {outcomes=Set.copyOf(outcomes);}
   }
   /** 同一业务动作的页面别名；仅扩展真实入口，不扩展权限或处理器。 */
@@ -51,7 +55,7 @@ public final class BusinessObjects {
     /** 驱动能力由唯一交互声明投影，不保存可漂移的第二份模式集合。 */
     public Set<String> supportedServices(){return interaction.capabilities().stream().map(c->switch(c.service()){case BUSINESS->"BUSINESS";case WORKFLOW->"WORKFLOW";case PRINT->"PRINT";case MESSAGE->"MESSAGE";}).collect(java.util.stream.Collectors.toUnmodifiableSet());}
     /** 审批专属读取视图，不接受缺省契约或从其他服务猜测用途。 */
-    public ApprovalContract approval(){return interaction.capabilities().stream().filter(c->c.service()==InteractionContract.Service.WORKFLOW).findFirst().map(c->new ApprovalContract(c.purpose(),c.reference(),c.outcomes())).orElse(null);}
+    public ApprovalContract approval(){return interaction.capabilities().stream().filter(c->c.service()==InteractionContract.Service.WORKFLOW).findFirst().map(c->new ApprovalContract(c.purpose(),c.reference(),c.outcomes(),c.accountOnlyApproval())).orElse(null);}
     /** 打印专属读取视图，同一声明为场景兼容校验提供权威契约编码。 */
     public PrintingContract printing(){return interaction.capabilities().stream().filter(c->c.service()==InteractionContract.Service.PRINT).findFirst().map(c->new PrintingContract(c.dataContract())).orElse(null);}
   }

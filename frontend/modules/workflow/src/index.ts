@@ -72,6 +72,35 @@ export interface Definition {
 /** 服务端返回的受限事实记录；字段来自明确工作流API。 */
 export type Row = Record<string, any>;
 /** 写请求幂等标识由应用适配器生成；客户端不得传入租户或操作者。 */
+/** 工作台分页参数；首次加载可附浏览器时区以获取全量概览。 */
+export interface WorkbenchQuery {
+  page: number;
+  pageSize: number;
+  keyword: string;
+  objectType: string;
+  overdue: boolean;
+  zone?: string;
+}
+
+/** 服务端按已授权记录统计，日历仅返回每天最早四条。 */
+export interface WorkbenchOverview {
+  todo: number;
+  done: number;
+  started: number;
+  overdue: number;
+  outcomes: { outcome: string; count: number }[];
+  nearest: Row[];
+  days: { date: string; count: number; items: Row[] }[];
+}
+
+/** 当前页与同范围筛选总数，类型选项来自完整授权视图。 */
+export interface WorkbenchPage {
+  items: Row[];
+  total: number;
+  objectTypes: string[];
+  overview?: WorkbenchOverview | null;
+}
+
 export interface WorkflowApi {
   configuration: () => Promise<BusinessConfiguration>;
   capabilities: () => Promise<string[]>;
@@ -94,10 +123,9 @@ export interface WorkflowApi {
   ) => Promise<{ version: number; revision: number }>;
   disable: (id: string, revision: number, reason: string) => Promise<unknown>;
   versions: (id: string) => Promise<Row[]>;
-  tasks: (view: string) => Promise<Row[]>;
+  workbench: (view: string, query: WorkbenchQuery) => Promise<WorkbenchPage>;
   task: (id: string) => Promise<Row>;
   detail: (id: string) => Promise<Row>;
-  instances: () => Promise<Row[]>;
   complete: (
     id: string,
     action: string,
@@ -149,7 +177,6 @@ export function newNode(id: string, kind: Kind): WorkflowNode {
     separate: true,
   };
 }
-export type { LeaveApi } from "./leave";
 
 /** 后端注册的业务配置目录；不允许浏览器声明任意单据、函数或接口 URL。 */
 export interface BusinessProfile {
@@ -174,6 +201,8 @@ export interface BusinessProfile {
     nameEn: string;
   }[];
   withdrawalCapability: string | null;
+  /** 仅可选择租户账号审批，无需维护人员、组织或岗位。 */
+  accountOnlyApproval?: boolean;
 }
 /** 当前租户真实目录，只有名称及稳定 ID，不包含凭据、联系方式或任意对象原文。 */
 export interface BusinessConfiguration {

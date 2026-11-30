@@ -83,7 +83,12 @@ const displayedRows = computed(() => localPagination.value
 /** 筛选及删除后修正页码，避免落在空页；容量改变回到第一页。 */
 watch(() => props.rows, () => { localPage.value = 1; });
 watch(localPageSize, () => { localPage.value = 1; });
-const emit = defineEmits<{ refresh: []; expandChange: [row: Row, expanded: boolean] }>();
+const emit = defineEmits<{
+  refresh: [];
+  expandChange: [row: Row, expanded: boolean];
+  /** 当前页可见勾选行数量；切页或换结果后归零。 */
+  selectionChange: [count: number];
+}>();
 /** VxeTable 树展开事件统一转为业务行和展开状态，不改变服务端树数据。 */
 function handleExpandChange({ row, expanded }: { row: Row; expanded: boolean }) {
   syncCheckedRows();
@@ -175,6 +180,7 @@ function rowsForExport(scope: "page" | "selected") {
   const rows = currentExportRows();
   return scope === "selected" ? rows.filter(row => checkedRows.value.has(exportRowKey(row))) : rows;
 }
+watch(() => rowsForExport("selected").length, count => emit("selectionChange", count));
 /** 只有当前页存在数据和可导出列时才开放菜单；导出期间禁止重复触发。 */
 function exportUnavailable() {
   return props.loading || props.busy || exporting.value || !displayedRows.value.length || !currentExportColumns().length;

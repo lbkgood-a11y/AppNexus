@@ -41,7 +41,7 @@ class ServiceLayerBoundaryTest {
   }
   /** 业务对象不能重新增加工作流专用处理器，审批接入只能由公共对象桥接生成。 */
   @Test void businessObjectsDoNotImplementWorkflowHandlers() {
-    noClasses().that().resideInAnyPackage("com.appnexus.leave..", "com.appnexus.masterdata..")
+    noClasses().that().resideInAnyPackage("com.appnexus.masterdata..")
         .should().implement(com.appnexus.contracts.workflow.WorkflowBusiness.class).check(classes);
   }
   /** 权限规则和公开契约保持纯模型，不能把SQL、JSON、组织私表或业务服务实现移入权限核心。 */

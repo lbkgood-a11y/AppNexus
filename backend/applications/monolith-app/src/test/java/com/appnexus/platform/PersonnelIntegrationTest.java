@@ -222,14 +222,11 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     assertThat(personnel.canRepresent(f.user(),second,f.org())).isFalse();
     var selected=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/bff/tenants/current").with(authenticated(f.user().accountId().toString(),0)).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json").content("{\"tenantId\":\""+f.user().tenantId()+"\"}")).andReturn().getResponse();
     var cookie=selected.getCookie("JSESSIONID");
-    assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/leave-poc").cookie(cookie)).andReturn().getResponse().getStatus()).isEqualTo(409);
     String choice="{\"personId\":\""+first+"\",\"organizationId\":\""+f.org()+"\"}";
     assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/person/identity").cookie(cookie).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json").content(choice)).andReturn().getResponse().getStatus()).isEqualTo(200);
     assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person/identity").cookie(cookie)).andReturn().getResponse().getContentAsString()).contains(first);
-    assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/leave-poc").cookie(cookie).header("X-Person-Id",second)).andReturn().getResponse().getStatus()).isEqualTo(409);
     assertThatThrownBy(()->personnel.verifyIdentity(f.user(),new com.appnexus.masterdata.organization.PersonnelData.IdentitySelection(first,other.org()))).hasMessage("PERSON_CONTEXT_REQUIRED");
     master.setStatus(f.admin(),Kind.PERSON,first,new Status(false,version(f,first)));
-    assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/leave-poc").cookie(cookie)).andReturn().getResponse().getStatus()).isEqualTo(409);
     assertThat(personnel.identities(f.user())).isEmpty();
   }
   @Test void allTenDetailSectionsHaveRealCreateUpdateDeleteAndAudit(){

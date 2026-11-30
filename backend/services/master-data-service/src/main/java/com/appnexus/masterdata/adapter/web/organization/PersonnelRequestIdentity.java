@@ -25,16 +25,12 @@ final class PersonnelRequestIdentity implements TenantRequestIdentity {
             String selectedPerson=session==null?null:(String)session.getAttribute("appnexus.person");
             String selectedOrganization=session==null?null:(String)session.getAttribute("appnexus.personOrganization");
             String selectedTenant=session==null?null:(String)session.getAttribute("appnexus.personTenant");
-            String path=request.getRequestURI().substring(request.getContextPath().length());
-            // 租户切换使旧人员选择失效；管理接口仍能修复关系，业务接口必须显式选择有效人员。
+            // 租户切换使旧人员选择失效；允许账号在未选择人员时继续使用账号级入口。
             if(!base.tenantId().toString().equals(selectedTenant)){selectedPerson=null;selectedOrganization=null;}
             // 原生 Bearer 没有 Cookie 会话，只接收选择意图并经同一公开端口复核，不能直接信任请求头。
             if(bearer){selectedPerson=request.getHeader("X-Person-Id");selectedOrganization=request.getHeader("X-Person-Organization");}
             try{if(selectedPerson!=null)UUID.fromString(selectedPerson);if(selectedOrganization!=null)UUID.fromString(selectedOrganization);}catch(IllegalArgumentException invalid){reject(response,400,"PERSON_CONTEXT_INVALID");return null;}
             boolean validSelection=selectedPerson!=null&&selectedOrganization!=null&&personnel.allowed(base.tenantId(),base.memberId(),UUID.fromString(selectedPerson),UUID.fromString(selectedOrganization));
-            String expectedPerson=request.getHeader("X-Person-Id"),expectedOrganization=request.getHeader("X-Person-Organization");
-            if(path.startsWith("/api/leave-poc")&&validSelection&&((expectedPerson!=null&&!expectedPerson.equalsIgnoreCase(selectedPerson))||(expectedOrganization!=null&&!expectedOrganization.equalsIgnoreCase(selectedOrganization)))){reject(response,409,"PERSON_CONTEXT_CHANGED");return null;}
-            if(path.startsWith("/api/leave-poc")&&!validSelection){reject(response,409,"PERSON_CONTEXT_REQUIRED");return null;}
             if(!validSelection){selectedPerson=null;selectedOrganization=null;}
             return new VerifiedTenantContext(base.accountId(),base.tenantId(),base.memberId(),base.version(),
                 selectedPerson==null?null:UUID.fromString(selectedPerson),selectedOrganization==null?null:UUID.fromString(selectedOrganization));

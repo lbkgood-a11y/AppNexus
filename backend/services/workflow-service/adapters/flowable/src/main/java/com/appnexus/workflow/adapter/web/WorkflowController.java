@@ -139,8 +139,16 @@ public final class WorkflowController {
   @com.appnexus.contracts.operation.RecordAuditSource(table="wf_instance",binaryKey=false,binaryTenant=false)
  @com.appnexus.contracts.operation.OperationBinding(id="WorkflowInstance.list", reference=true, eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
  @GetMapping("/instances")
-  public Object instances(HttpServletRequest r) {
-    return reply(() -> runtime.instances(context(r)));
+  public Object instances(HttpServletRequest r,
+      @RequestParam(required = false) Integer page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) String objectType,
+      @RequestParam(defaultValue = "false") boolean overdue,
+      @RequestParam(required = false) String zone) {
+    return reply(() -> page == null
+        ? runtime.instances(context(r))
+        : runtime.workbench(context(r), "instances", page, pageSize, keyword, objectType, overdue, zone));
   }
 
   /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
@@ -166,8 +174,18 @@ public final class WorkflowController {
 
  @com.appnexus.contracts.operation.OperationBinding(id="WorkflowTask.list", reference=true, eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @GetMapping("/tasks")
-  public Object tasks(HttpServletRequest r, @RequestParam(defaultValue = "todo") String view) {
-    return reply(() -> runtime.tasks(context(r), view));
+  public Object tasks(HttpServletRequest r, @RequestParam(defaultValue = "todo") String view,
+      @RequestParam(required = false) Integer page,
+      @RequestParam(defaultValue = "20") int pageSize,
+      @RequestParam(required = false) String keyword,
+      @RequestParam(required = false) String objectType,
+      @RequestParam(defaultValue = "false") boolean overdue,
+      @RequestParam(required = false) String zone) {
+    return reply(() -> {
+      if ("instances".equals(view)) throw new WorkflowRejection("VIEW_INVALID", 400);
+      return page == null ? runtime.tasks(context(r), view)
+          : runtime.workbench(context(r), view, page, pageSize, keyword, objectType, overdue, zone);
+    });
   }
 
   /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */

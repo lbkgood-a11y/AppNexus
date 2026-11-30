@@ -32,7 +32,9 @@ public final class ObjectApprovalService implements WorkflowBusiness,Provider {
   private BusinessObjectRuntime.ApprovalRecord checked(Invocation i,boolean lock){
     if(!descriptor().objectType().equals(i.objectType())||!platform.active(i.context().tenantId(),i.context().actorId()))throw new SecurityException("BUSINESS_OBJECT_APPROVAL_DENIED");
     var record=provider.runtime().approvalRecord(context(i),i.objectId(),lock);
-    if(record.version()!=i.objectVersion()||!Objects.equals(record.organizationId(),i.organizationId()))throw new IllegalArgumentException("BUSINESS_OBJECT_APPROVAL_BASIS_CHANGED");
+    // 实例持久化以空字符串表示无组织；业务快照以 null 表示同一事实。
+    String organization="".equals(i.organizationId())?null:i.organizationId();
+    if(record.version()!=i.objectVersion()||!Objects.equals(record.organizationId(),organization))throw new IllegalArgumentException("BUSINESS_OBJECT_APPROVAL_BASIS_CHANGED");
     if(!"EXECUTE".equals(i.operation())&&!"SUBMITTED".equals(record.state()))throw new IllegalArgumentException("BUSINESS_OBJECT_APPROVAL_STATE_CONFLICT");
     return record;
   }

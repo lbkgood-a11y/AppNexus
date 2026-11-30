@@ -1,6 +1,12 @@
 package com.appnexus.bulkwarehousing.application;
 
 import java.util.Set;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import com.appnexus.contracts.businessobject.BusinessObjectExecution;
+import com.appnexus.contracts.businessobject.BusinessObjectRuntime;
+import com.appnexus.contracts.businessobject.BusinessObjects.Context;
 import com.appnexus.bulkwarehousing.domain.receiving.ReceivingLimit;
 import com.appnexus.bulkwarehousing.api.InboundOperations;
 import com.appnexus.bulkwarehousing.api.InboundReceiving;
@@ -14,10 +20,13 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /** 核验入仓通知的仓库、货主与品规，并在同一受控事务内写入主单和明细。 */
-public final class InboundReceivingService implements InboundReceiving, com.appnexus.contracts.businessobject.BusinessObjects.DataAccessExecutor {
+public final class InboundReceivingService implements InboundReceiving, BusinessObjectRuntime, com.appnexus.contracts.businessobject.BusinessObjects.DataAccessExecutor {
   // 延续既有通知签发的版本 2，已保存的历史版本仍可读取。
   private static final int SIGNED_NOTICE_FLOW_VERSION = 2;
 
+  /** 工作流内部冻结记录读取与终态回执共用的租户、单据键许可。 */
+  public static final String APPROVAL_AUTHORITY = "system.warehousing.inbound.approval";
+  private final Supplier<BusinessObjectExecution> execution;
   private final InboundReceivingStore store;
   private final InboundReferenceSource source;
   private final AccessPlanning access;
@@ -31,7 +40,9 @@ public final class InboundReceivingService implements InboundReceiving, com.appn
    * @param writes 在单据写事务中绑定目标记录的公共许可
    */
   public InboundReceivingService(InboundReceivingStore store, InboundReferenceSource source,
-      AccessPlanning access, ScopedWriteGate writes,com.appnexus.platform.authorization.FieldProtection fields) {
+      AccessPlanning access, ScopedWriteGate writes,com.appnexus.platform.authorization.FieldProtection fields,
+      Supplier<BusinessObjectExecution> execution) {
+    this.execution = execution;
     this.store = store;
     this.source = source;
     this.access = access;
@@ -46,7 +57,7 @@ public final class InboundReceivingService implements InboundReceiving, com.appn
 
   /** {@inheritDoc} */
   @Override
-  public void issue(VerifiedTenantContext context, Notice notice) {
+  public void submit(VerifiedTenantContext context, Notice notice) {
     var plan=require(context, InboundOperations.ISSUE);
     var command=normalize(notice);
     checkDriverFields(context,command.driver(),null);
@@ -55,7 +66,17 @@ public final class InboundReceivingService implements InboundReceiving, com.appn
       source.owner(context, command.ownerPartnerId());
       validateReferences(context,command);
       writes.authorize(plan,UUID.fromString(notice.id()));
-      store.issue(context,command,SIGNED_NOTICE_FLOW_VERSION);
+      store.insertSubmitted(context,command,SIGNED_NOTICE_FLOW_VERSION);
+      var tenant=context.tenantId().toString();
+      var actor=context.accountId().toString();
+      var operation=InboundOperations.ISSUE;
+      var result=execution.get().execute(new Context(tenant,actor,command.id()),
+          new BusinessObjectExecution.Request(operation.object(),command.id(),operation.code(),
+              operation.object()+"."+operation.code(),0));
+      String instance=(String)result.output().get("instanceId");
+      if(instance==null)throw new Rejection(409,"INBOUND_APPROVAL_REQUIRED");
+      writes.authorizeServiceOperation(context.tenantId(),APPROVAL_AUTHORITY,List.of(command.id(),actor),()->true);
+      store.bindApproval(tenant,command.id(),actor,instance);
       return null;
     });
   }
@@ -73,7 +94,7 @@ public final class InboundReceivingService implements InboundReceiving, com.appn
       source.owner(context,original.ownerId());
       for(var productId:original.productIds())source.requireProduct(context,productId);
       if(original.version()!=input.version())throw new Rejection(409,"INBOUND_VERSION_CONFLICT");
-      if(!Set.of("DRAFT","ISSUED","RECEIVING").contains(original.status()))
+      if(original.approvalState()!=null||!Set.of("DRAFT","ISSUED","RECEIVING").contains(original.status()))
         throw new Rejection(409,"INBOUND_STATE_CONFLICT");
       source.requireWarehouse(context,command.warehouseId());
       source.owner(context,command.ownerPartnerId());
@@ -82,6 +103,35 @@ public final class InboundReceivingService implements InboundReceiving, com.appn
       store.update(context,withDriver(command,driver),input.version());
       return null;
     });
+  }
+
+  /** 公共执行只接受本租户申请人刚冻结且尚未绑定实例的版本。 */
+  @Override public Snapshot read(Context context,String type,String id,String operation,long version,Set<String> requested) {
+    if(!InboundOperations.OBJECT.equals(type)||!InboundOperations.ISSUE.code().equals(operation))throw denied();
+    var record=approvalRecord(context,id,true);
+    if(!context.actorId().equals(record.applicantId()))throw denied();
+    if(version!=record.version()||record.instanceId()!=null||!"SUBMITTED".equals(record.state()))
+      throw new Rejection(409,"INBOUND_STATE_CONFLICT");
+    return new Snapshot(record.version(),null,record.values(),id);
+  }
+
+  /** 无直接可执行的签发命令；终态仅由公共审批桥接交付。 */
+  @Override public Result execute(Context context,String type,String id,String operation,long version,Map<String,?> values) {
+    throw denied();
+  }
+
+  /** 公共审批桥接校验租户用户、任务资格和申请人后使用受控字段。 */
+  @Override public ApprovalRecord approvalRecord(Context context,String id,boolean lock) {
+    uuid(id);
+    writes.authorizeServiceRead(UUID.fromString(context.tenantId()),APPROVAL_AUTHORITY,List.of(id),()->true);
+    return store.approval(context.tenantId(),id,lock);
+  }
+
+  /** 公共桥接已核验可信终态；存储层复核实例、申请人和版本并原子签发。 */
+  @Override public void completeApproval(Context context,String id,long version,String invocation,String instance,String result) {
+    if(!Set.of("APPROVED","REJECTED").contains(result))throw denied();
+    writes.authorizeServiceOperation(UUID.fromString(context.tenantId()),APPROVAL_AUTHORITY,List.of(id,context.actorId()),()->true);
+    store.finishApproval(context.tenantId(),id,context.actorId(),version,invocation,instance,result);
   }
 
   private void validateReferences(VerifiedTenantContext context,Notice command) {

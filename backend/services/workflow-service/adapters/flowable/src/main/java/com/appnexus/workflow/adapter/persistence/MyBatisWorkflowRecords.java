@@ -2,6 +2,7 @@ package com.appnexus.workflow.adapter.persistence;
 import java.util.*;
 import java.time.Instant;
 import com.appnexus.workflow.application.WorkflowRecords;
+import com.appnexus.workflow.application.WorkflowRuntime;
 /** 工作流固定SQL技术适配，业务参数语义明确，绑定位置只存在Mapper边界。 */
 public final class MyBatisWorkflowRecords implements WorkflowRecords {
  private final WorkflowRecordMapper mapper;
@@ -137,4 +138,21 @@ public final class MyBatisWorkflowRecords implements WorkflowRecords {
  public List<Map<String,Object>> publishedCandidates(String tenant,Integer version){return mapper.publishedCandidates(tenant,version);}
  /** {@inheritDoc} */
  public List<Map<String,Object>> actorTasks(String tenant,String actor,boolean todo){return mapper.actorTasks(tenant,actor,todo);}
+
+ @Override public List<Map<String,Object>> workbenchRows(WorkflowRuntime.WorkbenchQuery query) {
+   return mapper.workbenchRows(query);
+ }
+
+ @Override public long workbenchCount(WorkflowRuntime.WorkbenchQuery query) {
+   return mapper.workbenchCount(query);
+ }
+
+ @Override public List<String> workbenchObjectTypes(WorkflowRuntime.WorkbenchQuery query) {
+   return mapper.workbenchObjectTypes(query);
+ }
+
+ @Override public List<Map<String,Object>> workbenchOutcomes(WorkflowRuntime.WorkbenchQuery query) {
+   return mapper.workbenchOutcomes(query);
+ }
+
 }

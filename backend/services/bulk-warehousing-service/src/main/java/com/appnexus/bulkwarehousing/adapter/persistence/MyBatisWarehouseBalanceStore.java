@@ -68,7 +68,7 @@ public final class MyBatisWarehouseBalanceStore implements WarehouseBalanceStore
             text(row,"updatedBy"),((java.sql.Timestamp)row.get("updatedAt")).toInstant()),
         text(row,"noticeId"),text(row,"status"),(Integer)row.get("flowVersion"),
         instant(row,"issuedAt"),instant(row,"expectedArrivalAt"),text(row,"remark"),
-        text(row,"appointmentNo"),text(row,"plannedConveyance"),version(row,"version"),new com.appnexus.bulkwarehousing.api.InboundReceiving.Driver(
+        text(row,"appointmentNo"),text(row,"plannedConveyance"),version(row,"version"),text(row,"approvalState"),new com.appnexus.bulkwarehousing.api.InboundReceiving.Driver(
             text(row,"driverName"),text(row,"driverPhone"),text(row,"driverIdNumber")));
   }
 

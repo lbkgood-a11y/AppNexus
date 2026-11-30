@@ -1161,6 +1161,7 @@ authorizationCenter:
     ALL: All in current tenant
 workflow:
   queryPlaceholder: Search object type, record ID, node or status
+  allObjectTypes: All types
   contractCode: Data contract code
   fieldCode: Field code
   contractSourceHint: Approval data contracts are registered by business code and supplied by business adapters, so fields cannot be edited here. Printing also supports new tenant-defined contracts; saved print contracts are immutable as well.
@@ -1246,6 +1247,28 @@ workflow:
   reason: Reason
   attempts: Attempts
   errorCode: Error code
+  approvalWorkbench: Approval workbench
+  approvalWorkbenchDescription: Process tasks and track submitted requests and approval progress
+  overdueTasks: Overdue tasks
+  commonLaunches: Common requests
+  inboundNoticeShortcut: Inbound notices
+  launchHint: Open the relevant document page to create and submit a request.
+  announcements: Announcements
+  builtInNotices: Built-in workbench tips
+  noticeOverdue: Use Overdue tasks to find pending tasks that have reached their deadline.
+  noticeProgress: Open My requests to check request status and approval history.
+  nearestDeadlines: Task deadlines
+  deadlineCalendar: "Task calendar"
+  deadlineToday: "Today"
+  deadlineDayLabel: "{label} {day}, {count} tasks"
+  noTaskDeadlinesOnDay: "No tasks due on this day"
+  selectedTasks: "{count} selected"
+  startedOutcomes: Status of my submitted workflows
+  startedOutcomesUnavailable: Workflow statuses are unavailable
+  otherOutcome: Other outcomes
+  noTaskDeadlines: No tasks with deadlines
+  taskDeadlinesUnavailable: Task deadlines are unavailable
+  recordCreated: Created at
   limitHint: Showing up to 100 recent records. Use business query scope to locate records.
   tabs:
     contracts: Data contracts
@@ -1339,6 +1362,8 @@ workflow:
     ENTRY_CAPABILITY_UNAVAILABLE: Select an available document capability.
     EXECUTION_UNAVAILABLE: Execution unavailable.
     FLOW_MATCH_CONFLICT: Multiple workflows match. Review matching rules.
+    WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: Configure an approval workflow that requires review by tenant users.
+    WORKFLOW_ACCOUNT_APPROVER_REQUIRED: Select another active tenant user as approver.
     FLOW_NOT_MATCHED: No enabled workflow matches this document.
     FORK_BRANCH_CONTROL_UNSUPPORTED: Conditional or early-end paths inside parallel branches are not supported.
     FORK_BRANCH_OVERLAP: Fork branch overlap.
@@ -1406,11 +1431,23 @@ workflow:
   result: Result
   comment: Comment
   nodeLibrary: Node library
+  humanNodes: Human tasks
+  automaticNodes: Automated tasks
+  controlNodes: Flow controls
+  noMatchingNodes: No matching node types
+  graphOverview: Flow overview
+  basicConfiguration: Basic configuration
+  routingConfiguration: Flow routing
+  fitCanvas: Fit canvas
+  canvasMode: Canvas interaction mode
+  selectTool: Select tool
+  panTool: Pan tool
+  showGrid: Grid
   searchNodes: Search node types
   outline: Outline
   properties: Properties
   flowSettings: Workflow
-  nodeProperties: Node
+  nodeProperties: Node configuration
   selectNode: Select a node to inspect
   nodeCount: nodes
   edgeCount: connections
@@ -1681,62 +1718,6 @@ printing:
   silentPrint: Silent printing
   confirmPrint: Confirm printing
 
-leavePoc:
-  codes:
-    LEAVE_ORGANIZATION_UNAVAILABLE: The approval organization is unavailable or your assignment is inactive. Update it before approval submission; drafts can still be saved.
-    LEAVE_ORGANIZATION_LEADER_REQUIRED: The organization has no active leader. Ask a tenant administrator to configure one before approval submission. Drafts can still be saved.
-    LEAVE_DATE_RANGE_INVALID: Leave dates must cover 1–365 days, including both dates.
-    LEAVE_IDEMPOTENCY_CONFLICT: Request contents changed. Please start a new operation.
-    LEAVE_BASIS_CHANGED: The document changed or is under approval. Refresh and retry.
-    LEAVE_STATE_CONFLICT: The current document state does not allow this operation. Please refresh.
-    LEAVE_INPUT_INVALID: Check the leave type, dates, and reason.
-  title: Leave request POC
-  hint: Counts inclusive calendar days, 1–365 days. More than 3 days requires HR approval. No balance or attendance calculation.
-  search: Search leave requests
-  id: Request ID
-  type: Leave type
-  start: Start date
-  end: End date
-  days: Days
-  reason: Reason
-  organization: Organization
-  organizationHint: Choose an organization with your active assignment. Its configured leader will review the request.
-  hrAccount: HR account UUID
-  configure: Configure approval
-  generate: Generate draft
-  flowHint: The organization leader reviews first; leave over 3 days also requires HR approval. Review and publish in the designer. Self approval is disabled. No permissions are granted automatically.
-  flowExists: A leave workflow already exists. Edit it in the designer to avoid conflicting matches.
-  flowSaved: Draft created. Review the approvers and publish it.
-  new: New leave request
-  detail: View request
-  submit: Submit for approval
-  saved: Leave draft saved
-  submitted: Submission completed
-  required: This field is required
-  uuid: Enter a valid UUID
-  reasonLimit: Reason must contain 1–2000 characters
-  types:
-    PERSONAL: Personal leave
-    ANNUAL: Annual leave
-    SICK: Sick leave
-  states:
-    DRAFT: Draft
-    ACCEPTED: Accepted (direct submission)
-    SUBMITTED: In approval (awaiting result delivery)
-    APPROVED: Approved
-    REJECTED: Rejected
-    WITHDRAWN: Withdrawn
-  flow:
-    title: Leave approval POC
-    start: Start
-    supervisor: Supervisor approval
-    duration: More than 3 days
-    hr: HR approval
-    merge: Merge approvals
-    end: End
-  saveDraft: Save draft
-  cancel: Cancel
-
 businessWorkflow:
   requiredOutcome: "Configure the result handler required by this business contract."
   requiredWithdrawal: "This business requires a withdrawal validation entry."
@@ -1744,18 +1725,21 @@ businessWorkflow:
   requiredContractHint: "Configure every result required by the business contract before publication. Complete missing handlers in the outcome section."
   view: Configuration view
   businessView: Business setup
-  advancedView: Advanced orchestration
-  documentTitle: 1. Link a business document
+  advancedView: Flow design
+  documentTitle: Basic information
   document: Document to approve
   approvalSuffix: ' approval'
   noDocuments: No configurable documents are available. Ask an administrator to connect a business capability or check permissions.
   unsupportedDocument: This definition has no business configuration catalog. Use advanced orchestration. Existing settings are preserved.
   catalogUnavailable: Could not load the configuration catalog. Retry.
   dataContract: Submitting a document links it to this workflow. The business system supplies the organization, applicant and condition fields. Current tasks authorize document access.
-  reviewTitle: 2. Configure approval steps
+  reviewTitle: Approval steps
   stepName: Step name
   approvers: Who approves
   approverRule: Selection rule
+  tenantUser: Specific tenant user
+  selectTenantUser: Choose a tenant user
+  accountApproverHint: Select an active user in this tenant. The submitter cannot approve their own notice.
   approverName: Choose a member or position
   addApprover: Add approver rule
   unavailablePerson: Previous member or position is unavailable. Choose again.
@@ -1770,7 +1754,7 @@ businessWorkflow:
   condition: Evaluate condition
   merge: Continue workflow
   end: Approval ends
-  conditionsTitle: 3. Configure branch conditions
+  conditionsTitle: Flow routing
   conditionHint: Conditions use business-provided fields. Numeric comparisons support decimal values, not scripts or functions. If multiple conditions match, the first configured branch wins; otherwise the default branch runs.
   noConditions: All documents follow the same sequence. Add a conditional approval to route extra reviews.
   field: Field to evaluate
@@ -1780,13 +1764,23 @@ businessWorkflow:
   otherwise: 'Otherwise, go to:'
   yes: 'Yes'
   no: 'No'
-  outcomeTitle: 4. Configure outcome actions
+  outcomeTitle: Outcome actions
   deliveryHint: The system reliably executes these business actions after approval ends. Failed delivery is retried or marked for recovery. Document status changes after successful delivery.
   allowWithdrawal: Allow applicants to withdraw pending requests
   withdrawHint: Only the applicant can withdraw a running approval, subject to business checks. Completed approvals cannot be cancelled here. Changes take effect after publication.
   overview: Approval overview
   overviewHint: Configuration updates the diagram. Use Sample preview above to check the steps for a sample document.
   versionHint: Draft changes do not affect active approvals. Publishing applies the new version to new submissions only and requires separate permission.
+  stepList: Step list
+  flowInformation: Flow information
+  validationTitle: Flow validation
+  notValidated: Not validated
+  basicDescription: Flow name and business contract
+  reviewsDescription: Reviewers, completion rules and self-approval
+  routingDescription: Route by business fields
+  outcomesDescription: Configure approval, rejection and withdrawal actions
+  startDescription: Starts approval after a document is submitted
+  endDescription: Ends approval when this node is reached
   people:
     LEADER: Leader of the document organization
     MEMBER: Specific member
@@ -1801,7 +1795,7 @@ businessWorkflow:
     LT: Less than
     LE: Less than or equal to
   removeReview: Remove approval step
-  removeConfirm: Remove this step and its independent condition, if any? Publishing affects new submissions.
+  removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
   capabilityOverview: Shared capabilities
   capabilityOverviewHint: View capabilities that can be linked to workflows, print scenes, or coding rules. Expand an interaction contract to see direct business capabilities.
@@ -2760,6 +2754,8 @@ warehouseTitle:
 
 coilFlow:
   createNotice: New
+  submitNoticeApproval: Submit for approval
+  noticeApprovalSubmitted: Inbound notice submitted for approval
   submitted: Operation posted
   unit: Unit
   owner: Owner
@@ -2767,7 +2763,7 @@ coilFlow:
   product: Product
   item: Specification
   steps:
-    inbound: Issue inbound notice
+    inbound: New inbound notice
 
 inventoryOverview:
   specification: Specification
@@ -2786,7 +2782,7 @@ inventoryOverview:
   unit: Unit
   receiptId: Receipt ID
 
-inboundNotice: {"driverName": "Driver name", "driverPhone": "Contact phone", "driverIdNumber": "Identification number", "sku": "SKU", "approvedQuantityHint": "Caps cumulative confirmed receipts across batches in the inventory unit. Confirmation is rejected if it exceeds the limit.", "applyLine": "Apply line", "removeLineConfirm": "Remove this line from the inbound notice draft?", "appointmentNo": "Upstream document number (optional)", "appointmentNoPlaceholder": "Appointment or other upstream document number", "plannedConveyance": "Vehicle plate or vessel number", "plannedConveyancePlaceholder": "Vehicle plate or vessel number", "contractNo": "Contract number", "issuedAt": "Issued at", "expectedArrivalAt": "Expected arrival time", "noticeNo": "Inbound notice number", "noticeNoPlaceholder": "Generated if left blank", "remark": "Notes", "line": "Line", "removeLine": "Remove line", "addLine": "Add line", "plannedQuantity": "Planned quantity", "approvedQuantity": "Approved limit", "receivedQuantity": "Received quantity", "arrivalBatchNo": "Arrival batch number", "receiptBatchNo": "Receipt batch number", "requiredNumber": "Enter a valid inbound notice number.", "lineId": "Notice line ID", "identityKind": "Item type", "productVersion": "Product version", "flowVersion": "Flow version", "locationId": "Location ID", "operations": "Actions", "lines": "Notice lines", "custodies": "Custody batches", "takeCustody": "Record custody", "receive": "Confirm receipt", "states": {"DRAFT": "Draft", "ISSUED": "Issued", "RECEIVING": "Receiving", "COMPLETED": "Completed", "CLOSED": "Closed", "CANCELLED": "Cancelled"}}
+inboundNotice: {"driverName": "Driver name", "driverPhone": "Contact phone", "driverIdNumber": "Identification number", "sku": "SKU", "approvedQuantityHint": "Caps cumulative confirmed receipts across batches in the inventory unit. Confirmation is rejected if it exceeds the limit.", "applyLine": "Apply line", "removeLineConfirm": "Remove this line from the inbound notice draft?", "appointmentNo": "Upstream document number (optional)", "appointmentNoPlaceholder": "Appointment or other upstream document number", "plannedConveyance": "Vehicle plate or vessel number", "plannedConveyancePlaceholder": "Vehicle plate or vessel number", "contractNo": "Contract number", "issuedAt": "Issued at", "expectedArrivalAt": "Expected arrival time", "noticeNo": "Inbound notice number", "noticeNoPlaceholder": "Generated if left blank", "remark": "Notes", "line": "Line", "removeLine": "Remove line", "addLine": "Add line", "plannedQuantity": "Planned quantity", "approvedQuantity": "Approved limit", "receivedQuantity": "Received quantity", "arrivalBatchNo": "Arrival batch number", "receiptBatchNo": "Receipt batch number", "requiredNumber": "Enter a valid inbound notice number.", "lineId": "Notice line ID", "identityKind": "Item type", "productVersion": "Product version", "flowVersion": "Flow version", "locationId": "Location ID", "operations": "Actions", "lines": "Notice lines", "custodies": "Custody batches", "takeCustody": "Record custody", "receive": "Confirm receipt", "states": {"PENDING_APPROVAL": "Pending approval", "REJECTED": "Rejected", "DRAFT": "Draft", "ISSUED": "Issued", "RECEIVING": "Receiving", "COMPLETED": "Completed", "CLOSED": "Closed", "CANCELLED": "Cancelled"}}
 
 attachments:
   policies: Attachment policies

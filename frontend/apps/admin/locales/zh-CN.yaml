@@ -1071,6 +1071,7 @@ authorizationCenter:
     ALL: 当前租户全部
 workflow:
   queryPlaceholder: 输入对象类型、单据标识、节点或状态
+  allObjectTypes: 全部类型
   contractCode: 数据契约编码
   fieldCode: 字段编码
   contractSourceHint: 此处展示业务代码登记的审批数据契约，字段由业务适配器提供，不能在页面中直接修改。打印另支持新增租户自定义契约；已保存的打印契约同样不可原地修改。
@@ -1154,6 +1155,28 @@ workflow:
   reason: 操作原因
   attempts: 执行次数
   errorCode: 错误码
+  approvalWorkbench: 审批工作台
+  approvalWorkbenchDescription: 处理待办，跟踪已发起的流程与审批进度
+  overdueTasks: 超时待办
+  commonLaunches: 常用发起
+  inboundNoticeShortcut: 入仓通知单
+  launchHint: 进入相应单据页面创建并提交申请。
+  announcements: 通知公告
+  builtInNotices: 工作台内置提示
+  noticeOverdue: 已到截止时间的待办可在「超时待办」集中查看。
+  noticeProgress: 在「我发起的」查看申请状态和审批历史。
+  nearestDeadlines: 待办截止时间
+  deadlineCalendar: "待办日历"
+  deadlineToday: "今天"
+  deadlineDayLabel: "{label} {day} 日，{count} 条待办"
+  noTaskDeadlinesOnDay: "所选日期没有到期待办"
+  selectedTasks: "已选择 {count} 项"
+  startedOutcomes: 我发起的流程状态
+  startedOutcomesUnavailable: 暂无可用的流程状态
+  otherOutcome: 其他结果
+  noTaskDeadlines: 暂无带截止时间的待办
+  taskDeadlinesUnavailable: 暂未取得待办截止时间
+  recordCreated: 创建时间
   limitHint: 当前最多展示最近100条记录，请使用业务查询范围定位。
   tabs:
     contracts: 数据契约
@@ -1247,6 +1270,8 @@ workflow:
     ENTRY_CAPABILITY_UNAVAILABLE: 请配置可用的单据接入能力。
     EXECUTION_UNAVAILABLE: 业务服务暂不可用，将按策略重试。
     FLOW_MATCH_CONFLICT: 匹配到多个流程，请管理员检查适用条件。
+    WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: 请配置必须经过人工审核的租户用户审批流程。
+    WORKFLOW_ACCOUNT_APPROVER_REQUIRED: 请选择其他有效租户用户担任审批人。
     FLOW_NOT_MATCHED: 未匹配到可用流程。
     FORK_BRANCH_CONTROL_UNSUPPORTED: 并行分支内暂不支持条件分支或提前结束，请调整结构。
     FORK_BRANCH_OVERLAP: 并行分支在汇合前不能交叉。
@@ -1314,11 +1339,23 @@ workflow:
   result: 结果
   comment: 办理意见
   nodeLibrary: 节点库
+  humanNodes: 人工处理
+  automaticNodes: 自动处理
+  controlNodes: 流程控件
+  noMatchingNodes: 没有匹配的节点类型
+  graphOverview: 流程全览
+  basicConfiguration: 基础配置
+  routingConfiguration: 流转控制
+  fitCanvas: 适应画布
+  canvasMode: 画布操作模式
+  selectTool: 选择工具
+  panTool: 平移工具
+  showGrid: 网格
   searchNodes: 搜索节点类型
   outline: 流程大纲
   properties: 属性配置
   flowSettings: 流程设置
-  nodeProperties: 节点属性
+  nodeProperties: 节点配置
   selectNode: 选择节点查看属性
   nodeCount: 个节点
   edgeCount: 条连接
@@ -1572,62 +1609,6 @@ printing:
   silentPrint: 静默打印
   confirmPrint: 确认打印
 
-leavePoc:
-  codes:
-    LEAVE_ORGANIZATION_UNAVAILABLE: 提交审批所需的归属组织不可用或当前无有效任职，请调整组织后再提交；草稿可以保存。
-    LEAVE_ORGANIZATION_LEADER_REQUIRED: 归属组织尚未配置有效负责人，请联系租户管理员配置后再提交审批；草稿可以保存。
-    LEAVE_DATE_RANGE_INVALID: 请假日期应为开始日期至结束日期，共 1—365 天。
-    LEAVE_IDEMPOTENCY_CONFLICT: 本次请求内容已变化，请重新操作。
-    LEAVE_BASIS_CHANGED: 单据已变化或正在审批，请刷新后重试。
-    LEAVE_STATE_CONFLICT: 当前单据状态不允许此操作，请刷新。
-    LEAVE_INPUT_INVALID: 请检查请假类型、日期和原因是否填写正确。
-  title: 请假单 POC
-  hint: 按自然日含首尾计算，1—365 天；超过 3 天追加人事审批。不计算余额或考勤。
-  search: 请假单查询
-  id: 单据编号
-  type: 请假类型
-  start: 开始日期
-  end: 结束日期
-  days: 天数
-  reason: 请假原因
-  organization: 归属组织
-  organizationHint: 选择本人有效任职的组织，系统将按该组织解析负责人。
-  hrAccount: 人事账号 UUID
-  configure: 配置审批流程
-  generate: 生成草稿
-  flowHint: 主管按单据组织负责人解析，超过 3 天追加指定人事审批。生成后请在流程设计器检查并发布；禁止自审，不自动授予权限。
-  flowExists: 请假审批流程已存在，请到流程设计器编辑，避免重复匹配。
-  flowSaved: 已生成草稿，请检查人员并发布
-  new: 新建请假单
-  detail: 查看单据
-  submit: 提交审批
-  saved: 请假草稿已保存
-  submitted: 提交成功
-  required: 请填写必填项
-  uuid: 请输入有效 UUID
-  reasonLimit: 请假原因须为 1—2000 字符
-  types:
-    PERSONAL: 事假
-    ANNUAL: 年假
-    SICK: 病假
-  states:
-    DRAFT: 草稿
-    ACCEPTED: 已受理（直接提交）
-    SUBMITTED: 审批中（等待结果回写）
-    APPROVED: 已批准
-    REJECTED: 已驳回
-    WITHDRAWN: 已撤回
-  flow:
-    title: 请假单审批 POC
-    start: 开始
-    supervisor: 主管审批
-    duration: 是否超过 3 天
-    hr: 人事审批
-    merge: 审批汇合
-    end: 结束
-  saveDraft: 保存草稿
-  cancel: 取消
-
 businessWorkflow:
   requiredOutcome: "请配置此业务契约必需的结果处理动作"
   requiredWithdrawal: "此业务要求配置撤回校验入口"
@@ -1635,18 +1616,21 @@ businessWorkflow:
   requiredContractHint: "发布前必须完成业务契约要求的全部结果处理；缺失项请在结果处理区配置。"
   view: 配置视图
   businessView: 业务配置
-  advancedView: 高级编排
-  documentTitle: 1. 选择适用交互契约
+  advancedView: 流程编排
+  documentTitle: 基础信息
   document: 适用业务契约
   approvalSuffix: 审批
   noDocuments: 当前没有可配置的业务单据，请联系管理员接入业务能力或检查权限。
   unsupportedDocument: 当前定义没有业务配置目录，请使用高级编排；现有配置已保留。
   catalogUnavailable: 配置目录加载失败，请重试。
   dataContract: 单据提交时自动关联本流程；组织、申请人和条件字段由业务系统提供，审批人通过当前待办查看单据原文。
-  reviewTitle: 2. 设置审批步骤
+  reviewTitle: 审批步骤
   stepName: 步骤名称
   approvers: 谁来审批
   approverRule: 选人方式
+  tenantUser: 指定租户用户
+  selectTenantUser: 选择租户用户
+  accountApproverHint: 审批人使用当前租户的有效用户，提交人不能审批自己的通知。
   approverName: 选择审批人或岗位
   addApprover: 增加审批人规则
   unavailablePerson: 原审批人或岗位已失效，请重新选择
@@ -1661,7 +1645,7 @@ businessWorkflow:
   condition: 条件判断
   merge: 继续后续流程
   end: 审批结束
-  conditionsTitle: 3. 设置条件分支
+  conditionsTitle: 流转策略
   conditionHint: 条件只使用业务系统提供的字段。数值条件支持十进制比较；不填写脚本或函数。多个条件同时成立时，按配置顺序选择第一条，否则走默认分支。
   noConditions: 当前所有单据按相同顺序审批。可使用“按条件追加审批”设置额外审批。
   field: 判断哪个字段
@@ -1671,13 +1655,23 @@ businessWorkflow:
   otherwise: 否则进入：
   yes: 是
   no: 否
-  outcomeTitle: 4. 设置审批结果处理
+  outcomeTitle: 结果处理
   deliveryHint: 流程结束后由系统可靠执行以下业务动作。处理失败会显示异常并重试，单据在回写成功后更新状态。
   allowWithdrawal: 允许申请人撤回审批中的单据
   withdrawHint: 仅本人发起且仍在审批中的单据可以撤回，业务系统还会校验是否允许；撤回不用于撤销已经批准的单据。修改在发布后生效。
   overview: 审批流程概览
   overviewHint: 左侧配置会同步更新流程；通过顶部“样本预演”输入单据条件，检查会经过哪些步骤。
   versionHint: 保存草稿不影响正在审批的单据。发布后仅新提交单据使用新版本；发布权限单独控制。
+  stepList: 步骤列表
+  flowInformation: 流程信息
+  validationTitle: 流程校验
+  notValidated: 尚未校验
+  basicDescription: 流程名称与适用业务契约
+  reviewsDescription: 审批人、完成规则与自审设置
+  routingDescription: 按业务字段设置分支
+  outcomesDescription: 配置通过、拒绝和撤回后的动作
+  startDescription: 单据提交后启动审批
+  endDescription: 进入此节点时结束审批
   people:
     LEADER: 单据所属组织负责人
     MEMBER: 指定成员
@@ -1692,7 +1686,7 @@ businessWorkflow:
     LT: 小于
     LE: 小于或等于
   removeReview: 移除此审批步骤
-  removeConfirm: 移除此审批步骤及其独立条件（如有）？发布后影响新提交单据。
+  removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
   capabilityOverview: 通用能力
   capabilityOverviewHint: 查看可关联流程、打印场景或编码规则的能力。直接执行业务的能力可在交互契约展开行查看。
@@ -2651,6 +2645,8 @@ warehouseTitle:
 
 coilFlow:
   createNotice: 新建
+  submitNoticeApproval: 提交审批
+  noticeApprovalSubmitted: 入仓通知已提交审批
   submitted: 作业已提交
   unit: 单位
   owner: 货主
@@ -2658,7 +2654,7 @@ coilFlow:
   product: 商品
   item: 品规
   steps:
-    inbound: 签发入仓通知
+    inbound: 新建入仓通知单
 
 inventoryOverview:
   specification: 规格
@@ -2677,7 +2673,7 @@ inventoryOverview:
   unit: 单位
   receiptId: 实收 ID
 
-inboundNotice: {"driverName": "司机姓名", "driverPhone": "联系电话", "driverIdNumber": "证件号", "sku": "货号（SKU）", "approvedQuantityHint": "限制此明细分批入库的累计实收数量，按库存单位计算，超过上限时拒绝确认。", "applyLine": "应用明细", "removeLineConfirm": "从当前入仓通知草稿移除这条明细？", "appointmentNo": "业务单号（选填）", "appointmentNoPlaceholder": "预约单号或其他上游单号", "plannedConveyance": "车船号", "plannedConveyancePlaceholder": "车牌号或船号", "contractNo": "合同号", "issuedAt": "签发时间", "expectedArrivalAt": "预计到货时间", "noticeNo": "入仓通知单号", "noticeNoPlaceholder": "留空自动生成", "remark": "备注", "line": "明细", "removeLine": "删除明细", "addLine": "添加明细", "plannedQuantity": "计划量", "approvedQuantity": "批准上限", "receivedQuantity": "已实收量", "arrivalBatchNo": "到货批次号", "receiptBatchNo": "实收批次号", "requiredNumber": "请输入有效的入仓通知单号。", "lineId": "明细标识", "identityKind": "品规类型", "productVersion": "商品版本", "flowVersion": "流程版本", "locationId": "库位标识", "operations": "操作", "lines": "通知明细", "custodies": "分批接管记录", "takeCustody": "登记接管", "receive": "确认实收", "states": {"DRAFT": "草稿", "ISSUED": "已签发", "RECEIVING": "接收中", "COMPLETED": "已完成", "CLOSED": "已关闭", "CANCELLED": "已撤销"}}
+inboundNotice: {"driverName": "司机姓名", "driverPhone": "联系电话", "driverIdNumber": "证件号", "sku": "货号（SKU）", "approvedQuantityHint": "限制此明细分批入库的累计实收数量，按库存单位计算，超过上限时拒绝确认。", "applyLine": "应用明细", "removeLineConfirm": "从当前入仓通知草稿移除这条明细？", "appointmentNo": "业务单号（选填）", "appointmentNoPlaceholder": "预约单号或其他上游单号", "plannedConveyance": "车船号", "plannedConveyancePlaceholder": "车牌号或船号", "contractNo": "合同号", "issuedAt": "签发时间", "expectedArrivalAt": "预计到货时间", "noticeNo": "入仓通知单号", "noticeNoPlaceholder": "留空自动生成", "remark": "备注", "line": "明细", "removeLine": "删除明细", "addLine": "添加明细", "plannedQuantity": "计划量", "approvedQuantity": "批准上限", "receivedQuantity": "已实收量", "arrivalBatchNo": "到货批次号", "receiptBatchNo": "实收批次号", "requiredNumber": "请输入有效的入仓通知单号。", "lineId": "明细标识", "identityKind": "品规类型", "productVersion": "商品版本", "flowVersion": "流程版本", "locationId": "库位标识", "operations": "操作", "lines": "通知明细", "custodies": "分批接管记录", "takeCustody": "登记接管", "receive": "确认实收", "states": {"PENDING_APPROVAL": "待审批", "REJECTED": "已驳回", "DRAFT": "草稿", "ISSUED": "已签发", "RECEIVING": "接收中", "COMPLETED": "已完成", "CLOSED": "已关闭", "CANCELLED": "已撤销"}}
 
 attachments:
   policies: 附件配置

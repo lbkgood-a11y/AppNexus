@@ -1,4 +1,8 @@
 import type { WorkflowModel } from "./index";
+
+/** 工作流节点的显示尺寸，单位为未缩放的 CSS 像素；画布、连线和全览共用。 */
+export const WORKFLOW_NODE_WIDTH = 154;
+export const WORKFLOW_NODE_HEIGHT = 54;
 /** 画布拓扑布局；纯展示结果不写回流程模型，不改变发布或执行语义。 */
 export interface GraphLayout {
   positions: Record<string, { x: number; y: number }>;
@@ -65,12 +69,12 @@ export function layoutGraph(
     positions,
     width: Math.max(
       520,
-      ...Object.values(positions).map((p) => p.x + 230),
+      ...Object.values(positions).map((p) => p.x + WORKFLOW_NODE_WIDTH + 60),
       (Math.max(0, ...layers.keys()) + 1) * 240 + 40,
     ),
     height: Math.max(
       300,
-      ...Object.values(positions).map((p) => p.y + 120),
+      ...Object.values(positions).map((p) => p.y + WORKFLOW_NODE_HEIGHT + 60),
       rows * 120 + 40,
     ),
   };

@@ -8,6 +8,8 @@ import com.appnexus.contracts.workflow.*;
 import com.appnexus.workflow.core.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
@@ -50,6 +52,9 @@ class WorkflowRuntimeTest {
     engine = new WorkflowEngineConfiguration().workflowProcessEngine(source, manager, bridge);
     WorkflowPlatform platform =
         new WorkflowPlatform() {
+          @Override public void authorizeWorkbenchRead(WorkflowContext context, String view) {
+            if (!active(context.tenantId(), context.actorId())) throw new SecurityException("WORKFLOW_DENIED");
+          }
           @Override public void authorizeTaskWrite(WorkflowContext context,String taskId){
         if(!active(context.tenantId(),context.actorId()))throw new SecurityException("WORKFLOW_DENIED");
       }
@@ -113,7 +118,18 @@ class WorkflowRuntimeTest {
             return new Result(false, Map.of());
           }
         };
-    runtime = new WorkflowRuntime(new FlowableEngineCommands(engine),records(),new com.appnexus.workflow.adapter.transaction.SpringWorkflowTransaction(manager), platform, List.of(business, async, flaky),new JacksonWorkflowContent(),new FlowableWorkflowCompilation());
+    WorkflowBusiness invalidOutput =
+        new WorkflowBusiness() {
+          public Capability capability() {
+            return new Capability("invalidOutput", "测试非法输出", "test:use", "", Set.of(), Set.of());
+          }
+
+          public Result execute(Invocation invocation) {
+            return new Result("InvalidPendingOutput".equals(invocation.workflow().nodeId()),
+                Map.of("undeclared", "test"));
+          }
+        };
+    runtime = new WorkflowRuntime(new FlowableEngineCommands(engine),records(),new com.appnexus.workflow.adapter.transaction.SpringWorkflowTransaction(manager), platform, List.of(business, async, flaky, invalidOutput),new JacksonWorkflowContent(),new FlowableWorkflowCompilation());
     bridge.bind(runtime);
   }
 
@@ -223,6 +239,77 @@ class WorkflowRuntimeTest {
                     purpose,
                     "testBusiness"))
             .get("id"));
+  }
+
+  /** 超过旧上限的本人待办仍可分页查找；统计和类型选项不能跨账号或租户。 */
+  @Test
+  void workbenchPaginatesAndCountsFullAuthorizedInbox() {
+    String actor = "workbench-owner";
+    var context = c(actor);
+    var instanceRows = new ArrayList<Object[]>();
+    var taskRows = new ArrayList<Object[]>();
+    for (int index = 0; index < 125; index++) {
+      String id = "workbench-" + String.format(Locale.ROOT, "%03d", index);
+      String type = index == 0 ? "RareDocument" : "TestDocument";
+      instanceRows.add(new Object[]{"tenant-a", id, type, index == 0 ? "oldest%literal" : id, actor});
+      taskRows.add(new Object[]{"tenant-a", id, id, actor, index >= 120});
+    }
+    instanceRows.add(new Object[]{"tenant-a", "workbench-other", "Hidden", "oldest%literal", "other"});
+    taskRows.add(new Object[]{"tenant-a", "workbench-other", "workbench-other", "other", false});
+    instanceRows.add(new Object[]{"tenant-b", "workbench-000", "Hidden", "oldest%literal", actor});
+    taskRows.add(new Object[]{"tenant-b", "workbench-000", "workbench-000", actor, false});
+    try {
+      jdbc.batchUpdate("""
+          INSERT INTO wf_instance(tenant_id,id,definition_id,definition_version,object_type,
+            object_id,object_version,purpose,organization_id,starter,snapshot)
+          VALUES (?,?,'fixture',1,?,?,1,'fixture','fixture',?,'{}')
+          """, instanceRows);
+      jdbc.batchUpdate("""
+          INSERT INTO wf_task(tenant_id,id,instance_id,node_id,node_name,actor,deadline,created_at)
+          VALUES (?,?,?,'review','Review',?,
+            IF(?,UTC_DATE() + INTERVAL 36 HOUR,UTC_DATE() - INTERVAL 12 HOUR),'2024-01-01 00:00:00')
+          """, taskRows);
+
+      var page = runtime.workbench(context, "todo", 7, 20, null, null, false, "UTC");
+      assertThat(page.total()).isEqualTo(125);
+      assertThat(page.items()).extracting(row -> row.get("id"))
+          .containsExactly("workbench-004", "workbench-003", "workbench-002", "workbench-001", "workbench-000");
+      assertThat(page.objectTypes()).containsExactly("RareDocument", "TestDocument");
+      assertThat(page.overview().todo()).isEqualTo(125);
+      assertThat(page.overview().overdue()).isEqualTo(120);
+      assertThat(page.overview().started()).isEqualTo(125);
+      assertThat(page.overview().outcomes()).singleElement().satisfies(outcome -> {
+        assertThat(outcome.get("outcome")).isEqualTo("RUNNING");
+        assertThat(((Number) outcome.get("count")).longValue()).isEqualTo(125);
+      });
+      assertThat(page.overview().days().get(1).count()).isEqualTo(5);
+      assertThat(page.overview().days().get(1).items()).hasSize(4);
+      assertThat(page.overview().nearest()).hasSize(4);
+
+      var plan = jdbc.queryForList("""
+          EXPLAIN SELECT t.*,i.object_type,i.object_id,i.object_version FROM wf_instance i
+           JOIN wf_task t ON t.tenant_id=i.tenant_id AND t.instance_id=i.id
+           WHERE i.tenant_id=? AND t.actor=? AND t.state='OPEN'
+           ORDER BY t.created_at DESC,t.id DESC LIMIT 20 OFFSET 120
+          """, "tenant-a", actor);
+      assertThat(plan).extracting(row -> row.get("key")).contains("ix_wf_inbox");
+      System.out.println("工作台第七页 EXPLAIN：" + plan.stream()
+          .map(row -> Arrays.asList(row.get("table"), row.get("key"), row.get("rows"), row.get("Extra")))
+          .toList());
+
+      var filtered = runtime.workbench(context, "todo", 1, 20, "OLDEST%", "RareDocument", true, null);
+      assertThat(filtered.total()).isEqualTo(1);
+      assertThat(filtered.items()).extracting(row -> row.get("id")).containsExactly("workbench-000");
+      assertThat(filtered.objectTypes()).isEqualTo(page.objectTypes());
+      assertThat(runtime.workbench(context, "todo", 1, 20, "oldest_literal", null, false, null).total()).isZero();
+      assertThat(runtime.workbench(c("other"), "todo", 1, 20, null, null, false, null).total()).isEqualTo(1);
+      assertThatThrownBy(() -> runtime.workbench(new WorkflowContext("tenant-b", actor,
+          UUID.randomUUID().toString()), "todo", 1, 20, null, null, false, null))
+          .isInstanceOf(WorkflowRejection.class);
+    } finally {
+      jdbc.update("DELETE FROM wf_task WHERE id LIKE 'workbench-%'");
+      jdbc.update("DELETE FROM wf_instance WHERE id LIKE 'workbench-%'");
+    }
   }
 
   @Test
@@ -659,6 +746,32 @@ class WorkflowRuntimeTest {
     assertThat(
             jdbc.queryForObject("SELECT state FROM wf_job WHERE id=?", String.class, job.get("id")))
         .isEqualTo("READY");
+  }
+
+  /** 同步完成与异步受理均须通过输出校验，非法字段不得写入交付或推进实例。 */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void invalidDeliveryOutputDoesNotAdvanceWorkflow(boolean pending) {
+    String node = pending ? "InvalidPendingOutput" : "InvalidCompletedOutput";
+    publish(
+        m(node, Mode.BUSINESS,
+            List.of(n("start", Kind.START, null),
+                n(node, pending ? Kind.WAIT : Kind.ACTION, "invalidOutput"),
+                n("end", Kind.END, null)),
+            List.of(e("start", node), e(node, "end")),
+            Map.of()));
+    String instanceId = start(node);
+
+    assertThat(runtime.dispatch()).isTrue();
+
+    var job = jdbc.queryForMap(
+        "SELECT state,error_code,result,lease_token FROM wf_job WHERE instance_id=?", instanceId);
+    assertThat(job.get("state")).isEqualTo("READY");
+    assertThat(job.get("error_code")).isEqualTo("EXECUTION_UNAVAILABLE");
+    assertThat(job.get("result")).isNull();
+    assertThat(job.get("lease_token")).isNull();
+    assertThat(jdbc.queryForObject(
+        "SELECT state FROM wf_instance WHERE id=?", String.class, instanceId)).isEqualTo("RUNNING");
   }
 
   @Test

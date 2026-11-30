@@ -256,7 +256,7 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
         }
         String receivingScript=System.getProperty("inbound.receiving.browser.script");
         if(receivingScript!=null) {
-            prepareCrossUnitNotice(session,tenant);
+            prepareCrossUnitNotice(tenant);
             runBrowserScript(receivingScript,session,lab);
             assertThat(jdbc.queryForObject("""
                     SELECT s.inbound_quantity FROM bw_stock_receipt s JOIN bw_receipt_order_line l
@@ -268,7 +268,7 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
     }
 
     /** 隔离浏览器验收使用千克至吨的批准测试直连规则及已签发通知。 */
-    private void prepareCrossUnitNotice(Cookie session,UUID tenant) throws Exception {
+    private void prepareCrossUnitNotice(UUID tenant) throws Exception {
         String t=tenant.toString(), tonne=id(), product=id(), notice=id(), line=id();
         var existing=jdbc.queryForMap("""
                 SELECT BIN_TO_UUID(warehouse_id) warehouse,BIN_TO_UUID(owner_id) owner
@@ -289,13 +289,23 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
                 INSERT INTO md_product_v1(id,tenant_id,code,name,status,product_form,specification_mode,structure_state,base_unit_id)
                 VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'QA-CROSSED','验收跨单位散货','ENABLED','PHYSICAL','NONE','COMPLETE',UUID_TO_BIN(?))
                 """,product,t,tonne);
-        mvc.perform(post("/api/bulk-inbound-receipts:issue").cookie(session).with(csrf()).contentType("application/json")
-                .content("""
-                        {"id":"%s","warehouseId":"%s","ownerPartnerId":"%s","noticeNo":"CROSS-UNIT-UI",
-                         "lines":[{"id":"%s","item":{"productId":"%s","identityId":"%s","kind":"PRODUCT","productVersion":0},
-                          "baseUnitId":"%s","limit":20}]}
-                        """.formatted(notice,existing.get("warehouse"),existing.get("owner"),line,product,product,tonne)))
-                .andExpect(status().isNoContent());
+        seedIssuedNotice(t,notice,"CROSS-UNIT-UI",String.valueOf(existing.get("warehouse")),
+                String.valueOf(existing.get("owner")),line,product,tonne,20);
+    }
+
+    /** 下游验收从历史已签发单据开始；审批与签发本身由独立真实引擎用例覆盖。 */
+    private void seedIssuedNotice(String tenant,String notice,String number,String warehouse,String partner,
+                                  String line,String product,String unit,int capacity) {
+        jdbc.update("""
+                INSERT INTO bw_inbound_notice(tenant_id,id,notice_no,warehouse_id,owner_id,flow_version,status,issued_at)
+                VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),?,UUID_TO_BIN(?),UUID_TO_BIN(?),2,'ISSUED',CURRENT_TIMESTAMP(6))
+                """,tenant,notice,number,warehouse,partner);
+        jdbc.update("""
+                INSERT INTO bw_inbound_notice_line(tenant_id,id,notice_id,product_id,identity_kind,identity_id,
+                    product_version,base_unit_id,approved_quantity)
+                VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),'PRODUCT',UUID_TO_BIN(?),
+                    0,UUID_TO_BIN(?),?)
+                """,tenant,line,notice,product,product,unit,capacity);
     }
 
     /** 验收凭证仅进入隔离浏览器进程标准输入。 */
@@ -464,7 +474,7 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
         verifyNoticeToReceipt(session,reader,t,String.valueOf(source.get("ownerId")),warehouse,area,location,product,unit);
     }
 
-    /** 通过真实签发和车次入口验证同通知的两个到场作业、模板固定及库存过账。 */
+    /** 从已签发通知调用真实车次入口，验证同通知的两个到场作业、模板固定及库存过账。 */
     private void verifyNoticeToReceipt(Cookie owner,Cookie reader,String tenant,String partner,String warehouse,
                                        String area,String location,String product,String unit) throws Exception {
         String notice=id(),line=id(),template=id(),task=id(),second=id();
@@ -474,13 +484,7 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
                 VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'QA-ARRIVAL',1,'PUBLISHED','SCALE_OR_EXTERNAL','SAMPLED','ZERO','BULK',
                     JSON_OBJECT('noticeProductIds',JSON_ARRAY(?)))
                 """,tenant,template,product);
-        String issue="""
-                {"id":"%s","warehouseId":"%s","ownerPartnerId":"%s","noticeNo":"ARR-E2E",
-                 "lines":[{"id":"%s","item":{"productId":"%s","identityId":"%s","kind":"PRODUCT","productVersion":0},
-                  "baseUnitId":"%s","limit":1000}]}
-                """.formatted(notice,warehouse,partner,line,product,product,unit);
-        mvc.perform(post("/api/bulk-inbound-receipts:issue").cookie(owner).with(csrf())
-                .contentType("application/json").content(issue)).andExpect(status().isNoContent());
+        seedIssuedNotice(tenant,notice,"ARR-E2E",warehouse,partner,line,product,unit,1000);
         String arrivals="/api/bulk-inbound-notices/"+notice+"/tasks";
         mvc.perform(get(arrivals).cookie(reader)).andExpect(status().isForbidden());
         mvc.perform(post(arrivals).cookie(reader).with(csrf()).contentType("application/json")

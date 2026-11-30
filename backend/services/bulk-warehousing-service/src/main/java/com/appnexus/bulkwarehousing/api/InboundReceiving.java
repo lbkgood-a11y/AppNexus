@@ -61,6 +61,6 @@ public interface InboundReceiving {
   /** @param context 可信租户成员 @param input 当前版本及完整修改内容 */
   void update(VerifiedTenantContext context,Update input);
 
-  /** @param context 可信租户成员 @param notice 已批准的通知主单和明细 */
-  void issue(VerifiedTenantContext context,Notice notice);
+  /** @param context 可信租户成员 @param notice 待提交审批的通知主单和明细；成功时仅进入审批 */
+  void submit(VerifiedTenantContext context,Notice notice);
 }

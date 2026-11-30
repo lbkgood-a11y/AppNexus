@@ -276,7 +276,25 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
   assertThatThrownBy(()->conversions.evidence(context,rule,1,"1250")).hasMessage("PRODUCT_CONVERSION_INVALID");
  }
 
- /** 验证多行通知签发和授权后的明细读取。 */
+ /** 测试历史编辑兼容性使用旧式已签发单，避免从测试业务入口绕过实时审批。 */
+ private void seedHistoricalNotice(VerifiedTenantContext context,String id,String number,String warehouse,String owner,
+     String appointment,String conveyance,List<InboundReceiving.NoticeLine> lines) {
+  String tenant=context.tenantId().toString();
+  jdbc.update("""
+      INSERT INTO bw_inbound_notice(tenant_id,id,notice_no,warehouse_id,owner_id,flow_version,status,issued_at,
+          appointment_no,planned_conveyance,created_by,updated_by)
+      VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),?,UUID_TO_BIN(?),UUID_TO_BIN(?),2,'ISSUED',CURRENT_TIMESTAMP(6),
+          ?,?,UUID_TO_BIN(?),UUID_TO_BIN(?))
+      """,tenant,id,number,warehouse,owner,appointment,conveyance,context.accountId().toString(),context.accountId().toString());
+  for(var line:lines)jdbc.update("""
+      INSERT INTO bw_inbound_notice_line(tenant_id,id,notice_id,product_id,identity_kind,identity_id,
+          product_version,base_unit_id,approved_quantity,contract_no)
+      VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),?,UUID_TO_BIN(?),?,UUID_TO_BIN(?),?,?)
+      """,tenant,line.id(),id,line.item().productId(),line.item().kind().name(),line.item().identityId(),
+      line.item().productVersion(),line.baseUnitId(),line.limit(),line.contractNo());
+ }
+
+ /** 验证历史多行已签发通知的授权读取及编辑。 */
  private String verifyMultilineInbound(VerifiedTenantContext c,
      InboundReceiptReferences.Item item,String owner,String unit,String spec) throws Exception {
   bindReferenceContext(c);
@@ -289,10 +307,9 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
      """,secondSku,c.tenantId().toString(),item.productId(),spec);
   var secondItem=new InboundReceiptReferences.Item(item.productId(),InboundReceiptReferences.IdentityKind.SKU,secondSku,item.productVersion());
   String notice=newId(),firstLine=newId(),secondLine=newId(),number="MULTI-"+newId();
-  inboundReceiving.issue(c,new InboundReceiving.Notice(notice,warehouse,owner,null,null,null,
-      number,null,null,List.of(new InboundReceiving.NoticeLine(firstLine,item,unit,new BigDecimal("100"),null,null,"CONTRACT-01"),
-          new InboundReceiving.NoticeLine(secondLine,secondItem,unit,new BigDecimal("80"),null,null)),
-      "APPOINTMENT-01","CONVEYANCE-01"));
+  seedHistoricalNotice(c,notice,number,warehouse,owner,"APPOINTMENT-01","CONVEYANCE-01",
+      List.of(new InboundReceiving.NoticeLine(firstLine,item,unit,new BigDecimal("100"),null,null,"CONTRACT-01"),
+          new InboundReceiving.NoticeLine(secondLine,secondItem,unit,new BigDecimal("80"),null,null)));
   var found=warehouseBalances.document(c,WarehouseBalances.DocumentKind.INBOUND_NOTICE,number);
   assertThat(found.header().noticeId()).isEqualTo(notice);
   assertThat(found.header().appointmentNo()).isEqualTo("APPOINTMENT-01");
@@ -311,7 +328,8 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
    assertThat(line.receivedQuantity()).isZero();
   });
   String secondNotice=newId();
-  inboundReceiving.issue(c,new InboundReceiving.Notice(secondNotice,warehouse,owner,item,unit,BigDecimal.TEN));
+  seedHistoricalNotice(c,secondNotice,secondNotice,warehouse,owner,null,null,
+      List.of(new InboundReceiving.NoticeLine(secondNotice,item,unit,BigDecimal.TEN,null,null)));
   // 历史通知若引用不可见货主，既不能占用页内位置，也不得计入总数。
   String hiddenNotice=newId();
   jdbc.update("""

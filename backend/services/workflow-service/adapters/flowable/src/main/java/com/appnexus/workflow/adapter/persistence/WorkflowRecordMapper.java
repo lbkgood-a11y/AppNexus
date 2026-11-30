@@ -3,6 +3,7 @@ import com.appnexus.persistence.mybatis.PlatformScoped;
 import org.apache.ibatis.annotations.*;
 import java.util.List;
 import java.util.Map;
+import com.appnexus.workflow.application.WorkflowRuntime.WorkbenchQuery;
 /** 工作流应用自有表固定映射；后台交付保持可信实例和幂等复核，不接收任意SQL。 */
 @Mapper
 @PlatformScoped(tables={"SKIP","request_id","wf_audit","wf_copy","wf_definition","wf_instance","wf_job","wf_request","wf_task","wf_version"})
@@ -274,4 +275,76 @@ public interface WorkflowRecordMapper extends com.appnexus.contracts.businessobj
  /** @param tenant 可信租户 @param actor 可信实际账号 @param todo true仅待办，false仅已结束 @return 本人任务摘要，最多100条 */
  @Select({"<script>","SELECT t.*,i.object_type,i.object_id,i.object_version FROM wf_task t JOIN wf_instance i ON i.tenant_id=t.tenant_id AND i.id=t.instance_id WHERE t.tenant_id=#{tenant} AND t.actor=#{actor} AND t.state <choose><when test='todo'>='OPEN'</when><otherwise>IN('DONE','CANCELLED')</otherwise></choose> ORDER BY t.created_at DESC LIMIT 100","</script>"})
  List<Map<String,Object>> actorTasks(@Param("tenant") String tenant,@Param("actor") String actor,@Param("todo") boolean todo);
+
+ /** 固定视图来源；本人视图始终绑定可信租户及账号，运维视图在应用层独立准入。 */
+ String WORKBENCH_SOURCE = """
+     FROM wf_instance i
+     <if test="q.task()">
+       JOIN wf_task t ON t.tenant_id=i.tenant_id AND t.instance_id=i.id
+     </if>
+     WHERE i.tenant_id=#{q.tenant}
+     <choose>
+       <when test="q.view == 'todo'">AND #{q.view}='todo' AND t.actor=#{q.actor} AND t.state='OPEN'</when>
+       <when test="q.view == 'done'">AND #{q.view}='done' AND t.actor=#{q.actor} AND t.state IN ('DONE','CANCELLED')</when>
+       <when test="q.view == 'started'">AND #{q.view}='started' AND i.starter=#{q.actor}</when>
+       <when test="q.view == 'copied'">
+         AND #{q.view}='copied' AND EXISTS (SELECT 1 FROM wf_copy c WHERE c.tenant_id=i.tenant_id
+                     AND c.instance_id=i.id AND c.actor=#{q.actor})
+       </when>
+       <when test="q.view == 'instances'">AND #{q.view}='instances' AND #{q.actor} IS NOT NULL</when>
+       <otherwise>AND 1=0 AND #{q.view} IS NULL AND #{q.actor} IS NULL</otherwise>
+     </choose>
+     """;
+
+ /** 列表和总数共享筛选；文本仅在当前视图已公开的字段内作字面匹配。 */
+ String WORKBENCH_FILTER = """
+     <if test="q.objectType != null">AND i.object_type=#{q.objectType}</if>
+     <if test="q.keyword != null">
+       AND (LOCATE(#{q.keyword},LOWER(i.object_type)) &gt; 0
+         OR LOCATE(#{q.keyword},LOWER(i.object_id)) &gt; 0
+         OR LOCATE(#{q.keyword},LOWER(i.purpose)) &gt; 0
+         <choose>
+           <when test="q.task()">
+             OR LOCATE(#{q.keyword},LOWER(t.state)) &gt; 0
+             OR LOCATE(#{q.keyword},LOWER(t.node_id)) &gt; 0
+           </when>
+           <otherwise>OR LOCATE(#{q.keyword},LOWER(i.state)) &gt; 0</otherwise>
+         </choose>)
+     </if>
+     <if test="q.overdueAt != null">AND t.deadline &lt;= #{q.overdueAt}</if>
+     <if test="q.from != null">AND t.deadline &gt;= #{q.from}</if>
+     <if test="q.until != null">AND t.deadline &lt; #{q.until}</if>
+     """;
+
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="q.tenant",serviceOperation="workflow.task:workbench_read",
+     serviceKeys={"q.actor","q.view"},serviceRead=true)
+ @Select({"<script>SELECT",
+     "<choose><when test='q.task()'>t.*,i.object_type,i.object_id,i.object_version</when>",
+     "<otherwise>i.id,i.object_type,i.object_id,i.purpose,i.state,i.result,i.created_at",
+     "<if test='q.view != &quot;copied&quot;'>,i.object_version</if>",
+     "<if test='q.view == &quot;instances&quot;'>,i.ended_at</if></otherwise></choose>",
+     WORKBENCH_SOURCE, WORKBENCH_FILTER,
+     "<choose><when test='q.deadlineOrder'>AND t.deadline IS NOT NULL ORDER BY t.deadline,t.id</when>",
+     "<when test='q.task()'>ORDER BY t.created_at DESC,t.id DESC</when>",
+     "<otherwise>ORDER BY i.created_at DESC,i.id DESC</otherwise></choose>",
+     "LIMIT #{q.limit} OFFSET #{q.offset}</script>"})
+ List<Map<String,Object>> workbenchRows(@Param("q") WorkbenchQuery query);
+
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="q.tenant",serviceOperation="workflow.task:workbench_read",
+     serviceKeys={"q.actor","q.view"},serviceRead=true)
+ @Select({"<script>SELECT COUNT(*)", WORKBENCH_SOURCE, WORKBENCH_FILTER, "</script>"})
+ long workbenchCount(@Param("q") WorkbenchQuery query);
+
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="q.tenant",serviceOperation="workflow.task:workbench_read",
+     serviceKeys={"q.actor","q.view"},serviceRead=true)
+ @Select({"<script>SELECT DISTINCT i.object_type", WORKBENCH_SOURCE, "ORDER BY i.object_type</script>"})
+ List<String> workbenchObjectTypes(@Param("q") WorkbenchQuery query);
+
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="q.tenant",serviceOperation="workflow.task:workbench_read",
+     serviceKeys={"q.actor","q.view"},serviceRead=true)
+ @Select({"<script>SELECT CASE WHEN i.state='RUNNING' THEN 'RUNNING'",
+     "WHEN i.result IN ('APPROVED','REJECTED','WITHDRAWN') THEN i.result ELSE 'OTHER' END outcome, COUNT(*) count",
+     WORKBENCH_SOURCE, "AND #{q.view}='started' GROUP BY outcome</script>"})
+ List<Map<String,Object>> workbenchOutcomes(@Param("q") WorkbenchQuery query);
+
 }

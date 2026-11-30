@@ -2,7 +2,7 @@ package com.appnexus.bulkwarehousing.api;
 
 /** 入仓对象唯一操作标识；授权执行与业务对象声明复用同一编码。 */
 public enum InboundOperations {
-  ISSUE("issue", "签发入仓通知", "Issue inbound notice"),
+  ISSUE("issue", "提交入仓通知审批", "Submit inbound notice for approval"),
   UPDATE("update", "编辑入仓通知", "Edit inbound notice");
 
   public static final String OBJECT = "BulkInboundReceipt";

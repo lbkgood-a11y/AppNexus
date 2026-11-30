@@ -249,7 +249,7 @@ function backToList() {
 }
 
 /** 保存成功后通过原授权查询重新读取详情。 */
-function showIssuedNotice(noticeId: string) {
+function showSavedNotice(noticeId: string) {
   creating.value = false;
   editingId.value = undefined;
   openNotice(noticeId);
@@ -274,7 +274,7 @@ watch(() => route.fullPath, () => {
 </script>
 
 <template>
-  <InboundNoticeWorkspace v-if="creating || editingId" v-bind="$attrs" :id="editingId" @saved="showIssuedNotice" @cancel="creating = false; editingId = undefined" />
+  <InboundNoticeWorkspace v-if="creating || editingId" v-bind="$attrs" :id="editingId" @saved="showSavedNotice" @cancel="creating = false; editingId = undefined" />
   <InboundNoticeWorkspace v-else-if="!noticeList" :key="selectedNotice" v-bind="$attrs"
     :id="selectedNotice" readonly @cancel="backToList" />
   <BusinessWorkspace v-else v-bind="$attrs" :title="title">
@@ -324,7 +324,7 @@ watch(() => route.fullPath, () => {
                 :disabled="loading" @click="openNotice(String(row.noticeId))">
                 {{ t("partner.view") }}
               </el-button>
-              <el-button v-operation="'BulkInboundReceipt.update'" link type="primary" :disabled="loading"
+              <el-button v-if="!row.approvalState && ['DRAFT', 'ISSUED', 'RECEIVING'].includes(String(row.status))" v-operation="'BulkInboundReceipt.update'" link type="primary" :disabled="loading"
                 @click="editingId = String(row.noticeId)">{{ t("masterData.edit") }}</el-button>
             </template>
             <template #pagination>
