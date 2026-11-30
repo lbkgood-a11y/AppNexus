@@ -9,6 +9,7 @@
     <artifactId>building-blocks</artifactId>
     <packaging>pom</packaging>
     <modules>
+        <module>error-model</module>
         <module>mybatis-scope</module>
         <module>mybatis-migration</module>
     </modules>

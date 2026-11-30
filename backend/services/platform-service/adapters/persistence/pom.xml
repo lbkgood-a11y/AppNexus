@@ -8,6 +8,8 @@
   </parent>
   <artifactId>platform-persistence-adapter</artifactId>
   <dependencies>
+    <!-- 复用公共错误描述，领域规则及 HTTP 映射由各自边界负责。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>error-model</artifactId><version>${project.version}</version></dependency>
     <!-- 持久化审计投影使用公共记录审计操作契约。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>operation-contracts</artifactId><version>${project.version}</version></dependency>
     <!-- PDF 格式解析及主动内容检测。 -->

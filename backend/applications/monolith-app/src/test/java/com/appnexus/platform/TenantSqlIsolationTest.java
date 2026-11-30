@@ -112,13 +112,12 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
   assertThatThrownBy(()->structure.updateType(type.id(),type.name(),false,type.version())).isInstanceOf(IllegalStateException.class).hasMessage("TYPE_IN_USE");
   RequestContextHolder.resetRequestAttributes();
  }
- /** 正式仓储端口在 A/B 租户相同 ID 下执行 CRUD，验证注入上下文覆盖业务参数。 */
+ /** 正式仓储端口在 A/B 租户分别执行 CRUD，验证全局主键下的租户隔离。 */
  @Test void organizationRepositoryUsesVerifiedTenantForEveryOperation() {
-  jdbc.execute("CREATE TABLE IF NOT EXISTS tenant_organization_unit(tenant_id BINARY(16) NOT NULL,id BINARY(16) NOT NULL,name VARCHAR(100) NOT NULL,created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),PRIMARY KEY(tenant_id,id))");
-  UUID a=UUID.randomUUID(),b=UUID.randomUUID(),id=UUID.randomUUID();
+  UUID a=UUID.randomUUID(),b=UUID.randomUUID(),id=UUID.randomUUID(),idB=UUID.randomUUID();
   var adminA=authorizedMember(a);var adminB=authorizedMember(b);
   context(adminA[0],a,adminA[1]); units.create(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门甲"));
-  context(adminB[0],b,adminB[1]); units.create(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门乙"));
+  context(adminB[0],b,adminB[1]); units.create(new com.appnexus.masterdata.organization.OrganizationUnit(idB,"部门乙"));
   context(adminA[0],a,adminA[1]); assertThat(units.findAll()).containsExactly(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门甲"));
   // 同租户且记录存在，直接 Mapper 调用仍必须持有调用事务的许可。
   byte[] tenantA=java.nio.ByteBuffer.allocate(16).putLong(a.getMostSignificantBits()).putLong(a.getLeastSignificantBits()).array();
@@ -129,8 +128,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
       .hasRootCauseMessage("SCOPED_WRITE_PLAN_REQUIRED");
   assertThat(units.findAll()).containsExactly(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门甲"));
   assertThat(units.rename(id,"部门甲-改名")).isTrue();
-  context(adminB[0],b,adminB[1]); assertThat(units.findAll()).containsExactly(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门乙"));
-  assertThat(units.delete(id)).isTrue();
+  context(adminB[0],b,adminB[1]); assertThat(units.findAll()).containsExactly(new com.appnexus.masterdata.organization.OrganizationUnit(idB,"部门乙"));
+  assertThat(units.delete(idB)).isTrue();
   context(adminA[0],a,adminA[1]); assertThat(units.findAll()).containsExactly(new com.appnexus.masterdata.organization.OrganizationUnit(id,"部门甲-改名"));
   RequestContextHolder.resetRequestAttributes();
  }

@@ -1,4 +1,5 @@
 package com.appnexus.platform.persistence;
+import com.appnexus.error.AppException;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import com.appnexus.persistence.mybatis.*;
 import java.sql.Connection;
@@ -22,6 +23,21 @@ import org.springframework.web.context.request.*;
  @Signature(type=org.apache.ibatis.executor.Executor.class,method="query",args={org.apache.ibatis.mapping.MappedStatement.class,Object.class,org.apache.ibatis.session.RowBounds.class,org.apache.ibatis.session.ResultHandler.class})
 })
 public final class TenantSqlInterceptor implements Interceptor {
+    /** 固定声明或 SQL 绑定的内部诊断原因；不得用于判断调用者是否有权限。 */
+    private enum ScopeFailure {
+        INVALID_READ_FALLBACK_DECLARATION,
+        INVALID_SERVICE_OPERATION_DECLARATION,
+        SERVICE_TENANT_BINDING_MISSING,
+        SERVICE_READ_REQUIRES_SELECT,
+        INVALID_CATALOG_PUBLICATION_DECLARATION,
+        INVALID_OPERATION_PERMISSIONS_DECLARATION,
+        READ_FALLBACK_RECORD_BINDING_MISSING,
+        CONFLICTING_PARENT_KEY_AND_TARGET
+    }
+
+    private static final AppException.Definition SCOPE_CONTRACT = new AppException.Definition(
+        "PERSISTENCE_SCOPE_CONTRACT_VIOLATION", AppException.Kind.EXECUTION_CONTRACT, Map.of());
+
     private final com.appnexus.platform.authorization.ScopedWriteGate scopedWrites;
     private final org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.authorization.AccessAuthorization> authorization;
     private final org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.audit.RecordAuditActor> auditActor;
@@ -75,7 +91,7 @@ public final class TenantSqlInterceptor implements Interceptor {
         if(readFallback){
             if(!select||!binding.isEmpty()||guard.recordId().isEmpty()||!guard.target().isEmpty()||guard.parentKey().length>0
                 ||!guard.serviceOperation().isEmpty()||!guard.catalogPublication().isEmpty()||guard.operationPermissions().length>0)
-                throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_READ_FALLBACK_DECLARATION, null);
             if(parameters.getValue(guard.readFallback())!=null)binding=guard.readFallback();
         }
         if(!binding.isEmpty()){
@@ -102,9 +118,10 @@ public final class TenantSqlInterceptor implements Interceptor {
             if(!guard.serviceOperation().isEmpty()){
                 if(guard.serviceKeys().length==0||guard.operationPermissions().length>0
                     ||!guard.catalogPublication().isEmpty()||!guard.recordId().isEmpty()
-                    ||!guard.target().isEmpty()||guard.parentKey().length>0
-                    ||sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(guard.tenant())))
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    ||!guard.target().isEmpty()||guard.parentKey().length>0)
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_SERVICE_OPERATION_DECLARATION, null);
+                if(sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(guard.tenant())))
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SERVICE_TENANT_BINDING_MISSING, null);
                 var keys=new ArrayList<String>();
                 for(String path:guard.serviceKeys()){
                     if(!(parameters.getValue(path) instanceof String key)
@@ -113,7 +130,7 @@ public final class TenantSqlInterceptor implements Interceptor {
                     keys.add(key);
                 }
                 if (guard.serviceRead()) {
-                    if (!select) throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+                    if (!select) throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SERVICE_READ_REQUIRES_SELECT, null);
                     scopedWrites.requireServiceRead(tenant,guard.serviceOperation(),keys);
                 } else {
                     scopedWrites.requireServiceOperation(tenant,guard.serviceOperation(),keys);
@@ -123,21 +140,21 @@ public final class TenantSqlInterceptor implements Interceptor {
             if(!guard.catalogPublication().isEmpty()){
                 if(guard.operationPermissions().length>0||!guard.recordId().isEmpty()
                     ||!guard.target().isEmpty()||guard.parentKey().length>0)
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_CATALOG_PUBLICATION_DECLARATION, null);
                 scopedWrites.requireCatalogPublication(tenant,guard.catalogPublication());
                 return;
             }
             if(guard.operationPermissions().length>0){
                 if(!guard.recordId().isEmpty()||!guard.target().isEmpty()||guard.parentKey().length>0)
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_OPERATION_PERMISSIONS_DECLARATION, null);
                 scopedWrites.requireOperation(tenant,guard.operationPermissions());
                 return;
             }
             if(readFallback&&sql.getParameterMappings().stream().noneMatch(p->p.getProperty().equals(guard.recordId())))
-                throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.READ_FALLBACK_RECORD_BINDING_MISSING, null);
             var record=UUID.fromString(String.valueOf(parameters.getValue(guard.recordId())));
             if(guard.parentKey().length>0){
-                if(!guard.target().isEmpty())throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                if(!guard.target().isEmpty())throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.CONFLICTING_PARENT_KEY_AND_TARGET, null);
                 var parentKeys=new ArrayList<String>();
                 for(String path:guard.parentKey()){
                     if(!(parameters.getValue(path) instanceof String key))

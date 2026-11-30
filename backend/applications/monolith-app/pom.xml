@@ -9,6 +9,8 @@
   </parent>
   <artifactId>monolith-app</artifactId>
   <dependencies>
+    <!-- 复用公共错误描述，领域规则及 HTTP 映射由各自边界负责。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>error-model</artifactId><version>${project.version}</version></dependency>
     <!-- 主数据服务仅在组合层装配，领域模块只使用公开契约。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>master-data-service</artifactId><version>${project.version}</version></dependency>
     <!-- 大宗仓储进仓引用通过已有主数据公开契约装配。 -->
