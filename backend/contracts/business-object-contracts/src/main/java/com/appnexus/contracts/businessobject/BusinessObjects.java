@@ -242,9 +242,11 @@ public final class BusinessObjects {
       long basisVersion, int configurationVersion, String definitionId, int definitionVersion,
       Map<String,String> facts,String operationCode,String service,String sceneCode,String dataContract) { public Resolution { facts = Map.copyOf(facts); } }
   /** 公开失败码；调用者按 status 映射协议，禁止回显业务原文。 */
-  public static class Rejection extends RuntimeException {
-    private final int status;
-    public Rejection(int status, String code) { super(code); this.status = status; }
-    public int status() { return status; }
+  public static class Rejection extends com.appnexus.error.ProtocolRejection {
+    /**
+     * @param status 对象命令已发布的拒绝状态
+     * @param code 不含业务数据的稳定公开码
+     */
+    public Rejection(int status, String code) { super(code, status); }
   }
 }

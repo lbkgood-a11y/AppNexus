@@ -12,10 +12,15 @@ import org.springframework.stereotype.Component;
 /** 兼容仍需要人员身份的主数据与业务入口；身份选择不能改变账号权限。 */
 @Component
 final class PersonnelRequestIdentity implements TenantRequestIdentity {
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
     private final PersonnelExecution personnel;
 
-    PersonnelRequestIdentity(PersonnelExecution personnel) {
+    private final com.appnexus.platform.configuration.ErrorMessageManagement messages;
+
+    /** @param personnel 人员执行检查 @param messages 按稳定错误码查询已发布文案 */
+    PersonnelRequestIdentity(PersonnelExecution personnel, com.appnexus.platform.configuration.ErrorMessageManagement messages) {
         this.personnel = personnel;
+        this.messages = messages;
     }
 
     @Override
@@ -50,6 +55,15 @@ final class PersonnelRequestIdentity implements TenantRequestIdentity {
         response.setStatus(status);
         response.setContentType("application/problem+json");
         response.setHeader("Cache-Control","no-store");
-        response.getWriter().write("{\"status\":"+status+",\"code\":\""+code+"\"}");
+        var body = new java.util.LinkedHashMap<String, Object>();
+        body.put("status", status);
+        body.put("code", code);
+        try {
+            var active = messages.published(code, status);
+            if (active != null) body.put("messages", active);
+        } catch (RuntimeException unavailable) {
+            // 文案查询故障时仍返回既有人员上下文拒绝。
+        }
+        response.getWriter().write(JSON.writeValueAsString(body));
     }
 }

@@ -10,6 +10,7 @@ public final class StatusHistory {
 
     /** 记录类型由真实 API 路由确定，客户端不提交任意表名或权限编码。 */
     public enum Subject {
+        PERSON("Person", "masterdata.person"),
         PARTNER(Kind.PARTNER), WAREHOUSE(Kind.WAREHOUSE),
         STORAGE_AREA(Kind.STORAGE_AREA), STORAGE_LOCATION(Kind.STORAGE_LOCATION),
         COUNTRY_REGION(Kind.COUNTRY_REGION), SUBDIVISION(Kind.SUBDIVISION),

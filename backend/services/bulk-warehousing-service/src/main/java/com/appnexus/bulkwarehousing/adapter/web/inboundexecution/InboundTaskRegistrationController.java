@@ -47,15 +47,13 @@ public final class InboundTaskRegistrationController {
         throw new Rejection(403,"INBOUND_TASK_ACCESS_DENIED");
     }
 
-    /** @return 稳定错误码，不回显车辆标识 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejected(Rejection error) {
+    /** @return 授权失败响应 */
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ProblemDetail> denied() { return rejected(new Rejection(403,"INBOUND_TASK_ACCESS_DENIED")); }
+
+    private ResponseEntity<ProblemDetail> rejected(Rejection error) {
         var problem=ProblemDetail.forStatus(error.status());
         problem.setProperty("code",error.getMessage());
         return ResponseEntity.status(error.status()).cacheControl(CacheControl.noStore()).body(problem);
     }
-
-    /** @return 授权失败响应 */
-    @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<ProblemDetail> denied() { return rejected(new Rejection(403,"INBOUND_TASK_ACCESS_DENIED")); }
 }

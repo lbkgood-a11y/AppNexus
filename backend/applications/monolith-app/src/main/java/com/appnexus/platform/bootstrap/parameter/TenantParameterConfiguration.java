@@ -9,4 +9,10 @@ import org.springframework.context.annotation.*;
 public class TenantParameterConfiguration {
  /** @param repository 固定存储端口 @param access 权威功能授权 @param tenants 权威成员状态 @param transaction 完整参数事务 @return 非敏感参数公开用例 */
  @Bean public TenantParameters tenantParameters(TenantParameterRepository repository,AccessAuthorization access,TenantAccess tenants,TenantParameterTransaction transaction){return TenantParameterUseCases.create(repository,access,tenants,transaction);}
+
+ /** @return 复用平台统一授权、存储与事务的异常文案用例 */
+ @Bean public ErrorMessageManagement errorMessages(ErrorMessageStore store,AccessAuthorization access,
+     TenantParameterTransaction transaction){
+   return ErrorMessageManagement.create(access,store,transaction);
+ }
 }

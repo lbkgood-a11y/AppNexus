@@ -25,6 +25,14 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @GetMapping("/person/{id}/status-history")
+    @OperationBinding(id="Person.readStatusHistory", reference=true, enforceDeclaredPermission=true)
+    public Page person(HttpServletRequest request, @PathVariable String id,
+                       @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int size) {
+        return list(request, Subject.PERSON, id, page, size);
+    }
+
+    /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
     @GetMapping("/partner/{id}/status-history")
     @OperationBinding(id="BusinessPartner.readStatusHistory", reference=true)
     public Page partner(HttpServletRequest request, @PathVariable String id,

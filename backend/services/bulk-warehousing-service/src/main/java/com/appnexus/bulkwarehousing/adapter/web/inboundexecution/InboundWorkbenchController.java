@@ -123,17 +123,15 @@ public final class InboundWorkbenchController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(details.card(context,id,card));
     }
 
-    /** @param rejection 稳定业务错误 @return 不含输入原文的失败响应 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejected(Rejection rejection) {
-        var detail = ProblemDetail.forStatus(rejection.status());
-        detail.setProperty("code", rejection.getMessage());
-        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
-    }
-
     /** @return 统一准入拒绝 */
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> forbidden() {
         return rejected(new Rejection(403, "INBOUND_QUEUE_ACCESS_DENIED"));
+    }
+
+    private ResponseEntity<ProblemDetail> rejected(Rejection rejection) {
+        var detail = ProblemDetail.forStatus(rejection.status());
+        detail.setProperty("code", rejection.getMessage());
+        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
     }
 }

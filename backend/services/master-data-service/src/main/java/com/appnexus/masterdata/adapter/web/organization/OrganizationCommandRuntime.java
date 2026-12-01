@@ -70,8 +70,7 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
         catch(org.springframework.dao.DuplicateKeyException error){throw new Rejection(409,"ORGANIZATION_CODE_CONFLICT");}
         catch(org.springframework.dao.DataIntegrityViolationException error){throw new Rejection(409,"ORGANIZATION_REFERENCE_CONFLICT");}
         catch(IllegalStateException error){
-            throw new Rejection(409,"CONCURRENT_MODIFICATION".equals(error.getMessage())
-                ?"ORGANIZATION_CHANGED":"ORGANIZATION_STATE_CONFLICT");
+            throw new Rejection(409,"ORGANIZATION_STATE_CONFLICT");
         }catch(IllegalArgumentException|NullPointerException error){
             throw new Rejection(400,"INVALID_ORGANIZATION_INPUT");
         }

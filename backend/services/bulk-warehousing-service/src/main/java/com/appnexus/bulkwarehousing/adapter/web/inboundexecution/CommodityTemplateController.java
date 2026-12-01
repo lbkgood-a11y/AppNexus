@@ -51,9 +51,8 @@ public final class CommodityTemplateController {
     public ResponseEntity<ProblemDetail> denied(){
         return rejected(new Rejection(403,"INBOUND_TEMPLATE_ACCESS_DENIED"));
     }
-    /** @return 不回显配置原文的稳定错误 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejected(Rejection ex){
+
+    private ResponseEntity<ProblemDetail> rejected(Rejection ex){
         var problem=ProblemDetail.forStatus(ex.status());
         problem.setProperty("code",ex.getMessage());
         return ResponseEntity.status(ex.status()).cacheControl(CacheControl.noStore()).body(problem);

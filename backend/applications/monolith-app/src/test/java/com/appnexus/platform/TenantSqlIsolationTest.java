@@ -67,7 +67,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
   if(!factory.getConfiguration().hasMapper(UnsafeMapper.class)) factory.getConfiguration().addMapper(UnsafeMapper.class);
   try(var session=factory.openSession(true)) {
    assertThatThrownBy(()->session.getMapper(UnsafeMapper.class).read())
-     .hasRootCauseMessage("Mapper scope declaration required");
+     .rootCause().isInstanceOfSatisfying(com.appnexus.error.AppException.class, failure ->
+       assertThat(failure.reason().name()).isEqualTo("SCOPE_DECLARATION_MISSING"));
   }
  }
 
@@ -76,7 +77,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
   try(var session=factory.openSession(true)) {
    assertThat(session.getMapper(PlatformMapper.class).allowed()).isNotNull();
    assertThatThrownBy(()->session.getMapper(PlatformMapper.class).outside())
-    .hasStackTraceContaining("Platform SQL table outside allowlist");
+    .rootCause().isInstanceOfSatisfying(com.appnexus.error.AppException.class, failure ->
+       assertThat(failure.reason().name()).isEqualTo("PLATFORM_TABLE_OUTSIDE_ALLOWLIST"));
   }
  }
  @Test void crudCannotEscapeVerifiedTenant() {
@@ -91,7 +93,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
    context(b);parameters.put("value","B");mapper.insert(parameters);
    context(a);session.clearCache();assertThat(mapper.find(parameters).get("value")).isEqualTo("A");
    parameters.put("value","A-updated");assertThat(mapper.update(parameters)).isEqualTo(1);
-   assertThatThrownBy(()->mapper.unsafe(parameters)).hasStackTraceContaining("Unsupported tenant SQL shape");
+   assertThatThrownBy(()->mapper.unsafe(parameters)).rootCause().isInstanceOfSatisfying(com.appnexus.error.AppException.class, failure ->
+       assertThat(failure.reason().name()).isEqualTo("UNSUPPORTED_TENANT_SQL_SHAPE"));
    context(b);session.clearCache();assertThat(mapper.find(parameters).get("value")).isEqualTo("B");
    mapper.delete(parameters);
    context(a);session.clearCache();assertThat(mapper.find(parameters).get("value")).isEqualTo("A-updated");
@@ -110,6 +113,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
   var child=structure.createUnit("CHILD_"+UUID.randomUUID().toString().substring(0,8),type.id(),root.id(),"子组织");
   assertThatThrownBy(()->structure.moveUnit(root.id(),child.id(),root.version())).isInstanceOf(IllegalArgumentException.class).hasMessage("ORGANIZATION_CYCLE");
   assertThatThrownBy(()->structure.updateType(type.id(),type.name(),false,type.version())).isInstanceOf(IllegalStateException.class).hasMessage("TYPE_IN_USE");
+  assertThatThrownBy(()->structure.updateType(type.id(),type.name(),true,type.version()+1))
+      .isInstanceOf(com.appnexus.error.AppException.class).hasMessage("ORGANIZATION_CHANGED");
   RequestContextHolder.resetRequestAttributes();
  }
  /** 正式仓储端口在 A/B 租户分别执行 CRUD，验证全局主键下的租户隔离。 */

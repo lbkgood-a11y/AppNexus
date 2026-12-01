@@ -104,7 +104,10 @@ class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
     var ungranted = new com.appnexus.workflow.application.WorkflowRuntime.WorkbenchQuery(
         tenant, account, "todo", null, null, null, null, null, false, 20, 0);
     org.assertj.core.api.Assertions.assertThatThrownBy(() -> workbenchMapper.workbenchCount(ungranted))
-        .hasRootCauseInstanceOf(SecurityException.class);
+        .rootCause().isInstanceOfSatisfying(com.appnexus.error.AppException.class, failure -> {
+            org.assertj.core.api.Assertions.assertThat(failure.getMessage()).isEqualTo("SCOPED_WRITE_PLAN_REQUIRED");
+            org.assertj.core.api.Assertions.assertThat(failure.reason().name()).isEqualTo("SERVICE_READ_GRANT_MISSING");
+        });
     mvc.perform(get("/api/workflow/tasks").param("page", "1").param("pageSize", "101").cookie(cookie))
         .andExpect(status().isBadRequest());
     mvc.perform(get("/api/workflow/tasks").param("page", "1").param("view", "instances").cookie(cookie))

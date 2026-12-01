@@ -39,12 +39,10 @@ public final class PlatformMfaFilter extends OncePerRequestFilter {
                 if(!(value instanceof Instant time)||time.isAfter(now)||!time.plusSeconds(300).isAfter(now)){
                     deny(response,"MFA_STEP_UP_REQUIRED");return;
                 }
-        }catch(org.springframework.dao.DataAccessException unavailable){response.setStatus(503);return;}
+        }catch(org.springframework.dao.DataAccessException unavailable){SecurityProblem.write(response,503,"MFA_UNAVAILABLE");return;}
         chain.doFilter(request,response);
     }
     private void deny(HttpServletResponse response,String code)throws IOException{
-        response.setStatus(403);response.setContentType("application/problem+json");
-        response.setHeader("Cache-Control","no-store");
-        response.getWriter().write("{\"status\":403,\"title\":\"Second factor required\",\"code\":\""+code+"\"}");
+        SecurityProblem.write(response,403,code,"Second factor required");
     }
 }

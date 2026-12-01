@@ -107,6 +107,16 @@ public interface AdministrationMapper {
     /** 停用撤权推进授权版本，旧工作台草稿不能覆盖停用后的授权状态。 */
     @Update("UPDATE tenant_member SET authority_version=authority_version+1 WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id=UUID_TO_BIN(#{member})")
     void bumpMemberAuthority(@Param("tenant") String tenant,@Param("member") String member);
-    @Insert("INSERT INTO platform_administration_audit(actor_account_id,action,target_id,tenant_id) VALUES(UUID_TO_BIN(#{actor}),#{action},UUID_TO_BIN(#{target}),UUID_TO_BIN(#{tenant}))")
-    void audit(@Param("actor") String actor,@Param("action") String action,@Param("target") String target,@Param("tenant") String tenant);
+    /** 在原管理事务中附加请求关联；启动及后台写入没有 HTTP 上下文时留空。 */
+    default void audit(String actor,String action,String target,String tenant) {
+        var request = com.appnexus.platform.audit.AuditRequestContext.current();
+        if (request != null) request.markRecorded();
+        insertRequestAudit(actor,action,target,tenant,request == null ? null : request.getTraceId(),
+            request == null ? null : request.getRequestKey());
+    }
+
+    /** @param trace 当前可信请求的 32 位关联号 @param requestKey 用于完成阶段回填的服务端请求键 */
+    @Insert("INSERT INTO platform_administration_audit(actor_account_id,action,target_id,tenant_id,trace_id,request_key) VALUES(UUID_TO_BIN(#{actor}),#{action},UUID_TO_BIN(#{target}),UUID_TO_BIN(#{tenant}),#{trace},UUID_TO_BIN(#{requestKey}))")
+    void insertRequestAudit(@Param("actor") String actor,@Param("action") String action,@Param("target") String target,
+        @Param("tenant") String tenant,@Param("trace") String trace,@Param("requestKey") String requestKey);
 }

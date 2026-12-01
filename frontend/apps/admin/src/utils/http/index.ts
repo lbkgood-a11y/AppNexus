@@ -11,40 +11,84 @@ const client = Axios.create({ timeout: 10000, withCredentials: true });
  * @param error Axios 请求异常或其他未知错误
  */
 export function requestErrorMessage(error: unknown): string {
-  const t = i18n.global.t as (key: string) => string;
-  const productCode=(error as {response?:{data?:{code?:string}}})?.response?.data?.code;
-  if(productCode&&productCode.startsWith("PRODUCT_")){const key="productErrors."+productCode;const message=t(key);if(message!==key)return message;}
+  const t = i18n.global.t as (key: string, values?: Record<string, string | number>) => string;
+  const hasTranslation = i18n.global.te as (key: string) => boolean;
 
-  // 主动取消及陈旧租户响应不向用户报告失败；会话失效由生命周期统一提示。
   if (Axios.isCancel(error)) return "";
-  if(error instanceof Error&&(i18n.global.te as (key:string)=>boolean)("printing.codes."+error.message))return t("printing.codes."+error.message);
-  if (Axios.isAxiosError(error)) {
-    const status = error.response?.status;
-    const securityCode=error.response?.data?.code;
-    if(typeof securityCode==='string'&&["MFA_STEP_UP_REQUIRED","MFA_ENROLLMENT_REQUIRED","MFA_CHALLENGE_INVALID","MFA_UNAVAILABLE","PASSWORD_RECOVERY_INVALID"].includes(securityCode))return t("account.errors."+securityCode);
-    if (status === 401) return "";
-    if(['PERSON_CONTEXT_REQUIRED','PERSON_CONTEXT_CHANGED','PERSON_CONTEXT_INVALID'].includes(securityCode))return t("personnel.codes.PERSON_CONTEXT_REQUIRED");
-    if (status === 403) return t("account.forbidden");
-    if (status === 429) return t("account.rateLimited");
-    const code=error.response?.data?.code;
-    // 契约错误只呈现服务端稳定码与字段路径，不回显提交值；长度限制避免异常响应撑开页面。
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("dataContractErrors."+code)){
-      const field=error.response?.data?.field;
-      return t("dataContractErrors."+code)+(typeof field==='string'?` (${field.slice(0,120)})`:'');
+  if (!Axios.isAxiosError(error)) {
+    if (error instanceof Error && /^[A-Z][A-Z0-9_]{1,95}$/.test(error.message)) {
+      const key = "printing.codes." + error.message;
+      if (hasTranslation(key)) return t(key);
     }
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("personnel.codes."+code))return t("personnel.codes."+code);
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("masterData.codes."+code))return t("masterData.codes."+code);
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("businessObject.codes."+code))return t("businessObject.codes."+code);
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("printing.codes."+code))return t("printing.codes."+code);
-    if(typeof code==='string'&&(i18n.global.te as (key:string)=>boolean)("workflow.codes."+code))return t("workflow.codes."+code);
-    if(typeof code==='string'&&["PLATFORM_DENIED","DIRECTORY_CONFLICT","INVALID_DIRECTORY_INPUT","TENANT_CONTEXT_CHANGED","TENANT_UNAVAILABLE","TENANT_REQUIRED"].includes(code))return t("administration.errors."+code);
-    if(typeof code==='string'&&["MENU_CHANGED","MENU_CODE_CONFLICT","MENU_CONFLICT","INVALID_MENU_INPUT"].includes(code))return t("menuManagement.errors."+code);
-    if(typeof code==='string'&&(code.startsWith("ROLE_")||code==="INVALID_ROLE_INPUT"))return t("roleManagement.errors."+code);
-    if(typeof code==='string'&&(code.startsWith("DICTIONARY_")||code==="INVALID_DICTIONARY_INPUT"))return t("dictionary.errors."+code);
-    if(typeof code==='string'&&code.startsWith("ORGANIZATION_"))return typeof error.response?.data?.detail==="string"?error.response.data.detail:t("account.requestFailed");
-    if (!error.response || (status && status >= 500)) return t("account.unavailable");
-    const detail = error.response?.data?.detail;
-    if (typeof detail === "string" && (detail.length <= 300 || code === "PERMISSION_SCOPE_MISMATCH")) return detail;
+    return t("account.requestFailed");
+  }
+
+  const status = error.response?.status;
+  const body = error.response?.data as {status?: unknown; code?: unknown; field?: unknown; traceId?: unknown; errors?: unknown; params?: unknown; messages?: unknown} | undefined;
+  const code = typeof body?.code === "string" && /^[A-Z][A-Z0-9_]{1,95}$/.test(body.code) ? body.code : undefined;
+  const active = body?.messages;
+  const uiLocale = (i18n.global.locale as unknown as { value?: string } | undefined)?.value;
+  const onlineText = active && typeof active === "object"
+    ? (active as Record<string, unknown>)[uiLocale === "en" ? "en" : "zh"] : undefined;
+  const safeOnline = typeof onlineText === "string" && onlineText.length <= 500
+    && !/[<>\x00-\x1f]/.test(onlineText) && !onlineText.includes("://") ? onlineText : undefined;
+  const publishedText = safeOnline?.trim() && !/[{}]/.test(safeOnline) ? safeOnline : undefined;
+  if (code && ["MFA_STEP_UP_REQUIRED", "MFA_ENROLLMENT_REQUIRED", "MFA_CHALLENGE_INVALID",
+    "MFA_UNAVAILABLE", "PASSWORD_RECOVERY_INVALID"].includes(code)) {
+    return publishedText ?? t("account.errors." + code);
+  }
+  if (status === 401) return "";
+  if (code && ["PERSON_CONTEXT_REQUIRED", "PERSON_CONTEXT_CHANGED", "PERSON_CONTEXT_INVALID"].includes(code)) {
+    return publishedText ?? t("personnel.codes.PERSON_CONTEXT_REQUIRED");
+  }
+  if (status === 403) return (body?.status === status ? publishedText : undefined) ?? t("account.forbidden");
+  if (status === 429) return (body?.status === status ? publishedText : undefined) ?? t("account.rateLimited");
+  if (!error.response || (status !== undefined && status >= 500)) {
+    const traceId = body?.traceId;
+    // 兼容滚动部署期间的旧 UUID，并原样展示可直接查询 Jaeger 的 W3C traceId。
+    const canShowReference = typeof traceId === "string" &&
+      /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(traceId);
+    // 仅服务端已登记的故障响应携带在线文本；诊断编号的验证与附加独立执行。
+    if (code && publishedText) {
+      return canShowReference ? publishedText + " · " + t("account.errorReference", { traceId }) : publishedText;
+    }
+    return canShowReference ? t("account.unavailableWithReference", { traceId }) : t("account.unavailable");
+  }
+  if (code === "INVALID_DISPLAY_NAME") {
+    // 仅该错误定义允许 maxLength，参数异常时不渲染不完整的模板。
+    const params = body?.params;
+    const maxLength = params && typeof params === "object" && "maxLength" in params ? params.maxLength : undefined;
+    return typeof maxLength === "number" && Number.isSafeInteger(maxLength) && maxLength > 0 && maxLength <= 1000
+      ? (safeOnline && safeOnline.includes("{maxLength}") && !/[{}]/.test(safeOnline.replaceAll("{maxLength}", ""))
+          ? safeOnline.replaceAll("{maxLength}", String(maxLength)) : t("account.invalidDisplayName", { maxLength }))
+      : t("account.invalidRequest");
+  }
+  if (code === "HTTP_INVALID_REQUEST") {
+    // 服务端批量字段错误仅展示首个合法字段路径，当前表单仍负责定位与高亮。
+    const errors = Array.isArray(body?.errors) ? body.errors.slice(0, 20) : [];
+    const field = errors.map(item => item && typeof item === "object" ? item.field : undefined)
+      .find(value => typeof value === "string" && /^[a-zA-Z0-9_.\[\]-]{1,120}$/.test(value));
+    return (safeOnline?.trim() && !/[{}]/.test(safeOnline) ? safeOnline : t("account.invalidRequest")) + (field ? " (" + field + ")" : "");
+  }
+  if (code) {
+    const contractKey = "dataContractErrors." + code;
+    if (hasTranslation(contractKey)) {
+      const field = body?.field;
+      const safePath = typeof field === "string" && field.length <= 120 && /^[a-zA-Z0-9_.\[\]-]+$/.test(field);
+      // field 是独立协议扩展；在线文案只替换描述，字段路径仍按原白名单追加。
+      const title = (status === 400 || status === 409) && safeOnline?.trim() && !/[{}]/.test(safeOnline) ? safeOnline : t(contractKey);
+      return title + (safePath ? " (" + field + ")" : "");
+    }
+    // 服务端仅为已核对的状态与错误码提供已发布文案；原安全和字段提示仍优先。
+    if (status !== undefined && status >= 400 && status < 500 && safeOnline?.trim() && !/[{}]/.test(safeOnline)) {
+      return safeOnline;
+    }
+    for (const namespace of ["errorMessages.errors", "account.validation", "productErrors", "personnel.codes", "masterData.codes", "businessObject.codes",
+      "printing.codes", "workflow.codes", "organization.errors", "administration.errors", "menuManagement.errors",
+      "roleManagement.errors", "dictionary.errors"]) {
+      const key = namespace + "." + code;
+      if (hasTranslation(key)) return t(key);
+    }
   }
   return t("account.requestFailed");
 }
@@ -62,6 +106,19 @@ class PureHttp {
     let response;
     try { response = await client.request(request); }
     catch (error) {
+      // 下载接口也可能返回 ProblemDetail；只解析至多 16 KiB 的 JSON 错误体，保留原异常与状态。
+      if (Axios.isAxiosError(error) && error.response && error.response.data instanceof Blob) {
+        const blob = error.response.data;
+        const mediaType = blob.type.split(";")[0]?.trim().toLowerCase();
+        if (blob.size <= 16 * 1024 && (mediaType === "application/problem+json" || mediaType === "application/json")) {
+          try {
+            const body: unknown = JSON.parse(await blob.text());
+            if (body && typeof body === "object" && !Array.isArray(body)) error.response.data = body;
+          } catch {
+            // 读取或解析失败仍按原 HTTP 错误走既有反馈。
+          }
+        }
+      }
       // 拒绝响应也属于旧租户结果；不能只拦截成功响应，否则切换后仍会弹出旧业务错误。
       // 401 属于全局会话失效，仍交由下方会话生命周期处理。
       if (business && tenant && tenantChanged() &&

@@ -38,6 +38,12 @@ public @interface GuardedScope {
     String platformPermission() default "";
     /** 平台配置更新显式允许在同事务中写入，账号和平台操作仍须实时验证。 */
     boolean platformUpdate() default false;
+    /** 平台配置新增仅允许可信操作者在真实写事务执行固定 INSERT。 */
+    boolean platformInsert() default false;
+    /** 平台写入允许的明确变更权限；INSERT 必须提供，非空时独立于查询权限校验。 */
+    String[] platformWritePermissions() default {};
+    /** 发布文案公开投影只允许读取固定版本表，运行时复核查询形状和参数。 */
+    boolean publishedErrorMessageRead() default false;
     /** 租户 UUID 参数路径。 */
     String tenant() default "";
     /** 记录 UUID 参数路径。 */

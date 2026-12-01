@@ -255,9 +255,9 @@ class StorageHierarchyIntegrationTest extends DatabaseTestSupport {
   /** 两个真实主数据对象各声明四个操作，页面和权限均有唯一持久化来源。 */
   @Test void storageObjectsAndPageAreDeclared(){
     var objects=registry.objects().stream().filter(o->Set.of("StorageArea","StorageLocation").contains(o.code())).toList();
-    assertThat(objects).hasSize(2).allSatisfy(o->{assertThat(o.module()).isEqualTo("master-data");assertThat(o.operations()).hasSize(4);});
+    assertThat(objects).hasSize(2).allSatisfy(o->{assertThat(o.module()).isEqualTo("master-data");assertThat(o.operations()).extracting(com.appnexus.platform.security.operation.OperationRegistry.Definition::operationCode).containsExactlyInAnyOrder("create","list","readStatusHistory","setStatus","update");});
     var operations=registry.all().stream().filter(o->Set.of("StorageArea","StorageLocation").contains(o.objectType())).toList();
-    assertThat(operations).hasSize(8).allSatisfy(o->{
+    assertThat(operations).hasSize(10).allSatisfy(o->{
       assertThat(o.pages()).contains("master-data/storage");
       for(String permission:o.permissions())assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM access_permission WHERE code=?",Integer.class,permission)).isEqualTo(1);
     });

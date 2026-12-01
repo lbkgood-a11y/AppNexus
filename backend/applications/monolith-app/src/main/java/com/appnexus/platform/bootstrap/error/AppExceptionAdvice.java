@@ -1,7 +1,8 @@
 package com.appnexus.platform.bootstrap.error;
 
 import com.appnexus.error.AppException;
-import java.util.UUID;
+import java.util.Map;
+import com.appnexus.platform.RequestTraceFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -38,18 +39,22 @@ public final class AppExceptionAdvice {
             case EXECUTION_CONTRACT, SYSTEM_FAILURE -> 500;
             case DEPENDENCY_UNAVAILABLE -> 503;
         };
+        return response(status, definition.code(), failure.parameters(), failure.reason(), true);
+    }
+
+    static ResponseEntity<ProblemDetail> response(int status, String code, Map<String, Object> parameters, Enum<?> reason, boolean includeDetail) {
         var problem = ProblemDetail.forStatus(status);
-        problem.setDetail(status >= 500 ? "服务暂时无法完成请求" : "请求无法完成");
-        problem.setProperty("code", definition.code());
-        if (!failure.parameters().isEmpty()) {
-            problem.setProperty("params", failure.parameters());
+        if (includeDetail) problem.setDetail(status >= 500 ? "服务暂时无法完成请求" : "请求无法完成");
+        problem.setProperty("code", code);
+        if (!parameters.isEmpty()) {
+            problem.setProperty("params", parameters);
         }
         if (status >= 500) {
-            String traceId = UUID.randomUUID().toString();
+            String traceId = RequestTraceFilter.currentTraceId();
             problem.setProperty("traceId", traceId);
             // 只记录经过定义的标识，避免将底层异常原文或公开参数另行写入日志。
-            log.error("应用请求失败 code={} status={} traceId={} reason={}", definition.code(),
-                status, traceId, failure.reason() == null ? "none" : failure.reason().name());
+            log.error("应用请求失败 code={} status={} traceId={} reason={}", code,
+                status, traceId, reason == null ? "none" : reason.name());
         }
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
             .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);

@@ -20,11 +20,8 @@ public interface TenantInvitations {
  /** @param actor 可信平台账号 @param tenant 目标租户 @param id 待接受邀请，撤销不删除历史 */
  void revoke(UUID actor,UUID tenant,UUID id);
  /** 原稳定业务拒绝，由API映射，不泄漏Token或数据库内容。 */
- final class Rejection extends RuntimeException {
-  private final int status;
+ final class Rejection extends com.appnexus.error.ProtocolRejection {
   /** @param status 原拒绝状态 @param code 稳定拒绝码 */
-  public Rejection(int status,String code){super(code);this.status=status;}
-  /** @return 原HTTP拒绝状态 */
-  public int status(){return status;}
+  public Rejection(int status,String code){super(code,status);}
  }
 }

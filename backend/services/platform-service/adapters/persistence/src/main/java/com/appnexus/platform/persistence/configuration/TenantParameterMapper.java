@@ -26,6 +26,13 @@ public interface TenantParameterMapper extends com.appnexus.platform.configurati
  int update(@Param("value") String value,@Param("actor") String actor,@Param("tenant") String tenant,@Param("key") String key,@Param("version") int version);
 
  /** audit 固定SQL；可信租户及实际操作者由用例验证，写入及审计保持同事务。 */
- @Insert("INSERT INTO tenant_parameter_audit(tenant_id,actor_id,parameter_key,version,created_by,created_at,updated_by,updated_at) VALUES(UUID_TO_BIN(#{tenant}),UUID_TO_BIN(#{actor}),#{key},#{next},UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6))")
- int audit(@Param("tenant") String tenant,@Param("actor") String actor,@Param("key") String key,@Param("next") int next);
+ /** 在原业务事务中记录追踪关联；非 HTTP 执行的关联字段留空。 */
+ default int audit(String tenant,String actor,String key,int next) {
+  var request = com.appnexus.platform.audit.AuditRequestContext.current();
+  if (request != null) request.markRecorded();
+  return insertRequestAudit(tenant,actor,key,next, request == null ? null : request.getTraceId(),
+      request == null ? null : request.getRequestKey());
+ }
+ @Insert("INSERT INTO tenant_parameter_audit(tenant_id,actor_id,parameter_key,version,created_by,created_at,updated_by,updated_at,trace_id,request_key) VALUES(UUID_TO_BIN(#{tenant}),UUID_TO_BIN(#{actor}),#{key},#{next},UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),UUID_TO_BIN(#{actor}),CURRENT_TIMESTAMP(6),#{trace},UUID_TO_BIN(#{requestKey}))")
+ int insertRequestAudit(@Param("tenant") String tenant,@Param("actor") String actor,@Param("key") String key,@Param("next") int next,@Param("trace") String trace,@Param("requestKey") String requestKey);
 }

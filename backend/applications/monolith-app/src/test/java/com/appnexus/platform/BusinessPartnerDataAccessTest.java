@@ -51,8 +51,10 @@ class BusinessPartnerDataAccessTest extends DatabaseTestSupport {
             new DataScopeAuthorization.DataScope(DataScopeAuthorization.ScopeType.ALL,Set.of()),Map.of(),java.time.Instant.now());
         var explicitAll=new com.appnexus.platform.authorization.RowAccessControl.Predicate("",List.of(),plan);
         assertThatThrownBy(()->sql.getMapper(UnguardedSqlProbe.class).count(tenant,explicitAll))
-            .hasRootCauseMessage("SCOPED_SQL_PLAN_REQUIRED");
+            .hasRootCauseInstanceOf(com.appnexus.error.AppException.class)
+            .hasRootCauseMessage("PERSISTENCE_SCOPE_CONTRACT_VIOLATION");
         assertThatThrownBy(()->partnerRecords.status(tenant,Kind.PARTNER,id,false,0,subject.accountId().toString()))
+            .hasRootCauseInstanceOf(com.appnexus.error.AppException.class)
             .hasRootCauseMessage("SCOPED_WRITE_PLAN_REQUIRED");
     }
 

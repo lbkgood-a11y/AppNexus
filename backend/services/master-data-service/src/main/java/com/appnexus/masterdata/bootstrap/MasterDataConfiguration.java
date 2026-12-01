@@ -32,9 +32,10 @@ public class MasterDataConfiguration {
   /** @return 沿用主档准入与同一数据源读事务的启停历史查询 */
   @Bean public com.appnexus.masterdata.application.masterdata.StatusHistoryQuery statusHistory(
       com.appnexus.masterdata.api.masterdata.MasterDataManagement records,
+      com.appnexus.masterdata.organization.PersonManagement persons,
       AccessAuthorization access, PlatformTransactionManager manager,
       com.appnexus.masterdata.adapter.persistence.MasterStatusHistoryMapper mapper) {
-    return new com.appnexus.masterdata.application.masterdata.StatusHistoryQuery(records, access,
+    return new com.appnexus.masterdata.application.masterdata.StatusHistoryQuery(records, persons, access,
         new com.appnexus.masterdata.adapter.transaction.SpringRecordTransaction(manager),
         new com.appnexus.masterdata.adapter.persistence.MyBatisStatusHistoryRepository(mapper));
   }

@@ -14,12 +14,9 @@ public interface PartnerReferences {
  /** 对外引用投影，不暴露内部字典项、租户或审计身份。 */
  record Reference(UUID id,String referenceKey) {}
  /** 稳定业务拒绝，不携带 SQL、Token 或底层异常。 */
- final class Rejection extends RuntimeException {
-  private final int status;
+ final class Rejection extends com.appnexus.error.ProtocolRejection {
   /** @param status HTTP 映射状态 @param code 稳定拒绝码 */
-  public Rejection(int status,String code){super(code);this.status=status;}
-  /** @return 标准拒绝状态 */
-  public int status(){return status;}
+  public Rejection(int status,String code){super(code,status);}
  }
  /** @param context 统一认证建立的可信身份 @param key 16–128位幂等键 @param input 固定字典业务值 @return 稳定引用结果；冲突拒绝整笔回滚 */
  Reference create(Context context,String key,Creation input);

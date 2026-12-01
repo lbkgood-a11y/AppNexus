@@ -57,6 +57,8 @@ public final class NavigationPages {
             platform("platform/users","/platform/users","账号管理","Accounts","identity.account:read"),
             platform("platform/features","/platform/features","功能清单","Feature catalog","configuration.menu:read"),
             tenant("configuration/attachment-policies","/configuration/attachment-policies","附件配置","Attachment settings","configuration.tenantattachmentpolicy:read"),
+            platform("platform/error-messages","/platform/error-messages","异常文案","Error messages","platform.errormessage:read"),
+            platform("platform/audits","/platform/audits","审计中心","Audit center","audit.entry:read"),
             platform("platform/events","/platform/events","事件工作台","Event workbench","platform.task:read"),
             tenant("configuration/attachments","/configuration/attachments","附件管理","Attachments","configuration.attachment:ledger"),
             platform("platform/menus","/platform/menus","菜单管理","Menus","configuration.menu:read"),

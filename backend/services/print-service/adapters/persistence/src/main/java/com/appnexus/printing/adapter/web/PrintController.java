@@ -35,7 +35,6 @@ public final class PrintController {
   @com.appnexus.contracts.operation.OperationBinding(id="PrintOutput.preview", reference=true)
   @GetMapping({"/external/outputs/{id}/pdf","/outputs/{id}/pdf"}) public Object previewPdf(HttpServletRequest r,@PathVariable String id){
     try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF).header("X-Content-Type-Options","nosniff").body(outputs.pdf(context(r),id));}
-    catch(PrintRejection e){return problem(e.status(),e.code());}
     catch(org.springframework.dao.DataAccessException e){return problem(503,"PRINT_STORAGE_UNAVAILABLE");}
   }
 
@@ -126,7 +125,7 @@ public final class PrintController {
       var job=runtime.claim(context(r),site,agent);
       return job.<Object>map(value->ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value))
           .orElseGet(()->ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
-    } catch(PrintRejection e){return problem(e.status(),e.code());}
+    }
     catch(org.springframework.dao.DataAccessException e){return problem(503,"PRINT_STORAGE_UNAVAILABLE");}
     catch(IllegalArgumentException|NullPointerException e){return problem(400,"PRINT_INPUT_INVALID");}
   }
@@ -150,7 +149,6 @@ public final class PrintController {
     try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
         .header("X-Content-Type-Options","nosniff").header("Content-Disposition",ContentDisposition.attachment().filename("print-"+UUID.fromString(id)+".pdf").build().toString())
         .body(runtime.downloadPdf(context(r),id));}
-    catch(PrintRejection e){return problem(e.status(),e.code());}
     catch(IllegalArgumentException e){return problem(400,"PRINT_IDENTIFIER_INVALID");}
     catch(org.springframework.dao.DataAccessException e){return problem(503,"PRINT_STORAGE_UNAVAILABLE");}
   }
@@ -164,8 +162,7 @@ public final class PrintController {
 
   private Object reply(Supplier<Object> action){
     try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.get());}
-    catch(com.appnexus.contracts.data.DataContract.Violation e){return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("status",400,"code",e.getMessage(),"field",e.path()));}
-    catch(PrintRejection e){return problem(e.status(),e.code());}
+    catch(com.appnexus.contracts.data.DataContract.Violation failure){throw failure;}
     catch(org.springframework.dao.DuplicateKeyException e){return problem(409,"PRINT_DUPLICATE");}
     catch(org.springframework.dao.DataAccessException e){return problem(503,"PRINT_STORAGE_UNAVAILABLE");}
     catch(IllegalArgumentException|NullPointerException e){return problem(400,"PRINT_INPUT_INVALID");}

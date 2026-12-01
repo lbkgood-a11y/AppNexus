@@ -3,7 +3,6 @@ package com.appnexus.bulkwarehousing.adapter.web;
 import com.appnexus.bulkwarehousing.api.InboundReceiving;
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
 import com.appnexus.contracts.operation.OperationBinding;
-import com.appnexus.masterdata.api.masterdata.MasterData;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
@@ -42,22 +41,6 @@ public final class InboundReceivingController {
     if (request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)
       return context;
     throw new Rejection(403,"INBOUND_ACCESS_DENIED");
-  }
-
-  /** @param error 仓储稳定拒绝 @return 不含原始输入的统一错误体 */
-  @ExceptionHandler(Rejection.class)
-  public ResponseEntity<ProblemDetail> reject(Rejection error) { return problem(error.status(),error.getMessage()); }
-
-  /** @param error 流程未配置或无可用审批人的稳定拒绝 @return 公共错误响应 */
-  @ExceptionHandler(com.appnexus.contracts.workflow.WorkflowRejection.class)
-  public ResponseEntity<ProblemDetail> rejectWorkflow(com.appnexus.contracts.workflow.WorkflowRejection error) {
-    return problem(error.status(),error.code());
-  }
-
-  /** @param error 主数据稳定拒绝 @return 不含主数据原文的失败体 */
-  @ExceptionHandler(MasterData.Rejection.class)
-  public ResponseEntity<ProblemDetail> rejectReference(MasterData.Rejection error) {
-    return problem(error.status,error.getMessage());
   }
 
   /** @return 权限计划拒绝 */

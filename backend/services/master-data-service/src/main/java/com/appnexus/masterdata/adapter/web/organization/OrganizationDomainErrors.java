@@ -16,7 +16,7 @@ public class OrganizationDomainErrors {
  @ExceptionHandler(NoSuchElementException.class) ResponseEntity<ProblemDetail> missing(){return response(HttpStatus.NOT_FOUND,"ORGANIZATION_OBJECT_NOT_FOUND","组织对象不存在或不属于当前租户");}
  @ExceptionHandler(DuplicateKeyException.class) ResponseEntity<ProblemDetail> duplicate(){return response(HttpStatus.CONFLICT,"ORGANIZATION_CODE_CONFLICT","编码或关系已经存在");}
  @ExceptionHandler(DataIntegrityViolationException.class) ResponseEntity<ProblemDetail> integrity(){return response(HttpStatus.CONFLICT,"ORGANIZATION_REFERENCE_CONFLICT","组织对象仍被引用或关联状态已变化");}
- @ExceptionHandler(IllegalStateException.class) ResponseEntity<ProblemDetail> state(IllegalStateException error){String code="CONCURRENT_MODIFICATION".equals(error.getMessage())?"ORGANIZATION_CHANGED":"ORGANIZATION_STATE_CONFLICT";return response(HttpStatus.CONFLICT,code,"组织数据已变化或当前状态不允许该操作，请刷新后重试");}
+ @ExceptionHandler(IllegalStateException.class) ResponseEntity<ProblemDetail> state(){return response(HttpStatus.CONFLICT,"ORGANIZATION_STATE_CONFLICT","组织数据已变化或当前状态不允许该操作，请刷新后重试");}
  @ExceptionHandler({IllegalArgumentException.class,NullPointerException.class}) ResponseEntity<ProblemDetail> invalid(){return response(HttpStatus.BAD_REQUEST,"INVALID_ORGANIZATION_INPUT","组织参数、层级、任职或负责人约束不符合要求");}
  /**
   * 直接返回受控 ProblemDetail；异常处理器内再次抛出不会重新进入同一解析链，会丢失业务状态。

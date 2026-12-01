@@ -2,6 +2,7 @@ package com.appnexus.platform.security;
 
 import com.appnexus.platform.tenant.TaskManagement;
 import com.appnexus.contracts.data.TransactionalBusinessEvents;
+import com.appnexus.error.AppException;
 
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods=false)
 @EnableScheduling
 public class AuthorityEventWorker {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AuthorityEventWorker.class);
     private final ReliableEvents events;
     private final com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations operations;
     private final boolean enabled;
@@ -55,7 +57,15 @@ public class AuthorityEventWorker {
             for(int index=0;index<20;index++){
                 var claimed=events.claim();if(claimed.isEmpty())break;var event=claimed.get();
                 try{dispatch(event);}catch(SecurityException|IllegalArgumentException permanent){events.fail(event,true);}
-                catch(RuntimeException transientFailure){events.fail(event,false);}
+                catch(AppException failure){
+                    // 原门禁以 SecurityException 拒绝且不重试，迁移为契约异常后保留终止语义。
+                    var kind = failure.definition().kind();
+                    boolean permanent = kind == AppException.Kind.EXECUTION_CONTRACT
+                        || kind == AppException.Kind.ACCESS_DENIED || kind == AppException.Kind.INVALID_REQUEST;
+                    LOG.warn("事件消费失败 event={} code={} reason={} permanent={}", event.id(), failure.definition().code(),
+                        failure.reason()==null?"none":failure.reason().name(), permanent);
+                    events.fail(event,permanent);
+                }catch(RuntimeException transientFailure){events.fail(event,false);}
             }
         }finally{running.set(false);}
     }

@@ -1,5 +1,7 @@
 package com.appnexus.platform.security;
 import com.appnexus.contracts.operation.EndpointPolicy;
+import com.appnexus.error.AppException;
+import java.util.Map;
 import com.appnexus.platform.identity.port.AccountRepository;
 
 import com.appnexus.platform.identity.*;
@@ -17,6 +19,10 @@ import org.springframework.web.bind.annotation.*;
 @EndpointPolicy(EndpointPolicy.Domain.ACCOUNT_SELF_SERVICE)
 @RequestMapping("/bff/account")
 public class AccountSettingsController {
+    /** 显示名称最大长度，单位为 Java 字符串长度；校验和公开参数共用该限值。 */
+    private static final int MAX_DISPLAY_NAME_LENGTH = 100;
+    private static final AppException.Definition INVALID_DISPLAY_NAME = com.appnexus.platform.configuration.ErrorMessageManagement.DISPLAY_NAME;
+
     private final AccountRepository accounts;
     private final PasswordEncoder encoder;
     private final MultiFactorAuthentication mfa;
@@ -48,8 +54,8 @@ public class AccountSettingsController {
     @PatchMapping
     ResponseEntity<Void> update(@RequestBody ProfileChange input, Authentication auth) {
         String name = input.displayName() == null ? "" : input.displayName().strip();
-        if (name.isEmpty() || name.length() > 100 || name.codePoints().anyMatch(Character::isISOControl))
-            throw problem(HttpStatus.BAD_REQUEST, "INVALID_DISPLAY_NAME", "显示名称须为 1 至 100 个字符，且不能包含控制字符");
+        if (name.isEmpty() || name.length() > MAX_DISPLAY_NAME_LENGTH || name.codePoints().anyMatch(Character::isISOControl))
+            throw AppException.of(INVALID_DISPLAY_NAME, Map.of("maxLength", MAX_DISPLAY_NAME_LENGTH));
         String email = normalizeEmail(input.email());
         String phone = normalizePhone(input.phoneNumber());
         try {

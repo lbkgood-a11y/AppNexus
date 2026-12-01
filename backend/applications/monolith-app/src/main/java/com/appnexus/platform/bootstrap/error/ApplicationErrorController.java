@@ -5,7 +5,7 @@ import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
+import com.appnexus.platform.RequestTraceFilter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.WebProperties;
@@ -44,22 +44,14 @@ public final class ApplicationErrorController extends BasicErrorController {
             status = dispatchedStatus instanceof Integer value && value >= 400 && value <= 599 ? value : 500;
         }
 
-        String code = switch (status) {
-            case 400 -> "HTTP_INVALID_REQUEST";
-            case 401 -> "HTTP_AUTHENTICATION_REQUIRED";
-            case 403 -> "HTTP_ACCESS_DENIED";
-            case 404 -> "HTTP_RESOURCE_UNAVAILABLE";
-            case 429 -> "HTTP_RATE_LIMITED";
-            case 503 -> "HTTP_SERVICE_UNAVAILABLE";
-            default -> status >= 500 ? "HTTP_SYSTEM_FAILURE" : "HTTP_REQUEST_REJECTED";
-        };
+        String code = defaultCode(status);
         var problem = new LinkedHashMap<String, Object>();
         problem.put("type", "about:blank");
         problem.put("status", status);
         problem.put("detail", status >= 500 ? "服务暂时无法完成请求" : "请求无法完成");
         problem.put("code", code);
         if (status >= 500) {
-            String traceId = UUID.randomUUID().toString();
+            String traceId = RequestTraceFilter.currentTraceId();
             problem.put("traceId", traceId);
             Object exception = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
             // 禁止将异常消息、请求路径或任意正文写入诊断事件。
@@ -69,5 +61,18 @@ public final class ApplicationErrorController extends BasicErrorController {
         }
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
             .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+    }
+
+    /** @param status HTTP 失败状态 @return 应用公共兜底码 */
+    static String defaultCode(int status) {
+        return switch (status) {
+            case 400 -> "HTTP_INVALID_REQUEST";
+            case 401 -> "HTTP_AUTHENTICATION_REQUIRED";
+            case 403 -> "HTTP_ACCESS_DENIED";
+            case 404 -> "HTTP_RESOURCE_UNAVAILABLE";
+            case 429 -> "HTTP_RATE_LIMITED";
+            case 503 -> "HTTP_SERVICE_UNAVAILABLE";
+            default -> status >= 500 ? "HTTP_SYSTEM_FAILURE" : "HTTP_REQUEST_REJECTED";
+        };
     }
 }

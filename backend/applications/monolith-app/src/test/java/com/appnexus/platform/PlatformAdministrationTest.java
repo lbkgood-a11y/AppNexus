@@ -176,4 +176,43 @@ class PlatformAdministrationTest extends DatabaseTestSupport {
   assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_member WHERE account_id=UUID_TO_BIN(?)",Integer.class,admin.toString())).isZero();
   service.createTenant(testActor,request,"Rollback Tenant",admin);
  }
+
+ /** 真实账号创建响应与平台审计精确关联，租户范围及无权限调用不能读取。 */
+ @Test void platformUserCreationAuditIncludesActualResponse() throws Exception {
+  UUID username=UUID.randomUUID();
+  var response=mvc.perform(post("/bff/platform/users").with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content("{\"username\":\"audit-"+username+"\",\"displayName\":\"Audit target\",\"password\":\"audit-fixture-password-2026\"}"))
+      .andExpect(status().isOk()).andReturn().getResponse();
+  String trace=response.getHeader("X-Trace-Id");
+  assertThat(trace).matches("[0-9a-f]{32}");
+  String target=tools.jackson.databind.json.JsonMapper.builder().build()
+      .readTree(response.getContentAsString()).get("id").asString();
+  mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0)).param("traceId",trace))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+      .andExpect(jsonPath("$.items[0].traceId").value(trace))
+      .andExpect(jsonPath("$.items[0].actor").value(actor.toString()))
+      .andExpect(jsonPath("$.items[0].target").value(target))
+      .andExpect(jsonPath("$.items[0].action").value("USER_CREATED"))
+      .andExpect(jsonPath("$.items[0].outcome").value("COMMITTED"))
+      .andExpect(jsonPath("$.items[0].status").value(200))
+      .andExpect(jsonPath("$.items[0].responseTimeMs").isNumber());
+  mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+      .param("traceId",trace).param("action","USER_CREATED").param("eventActor",actor.toString())
+      .param("outcome","COMMITTED").param("from",java.time.Instant.now().minusSeconds(600).toString())
+      .param("until",java.time.Instant.now().plusSeconds(600).toString()))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+      .andExpect(jsonPath("$.items[0].traceId").value(trace));
+  mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+      .param("traceId",trace).param("outcome","BUSINESS_FAILURE"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0))
+      .andExpect(jsonPath("$.items").isEmpty());
+  mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+      .param("from","2026-12-02T00:00:00Z").param("until","2026-12-01T00:00:00Z"))
+      .andExpect(status().isBadRequest());
+  mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+      .param("tenantId",UUID.randomUUID().toString()).param("traceId",trace))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+  mvc.perform(get("/bff/platform/audits").with(authenticated(UUID.fromString(target).toString(),0))
+      .param("traceId",trace)).andExpect(status().isForbidden());
+ }
 }

@@ -292,6 +292,23 @@ platform:
   tagline: 让协作更简单
   description: 统一入口，连接每一份工作。
   continue: 进入管理控制台
+auditCenter:
+  title: "审计中心"
+  platformScope: "当前查询范围：平台"
+  tenant: "目标租户"
+  tenantPlaceholder: "搜索租户名称或输入 UUID"
+  tenantScope: "当前查询范围：租户 {tenantId}"
+  dates: "发生日期"
+  from: "起始日期"
+  until: "结束日期"
+  actor: "操作者 ID / 客户端 ID"
+  actionCode: "操作码"
+  allOutcomes: "全部结果"
+  detail: "查看详情"
+  copyTrace: "复制追踪标识"
+  copied: "已复制追踪标识"
+  copyFailed: "无法复制，请手动选择并复制追踪标识"
+
 account:
   acceptInvitation: 接受租户邀请
   invitationId: 邀请标识
@@ -302,8 +319,64 @@ account:
   auditHint: 有当前租户时仅查询本租户摘要，无租户时查询平台操作。需要对应管理权限，不返回密码、Token、联系方式或业务原值。
   auditSource: 来源
   auditActor: 操作者标识
-  auditTarget: 目标标识
+  auditTarget: "关联对象 ID / 编码"
+  auditAction: "页面 / 操作"
+  auditUnknownAction: "未识别操作（{code}）"
+  auditActions:
+    USER_CREATED: "账号管理 · 新建账号"
+    USER_PROFILE_UPDATED: "账号管理 · 编辑账号资料"
+    USER_ENABLED: "账号管理 · 启用账号"
+    USER_DISABLED: "账号管理 · 停用账号"
+    USER_SESSIONS_REVOKED: "账号管理 · 撤销登录会话"
+    PASSWORD_RECOVERY_ISSUED: "账号管理 · 发起密码找回"
+    PLATFORM_INITIALIZED: "系统启动 · 初始化平台"
+    TENANT_CREATED: "租户管理 · 新建租户"
+    TENANT_UPDATED: "租户管理 · 编辑租户"
+    TENANT_ENABLED: "租户管理 · 启用租户"
+    TENANT_DISABLED: "租户管理 · 停用租户"
+    MEMBER_ADDED: "租户管理 · 添加成员"
+    MEMBER_REMOVED: "租户管理 · 移除成员"
+    MEMBER_REJOINED: "租户管理 · 重新添加成员"
+    MEMBER_ENABLED: "租户管理 · 启用成员"
+    MEMBER_DISABLED: "租户管理 · 停用成员"
+    DICTIONARY_CREATED: "字典管理 · 新建字典"
+    DICTIONARY_UPDATED: "字典管理 · 编辑字典"
+    DICTIONARY_DELETED: "字典管理 · 删除字典"
+    ITEM_CREATED: "字典管理 · 新建字典项"
+    ITEM_UPDATED: "字典管理 · 编辑字典项"
+    ITEM_DELETED: "字典管理 · 删除字典项"
+    PARAMETER_UPDATED: "租户参数 · 保存参数"
+    TenantParameter_save: "租户参数 · 保存参数"
+    ACCOUNT_ROLES_REPLACED: "账号管理 · 保存平台角色分配"
+    Account_rolesReplace: "账号管理 · 保存平台角色分配"
+    MEMBER_ROLES_REPLACED: "成员授权 · 保存租户角色分配"
+    TenantMember_rolesReplace: "成员授权 · 保存租户角色分配"
+    TenantMember_rolesReplaceManaged: "租户管理 · 代管成员角色分配"
+    EVENT_SUBSCRIPTION_PAUSED: "事件工作台 · 暂停事件订阅"
+    EVENT_SUBSCRIPTION_RESUMED: "事件工作台 · 恢复事件订阅"
+    EVENT_DELIVERY_RETRIED: "事件工作台 · 重试单次投递"
+    MEMBER_INVITED: "租户管理 · 邀请成员"
+    INVITATION_ACCEPTED: "个人中心 · 接受租户邀请"
+    INVITATION_REVOKED: "租户管理 · 撤销成员邀请"
+    OUTBOX_RETRIED: "事件工作台 · 重试事件投递"
+    dictionaries_items_read: "合作方 API · 读取字典项"
+    dictionary_references: "合作方 API · 处理字典项引用"
+    partner_unknown: "合作方 API · 未识别的调用"
   auditTrace: 追踪标识
+  auditSearch: 查询
+  auditTenantId: "目标租户 UUID"
+  auditHttpStatus: "HTTP 状态"
+  auditRequestFailed: "调用失败"
+  auditResponded: "已响应"
+  auditOutcome: "结果"
+  auditPending: "结果未确认"
+  auditCommitted: "已提交"
+  auditPermissionDenied: "权限拒绝"
+  auditBusinessFailure: "业务失败"
+  auditExecutionException: "执行异常"
+  auditReasonCode: "原因码"
+  auditResponseTime: "API 响应耗时"
+  auditMilliseconds: "{value} 毫秒"
   tenantParameterScope: 当前租户范围内生效，由有权限的租户管理员维护，同一租户成员共用；切换租户后使用目标租户参数。
   tenantParameters: 租户系统参数
   parameters:
@@ -388,6 +461,23 @@ account:
   forbidden: 操作未获允许或安全凭证已失效，请刷新页面后重试
   rateLimited: 操作过于频繁，请稍后重试
   unavailable: 服务暂时不可用，请稍后重试
+  unavailableWithReference: "服务暂时不可用。错误编号 {traceId}"
+  errorReference: 错误编号 {traceId}
+  invalidRequest: 请求参数无效，请检查后重试
+  invalidDisplayName: "显示名称须为 1 至 {maxLength} 个字符，且不能包含控制字符"
+  validation:
+    INVALID_EMAIL: 邮箱格式不正确
+    INVALID_PHONE: 手机号须使用 E.164 格式
+    CONTACT_ALREADY_USED: 邮箱或手机号已被其他账号使用
+    ACCOUNT_CHANGED: 账号状态已变化，请重新登录后重试
+    CURRENT_PASSWORD_INVALID: 当前密码不正确
+    PASSWORD_POLICY: 新密码须为 12 至 128 个字符，且不能使用当前密码或常见弱密码
+    CREDENTIALS_CHANGED: 凭据已变化，请重新登录后重试
+    INVALID_AUDIT_QUERY: 审计查询参数不正确
+    PARAMETER_CHANGED: 参数已被修改，请重新读取
+    INVALID_PARAMETER: 参数未登记或取值无效
+    MEMBERSHIP_EXISTS: 账号已有成员身份
+    INVALID_POLICY_TEMPLATE: 策略模板不可访问或参数无效
   requestFailed: 请求失败，请重试
   back: 返回首页
   personalInfo: 个人信息
@@ -506,6 +596,13 @@ tenant:
   operation: 操作
   enter: 进入
 organization:
+  errors:
+    ORGANIZATION_CHANGED: 组织数据已变化，请重新加载后重试
+    ORGANIZATION_STATE_CONFLICT: 当前组织状态不允许该操作
+    ORGANIZATION_OBJECT_NOT_FOUND: 组织对象不存在或不可访问
+    ORGANIZATION_CODE_CONFLICT: 组织编码或关系已经存在
+    ORGANIZATION_REFERENCE_CONFLICT: 组织数据仍被引用或关联状态已变化
+    INVALID_ORGANIZATION_INPUT: 组织参数、层级或任职信息不符合要求
   person: "人员"
   structure: 组织结构
   assignmentManagement: 任职管理
@@ -870,6 +967,7 @@ roleManagement:
     sortRequired: 请输入排序值
   errors:
     ROLE_MANAGEMENT_DENIED: 无角色管理权限
+    PERMISSION_SCOPE_MISMATCH: 所选数据范围与当前角色权限不匹配，请重新读取并检查授权配置
     ROLE_CODE_ALREADY_EXISTS: 角色编码已存在且不能复用
     ROLE_VERSION_CONFLICT: 角色已被其他管理员修改，请刷新后重试
     ROLE_SYSTEM_DELETE_FORBIDDEN: 系统角色不能删除
@@ -1496,6 +1594,7 @@ printing:
     PRINT_DEVICE_DISABLED: 所选设备已停用，请选择其他设备。
     PRINT_DEVICE_REQUIRED: 请选择用于执行任务的站点设备。
     PRINT_INPUT_INVALID: 请检查必填项和参数格式。
+    PRINT_IDENTIFIER_INVALID: 打印记录标识无效，请检查后重试。
     PRINT_DESIGNER_NOT_READY: 设计器尚未加载完成，请稍候再保存。
   title: 打印管理
   templates: 打印模板
@@ -2849,3 +2948,310 @@ loginWarehouse:
   empty: 没有可选的启用仓库
   confirm: 确认仓库
   authorizePersonnel: 仓库人员授权
+
+errorMessages:
+  catalog: 全局异常目录
+  confirmDiscard: 放弃未保存的草稿修改？
+  module: 模块
+  languageRelease: 多语言发布
+  catalogOnly: 未接入在线编辑
+  unknown: 待登记
+  noParameters: 无参数
+  owner: 归属
+  category: 类别
+  notPublished: 尚未发布
+  owners:
+    identity: 账号与身份
+    organization: 主数据与组织
+  categories:
+    INVALID_REQUEST: 请求无效
+    CONFLICT: 并发冲突
+    AUTHENTICATION_REQUIRED: 需要认证
+    ACCESS_DENIED: 授权拒绝
+    RESOURCE_UNAVAILABLE: 资源不可用
+    BUSINESS_REJECTED: 业务拒绝
+    RATE_LIMITED: 请求限流
+    EXECUTION_CONTRACT: 执行契约违反
+    SYSTEM_FAILURE: 系统故障
+    DEPENDENCY_UNAVAILABLE: 依赖暂不可用
+  code: 错误码
+  chinese: 简体中文
+  english: 英文
+  parameters: 允许的参数
+  save: 保存草稿
+  preview: 预览
+  publish: 发布
+  rollback: 回滚
+  confirmPublish: 发布已保存的中英文草稿？
+  confirmRollback: 恢复该历史版本并立即生效？
+  saved: 草稿已保存
+  published: 文案已发布
+  history: 发布历史
+  version: 版本
+  actor: 操作者
+  publishedAt: 发布时间
+  actions: 操作
+  active: 生效中
+  errors:
+    AUDIT_QUERY_DENIED: "当前操作未获授权。"
+    AUTHORIZATION_MANAGEMENT_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_ACCESS_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_APPROVAL_UNSUPPORTED: "当前操作未获授权。"
+    BUSINESS_OBJECT_COMMAND_UNAVAILABLE: "当前操作未获授权。"
+    BUSINESS_OBJECT_CONFIGURATION_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_DATA_ACCESS_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_DIRECT_UNSUPPORTED: "当前操作未获授权。"
+    BUSINESS_OBJECT_FIELD_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_FIELD_UNDECLARED: "当前操作未获授权。"
+    BUSINESS_OBJECT_INPUT_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_OPERATION_API_ONLY: "当前操作未获授权。"
+    BUSINESS_OBJECT_OPERATION_UNAVAILABLE: "当前操作未获授权。"
+    BUSINESS_OBJECT_PLATFORM_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RECORD_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RESOLUTION_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RESULT_UNDECLARED: "当前操作未获授权。"
+    CODING_ACCESS_DENIED: "当前操作未获授权。"
+    CODING_UNAVAILABLE: "当前操作未获授权。"
+    DATA_FIELD_WRITE_DENIED: "当前操作未获授权。"
+    DICTIONARY_MANAGEMENT_DENIED: "当前操作未获授权。"
+    ERROR_MESSAGE_ACCESS_DENIED: "当前操作未获授权。"
+    MASTER_DATA_DENIED: "当前操作未获授权。"
+    NAVIGATION_DENIED: "当前操作未获授权。"
+    ORGANIZATION_CREATE_SCOPE_REQUIRED: "当前操作未获授权。"
+    ORGANIZATION_DATA_ACCESS_DENIED: "当前操作未获授权。"
+    PARAMETER_MANAGEMENT_DENIED: "当前操作未获授权。"
+    PARTNER_SCOPE_REQUIRED: "当前操作未获授权。"
+    PLATFORM_DENIED: "当前操作未获授权。"
+    PRINT_ACCESS_DENIED: "当前操作未获授权。"
+    ROLE_MANAGEMENT_DENIED: "当前操作未获授权。"
+    TENANT_UNAVAILABLE: "当前操作未获授权。"
+    ERROR_MESSAGE_CHANGED: "文案版本已变化，请刷新后重试。"
+    ERROR_MESSAGE_INVALID: "请检查文案内容、占位符和版本。"
+    INVALID_CLIENT_AUTHORITY: "客户端授权已失效。"
+    MFA_CHALLENGE_INVALID: "验证信息无效或已失效，请重新验证。"
+    PASSWORD_RECOVERY_INVALID: "恢复信息无效或已失效。"
+    PERSON_CONTEXT_INVALID: "请重新选择有效的人员身份。"
+    PERSON_CONTEXT_REQUIRED: "请先选择有效的人员身份。"
+    BUSINESS_ACCESS_DENIED: "当前操作未获授权。"
+    CALLBACK_DENIED: "当前操作未获授权。"
+    INBOUND_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_DOCUMENT_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_EXECUTION_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_FIELD_DENIED: "当前操作未获授权。"
+    INBOUND_METER_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_QUEUE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_RECEIPT_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SAMPLE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SITE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SITE_COMMAND_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_LIST_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_VEHICLE_FIELD_FORBIDDEN: "当前操作未获授权。"
+    INBOUND_TEMPLATE_ACCESS_DENIED: "当前操作未获授权。"
+    INSTANCE_DENIED: "当前操作未获授权。"
+    MEMBER_NOT_ACTIVE: "当前操作未获授权。"
+    OUTBOUND_ACCESS_DENIED: "当前操作未获授权。"
+    TASK_ASSIGNMENT_EXPIRED: "当前操作未获授权。"
+    TASK_DENIED: "当前操作未获授权。"
+    WITHDRAWAL_DENIED: "当前操作未获授权。"
+    WORKFLOW_DENIED: "当前操作未获授权。"
+    AMAP_KEY_DENIED: "当前地图请求未获授权。"
+    AMAP_PROXY_BUSY: "地图请求过于频繁，请稍后再试。"
+    AUTHENTICATION_REQUIRED: "请登录后继续。"
+    BEARER_REQUIRED: "请使用已认证的客户端访问此接口。"
+    CONTEXT_UNAVAILABLE: "当前工作上下文暂不可用，请稍后重试。"
+    HTTP_ACCESS_DENIED: "当前请求未获授权。"
+    HTTP_AUTHENTICATION_REQUIRED: "请登录后继续。"
+    HTTP_RATE_LIMITED: "请求过于频繁，请稍后再试。"
+    HTTP_SERVICE_UNAVAILABLE: "服务暂不可用，请稍后重试。"
+    MFA_STEP_UP_REQUIRED: "请先完成安全验证。"
+    MFA_UNAVAILABLE: "安全验证服务暂不可用，请稍后重试。"
+    SERVICE_OPERATION_NOT_AUTHORIZED: "当前操作未获授权。"
+    SESSION_EXPIRED: "登录已失效，请重新登录。"
+    TENANT_CONTEXT_CHANGED: "租户上下文已变化，请刷新后重试。"
+    TENANT_REQUIRED: "请先选择有效租户。"
+    SESSION_NOT_FOUND: "会话不存在或已失效。"
+    INVALID_TENANT_CONTEXT: "请检查租户上下文参数。"
+    HTTP_INVALID_REQUEST: "请检查请求内容。"
+    HTTP_RESOURCE_UNAVAILABLE: "请求的资源当前不可用。"
+    AMAP_PROXY_NOT_CONFIGURED: "地图服务当前不可用。"
+    AMAP_RESPONSE_INVALID: "地图服务返回了无法处理的结果。"
+    AMAP_UPSTREAM_UNAVAILABLE: "地图服务暂时无法响应，请稍后重试。"
+    AMAP_WEB_KEY_NOT_CONFIGURED: "网页地图当前不可用。"
+    BUSINESS_OBJECT_BINDINGS_UNAVAILABLE: "流程的业务对象绑定暂不可用。"
+    BUSINESS_OBJECT_DRIVER_UNAVAILABLE: "此业务操作所需的执行服务暂不可用。"
+    INBOUND_SITE_CHANNEL_DISABLED: "当前站点的入库指令通道未启用。"
+    INBOUND_SITE_CHANNEL_UNAVAILABLE: "入库指令通道暂不可用，请稍后重试。"
+    OBJECT_DIAGNOSTIC_UNAVAILABLE: "业务对象检查服务暂不可用。"
+    INTERACTION_TRIGGER_UNSUPPORTED: "此业务操作不支持所选交互触发方式。"
+    PARTNER_UNAVAILABLE: "集成服务暂不可用，请稍后重试。"
+    BUSINESS_OBJECT_ACTION_INVALID: "请检查业务对象操作配置。"
+    BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED: "请先配置此操作的审批契约。"
+    BUSINESS_OBJECT_APPROVAL_REQUIRED: "此操作需要审批，请先完成审批。"
+    BUSINESS_OBJECT_BASIS_INVALID: "请检查业务对象依据数据。"
+    BUSINESS_OBJECT_COMMAND_INVALID: "请检查业务对象命令参数。"
+    BUSINESS_OBJECT_COMMAND_REQUIRED: "请提供此操作所需的命令数据。"
+    BUSINESS_OBJECT_DIRECT_FLOW_INVALID: "请检查直接执行与流程配置。"
+    BUSINESS_OBJECT_FIELD_INVALID: "请检查业务对象字段配置。"
+    BUSINESS_OBJECT_INPUT_INVALID: "请检查业务对象请求内容。"
+    BUSINESS_OBJECT_OPERATION_INVALID: "请检查业务对象操作标识。"
+    BUSINESS_OBJECT_PRINT_CONTRACT_MISMATCH: "打印契约与业务对象数据不匹配。"
+    BUSINESS_OBJECT_REQUEST_KEY_REQUIRED: "请提供有效的业务操作请求标识。"
+    BUSINESS_OBJECT_RESOLUTION_MISMATCH: "当前解析结果与业务操作配置不匹配。"
+    BUSINESS_OBJECT_SERVICE_UNDECLARED: "此操作所需的服务尚未声明。"
+    BUSINESS_OBJECT_STATE_CONFLICT: "业务记录状态已变化，请刷新后重试。"
+    BUSINESS_OBJECT_TENANT_UNAVAILABLE: "当前操作所需的租户不可用。"
+    BUSINESS_OBJECT_TYPE_UNAVAILABLE: "业务对象类型当前不可用。"
+    BUSINESS_OBJECT_VERSION_INVALID: "请检查业务记录版本。"
+    BUSINESS_CONFIRMATION_REQUIRED: "业务操作仍待确认，请完成确认后重试。"
+    CALLBACK_CONFLICT: "回调与已处理的结果冲突。"
+    CALLBACK_NOT_WAITING: "流程当前未等待此回调。"
+    CAPABILITY_UNAVAILABLE: "流程所需的业务能力当前不可用。"
+    BUSINESS_OBJECT_BINDING_REQUIRED: "此流程操作需要先绑定业务对象。"
+    IDEMPOTENCY_CONFLICT: "同一幂等键已用于不同的请求。"
+    IDEMPOTENCY_KEY_REQUIRED: "请提供符合接口要求的幂等键。"
+    CURRENT_SESSION: "请使用退出登录结束当前会话。"
+    PRINT_JSON_TOO_LARGE: "打印数据超过大小限制。"
+    ATTACHMENT_CONFLICT: "附件状态冲突，请刷新后重试。"
+    ATTACHMENT_NOT_FOUND: "附件当前不可下载。"
+    ATTACHMENT_POLICY_CHANGED: "附件规则已变更，请刷新后再修改。"
+    INVALID_ATTACHMENT: "请检查附件及上传参数。"
+    INVALID_ATTACHMENT_FILTER: "请检查附件筛选条件。"
+    INVALID_ATTACHMENT_POLICY: "请检查附件规则的状态、大小限制和版本。"
+    DELIVERY_NOT_RETRYABLE: "投递当前不可重试。"
+    EVENT_NOT_FOUND: "事件不可用，请刷新列表。"
+    INVALID_EVENT_FILTER: "请检查事件筛选条件。"
+    INVALID_RETRY_REASON: "请输入 1–200 字符的重试原因。"
+    INVALID_SUBSCRIPTION_STATE: "请选择目标状态并输入 1–200 字符的操作原因。"
+    SUBSCRIPTION_NOT_MANAGEABLE: "订阅当前不可执行此操作。"
+    TASK_NOT_MANUAL: "任务当前不处于人工处理状态。"
+    INVALID_AUTHORIZATION_INPUT: "请检查授权配置参数。"
+    INVALID_OBJECT_DIAGNOSTIC_INPUT: "请检查业务对象标识和诊断参数。"
+    OBJECT_NOT_ACCESSIBLE: "记录当前不可查看。"
+    INVALID_PAGINATION: "分页参数超出允许范围。"
+    INVITATION_INVALID: "邀请不可用，请核对当前账号或重新获取邀请。"
+    INTEGRATION_CHANGED: "集成客户端已变化，请刷新。"
+    INVALID_INTEGRATION_INPUT: "请检查集成参数和租户状态。"
+    DICTIONARY_ITEM_UNAVAILABLE: "字典项当前不可用。"
+    REFERENCE_NOT_FOUND: "引用登记当前不可用。"
+    INVALID_PARTNER_INPUT: "请检查引用登记参数。"
+    INVALID_PARTNER_QUERY: "请检查字典查询参数。"
+    AMAP_REQUEST_INVALID: "请检查地图请求参数。"
+    PRODUCT_RUNTIME_INPUT_UNDECLARED: "商品操作包含未声明的输入。"
+    SECRET_ROTATION_ACTIVE: "密钥轮换的过渡窗口尚未结束。"
+    PRINT_BUSINESS_OBJECT_NOT_FOUND: "打印所需的业务对象不可用。"
+    PRINT_DEVICE_NOT_FOUND: "打印设备不可用，请刷新设备列表。"
+    PRINT_DOCUMENT_NOT_FOUND: "打印单据不可用，请刷新后重试。"
+    PRINT_IDEMPOTENCY_CONFLICT: "此请求标识已用于不同的打印内容。"
+    PRINT_JOB_NOT_FOUND: "打印任务不可用，请刷新任务列表。"
+    PRINT_JSON_INVALID: "请检查打印数据的 JSON 格式。"
+    PRINT_JSON_OBJECT_REQUIRED: "打印配置应填写为 JSON 对象。"
+    PRINT_JSON_TOO_DEEP: "打印配置的嵌套层级超出限制。"
+    PRINT_OUTPUT_NOT_FOUND: "打印结果不可用，请刷新后重试。"
+    PRINT_PDF_INVALID: "无法使用此 PDF，请核对文件格式及内容。"
+    PRINT_PREVIEW_NOT_READY: "打印预览尚不可用，请刷新状态。"
+    PRINT_RECEIPT_STATE_INVALID: "打印回执状态无效，请核对。"
+    PRINT_REPRINT_REASON_REQUIRED: "请填写有效的重打原因。"
+    PRINT_SCENE_TEMPLATE_INVALID: "打印场景与所选模板不匹配。"
+    PRINT_SCENE_UNAVAILABLE: "当前打印场景不可用，请检查配置。"
+    PRINT_TEMPLATE_NOT_PUBLISHED: "所选模板未发布或未启用。"
+    PRINT_USE_SCENE_REQUIRED: "请选择已配置的打印场景。"
+    INVALID_CODE: "编码格式不符合要求，请核对。"
+    INVALID_NAME: "名称格式或长度不符合要求。"
+    INVALID_ORGANIZATION_NAME: "组织名称不能为空白，长度须为 1 至 100 个字符。"
+    MASTER_DATA_CHANGED: "主数据已变化，请重新加载后重试。"
+    MASTER_DATA_CODE_CONFLICT: "主数据编码冲突，请检查现有记录。"
+    MASTER_DATA_INPUT_INVALID: "请检查主数据输入及查询参数。"
+    MASTER_DATA_INVALID: "请检查主数据请求参数。"
+    ORGANIZATION_COMMAND_INVALID: "请检查组织操作参数。"
+    ORGANIZATION_HAS_MEMBERS: "请先解除成员的组织归属后再删除。"
+    ORGANIZATION_NOT_FOUND: "组织单元不可用，请重新加载。"
+    PARTNER_ORGANIZATION_REQUIRED: "请先选择客商归属组织。"
+    PERSON_NOT_FOUND: "人员档案不可用，请刷新。"
+    PERSON_ORGANIZATION_UNAVAILABLE: "当前人员归属组织不可用，请重新选择。"
+    PERSON_USER_DUPLICATE: "此人员与账号的关联已存在。"
+    PERSON_USER_UNAVAILABLE: "所选账号当前不可用于人员关联。"
+    PRODUCT_ORGANIZATION_REQUIRED: "请先选择商品归属组织。"
+    PRODUCT_V1_CHANGED: "商品记录已变化，请重新加载。"
+    PRODUCT_V1_CONFLICT: "商品数据约束冲突，请核对当前记录。"
+    PRODUCT_V1_INPUT_INVALID: "请检查商品录入内容。"
+    STORAGE_ACTIVE_CHILDREN: "仍有启用的下级库区或库位，请先处理。"
+    INBOUND_RECEIPT_DEDUCTION_EVIDENCE_REQUIRED: "请补充扣量凭据后保存。"
+    INBOUND_RECEIPT_DEDUCTION_INVALID: "请核对入库扣量。"
+    INBOUND_RECEIPT_DRAFT_DUPLICATE: "入库草稿已存在，请查看现有草稿。"
+    INBOUND_RECEIPT_DRAFT_INPUT_INVALID: "请检查入库草稿参数。"
+    INBOUND_RECEIPT_DRAFT_SNAPSHOT_CONFLICT: "入库草稿依据已变化，请刷新后重试。"
+    INBOUND_RECEIPT_DRAFT_STATE_CONFLICT: "当前草稿状态不允许此操作。"
+    INBOUND_RECEIPT_DRAFT_VERSION_CONFLICT: "入库草稿已被修改，请重新加载。"
+    INBOUND_RECEIPT_NOTICE_LIMIT_OR_UNIT_CONFLICT: "请核对通知剩余可收量及计量单位。"
+    INBOUND_RECEIPT_POSTABLE_DRAFT_REQUIRED: "请先准备可过账的入库草稿。"
+    INBOUND_RECEIPT_POST_DUPLICATE: "该入库单已有过账记录，请先核对。"
+    INBOUND_RECEIPT_POST_QUOTA_CONFLICT: "可收量已变化，请核对通知后再过账。"
+    INBOUND_RECEIPT_POST_UNIT_CONFLICT: "商品基本单位已变化，请核对后再过账。"
+    INBOUND_RECEIPT_REOPEN_SOURCE_CONFLICT: "重开草稿的原记录不再匹配，请刷新。"
+    INBOUND_RECEIPT_REVERSAL_CONFLICT: "当前入库单无法冲销，请核对状态。"
+    INBOUND_RECEIPT_STOCK_NOT_REVERSIBLE: "当前库存记录不满足冲销条件。"
+    INBOUND_RECEIPT_WAREHOUSE_MISMATCH: "入库仓库与通知要求不一致。"
+    INBOUND_REQUEST_CONFLICT: "同一请求标识已用于不同的入仓内容。"
+    INBOUND_SAMPLE_IDENTIFIER_CONFLICT: "采样标识已使用，请检查现有样品。"
+    INBOUND_SAMPLE_INPUT_INVALID: "请检查采样记录的输入。"
+    INBOUND_SAMPLE_STATE_CONFLICT: "当前场景状态不允许登记样品。"
+    INBOUND_SAMPLE_VERSION_CONFLICT: "采样记录已变化，请重新加载。"
+    INBOUND_SCALE_INPUT_INVALID: "请检查地磅称重参数。"
+    INBOUND_SCALE_TICKET_CONFLICT: "磅单与已有计量记录冲突，请核对。"
+    INBOUND_SITE_COMMAND_CONFLICT: "站点命令与已登记的动作不一致。"
+    INBOUND_SITE_COMMAND_INVALID: "请检查站点命令参数。"
+    INBOUND_STATE_CONFLICT: "入仓通知当前状态不允许此操作。"
+    INBOUND_STEEL_ATTACHMENTS_INVALID: "请检查钢材验收附件及其归属。"
+    INBOUND_STEEL_INSPECTION_INPUT_INVALID: "请检查钢材验收录入内容。"
+    INBOUND_STEEL_INSPECTION_STATE_CONFLICT: "当前状态不能执行钢材验收。"
+    INBOUND_STEEL_INSPECTION_VERSION_CONFLICT: "钢材验收记录已变化，请重新加载。"
+    INBOUND_STEEL_LPN_ALREADY_IN_STOCK: "该载具标识已在库存中，请核对。"
+    INBOUND_STEEL_MEASUREMENT_INPUT_INVALID: "请检查钢材计量录入内容。"
+    INBOUND_STEEL_MEASUREMENT_INVALID_OR_VARIANCE_EXCEEDED: "请核对计量值及允许的重量偏差。"
+    INBOUND_STEEL_METER_GATE_REQUIRED: "请先完成钢材计量核验。"
+    INBOUND_STEEL_METER_OR_TICKET_CONFLICT: "钢材计量记录或磅单已占用，请核对。"
+    INBOUND_STEEL_RECEIPT_INPUT_INVALID: "请检查钢材入库草稿内容。"
+    INBOUND_STEEL_THEORETICAL_WEIGHT_CONFLICT: "理论重量与已确认计量记录不一致。"
+    INBOUND_TASK_ID_INVALID: "入仓任务标识格式无效。"
+    INBOUND_TASK_INPUT_INVALID: "请检查入仓任务录入内容。"
+    INBOUND_TASK_LIST_FILTER_INVALID: "请检查入仓任务查询条件。"
+    INBOUND_TASK_NOTICE_CLOSED: "当前通知已不可用于新建入仓任务。"
+    INBOUND_TASK_NOTICE_NOT_FOUND: "入仓任务的通知不可用，请刷新。"
+    INBOUND_TASK_NOT_FOUND: "入仓任务不可用，请刷新列表。"
+    INBOUND_TASK_REQUEST_CONFLICT: "同一请求标识已用于不同的任务内容。"
+    INBOUND_TASK_TEMPLATE_AMBIGUOUS: "匹配到多个任务模板，请检查配置。"
+    INBOUND_TASK_TEMPLATE_CHANGED: "任务模板已变化，请刷新后重试。"
+    INBOUND_TASK_TEMPLATE_REQUIRED: "请先选择或配置入仓任务模板。"
+    INBOUND_TASK_TEMPLATE_UNAVAILABLE: "当前入仓任务模板不可用。"
+    INBOUND_TEMPLATE_CONFIG_INVALID: "请检查入仓模板配置。"
+    INBOUND_TEMPLATE_NOT_FOUND: "入仓模板不可用，请刷新。"
+    INBOUND_TEMPLATE_VERSION_CONFLICT: "入仓模板已变化，请重新加载。"
+    INBOUND_VERSION_CONFLICT: "入仓通知已变化，请重新加载后重试。"
+    OUTBOUND_INPUT_INVALID: "请检查库存或出库查询参数。"
+    OUTBOUND_WEIGHT_UNIT_REQUIRED: "请为此操作选择有效的重量单位。"
+    INBOUND_APPROVAL_NOT_FOUND: "审批记录不可用，请刷新后重试。"
+    INBOUND_APPROVAL_REQUIRED: "请先完成入仓审批，再继续办理。"
+    INBOUND_DOCUMENT_FILTER_INVALID: "请检查入仓单据的查询条件。"
+    INBOUND_DOCUMENT_NOT_FOUND: "入仓单据不可用，请刷新列表。"
+    INBOUND_EXECUTION_IDEMPOTENCY_CONFLICT: "此请求标识已用于其他入仓操作，请核对处理结果。"
+    INBOUND_EXECUTION_INPUT_INVALID: "请检查入仓执行参数。"
+    INBOUND_EXECUTION_STATE_CONFLICT: "当前入仓状态不能执行此操作。"
+    INBOUND_EXECUTION_VERSION_CONFLICT: "入仓记录已变化，请重新加载后重试。"
+    INBOUND_INPUT_INVALID: "请检查入仓通知的填写内容。"
+    INBOUND_LAB_FIELDS_UNAVAILABLE: "当前化验字段不可用，请刷新后重试。"
+    INBOUND_LAB_INPUT_INVALID: "请检查化验录入内容。"
+    INBOUND_LAB_METRICS_INVALID: "请核对化验指标及其取值。"
+    INBOUND_LAB_STATE_CONFLICT: "当前化验状态不能执行此操作。"
+    INBOUND_LAB_TEMPLATE_UNAVAILABLE: "当前化验模板不可用，请刷新并检查配置。"
+    INBOUND_LAB_VERSION_CONFLICT: "化验记录已变化，请重新加载。"
+    INBOUND_METER_IDENTIFIER_CONFLICT: "计量标识已使用，请检查现有记录。"
+    INBOUND_METER_INPUT_INVALID: "请检查计量记录及外部标识。"
+    INBOUND_METER_METHOD_DENIED: "当前任务不适用该计量方式。"
+    INBOUND_METER_STATE_CONFLICT: "当前计量状态不能执行此操作。"
+    INBOUND_METER_VERSION_CONFLICT: "计量记录已变化，请重新加载后重试。"
+    INBOUND_NOTICE_LINE_NOT_FOUND: "入仓通知明细不可用，请刷新通知。"
+    INBOUND_POSTED_CONTENT_CONFLICT: "已过账内容不支持此修改，请核对已处理记录。"
+    INBOUND_QUEUE_LIMIT_INVALID: "工作台查询条数超出允许范围。"
+    INBOUND_SITE_COMMAND_NOT_FOUND: "站点任务命令不可用，请刷新任务。"
+    INBOUND_SITE_TASK_INACTIVE: "当前站点任务已不处于可执行状态。"

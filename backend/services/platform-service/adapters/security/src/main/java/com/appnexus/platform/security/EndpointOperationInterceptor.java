@@ -1,5 +1,6 @@
 package com.appnexus.platform.security;
 import com.appnexus.contracts.operation.OperationBinding;
+import com.appnexus.platform.audit.AuditRequestContext;
 import com.appnexus.platform.security.operation.OperationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -30,19 +31,23 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
         if(!(handler instanceof HandlerMethod method))return true;
         String path=request.getRequestURI().substring(request.getContextPath().length());
         String declaredPermission=null;
+        String operationId=null;
         for(var binding:method.getMethod().getAnnotationsByType(OperationBinding.class)){
             if(!binding.enforceDeclaredPermission())continue;
             // 先经目录校验再读取唯一权限，避免对无效引用回退到放行。
             var definition=operations.getObject().all().stream()
                 .filter(value->value.id().equals(binding.id())).findFirst().orElseThrow();
             declaredPermission=definition.permissions().getFirst();
+            operationId=definition.id();
         }
         if(declaredPermission==null)return true;
         if(path.startsWith("/bff/platform/")){
             var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
             if(auth==null||!auth.isAuthenticated()||auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
                 return reject(response,401,"AUTHENTICATION_REQUIRED");
-            var subject=AccessAuthorization.Subject.platform(java.util.UUID.fromString(auth.getName()));
+            var actor=java.util.UUID.fromString(auth.getName());
+            identifyAudit(operationId, actor, null);
+            var subject=AccessAuthorization.Subject.platform(actor);
             // 平台代管必须显式登记平台能力；目标租户/成员/角色归属继续由用例复核。
             if(!authorization.hasPermission(subject,declaredPermission)){
                 // 前置操作门禁沿用各管理入口的既有拒绝契约，避免鉴权提前执行改变调用方错误处理。
@@ -58,13 +63,20 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
         if(!path.startsWith("/api/"))return true;
         var value=request.getAttribute(TenantExecutionFilter.ATTRIBUTE);
         if(!(value instanceof VerifiedTenantContext context))return reject(response,409,"TENANT_REQUIRED");
+        identifyAudit(operationId, context.accountId(), context.tenantId());
         var subject=AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId());
         if(!authorization.hasPermission(subject,declaredPermission))return reject(response,403,declaredPermission.equals("organization.permission:grant")?"GRANT_DENIED":"OPERATION_NOT_AUTHORIZED");
         return true;
     }
+    private void identifyAudit(String operationId, java.util.UUID actor, java.util.UUID tenant) {
+        var audit = AuditRequestContext.current();
+        if (audit != null) audit.identify(operationId, actor, tenant);
+    }
+
     /** 错误响应只返回稳定码，不暴露角色、权限来源或其他租户对象。 */
     private boolean reject(HttpServletResponse response,int status,String code) throws IOException {
-        response.setStatus(status);response.setContentType("application/problem+json");response.setHeader("Cache-Control","no-store");
-        response.getWriter().write("{\"status\":"+status+",\"code\":\""+code+"\"}");return false;
+        var audit = AuditRequestContext.current();
+        if (audit != null) audit.reason(code);
+        SecurityProblem.write(response,status,code);return false;
     }
 }

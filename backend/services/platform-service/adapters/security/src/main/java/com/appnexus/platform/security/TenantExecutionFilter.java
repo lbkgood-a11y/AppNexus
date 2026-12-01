@@ -96,8 +96,6 @@ public final class TenantExecutionFilter extends OncePerRequestFilter {
     }
     /** 过滤器错误使用标准错误媒体类型和稳定码，不泄露账号、成员或租户存在性。 */
     private void reject(HttpServletResponse response,int status,String code) throws IOException {
-        response.setStatus(status); response.setContentType("application/problem+json");
-        response.setHeader("Cache-Control","no-store");
-        response.getWriter().write("{\"status\":"+status+",\"code\":\""+code+"\"}");
+        SecurityProblem.write(response,status,code);
     }
 }

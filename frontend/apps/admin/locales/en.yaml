@@ -294,6 +294,23 @@ platform:
   tagline: Better together.
   description: One workspace for everything you do.
   continue: Open management console
+auditCenter:
+  title: "Audit center"
+  platformScope: "Current scope: Platform"
+  tenant: "Target tenant"
+  tenantPlaceholder: "Search tenant names or enter a UUID"
+  tenantScope: "Current scope: Tenant {tenantId}"
+  dates: "Event dates"
+  from: "Start date"
+  until: "End date"
+  actor: "Actor ID / Client ID"
+  actionCode: "Action code"
+  allOutcomes: "All outcomes"
+  detail: "View details"
+  copyTrace: "Copy trace ID"
+  copied: "Trace ID copied"
+  copyFailed: "Copy failed. Select and copy the trace ID."
+
 account:
   acceptInvitation: Accept tenant invitation
   invitationId: Invitation ID
@@ -307,8 +324,64 @@ account:
     contact details and raw business values.
   auditSource: Source
   auditActor: Actor ID
-  auditTarget: Target ID
+  auditTarget: "Related record ID / Code"
+  auditAction: "Page / Action"
+  auditUnknownAction: "Unrecognized action ({code})"
+  auditActions:
+    USER_CREATED: "Accounts · Create account"
+    USER_PROFILE_UPDATED: "Accounts · Edit account profile"
+    USER_ENABLED: "Accounts · Enable account"
+    USER_DISABLED: "Accounts · Disable account"
+    USER_SESSIONS_REVOKED: "Accounts · Revoke sessions"
+    PASSWORD_RECOVERY_ISSUED: "Accounts · Start password recovery"
+    PLATFORM_INITIALIZED: "System startup · Initialize platform"
+    TENANT_CREATED: "Tenants · Create tenant"
+    TENANT_UPDATED: "Tenants · Edit tenant"
+    TENANT_ENABLED: "Tenants · Enable tenant"
+    TENANT_DISABLED: "Tenants · Disable tenant"
+    MEMBER_ADDED: "Tenants · Add member"
+    MEMBER_REMOVED: "Tenants · Remove member"
+    MEMBER_REJOINED: "Tenants · Restore membership"
+    MEMBER_ENABLED: "Tenants · Enable member"
+    MEMBER_DISABLED: "Tenants · Disable member"
+    DICTIONARY_CREATED: "Dictionaries · Create dictionary"
+    DICTIONARY_UPDATED: "Dictionaries · Edit dictionary"
+    DICTIONARY_DELETED: "Dictionaries · Delete dictionary"
+    ITEM_CREATED: "Dictionaries · Create item"
+    ITEM_UPDATED: "Dictionaries · Edit item"
+    ITEM_DELETED: "Dictionaries · Delete item"
+    PARAMETER_UPDATED: "Tenant parameters · Save parameter"
+    TenantParameter_save: "Tenant parameters · Save parameter"
+    ACCOUNT_ROLES_REPLACED: "Accounts · Save platform role assignments"
+    Account_rolesReplace: "Accounts · Save platform role assignments"
+    MEMBER_ROLES_REPLACED: "Member authorization · Save tenant role assignments"
+    TenantMember_rolesReplace: "Member authorization · Save tenant role assignments"
+    TenantMember_rolesReplaceManaged: "Tenants · Manage member role assignments"
+    EVENT_SUBSCRIPTION_PAUSED: "Event workbench · Pause subscription"
+    EVENT_SUBSCRIPTION_RESUMED: "Event workbench · Resume subscription"
+    EVENT_DELIVERY_RETRIED: "Event workbench · Retry single delivery"
+    MEMBER_INVITED: "Tenants · Invite member"
+    INVITATION_ACCEPTED: "Account center · Accept tenant invitation"
+    INVITATION_REVOKED: "Tenants · Revoke member invitation"
+    OUTBOX_RETRIED: "Event workbench · Retry event delivery"
+    dictionaries_items_read: "Partner API · Read dictionary items"
+    dictionary_references: "Partner API · Process dictionary item references"
+    partner_unknown: "Partner API · Unrecognized call"
   auditTrace: Trace ID
+  auditSearch: Search
+  auditTenantId: "Target tenant UUID"
+  auditHttpStatus: "HTTP status"
+  auditRequestFailed: "Call failed"
+  auditResponded: "Responded"
+  auditOutcome: "Outcome"
+  auditPending: "Outcome unconfirmed"
+  auditCommitted: "Committed"
+  auditPermissionDenied: "Permission denied"
+  auditBusinessFailure: "Business failure"
+  auditExecutionException: "Execution exception"
+  auditReasonCode: "Reason code"
+  auditResponseTime: "API response time"
+  auditMilliseconds: "{value} ms"
   tenantParameterScope: Applies to all members of the current tenant. Authorized tenant administrators maintain these values. Switching tenants loads the target tenant settings.
   tenantParameters: Tenant system parameters
   parameters:
@@ -416,6 +489,23 @@ account:
   forbidden: Operation denied or security credentials expired. Refresh and try again.
   rateLimited: Too many attempts. Please try again later.
   unavailable: Service is temporarily unavailable. Please try again later.
+  unavailableWithReference: "Service unavailable. Error reference {traceId}"
+  errorReference: Error reference {traceId}
+  invalidRequest: Check the request parameters and try again.
+  invalidDisplayName: "Use 1 to {maxLength} characters for the display name and omit control characters."
+  validation:
+    INVALID_EMAIL: Enter a valid email address.
+    INVALID_PHONE: Use E.164 format for the phone number.
+    CONTACT_ALREADY_USED: The email address or phone number is already in use.
+    ACCOUNT_CHANGED: The account state changed. Sign in again and retry.
+    CURRENT_PASSWORD_INVALID: The current password is incorrect.
+    PASSWORD_POLICY: Use 12 to 128 characters and avoid reusing the current password or a commonly used weak password.
+    CREDENTIALS_CHANGED: Your credentials changed. Sign in again and retry.
+    INVALID_AUDIT_QUERY: Check the audit query parameters.
+    PARAMETER_CHANGED: The parameter changed. Reload it and try again.
+    INVALID_PARAMETER: The parameter is unavailable or its value is invalid.
+    MEMBERSHIP_EXISTS: The account already has a membership.
+    INVALID_POLICY_TEMPLATE: The policy template is unavailable or its parameters are invalid.
   requestFailed: Request failed. Please try again.
   back: Back to home
   personalInfo: Personal information
@@ -541,6 +631,13 @@ tenant:
   operation: Action
   enter: Enter
 organization:
+  errors:
+    ORGANIZATION_CHANGED: Organization data changed. Reload it and try again.
+    ORGANIZATION_STATE_CONFLICT: The current organization state does not allow this operation.
+    ORGANIZATION_OBJECT_NOT_FOUND: The organization record is unavailable.
+    ORGANIZATION_CODE_CONFLICT: The organization code or relationship already exists.
+    ORGANIZATION_REFERENCE_CONFLICT: The organization record is in use or its relationships have changed.
+    INVALID_ORGANIZATION_INPUT: Check the organization, hierarchy, or appointment information.
   person: "Person"
   structure: Organization structure
   assignmentManagement: Assignment management
@@ -948,6 +1045,7 @@ roleManagement:
     sortRequired: Enter a sort order.
   errors:
     ROLE_MANAGEMENT_DENIED: You do not have permission to manage roles.
+    PERMISSION_SCOPE_MISMATCH: The selected data scopes do not match the current role permissions. Reload the role and review the selections.
     ROLE_CODE_ALREADY_EXISTS: The role code already exists and cannot be reused.
     ROLE_VERSION_CONFLICT: Another administrator changed this role. Reload and retry.
     ROLE_SYSTEM_DELETE_FORBIDDEN: System roles cannot be deleted.
@@ -1603,6 +1701,7 @@ printing:
     PRINT_DEVICE_DISABLED: The selected device is disabled. Choose another device.
     PRINT_DEVICE_REQUIRED: Select a site device to execute the job.
     PRINT_INPUT_INVALID: Check required fields and parameter formats.
+    PRINT_IDENTIFIER_INVALID: The print record identifier is invalid. Check it and try again.
     PRINT_DESIGNER_NOT_READY: Wait for the designer to finish loading before saving.
   title: Print management
   templates: Print templates
@@ -2958,3 +3057,310 @@ loginWarehouse:
   empty: No enabled warehouse is available
   confirm: Confirm warehouse
   authorizePersonnel: Warehouse personnel authorization
+
+errorMessages:
+  catalog: Global error catalog
+  confirmDiscard: Discard the unsaved draft changes?
+  module: Module
+  languageRelease: Language release
+  catalogOnly: Catalog only
+  unknown: Unregistered
+  noParameters: No parameters
+  owner: Owner
+  category: Category
+  notPublished: Unpublished
+  owners:
+    identity: Account and identity
+    organization: Master data and organization
+  categories:
+    INVALID_REQUEST: Invalid request
+    CONFLICT: Conflict
+    AUTHENTICATION_REQUIRED: Authentication required
+    ACCESS_DENIED: Access denied
+    RESOURCE_UNAVAILABLE: Resource unavailable
+    BUSINESS_REJECTED: Business rule rejected
+    RATE_LIMITED: Rate limited
+    EXECUTION_CONTRACT: Execution contract violation
+    SYSTEM_FAILURE: System failure
+    DEPENDENCY_UNAVAILABLE: Dependency unavailable
+  code: Error code
+  chinese: Simplified Chinese
+  english: English
+  parameters: Allowed parameters
+  save: Save draft
+  preview: Preview
+  publish: Publish
+  rollback: Roll back
+  confirmPublish: Publish the saved Chinese and English draft?
+  confirmRollback: Restore and activate this historical version?
+  saved: Draft saved
+  published: Messages published
+  history: Release history
+  version: Version
+  actor: Published by
+  publishedAt: Published at
+  actions: Actions
+  active: Active
+  errors:
+    AUDIT_QUERY_DENIED: "This operation is not authorized."
+    AUTHORIZATION_MANAGEMENT_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_ACCESS_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_APPROVAL_UNSUPPORTED: "This operation is not authorized."
+    BUSINESS_OBJECT_COMMAND_UNAVAILABLE: "This operation is not authorized."
+    BUSINESS_OBJECT_CONFIGURATION_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_DATA_ACCESS_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_DIRECT_UNSUPPORTED: "This operation is not authorized."
+    BUSINESS_OBJECT_FIELD_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_FIELD_UNDECLARED: "This operation is not authorized."
+    BUSINESS_OBJECT_INPUT_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_OPERATION_API_ONLY: "This operation is not authorized."
+    BUSINESS_OBJECT_OPERATION_UNAVAILABLE: "This operation is not authorized."
+    BUSINESS_OBJECT_PLATFORM_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RECORD_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RESOLUTION_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RESULT_UNDECLARED: "This operation is not authorized."
+    CODING_ACCESS_DENIED: "This operation is not authorized."
+    CODING_UNAVAILABLE: "This operation is not authorized."
+    DATA_FIELD_WRITE_DENIED: "This operation is not authorized."
+    DICTIONARY_MANAGEMENT_DENIED: "This operation is not authorized."
+    ERROR_MESSAGE_ACCESS_DENIED: "This operation is not authorized."
+    MASTER_DATA_DENIED: "This operation is not authorized."
+    NAVIGATION_DENIED: "This operation is not authorized."
+    ORGANIZATION_CREATE_SCOPE_REQUIRED: "This operation is not authorized."
+    ORGANIZATION_DATA_ACCESS_DENIED: "This operation is not authorized."
+    PARAMETER_MANAGEMENT_DENIED: "This operation is not authorized."
+    PARTNER_SCOPE_REQUIRED: "This operation is not authorized."
+    PLATFORM_DENIED: "This operation is not authorized."
+    PRINT_ACCESS_DENIED: "This operation is not authorized."
+    ROLE_MANAGEMENT_DENIED: "This operation is not authorized."
+    TENANT_UNAVAILABLE: "This operation is not authorized."
+    ERROR_MESSAGE_CHANGED: "The message version changed. Refresh and try again."
+    ERROR_MESSAGE_INVALID: "Check the message text, placeholders, and version."
+    INVALID_CLIENT_AUTHORITY: "The client authorization has expired."
+    MFA_CHALLENGE_INVALID: "The verification information is invalid or expired. Verify again."
+    PASSWORD_RECOVERY_INVALID: "The recovery information is invalid or expired."
+    PERSON_CONTEXT_INVALID: "Select a valid personnel identity again."
+    PERSON_CONTEXT_REQUIRED: "Select an available personnel identity first."
+    BUSINESS_ACCESS_DENIED: "This operation is not authorized."
+    CALLBACK_DENIED: "This operation is not authorized."
+    INBOUND_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_DOCUMENT_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_EXECUTION_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_FIELD_DENIED: "This operation is not authorized."
+    INBOUND_METER_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_QUEUE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_RECEIPT_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SAMPLE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SITE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SITE_COMMAND_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_LIST_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_VEHICLE_FIELD_FORBIDDEN: "This operation is not authorized."
+    INBOUND_TEMPLATE_ACCESS_DENIED: "This operation is not authorized."
+    INSTANCE_DENIED: "This operation is not authorized."
+    MEMBER_NOT_ACTIVE: "This operation is not authorized."
+    OUTBOUND_ACCESS_DENIED: "This operation is not authorized."
+    TASK_ASSIGNMENT_EXPIRED: "This operation is not authorized."
+    TASK_DENIED: "This operation is not authorized."
+    WITHDRAWAL_DENIED: "This operation is not authorized."
+    WORKFLOW_DENIED: "This operation is not authorized."
+    AMAP_KEY_DENIED: "This map request is not authorized."
+    AMAP_PROXY_BUSY: "Too many map requests. Try again later."
+    AUTHENTICATION_REQUIRED: "Sign in to continue."
+    BEARER_REQUIRED: "Use an authenticated client to access this endpoint."
+    CONTEXT_UNAVAILABLE: "The current workspace context is temporarily unavailable. Try again later."
+    HTTP_ACCESS_DENIED: "This request is not authorized."
+    HTTP_AUTHENTICATION_REQUIRED: "Sign in to continue."
+    HTTP_RATE_LIMITED: "Too many requests. Try again later."
+    HTTP_SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Try again later."
+    MFA_STEP_UP_REQUIRED: "Complete security verification first."
+    MFA_UNAVAILABLE: "Security verification is temporarily unavailable. Try again later."
+    SERVICE_OPERATION_NOT_AUTHORIZED: "This operation is not authorized."
+    SESSION_EXPIRED: "Your session has expired. Sign in again."
+    TENANT_CONTEXT_CHANGED: "The tenant context changed. Refresh and try again."
+    TENANT_REQUIRED: "Select an available tenant first."
+    SESSION_NOT_FOUND: "The session is no longer available."
+    INVALID_TENANT_CONTEXT: "Check the tenant context parameters."
+    HTTP_INVALID_REQUEST: "Check the request content."
+    HTTP_RESOURCE_UNAVAILABLE: "The requested resource is unavailable."
+    AMAP_PROXY_NOT_CONFIGURED: "The map service is currently unavailable."
+    AMAP_RESPONSE_INVALID: "The map service returned a response that could not be processed."
+    AMAP_UPSTREAM_UNAVAILABLE: "The map service is temporarily unavailable. Try again later."
+    AMAP_WEB_KEY_NOT_CONFIGURED: "The web map is currently unavailable."
+    BUSINESS_OBJECT_BINDINGS_UNAVAILABLE: "Workflow business object bindings are temporarily unavailable."
+    BUSINESS_OBJECT_DRIVER_UNAVAILABLE: "The execution service required for this operation is temporarily unavailable."
+    INBOUND_SITE_CHANNEL_DISABLED: "The inbound command channel is disabled for this site."
+    INBOUND_SITE_CHANNEL_UNAVAILABLE: "The inbound command channel is temporarily unavailable. Try again later."
+    OBJECT_DIAGNOSTIC_UNAVAILABLE: "Business object diagnostics are temporarily unavailable."
+    INTERACTION_TRIGGER_UNSUPPORTED: "This business operation does not support the selected interaction trigger."
+    PARTNER_UNAVAILABLE: "The integration service is temporarily unavailable. Try again later."
+    BUSINESS_OBJECT_ACTION_INVALID: "Check the business object action configuration."
+    BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED: "Configure the approval contract for this operation first."
+    BUSINESS_OBJECT_APPROVAL_REQUIRED: "Complete the required approval for this operation."
+    BUSINESS_OBJECT_BASIS_INVALID: "Check the business object basis data."
+    BUSINESS_OBJECT_COMMAND_INVALID: "Check the business object command parameters."
+    BUSINESS_OBJECT_COMMAND_REQUIRED: "Provide the command data required by this operation."
+    BUSINESS_OBJECT_DIRECT_FLOW_INVALID: "Check the direct execution and workflow configuration."
+    BUSINESS_OBJECT_FIELD_INVALID: "Check the business object field configuration."
+    BUSINESS_OBJECT_INPUT_INVALID: "Check the business object request content."
+    BUSINESS_OBJECT_OPERATION_INVALID: "Check the business object operation identifier."
+    BUSINESS_OBJECT_PRINT_CONTRACT_MISMATCH: "The print contract does not match the business object data."
+    BUSINESS_OBJECT_REQUEST_KEY_REQUIRED: "Provide a valid request identifier for the business operation."
+    BUSINESS_OBJECT_RESOLUTION_MISMATCH: "The current resolution does not match the business operation configuration."
+    BUSINESS_OBJECT_SERVICE_UNDECLARED: "The service required by this operation has not been declared."
+    BUSINESS_OBJECT_STATE_CONFLICT: "The business record state changed. Refresh and try again."
+    BUSINESS_OBJECT_TENANT_UNAVAILABLE: "The tenant required by this operation is unavailable."
+    BUSINESS_OBJECT_TYPE_UNAVAILABLE: "The business object type is unavailable."
+    BUSINESS_OBJECT_VERSION_INVALID: "Check the business record version."
+    BUSINESS_CONFIRMATION_REQUIRED: "The business operation is pending confirmation. Complete it before retrying."
+    CALLBACK_CONFLICT: "The callback conflicts with a result already processed."
+    CALLBACK_NOT_WAITING: "The workflow is not waiting for this callback."
+    CAPABILITY_UNAVAILABLE: "The business capability required by the workflow is unavailable."
+    BUSINESS_OBJECT_BINDING_REQUIRED: "This workflow operation requires a business object binding."
+    IDEMPOTENCY_CONFLICT: "The same idempotency key was used for a different request."
+    IDEMPOTENCY_KEY_REQUIRED: "Provide an idempotency key that meets the API requirements."
+    CURRENT_SESSION: "Sign out to end the current session."
+    PRINT_JSON_TOO_LARGE: "The print data exceeds the size limit."
+    ATTACHMENT_CONFLICT: "The attachment state conflicts with this operation. Refresh and try again."
+    ATTACHMENT_NOT_FOUND: "The attachment is unavailable for download."
+    ATTACHMENT_POLICY_CHANGED: "The attachment policy changed. Refresh before editing."
+    INVALID_ATTACHMENT: "Check the attachment and upload parameters."
+    INVALID_ATTACHMENT_FILTER: "Check the attachment filters."
+    INVALID_ATTACHMENT_POLICY: "Check the attachment policy status, size limit, and version."
+    DELIVERY_NOT_RETRYABLE: "The delivery cannot be retried in its current state."
+    EVENT_NOT_FOUND: "The event is unavailable. Refresh the list."
+    INVALID_EVENT_FILTER: "Check the event filters."
+    INVALID_RETRY_REASON: "Enter a retry reason of 1–200 characters."
+    INVALID_SUBSCRIPTION_STATE: "Select the target state and enter a reason of 1–200 characters."
+    SUBSCRIPTION_NOT_MANAGEABLE: "This operation is unavailable for the subscription."
+    TASK_NOT_MANUAL: "The task is not currently awaiting manual handling."
+    INVALID_AUTHORIZATION_INPUT: "Check the authorization settings."
+    INVALID_OBJECT_DIAGNOSTIC_INPUT: "Check the business object identifier and diagnostic parameters."
+    OBJECT_NOT_ACCESSIBLE: "The record is unavailable for viewing."
+    INVALID_PAGINATION: "The pagination parameters are outside the allowed range."
+    INVITATION_INVALID: "The invitation is unavailable. Check the current account or request a new invitation."
+    INTEGRATION_CHANGED: "The integration client changed. Refresh the page."
+    INVALID_INTEGRATION_INPUT: "Check the integration parameters and tenant status."
+    DICTIONARY_ITEM_UNAVAILABLE: "The dictionary item is unavailable."
+    REFERENCE_NOT_FOUND: "The reference registration is unavailable."
+    INVALID_PARTNER_INPUT: "Check the reference registration parameters."
+    INVALID_PARTNER_QUERY: "Check the dictionary query parameters."
+    AMAP_REQUEST_INVALID: "Check the map request parameters."
+    PRODUCT_RUNTIME_INPUT_UNDECLARED: "The product operation contains undeclared input."
+    SECRET_ROTATION_ACTIVE: "The secret rotation transition window is still active."
+    PRINT_BUSINESS_OBJECT_NOT_FOUND: "The business object required for printing is unavailable."
+    PRINT_DEVICE_NOT_FOUND: "The print device is unavailable. Refresh the device list."
+    PRINT_DOCUMENT_NOT_FOUND: "The print document is unavailable. Refresh and try again."
+    PRINT_IDEMPOTENCY_CONFLICT: "This request identifier was used for different print content."
+    PRINT_JOB_NOT_FOUND: "The print job is unavailable. Refresh the job list."
+    PRINT_JSON_INVALID: "Check the print data JSON format."
+    PRINT_JSON_OBJECT_REQUIRED: "The print configuration must be a JSON object."
+    PRINT_JSON_TOO_DEEP: "The print configuration is nested too deeply."
+    PRINT_OUTPUT_NOT_FOUND: "The print output is unavailable. Refresh and try again."
+    PRINT_PDF_INVALID: "This PDF cannot be used. Check its format and contents."
+    PRINT_PREVIEW_NOT_READY: "Print preview is not ready. Refresh its status."
+    PRINT_RECEIPT_STATE_INVALID: "The print receipt state is invalid. Check it."
+    PRINT_REPRINT_REASON_REQUIRED: "Enter a valid reprint reason."
+    PRINT_SCENE_TEMPLATE_INVALID: "The print scene does not match the selected template."
+    PRINT_SCENE_UNAVAILABLE: "The print scene is unavailable. Check the configuration."
+    PRINT_TEMPLATE_NOT_PUBLISHED: "The selected template is unpublished or disabled."
+    PRINT_USE_SCENE_REQUIRED: "Select a configured print scene."
+    INVALID_CODE: "Check the code format."
+    INVALID_NAME: "Check the name format and length."
+    INVALID_ORGANIZATION_NAME: "Use 1 to 100 characters for the organization name."
+    MASTER_DATA_CHANGED: "The master data changed. Reload and try again."
+    MASTER_DATA_CODE_CONFLICT: "The master data code conflicts with an existing record."
+    MASTER_DATA_INPUT_INVALID: "Check the master data input and query parameters."
+    MASTER_DATA_INVALID: "Check the master data request parameters."
+    ORGANIZATION_COMMAND_INVALID: "Check the organization operation parameters."
+    ORGANIZATION_HAS_MEMBERS: "Remove the member assignments before deleting the organization."
+    ORGANIZATION_NOT_FOUND: "The organization unit is unavailable. Reload the list."
+    PARTNER_ORGANIZATION_REQUIRED: "Select the business partner's organization first."
+    PERSON_NOT_FOUND: "The personnel record is unavailable. Refresh the list."
+    PERSON_ORGANIZATION_UNAVAILABLE: "The personnel organization is unavailable. Select another organization."
+    PERSON_USER_DUPLICATE: "This personnel-to-account association already exists."
+    PERSON_USER_UNAVAILABLE: "The selected account is unavailable for this personnel association."
+    PRODUCT_ORGANIZATION_REQUIRED: "Select the product's organization first."
+    PRODUCT_V1_CHANGED: "The product record changed. Reload it."
+    PRODUCT_V1_CONFLICT: "The product data conflicts with an existing constraint. Check the record."
+    PRODUCT_V1_INPUT_INVALID: "Check the product input."
+    STORAGE_ACTIVE_CHILDREN: "Active child areas or locations remain. Handle them first."
+    INBOUND_RECEIPT_DEDUCTION_EVIDENCE_REQUIRED: "Add the deduction evidence before saving."
+    INBOUND_RECEIPT_DEDUCTION_INVALID: "Check the receipt deduction."
+    INBOUND_RECEIPT_DRAFT_DUPLICATE: "A receipt draft already exists. Open the existing draft."
+    INBOUND_RECEIPT_DRAFT_INPUT_INVALID: "Check the receipt draft input."
+    INBOUND_RECEIPT_DRAFT_SNAPSHOT_CONFLICT: "The receipt draft basis changed. Refresh and try again."
+    INBOUND_RECEIPT_DRAFT_STATE_CONFLICT: "The current receipt draft state does not allow this operation."
+    INBOUND_RECEIPT_DRAFT_VERSION_CONFLICT: "The receipt draft changed. Reload it."
+    INBOUND_RECEIPT_NOTICE_LIMIT_OR_UNIT_CONFLICT: "Check the remaining receivable quantity and unit on the notice."
+    INBOUND_RECEIPT_POSTABLE_DRAFT_REQUIRED: "Prepare a postable receipt draft first."
+    INBOUND_RECEIPT_POST_DUPLICATE: "This receipt already has a posting record. Check it first."
+    INBOUND_RECEIPT_POST_QUOTA_CONFLICT: "The receivable quantity changed. Check the notice before posting."
+    INBOUND_RECEIPT_POST_UNIT_CONFLICT: "The item's base unit changed. Check it before posting."
+    INBOUND_RECEIPT_REOPEN_SOURCE_CONFLICT: "The source record no longer matches this reopened draft. Refresh it."
+    INBOUND_RECEIPT_REVERSAL_CONFLICT: "This receipt cannot be reversed in its current state."
+    INBOUND_RECEIPT_STOCK_NOT_REVERSIBLE: "The current stock record cannot be reversed."
+    INBOUND_RECEIPT_WAREHOUSE_MISMATCH: "The receipt warehouse does not match the notice."
+    INBOUND_REQUEST_CONFLICT: "This request identifier has been used for different inbound details."
+    INBOUND_SAMPLE_IDENTIFIER_CONFLICT: "The sample identifier is already in use. Check existing samples."
+    INBOUND_SAMPLE_INPUT_INVALID: "Check the sample record input."
+    INBOUND_SAMPLE_STATE_CONFLICT: "The current state does not allow sample registration."
+    INBOUND_SAMPLE_VERSION_CONFLICT: "The sample record changed. Reload it."
+    INBOUND_SCALE_INPUT_INVALID: "Check the weighbridge inputs."
+    INBOUND_SCALE_TICKET_CONFLICT: "The scale ticket conflicts with an existing measurement. Check it."
+    INBOUND_SITE_COMMAND_CONFLICT: "The site command does not match the registered action."
+    INBOUND_SITE_COMMAND_INVALID: "Check the site command inputs."
+    INBOUND_STATE_CONFLICT: "The current inbound notice state does not allow this operation."
+    INBOUND_STEEL_ATTACHMENTS_INVALID: "Check the steel inspection attachments and their ownership."
+    INBOUND_STEEL_INSPECTION_INPUT_INVALID: "Check the steel inspection input."
+    INBOUND_STEEL_INSPECTION_STATE_CONFLICT: "The current state does not allow steel inspection."
+    INBOUND_STEEL_INSPECTION_VERSION_CONFLICT: "The steel inspection record changed. Reload it."
+    INBOUND_STEEL_LPN_ALREADY_IN_STOCK: "This license plate number is already in stock. Check the existing stock."
+    INBOUND_STEEL_MEASUREMENT_INPUT_INVALID: "Check the steel measurement input."
+    INBOUND_STEEL_MEASUREMENT_INVALID_OR_VARIANCE_EXCEEDED: "Check the measurements and the permitted weight variance."
+    INBOUND_STEEL_METER_GATE_REQUIRED: "Complete the steel measurement verification first."
+    INBOUND_STEEL_METER_OR_TICKET_CONFLICT: "The steel measurement record or scale ticket is already in use. Check it."
+    INBOUND_STEEL_RECEIPT_INPUT_INVALID: "Check the steel receipt draft input."
+    INBOUND_STEEL_THEORETICAL_WEIGHT_CONFLICT: "The theoretical weight does not match the confirmed measurement."
+    INBOUND_TASK_ID_INVALID: "The inbound task identifier is invalid."
+    INBOUND_TASK_INPUT_INVALID: "Check the inbound task input."
+    INBOUND_TASK_LIST_FILTER_INVALID: "Check the inbound task filters."
+    INBOUND_TASK_NOTICE_CLOSED: "This notice is closed to new inbound tasks."
+    INBOUND_TASK_NOTICE_NOT_FOUND: "The inbound task's notice is unavailable. Refresh the page."
+    INBOUND_TASK_NOT_FOUND: "The inbound task is unavailable. Refresh the list."
+    INBOUND_TASK_REQUEST_CONFLICT: "This request identifier has been used for a different task."
+    INBOUND_TASK_TEMPLATE_AMBIGUOUS: "Multiple task templates match. Check the configuration."
+    INBOUND_TASK_TEMPLATE_CHANGED: "The task template changed. Refresh and try again."
+    INBOUND_TASK_TEMPLATE_REQUIRED: "Select or configure an inbound task template first."
+    INBOUND_TASK_TEMPLATE_UNAVAILABLE: "The inbound task template is unavailable."
+    INBOUND_TEMPLATE_CONFIG_INVALID: "Check the inbound template configuration."
+    INBOUND_TEMPLATE_NOT_FOUND: "The inbound template is unavailable. Refresh the page."
+    INBOUND_TEMPLATE_VERSION_CONFLICT: "The inbound template changed. Reload it."
+    INBOUND_VERSION_CONFLICT: "The inbound notice changed. Reload and try again."
+    OUTBOUND_INPUT_INVALID: "Check the stock or outbound query inputs."
+    OUTBOUND_WEIGHT_UNIT_REQUIRED: "Select a valid weight unit for this operation."
+    INBOUND_APPROVAL_NOT_FOUND: "The approval record is unavailable. Refresh and try again."
+    INBOUND_APPROVAL_REQUIRED: "Complete inbound approval before continuing."
+    INBOUND_DOCUMENT_FILTER_INVALID: "Check the inbound document filters."
+    INBOUND_DOCUMENT_NOT_FOUND: "The inbound document is unavailable. Refresh the list."
+    INBOUND_EXECUTION_IDEMPOTENCY_CONFLICT: "This request identifier was used for another inbound operation. Check the result."
+    INBOUND_EXECUTION_INPUT_INVALID: "Check the inbound execution input."
+    INBOUND_EXECUTION_STATE_CONFLICT: "The current inbound state does not allow this operation."
+    INBOUND_EXECUTION_VERSION_CONFLICT: "The inbound record changed. Reload and try again."
+    INBOUND_INPUT_INVALID: "Check the inbound notice details."
+    INBOUND_LAB_FIELDS_UNAVAILABLE: "The lab fields are unavailable. Refresh and try again."
+    INBOUND_LAB_INPUT_INVALID: "Check the lab input."
+    INBOUND_LAB_METRICS_INVALID: "Check the lab metrics and their values."
+    INBOUND_LAB_STATE_CONFLICT: "The current lab state does not allow this operation."
+    INBOUND_LAB_TEMPLATE_UNAVAILABLE: "The lab template is unavailable. Refresh and check the configuration."
+    INBOUND_LAB_VERSION_CONFLICT: "The lab record changed. Reload it."
+    INBOUND_METER_IDENTIFIER_CONFLICT: "The measurement identifier is already in use. Check existing records."
+    INBOUND_METER_INPUT_INVALID: "Check the measurement record and external identifier."
+    INBOUND_METER_METHOD_DENIED: "This measurement method does not apply to the current task."
+    INBOUND_METER_STATE_CONFLICT: "The current measurement state does not allow this operation."
+    INBOUND_METER_VERSION_CONFLICT: "The measurement record changed. Reload and try again."
+    INBOUND_NOTICE_LINE_NOT_FOUND: "The inbound notice line is unavailable. Refresh the notice."
+    INBOUND_POSTED_CONTENT_CONFLICT: "Posted details cannot be changed by this operation. Check the processed record."
+    INBOUND_QUEUE_LIMIT_INVALID: "The workbench result limit is out of range."
+    INBOUND_SITE_COMMAND_NOT_FOUND: "The site task command is unavailable. Refresh the task."
+    INBOUND_SITE_TASK_INACTIVE: "The site task is no longer active."

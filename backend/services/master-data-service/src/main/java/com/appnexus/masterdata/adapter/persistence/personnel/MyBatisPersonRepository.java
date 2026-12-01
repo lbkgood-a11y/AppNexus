@@ -3,6 +3,8 @@ import com.appnexus.platform.authorization.*;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import java.util.*;
 import com.appnexus.masterdata.organization.PersonData.Input;
+import com.appnexus.masterdata.api.masterdata.StatusHistory.Subject;
+import com.appnexus.masterdata.adapter.persistence.MasterStatusHistoryMapper;
 import com.appnexus.masterdata.organization.port.personnel.PersonRepository;
 import org.springframework.stereotype.Component;
 /** 人员固定存储适配；SQL留在Mapper，驱动时间在边界转换，写入参与原用例事务。 */
@@ -17,6 +19,7 @@ public final class MyBatisPersonRepository implements PersonRepository, com.appn
  private final StandardCrudScope scope;
  private final ScopedWriteGate writes;
  private final AccessAuthorization authorization;
+ private final MasterStatusHistoryMapper history;
  /**
   * @param mapper 固定人员 SQL 映射
   * @param planning 实时统一权限计划，不缓存用户身份
@@ -24,13 +27,15 @@ public final class MyBatisPersonRepository implements PersonRepository, com.appn
   * @param references 公共组织目录，由标准范围入口装配
   * @param authorization 新增沿用原功能权限判定
   * @param writes 仅当前事务有效的主档写入许可
+  * @param history 同事务写入的主档启停历史
   */
  public MyBatisPersonRepository(PersonRecordMapper mapper,AccessPlanning planning,RowAccessControl rows,
-     DataAccessReferences references,ScopedWriteGate writes,AccessAuthorization authorization){
+     DataAccessReferences references,ScopedWriteGate writes,AccessAuthorization authorization, MasterStatusHistoryMapper history){
    this.mapper=mapper;
    this.scope=new StandardCrudScope(planning,rows,references,MAPPING);
    this.writes=writes;
    this.authorization=authorization;
+   this.history=history;
  }
  /** {@inheritDoc} */
  public PersonPage page(VerifiedTenantContext context,String keyword,Boolean enabled,int size,int offset){
@@ -87,7 +92,15 @@ public final class MyBatisPersonRepository implements PersonRepository, com.appn
  /** {@inheritDoc} */
  public int update( String tenant, String id, Input input, Map<String,String> values){return mapper.update(tenant,id,input,values);}
  /** {@inheritDoc} */
- public int status( String tenant, String id, boolean enabled, long version){return mapper.status(tenant,id,enabled,version);}
+ public int status(VerifiedTenantContext context,String id,boolean enabled,long version){
+   String tenant=context.tenantId().toString();
+   var previous=mapper.statusBeforeWrite(tenant,id);
+   int changed=mapper.status(tenant,id,enabled,version);
+   if(changed==1 && previous!=null && previous!=enabled){
+     history.append(tenant,Subject.PERSON.code,id,version,enabled,context.accountId().toString());
+   }
+   return changed;
+ }
  /** {@inheritDoc} */
  public List<Map<String,String>> previous( String tenant, String id){return PersonnelStorageValues.stable(mapper.previous(tenant,id));}
  /** {@inheritDoc} */

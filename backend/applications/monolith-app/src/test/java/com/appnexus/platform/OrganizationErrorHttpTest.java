@@ -1,5 +1,7 @@
 package com.appnexus.platform;
 
+import com.appnexus.error.AppException;
+import com.appnexus.platform.bootstrap.error.AppExceptionAdvice;
 import com.appnexus.masterdata.organization.OrganizationStructure;
 import com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController;
 import com.appnexus.masterdata.adapter.web.organization.OrganizationDomainErrors;
@@ -26,7 +28,8 @@ class OrganizationErrorHttpTest {
         verifyError(new DuplicateKeyException("sensitive database detail"), 409, "ORGANIZATION_CODE_CONFLICT");
     }
     @Test void concurrentChangeReturnsStableConflictCode() throws Exception {
-        verifyError(new IllegalStateException("CONCURRENT_MODIFICATION"), 409, "ORGANIZATION_CHANGED");
+        var definition = new AppException.Definition("ORGANIZATION_CHANGED", AppException.Kind.CONFLICT, java.util.Map.of());
+        verifyError(AppException.of(definition, java.util.Map.of()), 409, "ORGANIZATION_CHANGED");
     }
     @Test void missingAndInvalidInputsKeepTheirHttpSemantics() throws Exception {
         verifyError(new java.util.NoSuchElementException("internal id"), 404, "ORGANIZATION_OBJECT_NOT_FOUND");
@@ -75,11 +78,14 @@ class OrganizationErrorHttpTest {
         var domain = mock(OrganizationStructure.class);
         when(domain.types()).thenThrow(failure);
         var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain))
-            .setControllerAdvice(new OrganizationDomainErrors()).build();
-        mvc.perform(get("/api/organization/domain/types"))
+            .setControllerAdvice(new AppExceptionAdvice(), new OrganizationDomainErrors()).build();
+        var response = mvc.perform(get("/api/organization/domain/types"))
             .andExpect(status().is(status)).andExpect(jsonPath("$.status").value(status))
             .andExpect(jsonPath("$.code").value(code))
-            .andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(failure.getMessage()))));
+            .andExpect(header().string("Cache-Control", "no-store"));
+        if (!code.equals(failure.getMessage())) {
+            response.andExpect(content().string(org.hamcrest.Matchers.not(
+                org.hamcrest.Matchers.containsString(failure.getMessage()))));
+        }
     }
 }

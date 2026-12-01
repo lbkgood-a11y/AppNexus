@@ -50,4 +50,28 @@ class WorkflowEngineConfigurationTest {
     assertThatThrownBy(worker::run).isInstanceOf(SecurityException.class);
     verifyNoInteractions(runtime);
   }
+
+  /** MySQL 锁冲突经事务回滚后转为稳定拒绝，业务动作只执行一次。 */
+  @Test
+  void lockConflictIsClassifiedAfterRollbackWithoutReplay() {
+    for (int errorCode : new int[]{1205, 1213}) {
+      var manager = mock(org.springframework.transaction.PlatformTransactionManager.class);
+      var status = new org.springframework.transaction.support.SimpleTransactionStatus();
+      when(manager.getTransaction(any())).thenReturn(status);
+      var transaction = new com.appnexus.workflow.adapter.transaction.SpringWorkflowTransaction(manager);
+      var failure = new IllegalStateException(new java.sql.SQLException("数据库内部信息", "40001", errorCode));
+      var calls = new java.util.concurrent.atomic.AtomicInteger();
+      assertThatThrownBy(() -> transaction.required(() -> {
+        calls.incrementAndGet();
+        throw failure;
+      })).isInstanceOfSatisfying(com.appnexus.contracts.workflow.WorkflowRejection.class, rejected -> {
+        assertThat(rejected.code()).isEqualTo("WORKFLOW_WRITE_CONFLICT");
+        assertThat(rejected.status()).isEqualTo(409);
+        assertThat(rejected.getCause()).isSameAs(failure);
+      });
+      assertThat(calls.get()).isEqualTo(1);
+      verify(manager).rollback(status);
+      verify(manager, never()).commit(any());
+    }
+  }
 }

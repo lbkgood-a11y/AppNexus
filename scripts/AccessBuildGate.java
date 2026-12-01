@@ -371,8 +371,13 @@ class AccessBuildGate {
     }
 
     private static boolean validGuard(AnnotationTree annotation,Set<String> parameters){
+        // 发布文案能力只接受固定的两个绑定名；实际 SQL 形状和只读性由统一执行器复核。
+        if ("true".equals(raw(annotation,"publishedErrorMessageRead")))
+            return parameters.equals(Set.of("code","contract")) && annotation.getArguments().size()==1;
         boolean platform=!value(annotation,"platformActor").isEmpty();
         if(platform){
+            if ("true".equals(raw(annotation,"platformInsert"))
+                    && Set.of("","{}").contains(raw(annotation,"platformWritePermissions"))) return false;
             if(!boundPath(value(annotation,"platformActor"),parameters)||value(annotation,"platformPermission").isEmpty()
                     ||!value(annotation,"tenant").isEmpty())return false;
         }else if(!boundPath(value(annotation,"tenant"),parameters)||!value(annotation,"platformPermission").isEmpty())return false;

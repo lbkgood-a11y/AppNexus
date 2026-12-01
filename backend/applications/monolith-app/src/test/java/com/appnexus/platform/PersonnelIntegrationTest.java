@@ -28,6 +28,7 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
   @Autowired com.appnexus.platform.authorization.RolePermissionManagement permissions;
   @Autowired com.appnexus.platform.authorization.SubjectRoleManagement subjects;
   @Autowired PersonManagement master;
+  @Autowired com.appnexus.masterdata.application.masterdata.StatusHistoryQuery statusHistory;
   @Autowired com.appnexus.masterdata.adapter.persistence.personnel.PersonRecordMapper personRecords;
   @Autowired OrganizationAdministratorBootstrap bootstrap;
   @Autowired com.appnexus.masterdata.organization.PersonnelExecution execution;
@@ -62,32 +63,39 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     assertThat(version(f,id)).isZero();
   }
 
-  /** 查询范围使用本次绑定的人员，而不是合并账号下的全部人员档案。 */
-  @Test void personnelQueryFollowsOnlyCurrentIdentity(){
+  /** 仅显式授权的档案可读写；请求中的人员身份不能替代记录授权。 */
+  @Test void personnelQueryFollowsOnlyExplicitRecordGrant(){
     var f=fixture();var c=f.admin();var u=f.user();
     String first=person(f,"CURRENT-A"),second=person(f,"CURRENT-B");
     var context=new com.appnexus.platform.authorization.RoleManagement.Context(c.accountId(),c.tenantId(),c.memberId());
-    var role=roles.create(context,new com.appnexus.platform.authorization.RoleManagement.Create("current_person","当前人员验收",null,80));
+    var role=roles.create(context,new com.appnexus.platform.authorization.RoleManagement.Create("person_record_grant","指定人员档案验收",null,80));
     var permissionIds=new HashSet<UUID>();
-    var policies=new HashSet<com.appnexus.platform.authorization.RolePermissionManagement.DataPolicy>();
-    var rule=new com.appnexus.platform.authorization.DataGrantRules.Rule(
-        com.appnexus.platform.authorization.DataGrantRules.SubjectType.ROLE_MEMBERS,Set.of(),Set.of(),List.of(
-        new com.appnexus.platform.authorization.DataGrantRules.Condition("personId",
-            com.appnexus.platform.authorization.DataGrantRules.Operator.EQ,List.of(),
-            com.appnexus.platform.authorization.DataGrantRules.Parameter.CURRENT_PERSON)),false);
     for(String action:List.of("read","update","set_status","detail_create","detail_update","detail_delete","assign")){
-      UUID permission=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM access_permission WHERE code=?",String.class,"masterdata.person:"+action));
-      permissionIds.add(permission);
-      policies.add(new com.appnexus.platform.authorization.RolePermissionManagement.DataPolicy(permission,
-          com.appnexus.platform.authorization.DataScopeAuthorization.ScopeType.RULES,"masterdata.person",Set.of(),List.of(rule)));
+      permissionIds.add(UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM access_permission WHERE code=?",
+          String.class,"masterdata.person:"+action)));
     }
-    permissions.replaceAuthorization(context,role.id(),role.version(),permissionIds,policies,"验证当前人员读写");
+    // 先保留操作权限，但仅管理员匹配该规则，验证测试成员缺少可读写的记录授权。
+    var otherMemberOnly=new com.appnexus.platform.authorization.DataGrantRules.Rule(
+        com.appnexus.platform.authorization.DataGrantRules.SubjectType.MEMBER,Set.of(c.memberId()),
+        Set.of(UUID.fromString(first)),List.of(),false);
+    var grant=permissions.replaceAuthorization(context,role.id(),role.version(),permissionIds,
+        personnelPolicies(permissionIds,otherMemberOnly),"验证无适用人员记录授权");
     var assigned=subjects.memberRoles(context,u.memberId());
     subjects.replaceMemberRoles(context,u.memberId(),assigned.authorityVersion(),Set.of(role.id()),"绑定测试角色");
     assertThat(master.list(u,Kind.PERSON,"",null,1,20).total()).isZero();
     assertThatThrownBy(()->personnel.read(u,first)).hasMessage("PERSON_NOT_FOUND");
     assertThatThrownBy(()->master.setStatus(u,Kind.PERSON,first,new Status(false,0))).hasMessage("MASTER_DATA_DENIED");
     for(var pair:List.of(Map.entry(first,second),Map.entry(second,first))){
+      // 逐次替换同一角色的显式记录授权，核对授权切换即撤销前一条记录。
+      var recordOnly=new com.appnexus.platform.authorization.DataGrantRules.Rule(
+          com.appnexus.platform.authorization.DataGrantRules.SubjectType.ROLE_MEMBERS,Set.of(),
+          Set.of(UUID.fromString(pair.getKey())),List.of(),false);
+      grant=permissions.replaceAuthorization(context,role.id(),grant.roleVersion(),permissionIds,
+          personnelPolicies(permissionIds,recordOnly),"授权单个人员档案");
+      var differentPerson=new VerifiedTenantContext(u.accountId(),u.tenantId(),u.memberId(),u.version(),
+          UUID.fromString(pair.getValue()),UUID.fromString(f.org()));
+      assertThat(master.list(differentPerson,Kind.PERSON,"",null,1,20).rows())
+          .extracting(Row::id).containsExactly(pair.getKey());
       var selected=new VerifiedTenantContext(u.accountId(),u.tenantId(),u.memberId(),u.version(),
           UUID.fromString(pair.getKey()),UUID.fromString(f.org()));
       var page=master.list(selected,Kind.PERSON,"",null,1,20);
@@ -118,9 +126,29 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
       personnel.unassign(selected,pair.getKey(),assignment,original.version()+5);
       master.setStatus(selected,Kind.PERSON,pair.getKey(),new Status(false,original.version()+6));
       assertThat(personnel.read(c,pair.getKey()).person().enabled()).isFalse();
+      var history=statusHistory.list(selected,com.appnexus.masterdata.api.masterdata.StatusHistory.Subject.PERSON,pair.getKey(),1,20);
+      assertThat(history.total()).isEqualTo(1);
+      assertThat(history.rows()).singleElement().satisfies(change->{
+        assertThat(change.beforeEnabled()).isTrue();
+        assertThat(change.afterEnabled()).isFalse();
+        assertThat(change.createdBy()).isEqualTo(selected.accountId().toString());
+      });
+      assertThatThrownBy(()->statusHistory.list(selected,com.appnexus.masterdata.api.masterdata.StatusHistory.Subject.PERSON,pair.getValue(),1,20))
+          .hasMessage("MASTER_DATA_DENIED");
       master.setStatus(c,Kind.PERSON,pair.getKey(),new Status(true,original.version()+7));
     }
   }
+  /** 按现行 RULES 协议为每个既有人员操作设置同一条指定记录规则。 */
+  private Set<com.appnexus.platform.authorization.RolePermissionManagement.DataPolicy> personnelPolicies(
+      Set<UUID> permissions,com.appnexus.platform.authorization.DataGrantRules.Rule rule){
+    var policies=new HashSet<com.appnexus.platform.authorization.RolePermissionManagement.DataPolicy>();
+    for(UUID permission:permissions){
+      policies.add(new com.appnexus.platform.authorization.RolePermissionManagement.DataPolicy(permission,
+          com.appnexus.platform.authorization.DataScopeAuthorization.ScopeType.RULES,"masterdata.person",Set.of(),List.of(rule)));
+    }
+    return policies;
+  }
+
   /** 校验同一角色策略同时作用于列表、详情、表单预加载和不可绕过的写入路径。 */
   @Test void fieldPoliciesProtectPersonnelProfileAndDetail() {
     var f=fixture();var c=f.admin();
@@ -180,6 +208,14 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person/"+id).cookie(ordinary)).andReturn().getResponse().getStatus()).isEqualTo(403);
     assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person").cookie(ordinary)).andReturn().getResponse().getStatus()).isEqualTo(403);
     assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person/"+id)).andReturn().getResponse().getStatus()).isEqualTo(401);
+    String historyPath="/api/master-data/person/"+id+"/status-history";
+    var historyRequest=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(historyPath);
+    var history=mvc.perform(historyRequest.cookie(cookie)).andReturn().getResponse();
+    assertThat(history.getStatus()).isEqualTo(200);
+    assertThat(tools.jackson.databind.json.JsonMapper.builder().build().readTree(history.getContentAsString())
+        .path("total").asLong()).isZero();
+    assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(historyPath)
+        .cookie(ordinary)).andReturn().getResponse().getStatus()).isEqualTo(403);
   }
   /** 组织页选择人员而非账号；任职和负责人经公开契约投影到关联账号，不修改账号本身的组织。 */
   @Test void organizationAppointmentUsesPersonAndResolvesLinkedAccounts() throws Exception {

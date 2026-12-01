@@ -30,7 +30,9 @@ public final class PersonDeclaration implements Provider {
                         Set.of("list","read","update","setStatus","createDetail","updateDetail","deleteDetail","assign","updateAssignment","unassign"),
                         Set.of("CURRENT_PERSON"))))
                 .withStandardCrud("personId",Set.of("list","read","update","setStatus"));
-        return new Descriptor("Person", "人员管理", "Personnel", "organization", 6, Category.MASTER_DATA, List.of(), List.of(
+        return new Descriptor("Person", "人员管理", "Personnel", "organization", 7, Category.MASTER_DATA, List.of(), List.of(
+                operation("Person", "readStatusHistory", "查看人员启停历史", "Read personnel status history", "masterdata.person:read",
+                        new PageOperation("organization/personnel", "/organization/personnel", "查看人员启停历史", "Read personnel status history", "GET", "/api/master-data/person/{id}/status-history")),
                 operation("Person", "fieldRestrictions", "读取人员字段限制", "Read personnel field restrictions", "masterdata.person:read",
                         new PageOperation("organization/personnel", "/organization/personnel", "读取人员字段限制", "Read personnel field restrictions", "GET", "/api/master-data/person/field-restrictions")),
                 operation("Person", "list", "查询人员管理", "list Personnel", "masterdata.person:read",

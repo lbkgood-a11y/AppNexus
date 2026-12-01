@@ -243,25 +243,15 @@ public final class WorkflowController {
   private Object reply(Supplier<Object> action) {
     try {
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.get());
-    } catch(com.appnexus.contracts.data.DataContract.Violation e){return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("status",400,"code",e.getMessage(),"field",e.path()));}
-    catch (WorkflowRejection e) {
-      return problem(e.status(), e.code());
-    } catch (SecurityException e) {
+    } catch(com.appnexus.contracts.data.DataContract.Violation failure){throw failure;}
+    catch (SecurityException e) {
       return problem(403, "BUSINESS_ACCESS_DENIED");
     } catch (org.springframework.dao.DuplicateKeyException e) {
       return problem(409, "WORKFLOW_DUPLICATE");
     } catch (IllegalArgumentException | NullPointerException e) {
       return problem(400, "WORKFLOW_INPUT_INVALID");
-    } catch (RuntimeException e) {
-      // 异常通过事务边界后，只把已识别的 MySQL 死锁或锁等待超时映射为可重试冲突。
-      // 不在服务端自动重放，避免重复执行可能有外部副作用的业务能力。
-      for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-        if (cause instanceof java.sql.SQLException sql
-            && (sql.getErrorCode() == 1213 || sql.getErrorCode() == 1205)) {
-          return problem(409, "WORKFLOW_WRITE_CONFLICT");
-        }
-      }
-      throw e;
+    } catch (org.springframework.dao.PessimisticLockingFailureException conflict) {
+      return problem(409, "WORKFLOW_WRITE_CONFLICT");
     }
   }
 

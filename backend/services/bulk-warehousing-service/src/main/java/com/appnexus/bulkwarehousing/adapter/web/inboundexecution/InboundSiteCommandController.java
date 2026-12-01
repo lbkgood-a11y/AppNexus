@@ -44,14 +44,13 @@ public final class InboundSiteCommandController {
         if(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)return context;
         throw new Rejection(403,"INBOUND_SITE_COMMAND_ACCESS_DENIED");
     }
-    /** @return 稳定拒绝码 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejected(Rejection rejection){
+    /** @return 当前授权不足 */
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ProblemDetail> denied(){return rejected(new Rejection(403,"INBOUND_SITE_COMMAND_ACCESS_DENIED"));}
+
+    private ResponseEntity<ProblemDetail> rejected(Rejection rejection){
         var body=ProblemDetail.forStatus(rejection.status());
         body.setProperty("code",rejection.getMessage());
         return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(body);
     }
-    /** @return 当前授权不足 */
-    @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<ProblemDetail> denied(){return rejected(new Rejection(403,"INBOUND_SITE_COMMAND_ACCESS_DENIED"));}
 }

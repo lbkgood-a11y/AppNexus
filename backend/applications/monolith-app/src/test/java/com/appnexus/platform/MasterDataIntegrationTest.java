@@ -169,7 +169,11 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
 
   @Test void masterDataIsInstalledAndDeclaredExactlyOnce(){
     assertThat(registry.objects().stream().filter(o->Set.of("CountryRegion","Subdivision","StorageArea","StorageLocation").contains(o.code())).toList())
-        .hasSize(4).allSatisfy(o->{assertThat(o.configurable()).isTrue();assertThat(o.operations()).hasSize(4);});
+        .hasSize(4).allSatisfy(o->{
+          assertThat(o.configurable()).isTrue();
+          assertThat(o.operations()).extracting(OperationRegistry.Definition::operationCode)
+              .containsExactlyInAnyOrder("create","list","readStatusHistory","setStatus","update");
+        });
     var objects=registry.objects().stream().filter(o->Set.of("Person","BusinessPartner","Warehouse","CountryRegion","Product").contains(o.code())).toList();
     assertThat(objects).hasSize(5);
     assertThat(objects.stream().filter(o->o.code().equals("Person")).findFirst().orElseThrow().module()).isEqualTo("organization");
@@ -180,7 +184,8 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
         "previewStructure","migrateStructure","options","readConfiguration","listConfigurations",
         "reviewLegacySpecification","stageLegacy","reconcileLegacy","readMeasurement","saveMeasurement",
         "calculatePackaging","readStructure","createSpecification","createSku","addComponent","setStructureState",
-        "listImages","uploadImage","readImage","detachImage","createOrganizations","updateOrganizations"));
+        "listImages","uploadImage","readImage","detachImage","createOrganizations","updateOrganizations",
+        "readSkuAttributes","saveSkuAttributeTemplate","saveSkuAttributes","saveSkuBatchTemplate","saveSkuMeasurement","saveSpecificationTemplate"));
     if(environment.getProperty("app.workflow.engine.enabled",Boolean.class,false)){
       productOperations.addAll(List.of("readApprovals","readApprovalOrganizations","readApprovalSnapshot"));
     }
@@ -190,11 +195,11 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
         assertThat(o.operations()).extracting(OperationRegistry.Definition::operationCode)
             .containsExactlyInAnyOrderElementsOf(productOperations);
       } else {
-        assertThat(o.operations()).hasSize(o.code().equals("Person")?16:o.code().equals("Warehouse")?7:4);
+        assertThat(o.operations()).hasSize(o.code().equals("Person")?17:o.code().equals("Warehouse")?9:5);
       }
     });
     var operations=registry.all().stream().filter(o->Set.of("Person","BusinessPartner","Warehouse","CountryRegion","Product").contains(o.objectType())).toList();
-    assertThat(operations).hasSize(31+productOperations.size());
+    assertThat(operations).hasSize(36+productOperations.size());
     for(var operation:operations){
       for(String expression:operation.permissions())for(String permission:expression.split("&"))assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM access_permission WHERE code=? AND scope_type='TENANT'",Integer.class,permission)).isEqualTo(1);
       for(String key:operation.pages()){
@@ -212,7 +217,10 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
         .filter(descriptor -> Set.of("ProductCategory","ProductUnit","ProductAttribute","ProductTemplate",
             "OrganizationType","OrganizationRelation","Position","TenantParameter","BusinessDictionary","TenantRole")
             .contains(descriptor.objectType())).toList();
-    assertThat(tenant).hasSize(11).allSatisfy(descriptor -> assertThat(descriptor.operations()).isEmpty());
+    assertThat(tenant).extracting(descriptor -> descriptor.objectType())
+        .containsExactlyInAnyOrder("ProductCategory","ProductUnit","ProductAttribute","ProductTemplate",
+            "OrganizationType","OrganizationRelation","Position","TenantParameter","BusinessDictionary","TenantRole");
+    assertThat(tenant).allSatisfy(descriptor -> assertThat(descriptor.operations()).isEmpty());
     assertThat(tenant.stream().flatMap(descriptor -> descriptor.resources().stream())
         .map(resource -> resource.resource()).toList()).contains("masterdata.productunit.conversion",
             "masterdata.producttemplate.item","configuration.dictionary.item","access.tenant.role.authorization");

@@ -58,6 +58,23 @@ class ReliableEventsTest extends DatabaseTestSupport {
                 Integer.class, id.toString())).isEqualTo(1);
         assertThat(operationRegistry.all()).noneMatch(operation -> operation.id().equals(TaskManagement.PROCESS_EVENTS));
     }
+    /** 兼容旧安全失败的不可重试策略，避免契约缺失被重复领取。 */
+    @Test void executionContractFailureKeepsPermanentDeliverySemantics() {
+        enum ContractReason { CONFIGURATION_MISSING }
+        var store = org.mockito.Mockito.mock(ReliableEvents.class);
+        var operations = org.mockito.Mockito.mock(com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations.class);
+        var event = new ReliableEvents.Event(UUID.randomUUID(), UUID.randomUUID(), "AUTHORITY_INVALIDATED",
+            UUID.randomUUID().toString(), 1, "lease", UUID.randomUUID(), "authority-invalidation", 1);
+        var definition = new com.appnexus.error.AppException.Definition("TEST_EVENT_CONTRACT",
+            com.appnexus.error.AppException.Kind.EXECUTION_CONTRACT, Map.of());
+        org.mockito.Mockito.when(store.claim()).thenReturn(Optional.of(event), Optional.empty());
+        org.mockito.Mockito.when(store.consume(org.mockito.Mockito.eq(event), org.mockito.Mockito.eq(event.consumer()),
+            org.mockito.Mockito.eq(event.tenant()), org.mockito.Mockito.any(Runnable.class)))
+            .thenThrow(com.appnexus.error.AppException.contract(definition, ContractReason.CONFIGURATION_MISSING, null));
+        new AuthorityEventWorker(store, operations, true).process();
+        org.mockito.Mockito.verify(store).fail(event, true);
+    }
+
     /** 平台任务目录和重试经真实会话与权限过滤器执行，越权与状态冲突均不改变任务。 */
     @Test void platformOperationsRespectPermissionAndManualState() throws Exception {
         administration.initializeAdministrator("admin-test");

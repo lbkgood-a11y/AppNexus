@@ -9,6 +9,8 @@ import com.appnexus.platform.authorization.DataScopeAuthorization;
 import com.appnexus.platform.authorization.EffectiveAuthorizationQuery;
 import com.appnexus.platform.persistence.platformscope.MyBatisPlatformAdministration;
 import com.appnexus.platform.persistence.platformscope.MyBatisRoleManagement;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -205,20 +207,20 @@ class RoleManagementTest extends DatabaseTestSupport {
   UUID organizationA=organization(tenant.id(),"Snapshot A",null),organizationB=organization(tenant.id(),"Snapshot B",null);
   UUID read=permission("organization.unit:read"),update=permission("organization.unit:update");
   var role=roles.create(context,new RoleManagement.Create(code(),"独立范围",null,100));
-  var configured=rolePermissions.replaceAuthorization(context,role.id(),role.version(),java.util.Set.of(read),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ORGANIZATION,"organization.unit",java.util.Set.of(organizationA))),"初始范围");
+  var configured=rolePermissions.replaceAuthorization(context,role.id(),role.version(),java.util.Set.of(read),java.util.Set.of(organizationRecords(read,organizationA)),"初始范围");
   for(UUID member:java.util.List.of(memberA,memberB)){var current=subjectRoles.memberRoles(context,member);subjectRoles.replaceMemberRoles(context,member,current.authorityVersion(),java.util.Set.of(role.id()),"分配初始范围");}
   assertThat(rolePermissions.getAuthorization(context,role.id()).inheritingMemberCount()).isEqualTo(2);
   var snapshot=memberAuthorizations.get(context,memberB);var branch=snapshot.grants().getFirst();
-  memberAuthorizations.replace(context,memberB,new com.appnexus.platform.authorization.MemberAuthorizationManagement.Grant(role.id(),branch.permissionIds(),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ORGANIZATION,"organization.unit",java.util.Set.of(organizationB))),null,configured.roleVersion()),snapshot.authorityVersion(),"成员 B 范围");
+  memberAuthorizations.replace(context,memberB,new com.appnexus.platform.authorization.MemberAuthorizationManagement.Grant(role.id(),branch.permissionIds(),java.util.Set.of(organizationRecords(read,organizationB)),null,configured.roleVersion()),snapshot.authorityVersion(),"成员 B 范围");
   assertThat(rolePermissions.getAuthorization(context,role.id()).inheritingMemberCount()).isEqualTo(1);
   var subjectA=AccessAuthorization.Subject.tenant(first,tenant.id(),memberA);var subjectB=AccessAuthorization.Subject.tenant(second,tenant.id(),memberB);
-  assertThat(dataScopes.resolveDataScope(subjectA,"organization.unit:read","organization.unit").organizationIds()).containsExactly(organizationA);
-  assertThat(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit").organizationIds()).containsExactly(organizationB);
+  assertThat(grantedRecords(dataScopes.resolveDataScope(subjectA,"organization.unit:read","organization.unit"))).containsExactly(organizationA);
+  assertThat(grantedRecords(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit"))).containsExactly(organizationB);
   rolePermissions.replaceAuthorization(context,role.id(),configured.roleVersion(),java.util.Set.of(read,update),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ALL,"organization.unit",java.util.Set.of()),new RolePermissionManagement.DataPolicy(update,DataScopeAuthorization.ScopeType.ALL,"organization.unit",java.util.Set.of())),"扩大角色默认值");
   assertThat(authorization.hasPermission(subjectA,"organization.unit:update")).isTrue();
   assertThat(authorization.hasPermission(subjectB,"organization.unit:update")).isTrue();
   assertThat(dataScopes.resolveDataScope(subjectA,"organization.unit:read","organization.unit").type()).isEqualTo(DataScopeAuthorization.ScopeType.ALL);
-  assertThat(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit").organizationIds()).containsExactly(organizationB);
+  assertThat(grantedRecords(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit"))).containsExactly(organizationB);
   assertThat(dataScopes.resolveDataScope(subjectB,"organization.unit:update","organization.unit").type()).isEqualTo(DataScopeAuthorization.ScopeType.DENY);
   var inherited=memberAuthorizations.get(context,memberA).grants().getFirst();
   assertThat(inherited.inheritDataScope()).isTrue();
@@ -228,10 +230,10 @@ class RoleManagementTest extends DatabaseTestSupport {
   assertThat(memberAuthorizations.get(context,memberB).grants().getFirst().inheritDataScope()).isTrue();
   assertThat(rolePermissions.getAuthorization(context,role.id()).inheritingMemberCount()).isEqualTo(2);
   assertThat(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit").type()).isEqualTo(DataScopeAuthorization.ScopeType.ALL);
-  var narrowed=rolePermissions.replaceAuthorization(context,role.id(),latestRole.roleVersion(),java.util.Set.of(read),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ORGANIZATION,"organization.unit",java.util.Set.of(organizationA))),"缩小范围并撤销修改");
-  assertThat(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit").organizationIds()).containsExactly(organizationA);
+  var narrowed=rolePermissions.replaceAuthorization(context,role.id(),latestRole.roleVersion(),java.util.Set.of(read),java.util.Set.of(organizationRecords(read,organizationA)),"缩小范围并撤销修改");
+  assertThat(grantedRecords(dataScopes.resolveDataScope(subjectB,"organization.unit:read","organization.unit"))).containsExactly(organizationA);
   assertThat(authorization.hasPermission(subjectB,"organization.unit:update")).isFalse();
-  assertThat(effectiveAuthorizations.tenantMember(tenant.id(),memberB)).singleElement().satisfies(value->assertThat(value.sources().getFirst().organizationIds()).containsExactly(organizationA));
+  assertThat(effectiveAuthorizations.tenantMember(tenant.id(),memberB)).singleElement().satisfies(value->{assertThat(value.effective()).isTrue();assertThat(value.sources().getFirst().scopeType()).isEqualTo(DataScopeAuthorization.ScopeType.RULES);});
   administration.setMemberEnabled(actor,tenant.id(),memberA,false);administration.setMemberEnabled(actor,tenant.id(),memberA,true);
   assertThat(authorization.hasPermission(subjectA,"organization.unit:read")).isFalse();
   assertThat(memberAuthorizations.get(context,memberA).grants()).isEmpty();
@@ -243,18 +245,18 @@ class RoleManagementTest extends DatabaseTestSupport {
   assertThatThrownBy(()->memberAuthorizations.replace(context,memberB,branch,fresh.authorityVersion(),"过期版本")).isInstanceOf(RoleManagementException.class);
  }
 
- /** 精确根节点不能被另一个子树分支扩大；多根重叠不产生重复，旧组织权限不能回退其他资源。 */
- @Test void mixedOrganizationScopesPreserveBranchesAndLegacyResourceBoundary(){
+ /** 两个显式记录授权分支合并，未点选的子节点不会加入，旧权限不能回退其他资源。 */
+ @Test void explicitOrganizationRecordsPreserveBranchesAndLegacyResourceBoundary(){
   UUID owner=user(),account=user();var tenant=administration.createTenant(actor,UUID.randomUUID(),"Union Tenant",owner);administration.addMember(actor,tenant.id(),account);
   UUID member=member(tenant.id(),account),root=organization(tenant.id(),"Exact root",null),child=organization(tenant.id(),"Exact child",root),tree=organization(tenant.id(),"Tree",null),descendant=organization(tenant.id(),"Tree child",tree);
   var context=new RoleManagement.Context(actor,tenant.id(),null);UUID read=permission("organization.unit:read");
   var exact=roles.create(context,new RoleManagement.Create(code(),"精确",null,100));var subtree=roles.create(context,new RoleManagement.Create(code(),"子树",null,100));
-  rolePermissions.replaceAuthorization(context,exact.id(),exact.version(),java.util.Set.of(read),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ORGANIZATION,"organization.unit",java.util.Set.of(root))),"精确范围");
-  rolePermissions.replaceAuthorization(context,subtree.id(),subtree.version(),java.util.Set.of(read),java.util.Set.of(new RolePermissionManagement.DataPolicy(read,DataScopeAuthorization.ScopeType.ORGANIZATION_SUBTREE,"organization.unit",java.util.Set.of(tree,descendant))),"子树范围");
+  rolePermissions.replaceAuthorization(context,exact.id(),exact.version(),java.util.Set.of(read),java.util.Set.of(organizationRecords(read,root)),"精确范围");
+  rolePermissions.replaceAuthorization(context,subtree.id(),subtree.version(),java.util.Set.of(read),java.util.Set.of(organizationRecords(read,tree,descendant)),"子树范围");
   var assigned=subjectRoles.memberRoles(context,member);subjectRoles.replaceMemberRoles(context,member,assigned.authorityVersion(),java.util.Set.of(exact.id(),subtree.id()),"混合授权");
   var subject=AccessAuthorization.Subject.tenant(account,tenant.id(),member);var scope=dataScopes.resolveDataScope(subject,"organization.unit:read","organization.unit");
-  assertThat(scope.organizationIds()).containsExactlyInAnyOrder(root,tree,descendant).doesNotContain(child);
-  // 复用真实角色保存及公共计划，平面组织入口必须保持精确与子树各自的范围。
+  assertThat(grantedRecords(scope)).containsExactlyInAnyOrder(root,tree,descendant).doesNotContain(child);
+  // 复用真实角色保存及公共计划，平面组织入口必须保持两个明确的记录集合。
   var original=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
   var request=new org.springframework.mock.web.MockHttpServletRequest();
   request.setAttribute(com.appnexus.platform.tenant.VerifiedTenantContext.class.getName(),
@@ -270,6 +272,18 @@ class RoleManagementTest extends DatabaseTestSupport {
   assertThat(dataScopes.resolveDataScope(AccessAuthorization.Subject.tenant(owner,tenant.id(),member(tenant.id(),owner)),"customer:read","customer").type()).isEqualTo(DataScopeAuthorization.ScopeType.DENY);
  }
 
+ /** 使用现行规则保存精确记录，不依赖已退役的组织范围类型。 */
+ private static RolePermissionManagement.DataPolicy organizationRecords(UUID permission,UUID... records){
+  var rule=new com.appnexus.platform.authorization.DataGrantRules.Rule(
+      com.appnexus.platform.authorization.DataGrantRules.SubjectType.ROLE_MEMBERS,Set.of(),Set.of(records),List.of(),false);
+  return new RolePermissionManagement.DataPolicy(permission,DataScopeAuthorization.ScopeType.RULES,"organization.unit",Set.of(),List.of(rule));
+ }
+
+ /** 比较实际 plan 返回的明确记录集合，防止误退化为 ALL 或扩大到下级。 */
+ private static Set<UUID> grantedRecords(DataScopeAuthorization.DataScope scope){
+  assertThat(scope.type()).isEqualTo(DataScopeAuthorization.ScopeType.RULES);
+  return scope.rules().stream().flatMap(rule->rule.recordIds().stream()).collect(java.util.stream.Collectors.toSet());
+ }
  /** 多角色强制脱敏不能被普通角色原文能力绕过，列表、更新响应及搜索计数均遵守约束。 */
  @Test void fieldSecurityMasksOnServerAndNeverWritesDisplayPlaceholder(){
   UUID target=UUID.randomUUID();String suffix=target.toString().replace("-","");String email="private-"+suffix+"@example.test";

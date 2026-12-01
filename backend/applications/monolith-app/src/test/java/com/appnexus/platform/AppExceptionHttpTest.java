@@ -1,6 +1,10 @@
 package com.appnexus.platform;
 
 import com.appnexus.error.AppException;
+import com.appnexus.contracts.data.DataContract;
+import com.appnexus.contracts.printing.PrintRejection;
+import com.appnexus.platform.bootstrap.error.ProtocolRejectionAdvice;
+import com.appnexus.platform.bootstrap.error.ErrorResponseAdvice;
 import com.appnexus.platform.bootstrap.error.AppExceptionAdvice;
 import com.appnexus.persistence.mybatis.GuardedScope;
 import com.appnexus.platform.persistence.TenantSqlInterceptor;
@@ -41,7 +45,7 @@ class AppExceptionHttpTest {
         "TEST_SCOPE_CONTRACT", AppException.Kind.EXECUTION_CONTRACT, Map.of());
 
     private final org.springframework.test.web.servlet.MockMvc mvc = MockMvcBuilders.standaloneSetup(new Faults())
-        .setControllerAdvice(new AppExceptionAdvice()).build();
+        .setControllerAdvice(new AppExceptionAdvice(), new ProtocolRejectionAdvice(), new ErrorResponseAdvice()).build();
 
     @Test
     void businessFailureCarriesTypedPublicParameter() throws Exception {
@@ -65,6 +69,58 @@ class AppExceptionHttpTest {
     }
 
     @Test
+    void publishedProtocolFailurePreservesCodeAndStatus() throws Exception {
+        mvc.perform(get("/test/protocol"))
+            .andExpect(status().isNotFound())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.code").value("PRINT_OUTPUT_NOT_FOUND"))
+            .andExpect(jsonPath("$.detail").doesNotExist());
+    }
+
+    @Test
+    void dataContractFailurePreservesField() throws Exception {
+        mvc.perform(get("/test/field"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("DATA_FIELD_TYPE_INVALID"))
+            .andExpect(jsonPath("$.field").value("quantity"));
+    }
+
+    @Test
+    void legacyErrorMapUsesUniformResponseAndKeepsItsCode() throws Exception {
+        mvc.perform(get("/test/legacy"))
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.code").value("TEST_STORAGE_UNAVAILABLE"))
+            .andExpect(jsonPath("$.traceId").isString());
+    }
+
+    @Test
+    void successfulMapRemainsARegularResponse() throws Exception {
+        mvc.perform(get("/test/success"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.code").value("EXAMPLE_RESULT"))
+            .andExpect(jsonPath("$.type").doesNotExist());
+    }
+
+    @Test
+    void unavailableOnlineCatalogDoesNotReplaceOriginalError() throws Exception {
+        var catalog = mock(com.appnexus.platform.configuration.ErrorMessageManagement.class);
+        org.mockito.Mockito.when(catalog.published("TEST_STATE_CONFLICT", 409))
+            .thenThrow(new IllegalStateException("internal-storage-operation"));
+        var mvc = MockMvcBuilders.standaloneSetup(new Faults())
+            .setControllerAdvice(new AppExceptionAdvice(), new ErrorResponseAdvice(catalog)).build();
+        mvc.perform(get("/test/conflict"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("TEST_STATE_CONFLICT"))
+            .andExpect(jsonPath("$.params.currentStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.messages").doesNotExist())
+            .andExpect(content().string(not(containsString("internal-storage-operation"))));
+    }
+
+    @Test
     void publicParametersMustMatchTheDefinition() {
         assertThrows(IllegalArgumentException.class, () -> AppException.of(CONFLICT, Map.of()));
         assertThrows(IllegalArgumentException.class, () -> AppException.of(CONFLICT, Map.of("currentStatus", "APPROVED")));
@@ -82,7 +138,7 @@ class AppExceptionHttpTest {
         var factory = new SqlSessionFactoryBuilder().build(configuration);
         try (var session = factory.openSession(connection)) {
             var mvc = MockMvcBuilders.standaloneSetup(new MapperFault(session.getMapper(InvalidScopeMapper.class)))
-                .setControllerAdvice(new AppExceptionAdvice()).build();
+                .setControllerAdvice(new AppExceptionAdvice(), new ProtocolRejectionAdvice(), new ErrorResponseAdvice()).build();
             mvc.perform(get("/test/mapper/" + path))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("PERSISTENCE_SCOPE_CONTRACT_VIOLATION"))
@@ -133,6 +189,27 @@ class AppExceptionHttpTest {
 
     @RestController
     static class Faults {
+        @GetMapping("/test/legacy")
+        org.springframework.http.ResponseEntity<Map<String,Object>> legacy() {
+            return org.springframework.http.ResponseEntity.status(503)
+                .body(Map.of("status", 503, "code", "TEST_STORAGE_UNAVAILABLE"));
+        }
+
+        @GetMapping("/test/success")
+        Map<String,Object> success() {
+            return Map.of("status", 200, "code", "EXAMPLE_RESULT");
+        }
+
+        @GetMapping("/test/protocol")
+        void protocol() {
+            throw new PrintRejection("PRINT_OUTPUT_NOT_FOUND", 404);
+        }
+
+        @GetMapping("/test/field")
+        void field() {
+            throw new DataContract.Violation("quantity", "DATA_FIELD_TYPE_INVALID");
+        }
+
         @GetMapping("/test/conflict")
         void conflict() {
             throw AppException.of(CONFLICT, Map.of("currentStatus", State.APPROVED));
