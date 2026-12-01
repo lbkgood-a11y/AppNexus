@@ -665,6 +665,8 @@ organization:
   noEndDate: No end date
   createType: Create organization type
   createTreeUnit: Create organization node
+  createRootUnit: Create top-level organization
+  enableTypeFirst: Create or enable an organization type in Organization Types first.
   createChildUnit: Create child organization
   parent: Parent organization
   tenantRoot: Tenant root

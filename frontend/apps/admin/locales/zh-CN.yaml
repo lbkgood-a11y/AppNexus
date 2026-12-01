@@ -630,6 +630,8 @@ organization:
   noEndDate: 长期有效
   createType: 新建组织类型
   createTreeUnit: 新建组织节点
+  createRootUnit: 新建顶级组织
+  enableTypeFirst: 请先在「组织类型」中新建或启用一个组织类型。
   createChildUnit: 新建下级组织
   parent: 上级组织
   tenantRoot: 租户根节点

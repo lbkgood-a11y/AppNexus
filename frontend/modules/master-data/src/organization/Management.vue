@@ -36,6 +36,7 @@ const startsAt = ref(new Date()), endsAt = ref<Date | null>(null);
 const can = (value: OrganizationCapability) => capabilities.value.includes(value);
 const selectedUnit = computed(() => units.value.find(item => item.id === selectedUnitId.value) || null);
 const selectedType = computed(() => types.value.find(item => item.id === selectedTypeId.value) || null);
+const hasEnabledType = computed(() => types.value.some(item => item.enabled));
 const activeAssignments = computed(() => assignments.value.filter(isActiveAssignment));
 const selectedPositions = computed(() => positions.value.filter(item => item.organizationId === selectedUnitId.value));
 const selectedPositionIds = computed(() => new Set(selectedPositions.value.map(item => item.id)));
@@ -124,7 +125,7 @@ function open(kind: DialogKind, row?: OrganizationType | OrganizationTreeUnit | 
   if (kind === "relation" && !relationTypes.value.length) { ElMessage.warning(t("organization.relationTypesUnavailable")); return; }
   dialog.value = kind; dialogError.value = ""; selected.value = row || null;
   code.value = row && "code" in row ? row.code : ""; name.value = row?.name || "";
-  typeId.value = row && "typeId" in row ? row.typeId : selectedTypeId.value || types.value.find(item => item.enabled)?.id || "";
+  typeId.value = row && "typeId" in row ? row.typeId : (selectedType.value?.enabled ? selectedType.value.id : types.value.find(item => item.enabled)?.id || "");
   parentId.value = row && "parentId" in row ? row.parentId : selectedUnitId.value || null;
   sourceId.value = kind === "relation" || kind === "position" ? selectedUnitId.value : ""; targetId.value = "";
   relationType.value = relationTypes.value[0]?.value || ""; personId.value = "";
@@ -135,7 +136,23 @@ function open(kind: DialogKind, row?: OrganizationType | OrganizationTreeUnit | 
 async function save() {
   if (!validateDialog()) return;
   if (dialog.value === "type") await write(() => selected.value ? props.api.updateType(selected.value.id, { name: name.value.trim(), enabled: (selected.value as OrganizationType).enabled, version: (selected.value as OrganizationType).version }) : props.api.createType(code.value.trim(), name.value.trim()));
-  if (dialog.value === "unit") await write(() => selected.value ? props.api.updateTreeUnit(selected.value.id, { name: name.value.trim(), enabled: (selected.value as OrganizationTreeUnit).enabled, version: (selected.value as OrganizationTreeUnit).version }) : props.api.createTreeUnit({ code: code.value.trim(), typeId: typeId.value, parentId: parentId.value, name: name.value.trim() }));
+  if (dialog.value === "unit") {
+    await write(async () => {
+      if (selected.value) {
+        const unit = selected.value as OrganizationTreeUnit;
+        await props.api.updateTreeUnit(unit.id, { name: name.value.trim(), enabled: unit.enabled, version: unit.version });
+        return;
+      }
+      const input = { code: code.value.trim(), typeId: typeId.value, parentId: parentId.value, name: name.value.trim() };
+      const created = await props.api.createTreeUnit(input);
+      if (!input.parentId) {
+        // 切换到新组织所属类型并清除原搜索条件，让刚保存的顶级组织可见。
+        selectedTypeId.value = input.typeId;
+        selectedUnitId.value = created.id;
+        treeKeyword.value = "";
+      }
+    });
+  }
   if (dialog.value === "move" && selected.value) await write(() => props.api.moveTreeUnit(selected.value!.id, parentId.value, (selected.value as OrganizationTreeUnit).version));
   if (dialog.value === "relation") await write(() => props.api.createRelation({ relationType: relationType.value, sourceId: sourceId.value, targetId: targetId.value }));
   if (dialog.value === "position") await write(() => selected.value ? props.api.updatePosition(selected.value.id, { name: name.value.trim(), enabled: (selected.value as OrganizationPosition).enabled, version: (selected.value as OrganizationPosition).version }) : props.api.createPosition({ organizationId: sourceId.value, code: code.value.trim(), name: name.value.trim() }));
@@ -221,7 +238,20 @@ watch(tree, nodes => {
               <ManagementTable v-else-if="detailView === 'leaders'" embedded heading-level="h2" :title="t('organization.leaders')" :rows="selectedLeaders" :columns="leaderColumns" :loading="loading" :busy="saving" @refresh="load"><template #actions><el-button v-operation="'OrganizationUnit.setLeader'" v-if="can('UPDATE') && selectedUnit.enabled" type="primary" @click="open('leader')">{{ t("organization.setLeader") }}</el-button></template><template #member="{ row }">{{ labelPerson(assignmentPersonId(row.assignmentId)) }}</template><template #position="{ row }">{{ labelPosition(assignmentPositionId(row.assignmentId)) }}</template><template #period="{ row }"><template v-if="assignments.find(item => item.id === row.assignmentId)">{{ formatDate(assignments.find(item => item.id === row.assignmentId)!.startsAt) }} — {{ formatDate(assignments.find(item => item.id === row.assignmentId)!.endsAt) }}</template></template><template #operations="{ row }"><el-button v-operation="'OrganizationUnit.setLeader'" v-if="can('UPDATE')" link type="danger" @click="removeLeader(row)">{{ t("organization.removeLeader") }}</el-button></template></ManagementTable>
               <ManagementTable v-else-if="detailView === 'relations'" embedded heading-level="h2" :title="t('organization.relatedRelations')" :rows="selectedRelations" :columns="relationColumns" :loading="loading" :busy="saving" @refresh="load"><template #actions><el-button v-operation="'OrganizationRelation.create'" v-if="can('CREATE') && selectedUnit.enabled" type="primary" @click="open('relation')">{{ t("organization.createRelation") }}</el-button></template><template #source="{ row }">{{ row.sourceName || labelUnit(row.sourceId) }}</template><template #direction="{ row }"><span class="relation-direction"><AppIcon name="arrowRight" :size="16" />{{ row.relationTypeName || labelRelationType(row.relationType) }}</span></template><template #target="{ row }">{{ row.targetName || labelUnit(row.targetId) }}</template><template #operations="{ row }"><el-button v-operation="'OrganizationRelation.delete'" v-if="can('DELETE')" link type="danger" @click="removeRelation(row)">{{ t("organization.delete") }}</el-button></template></ManagementTable>
             </div>
-            <el-empty v-else :description="t('organization.selectUnitHint')" />
+            <el-empty
+              v-else
+              :description="t(can('CREATE') && !hasEnabledType ? 'organization.enableTypeFirst' : 'organization.empty')"
+            >
+              <el-button
+                v-if="can('CREATE') && hasEnabledType"
+                v-operation="'OrganizationUnit.create'"
+                type="primary"
+                :disabled="loading || saving"
+                @click="open('unit')"
+              >
+                {{ t("organization.createRootUnit") }}
+              </el-button>
+            </el-empty>
           </template>
         </TreeListTemplate>
 
