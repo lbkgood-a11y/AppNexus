@@ -2,7 +2,9 @@ package com.appnexus.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.appnexus.contracts.businessobject.BusinessObjects.Binding;
@@ -10,6 +12,10 @@ import com.appnexus.contracts.businessobject.BusinessObjects.Context;
 import com.appnexus.contracts.businessobject.BusinessObjects.PageRelationship;
 import com.appnexus.contracts.workflow.WorkflowContext;
 import com.appnexus.platform.businessobject.BusinessObjectManagement;
+import com.appnexus.platform.authorization.RoleManagement;
+import com.appnexus.platform.authorization.RolePermissionManagement;
+import com.appnexus.platform.authorization.SubjectRoleManagement;
+import com.appnexus.platform.authorization.DataScopeAuthorization;
 import com.appnexus.platform.persistence.platformscope.MyBatisPlatformAdministration;
 import com.appnexus.workflow.application.WorkflowRuntime;
 import com.appnexus.workflow.core.WorkflowModel;
@@ -28,7 +34,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** 使用真实会话、统一数据授权、Flowable 和仓储事务验证无主数据身份的入仓审批。 */
-@SpringBootTest(properties={"app.workflow.engine.enabled=true","app.workflow.worker.enabled=true"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties={"app.workflow.engine.enabled=true","app.workflow.worker.enabled=true"})
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
@@ -40,6 +47,10 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
   @Autowired MyBatisPlatformAdministration administration;
   @Autowired BusinessObjectManagement bindings;
   @Autowired WorkflowRuntime workflow;
+  @Autowired RoleManagement roles;
+  @Autowired RolePermissionManagement permissions;
+  @Autowired SubjectRoleManagement subjects;
+  @org.springframework.boot.test.web.server.LocalServerPort int browserBackendPort;
 
   /** 拒绝无配置、未指派、停用及跨租户账号；交付批准后才签发，驳回后不签发。 */
   @Test void tenantUserApprovesAndTrustedDeliveryIssuesNotice() throws Exception {
@@ -83,6 +94,29 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
         .andExpect(status().isConflict());
 
     String task=task(t,notice);
+    String instance=jdbc.queryForObject("SELECT instance_id FROM wf_task WHERE tenant_id=? AND id=?",String.class,t,task);
+    mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(applicantSession))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
+        .andExpect(jsonPath("$.instance.object_id").value(notice));
+    mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(reviewerSession))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist());
+    mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(outsiderSession))
+        .andExpect(status().isNotFound());
+    mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(reviewerSession))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist());
+    mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(reviewerSession))
+        .andExpect(status().isForbidden());
+    grantDocumentEntry(admin,tenant,reviewer);
+    Cookie readerSession=session(reviewer,tenant);
+    mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(readerSession))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
+        .andExpect(jsonPath("$.instance.object_id").value(notice));
+    mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(readerSession))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.header.documentNo").value("AP-IN-001"))
+        .andExpect(jsonPath("$.lines.length()").value(1));
+    mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(outsiderSession))
+        .andExpect(status().isNotFound());
+    checkBrowser(readerSession,applicantSession,notice);
     assertThat(jdbc.queryForObject("SELECT actor FROM wf_task WHERE tenant_id=? AND id=?",String.class,t,task))
         .isEqualTo(reviewer.toString());
     assertThat(jdbc.queryForObject("SELECT organization_id FROM wf_instance WHERE tenant_id=? AND object_id=?",String.class,t,notice)).isEmpty();
@@ -115,6 +149,49 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
     action(session(reviewer,tenant),task(t,rejected),"REJECT",200);
     awaitDelivered(t,rejected,"CANCELLED:REJECTED");
     assertThat(issued(t,rejected)).isFalse();
+  }
+
+  /** 可选真实浏览器验收，使用隔离容器和当前短期会话。 */
+  private void checkBrowser(Cookie session,Cookie applicant,String notice) throws Exception {
+    var script=System.getProperty("inbound.approval.browser.script");
+    if(script==null) return;
+    var log=java.nio.file.Files.createTempFile("inbound-approval-browser-", ".log");
+    var browser=new ProcessBuilder("python",script).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+    try(var input=new java.io.PrintWriter(browser.getOutputStream(),false,java.nio.charset.StandardCharsets.UTF_8)){
+      input.println(browserBackendPort);
+      input.println(session.getValue());
+      input.println(notice);
+      input.println(applicant.getValue());
+    }
+    try {
+      assertThat(browser.waitFor(3,java.util.concurrent.TimeUnit.MINUTES)).as("浏览器日志 %s",log).isTrue();
+      assertThat(browser.exitValue()).as("浏览器日志 %s",log).isZero();
+    } finally {
+      if(browser.isAlive()) browser.destroyForcibly();
+    }
+  }
+
+  /** 通过统一授权授予仓储详情及其引用主数据的读取范围。 */
+  private void grantDocumentEntry(UUID admin,UUID tenant,UUID reviewer) {
+    var context=new RoleManagement.Context(admin,tenant,null);
+    var role=roles.create(context,new RoleManagement.Create("inbound_approval_reader","审批原单读取",null,100));
+    var permissionIds=new java.util.HashSet<UUID>();
+    var policies=new java.util.HashSet<RolePermissionManagement.DataPolicy>();
+    for(String resource:List.of(com.appnexus.bulkwarehousing.api.WarehouseBalances.RESOURCE,
+        "masterdata.warehouse","masterdata.partner","masterdata.product")){
+      var permission=UUID.fromString(jdbc.queryForObject(
+          "SELECT BIN_TO_UUID(id) FROM access_permission WHERE code=?",String.class,resource+":read"));
+      permissionIds.add(permission);
+      policies.add(new RolePermissionManagement.DataPolicy(permission,DataScopeAuthorization.ScopeType.ALL,resource,Set.of()));
+    }
+    permissions.replaceAuthorization(context,role.id(),role.version(),permissionIds,policies,"验证原单入口");
+    var member=UUID.fromString(jdbc.queryForObject(
+        "SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",
+        String.class,tenant.toString(),reviewer.toString()));
+    var assigned=subjects.memberRoles(context,member);
+    var updated=new java.util.HashSet<>(assigned.roleIds());
+    updated.add(role.id());
+    subjects.replaceMemberRoles(context,member,assigned.authorityVersion(),updated,"验证审批穿透");
   }
 
   private void configure(UUID admin,UUID owner,UUID tenant,UUID reviewer) {

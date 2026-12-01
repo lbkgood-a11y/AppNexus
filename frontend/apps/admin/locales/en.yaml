@@ -1334,6 +1334,13 @@ workflow:
   disable: Disable
   design: Design
   process: Process
+  approvalHistory: Approval history
+  approvalProgress: Approval progress
+  approvalRecords: Approval records
+  approvalSequence: No.
+  approvalSubmitted: Workflow submitted
+  approvalProcessedAt: Processed at
+  initiator: Initiator
   history: History
   tasks: Human tasks
   deliveries: Deliveries
@@ -3058,7 +3065,6 @@ loginWarehouse:
   title: Select login warehouse
   empty: No enabled warehouse is available
   confirm: Confirm warehouse
-  authorizePersonnel: Warehouse personnel authorization
 
 errorMessages:
   catalog: Global error catalog

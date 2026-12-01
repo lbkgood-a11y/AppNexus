@@ -5,7 +5,7 @@ import { AppPagination } from "@appnexus/ui";
 import { FloatingError } from "@appnexus/ui";
 import { InfoHint } from "@appnexus/ui";
 import { AppIcon } from "@appnexus/icons";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
@@ -124,6 +124,61 @@ const timeFormatter = computed(() => new Intl.DateTimeFormat(
 function formatTime(value: string) {
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? timeFormatter.value.format(timestamp) : "—";
+}
+const historyStart = computed(() => (detail.value?.history as Row[] | undefined)
+  ?.find(event => event.action === "STARTED"));
+const historyInitiator = computed(() =>
+  historyStart.value?.actorName || detail.value?.instance.audit?.createdByName);
+const historyTasks = computed(() => (detail.value?.tasks ?? []) as Row[]);
+const historyRelatedInstances = computed(() => ((detail.value?.relatedInstances ?? []) as Row[])
+  .filter(instance => instance.id !== detail.value?.instance.id));
+
+/** 表格已有对应记录时省略常规事件，保留异常、改派及未被表格覆盖的历史。 */
+const historyAdditionalEvents = computed(() => {
+  const tasksById = new Map(historyTasks.value.map(task => [task.id, task]));
+  return ((detail.value?.history ?? []) as Row[]).filter(event => {
+    if (event === historyStart.value && !event.detail) return false;
+    const task = tasksById.get(event.target);
+    if (!task) return true;
+    if (event.action === "TASK_CREATED" && !event.detail) return false;
+    return !(event.action === "TASK_COMPLETED" && task.state === "DONE" && task.decision === event.detail);
+  });
+});
+
+/** 按实际生成的任务归并会签节点；待办优先，取消与完成分别显示。 */
+const historyNodes = computed(() => {
+  const nodes = new Map<string, Row>();
+  for (const task of historyTasks.value) {
+    const node = nodes.get(task.node_id);
+    if (!node || task.state === "OPEN" || (node.state === "CANCELLED" && task.state === "DONE")) {
+      nodes.set(task.node_id, task);
+    }
+  }
+  return Array.from(nodes.values());
+});
+const historyRecords = computed(() => [
+  ...(historyStart.value ? [{ ...historyStart.value, state: "DONE", isStart: true }] : []),
+  ...historyTasks.value,
+]);
+
+/** 结果优先显示已保存的决定；待办和取消沿用任务自身的状态。 */
+function historyState(state: string) {
+  const label = state === "APPROVE" ? t("workflow.approve")
+    : state === "REJECT" ? t("workflow.reject")
+      : state === "SUBMIT" ? t("workflow.submit")
+        : t("workflow.states." + state, state);
+  const tone = state === "OPEN" ? "primary"
+    : ["DONE", "RUNNING", "APPROVED", "APPROVE", "SUBMIT"].includes(state) ? "success"
+      : ["REJECTED", "REJECT"].includes(state) ? "danger" : "info";
+  const icon = state === "OPEN" || state === "RUNNING" ? "history"
+    : tone === "danger" || state === "CANCELLED" || state === "WITHDRAWN" ? "close"
+      : tone === "success" ? "check" : "information";
+  return { tone, icon, label } as const;
+}
+
+/** 待办理记录使用表格行的主题色强调，不改变其排序或筛选。 */
+function historyRowClass({ row }: { row: Row }) {
+  return row.state === "OPEN" ? "approval-history-pending" : "";
 }
 const can = (a: string) => caps.value.includes(a);
 const tabs = computed(() =>
@@ -311,6 +366,10 @@ watch(tab, () => {
   void loadView(false);
 });
 onMounted(async()=>{await load();if(props.workspace==='designer'&&route.query.create==='1'&&can('edit'))openDesigner();});
+onMounted(resumeApprovalTask);
+onActivated(resumeApprovalTask);
+onMounted(resumeApprovalInstance);
+onActivated(resumeApprovalInstance);
 async function run(action: () => Promise<void>) {
   busy.value = true;
   error.value = "";
@@ -353,16 +412,61 @@ async function complete(action: string) {
     await load();
   });
 }
-function businessRoute() {
-  const b = selectedTask.value?.business;
-  if (b?.route && b.route.startsWith("/") && !b.route.startsWith("//")) {
-    const i = selectedTask.value!.instance;
-    void router.push({
-      path: b.route,
-      query: { objectId: i.object_id, taskId: selectedTask.value!.task.id },
-    });
-    taskOpen.value = false;
+const approvalDocumentRoute = computed(() => {
+  const task = selectedTask.value;
+  return task?.document?.configured ? task.document.route : task?.business.route;
+});
+
+/** 返回工作台时重新读取任务，已转派或失去权限的任务由原接口拒绝。 */
+function resumeApprovalTask() {
+  const history = router.options.history;
+  const taskId = history.state.resumeApprovalTask;
+  if (props.workspace === "designer" || typeof taskId !== "string") return;
+  history.replace(route.fullPath, { resumeApprovalTask: null });
+  void openTask({ id: taskId });
+}
+
+/** 返回流程历史时重新读取仍有权查看的实例。 */
+function resumeApprovalInstance() {
+  const history = router.options.history;
+  const id = history.state.resumeApprovalInstance;
+  if (props.workspace === "designer" || typeof id !== "string") return;
+  const previousTab = history.state.resumeApprovalInstanceTab;
+  history.replace(route.fullPath, { resumeApprovalInstance: null, resumeApprovalInstanceTab: null });
+  if (typeof previousTab === "string") tab.value = previousTab;
+  void openDetail({ id });
+}
+
+/** 发起人可从流程历史打开已经通过单独准入校验的原单。 */
+async function instanceDocumentRoute() {
+  const current = detail.value;
+  const path = current?.document?.route;
+  if (!current || typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return;
+  const instance = current.instance;
+  const history = router.options.history;
+  history.replace(route.fullPath, { resumeApprovalInstance: instance.id, resumeApprovalInstanceTab: tab.value });
+  const failure = await router.push({
+    path, query: { objectId: instance.object_id, objectVersion: String(instance.object_version), instanceId: instance.id },
+    state: { fromApprovalInstance: instance.id },
+  });
+  if (!failure) detailOpen.value = false;
+  else history.replace(route.fullPath, { resumeApprovalInstance: null, resumeApprovalInstanceTab: null });
+}
+
+/** 详情入口由服务端解析，单据标识与版本来自本次审批实例。 */
+async function businessRoute() {
+  const task = selectedTask.value;
+  const path = approvalDocumentRoute.value;
+  if (!task || typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return;
+  const query = { objectId: task.instance.object_id, taskId: task.task.id };
+  if (task.document?.configured) {
+    router.options.history.replace(route.fullPath, { resumeApprovalTask: task.task.id });
   }
+  const failure = await router.push(task.document?.configured
+    ? { path, query: { ...query, objectVersion: String(task.instance.object_version) }, state: { fromApprovalTask: task.task.id } }
+    : { path, query });
+  if (!failure) taskOpen.value = false;
+  else if (task.document?.configured) router.options.history.replace(route.fullPath, { resumeApprovalTask: null });
 }
 function openRecovery(kind: string, id: string) {
   recoveryKind.value = kind;
@@ -547,7 +651,7 @@ async function recover() {
                 v-operation="'WorkflowInstance.withdraw'" @click="openRecovery('withdraw', row.id)"
                 >{{ t("workflow.withdraw") }}</el-button
               ><el-button v-operation="'WorkflowInstance.read'" link @click="openDetail(row)">{{
-                t("workflow.history")
+                t("workflow.approvalHistory")
               }}</el-button></template
             ></template
           ><template #pagination
@@ -650,7 +754,7 @@ async function recover() {
           }}</dd></div><div class="detail-readonly-field"><dt>{{ t('workflow.state') }}</dt><dd>{{
             t("workflow.states." + selectedTask.task.state)
           }}</dd></div></dl></section><RecordAuditDetails v-if="selectedTask.task.audit" :audit="selectedTask.task.audit" /><el-button
-          v-if="selectedTask.business.route"
+          v-if="approvalDocumentRoute"
           class="business-link"
           @click="businessRoute"
           >{{ t("workflow.openDocument") }}</el-button
@@ -702,114 +806,163 @@ async function recover() {
     >
     <ManagedDialog
       v-model="detailOpen"
-      :title="t('workflow.history')"
-      width="min(1000px, calc(100vw - 32px))"
-      ><FloatingError
-        v-if="error"
-        :title="error" scope="error"
-        type="error"
-        :closable="false"
-      /><template v-if="detail"
-        ><section class="readonly-detail-section"><dl class="detail-field-grid"><div class="detail-readonly-field"><dt>{{ t('workflow.objectId') }}</dt><dd>{{
-            detail.instance.object_id
-          }}</dd></div><div class="detail-readonly-field"><dt>{{ t('workflow.state') }}</dt><dd>{{ t("workflow.states." + detail.instance.state) }} /
-            {{
-              detail.instance.result
-                ? t("workflow.states." + detail.instance.result)
-                : "—"
-            }}</dd></div></dl></section>
-        <RecordAuditDetails v-if="detail.instance.audit" :audit="detail.instance.audit" />
-        <h3>{{ t("workflow.tasks") }}</h3>
-        <vxe-table :column-config="{ resizable: true }"  :data="detail.tasks"
-           border="inner"><vxe-column
-            field="node_name"
-            :title="t('workflow.node')"
-          /><vxe-column :title="t('workflow.actor')"
-            ><template #default="{ row }"
-              ><span v-if="row.actor">{{ row.actorName || t("referenceName.unavailable") }}</span
-              ><el-tag v-else type="warning">{{
-                t("workflow.noAssignee")
-              }}</el-tag></template
-            ></vxe-column
-          ><vxe-column :title="t('workflow.state')"
-            ><template #default="{ row }">{{
-              t("workflow.states." + row.state, row.state)
-            }}</template></vxe-column
-          ><vxe-column
-            field="comment"
-            :title="t('workflow.comment')"
-            show-overflow
-          />
-          <vxe-column
-            v-if="can('operate')"
-            :title="t('workflow.operations')"
-            ><template #default="{ row }"
-              ><el-button
-                v-if="row.state === 'OPEN'"
-                link
-                v-operation="'WorkflowTask.reassign'" @click="openRecovery('reassign', row.id)"
-                >{{ t("workflow.reassign") }}</el-button
-              ></template
-            ></vxe-column
-          ></vxe-table
-        >
-        <h3>{{ t("workflow.relatedInstances") }}</h3>
-        <vxe-table :column-config="{ resizable: true }"  :data="detail.relatedInstances || []"
-           border="inner"><vxe-column
-            field="definition_version"
-            :title="t('workflow.publishedVersion')"
-          /><vxe-column
-            field="state"
-            :title="t('workflow.state')"
-          /><vxe-column
-            field="result"
-            :title="t('workflow.result')"
-          /><vxe-column :title="t('workflow.operations')"
-            ><template #default="{ row }"
-              ><el-button v-operation="'WorkflowInstance.read'" link @click="openDetail(row)">{{
-                t("workflow.history")
-              }}</el-button></template
-            ></vxe-column
-          ></vxe-table
-        >
-        <h3>{{ t("workflow.history") }}</h3>
-        <el-timeline
-          ><el-timeline-item
-            v-for="(event, i) in detail.history"
-            :key="i"
-            :timestamp="formatTime(event.created_at)"
-            >{{ t("workflow.audit." + event.action, event.action) }}
-            {{ event.detail }}</el-timeline-item
-          ></el-timeline
-        ><template v-if="detail.jobs"
-          ><h3>{{ t("workflow.deliveries") }}</h3>
-          <vxe-table :column-config="{ resizable: true }"  :data="detail.jobs"
-             border="inner"><vxe-column
-              field="capability"
-              :title="t('workflow.capability')"
-            /><vxe-column
-              field="state"
-              :title="t('workflow.state')"
-            /><vxe-column
-              field="attempts"
-              :title="t('workflow.attempts')"
-            /><vxe-column
-              field="error_code"
-              :title="t('workflow.errorCode')"
-            /><vxe-column :title="t('workflow.operations')"
-              ><template #default="{ row }"
-                ><el-button
-                  v-if="['MANUAL', 'TIMEOUT'].includes(row.state)"
-                  link
-                  v-operation="'WorkflowJob.retry'" @click="openRecovery('retry', row.id)"
-                  >{{ t("workflow.retry") }}</el-button
-                ></template
-              ></vxe-column
-            ></vxe-table
-          ></template
-        ></template
-      ></ManagedDialog
+      :title="t('workflow.approvalHistory')"
+      width="min(1200px, calc(100vw - 32px))"
     >
+      <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" />
+      <div v-if="detail" class="approval-history">
+        <section class="approval-history-summary">
+          <div class="approval-history-heading">
+            <span class="approval-history-document"><AppIcon name="document" :size="26" /></span>
+            <div class="approval-history-identity">
+              <div class="approval-history-title">
+                <h3>{{ historyNodes.find(node => node.state === "OPEN")?.node_name || historyNodes.at(-1)?.node_name || t("workflow.approvalHistory") }}</h3>
+                <el-tag class="app-status-tag" :type="historyState(detail.instance.result || detail.instance.state).tone">
+                  {{ historyState(detail.instance.result || detail.instance.state).label }}
+                </el-tag>
+              </div>
+              <div class="approval-history-object">{{ t("workflow.objectId") }} · {{ detail.instance.object_id || "—" }}</div>
+            </div>
+          </div>
+          <dl class="approval-history-meta">
+            <div><dt>{{ t("workflow.initiator") }}</dt><dd>{{ historyInitiator || "—" }}</dd></div>
+            <div><dt>{{ t("workflow.recordCreated") }}</dt><dd>{{ formatTime(detail.instance.created_at) }}</dd></div>
+            <div><dt>{{ t("workflow.publishedVersion") }}</dt><dd>{{ detail.instance.definition_version ?? "—" }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="approval-history-section">
+          <h3>{{ t("workflow.approvalProgress") }}</h3>
+          <div class="approval-history-steps" tabindex="0" role="group" :aria-label="t('workflow.approvalProgress')">
+            <el-steps :space="100 / (historyNodes.length + 2) + '%'">
+              <el-step status="success" :title="t('workflow.audit.STARTED')"
+                :description="[historyInitiator, formatTime(detail.instance.created_at)].filter(Boolean).join(' · ')" />
+              <el-step v-for="node in historyNodes" :key="node.node_id"
+                :status="node.state === 'OPEN' ? 'process' : node.state === 'DONE' ? 'success' : 'wait'"
+                :title="node.node_name"
+                :description="[t('workflow.states.' + node.state, node.state), node.actorName].filter(Boolean).join(' · ')">
+                <template v-if="node.state !== 'DONE'" #icon>
+                  <AppIcon :name="historyState(node.state).icon" :size="16" />
+                </template>
+              </el-step>
+              <el-step :status="detail.instance.state === 'ENDED' ? 'success' : 'wait'"
+                :title="t('workflow.kinds.END')">
+                <template v-if="detail.instance.state !== 'ENDED'" #icon>
+                  <span class="approval-history-step-dot" aria-hidden="true" />
+                </template>
+              </el-step>
+            </el-steps>
+          </div>
+        </section>
+
+        <section class="approval-history-section">
+          <h3>{{ t("workflow.approvalRecords") }}</h3>
+          <div class="approval-history-table">
+            <vxe-table :column-config="{ resizable: true }" :data="historyRecords"
+              :row-class-name="historyRowClass" border="inner">
+              <vxe-column type="seq" :title="t('workflow.approvalSequence')" width="70" align="center" />
+              <vxe-column :title="t('workflow.node')" min-width="150" show-overflow>
+                <template #default="{ row }">{{ row.isStart ? t("workflow.audit.STARTED") : row.node_name }}</template>
+              </vxe-column>
+              <vxe-column :title="t('workflow.actor')" min-width="110" show-overflow>
+                <template #default="{ row }">{{ (row.isStart ? historyInitiator : row.actorName) || (row.actor ? t("referenceName.unavailable") : "—") }}</template>
+              </vxe-column>
+              <vxe-column :title="t('workflow.result')" min-width="135">
+                <template #default="{ row }">
+                  <el-tag class="app-status-tag" :type="historyState(row.decision || row.state).tone">
+                    <span class="approval-history-tag">
+                      <AppIcon :name="historyState(row.decision || row.state).icon" :size="14" />
+                      {{ historyState(row.decision || row.state).label }}
+                    </span>
+                  </el-tag>
+                </template>
+              </vxe-column>
+              <vxe-column :title="t('workflow.comment')" min-width="160" show-overflow>
+                <template #default="{ row }">{{ row.isStart ? t("workflow.approvalSubmitted") : row.comment || "—" }}</template>
+              </vxe-column>
+              <vxe-column :title="t('workflow.approvalProcessedAt')" min-width="175">
+                <template #default="{ row }">{{ formatTime(row.isStart ? row.created_at : row.completed_at) }}</template>
+              </vxe-column>
+              <vxe-column v-if="can('operate')" :title="t('workflow.operations')" min-width="135">
+                <template #default="{ row }">
+                  <el-button v-if="row.state === 'OPEN'" link v-operation="'WorkflowTask.reassign'"
+                    @click="openRecovery('reassign', row.id)">{{ t("workflow.reassign") }}</el-button>
+                </template>
+              </vxe-column>
+            </vxe-table>
+          </div>
+        </section>
+
+        <el-button v-if="detail.document?.route" v-operation="'WorkflowInstance.read'" class="business-link" @click="instanceDocumentRoute">
+          {{ t("workflow.openDocument") }}
+        </el-button>
+        <el-collapse v-if="historyRelatedInstances.length || historyAdditionalEvents.length || detail.jobs?.length">
+          <el-collapse-item v-if="historyRelatedInstances.length" name="related" :title="t('workflow.relatedInstances')">
+            <vxe-table :column-config="{ resizable: true }"  :data="historyRelatedInstances"
+               border="inner"><vxe-column
+                field="definition_version"
+                :title="t('workflow.publishedVersion')"
+              /><vxe-column
+                field="state"
+                :title="t('workflow.state')"
+              /><vxe-column
+                field="result"
+                :title="t('workflow.result')"
+              /><vxe-column :title="t('workflow.operations')"
+                ><template #default="{ row }"
+                  ><el-button v-operation="'WorkflowInstance.read'" link @click="openDetail(row)">{{
+                    t("workflow.approvalHistory")
+                  }}</el-button></template
+                ></vxe-column
+              ></vxe-table
+            >
+          </el-collapse-item>
+          <el-collapse-item v-if="historyAdditionalEvents.length" name="events" :title="t('workflow.history')">
+            <el-timeline
+              ><el-timeline-item
+                v-for="(event, i) in historyAdditionalEvents"
+                :key="i"
+                :timestamp="formatTime(event.created_at)"
+                >{{ t("workflow.audit." + event.action, event.action) }}
+                {{ event.detail }}</el-timeline-item
+              ></el-timeline
+            >
+          </el-collapse-item>
+          <el-collapse-item v-if="detail.jobs?.length" name="deliveries" :title="t('workflow.deliveries')">
+              <vxe-table :column-config="{ resizable: true }"  :data="detail.jobs"
+                 border="inner"><vxe-column
+                  field="capability"
+                  :title="t('workflow.capability')"
+                /><vxe-column
+                  field="state"
+                  :title="t('workflow.state')"
+                /><vxe-column
+                  field="attempts"
+                  :title="t('workflow.attempts')"
+                /><vxe-column
+                  field="error_code"
+                  :title="t('workflow.errorCode')"
+                /><vxe-column :title="t('workflow.operations')"
+                  ><template #default="{ row }"
+                    ><el-button
+                      v-if="['MANUAL', 'TIMEOUT'].includes(row.state)"
+                      link
+                      v-operation="'WorkflowJob.retry'" @click="openRecovery('retry', row.id)"
+                      >{{ t("workflow.retry") }}</el-button
+                    ></template
+                  ></vxe-column
+                ></vxe-table
+              >
+          </el-collapse-item>
+        </el-collapse>
+        <section v-if="detail.instance.audit" class="master-data-detail">
+          <el-card class="detail-system" shadow="never">
+            <h3 class="detail-section-title">{{ t("partner.system") }}</h3>
+            <RecordAuditDetails :audit="detail.instance.audit" inline />
+          </el-card>
+        </section>
+      </div>
+    </ManagedDialog>
     <ManagedDialog
       v-model="recovery"
       :title="t('workflow.' + recoveryKind)"
@@ -843,6 +996,169 @@ async function recover() {
   </div>
 </template>
 <style scoped>
+
+.approval-history {
+  display: grid;
+  gap: var(--app-section-gap, 8px);
+  min-inline-size: 0;
+}
+.approval-history-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: var(--app-content-padding, 8px);
+  border: 1px solid var(--el-color-primary-light-8);
+  border-radius: var(--app-card-radius, 8px);
+  background: var(--el-fill-color-light);
+}
+.approval-history-heading,
+.approval-history-title,
+.approval-history-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.approval-history-title {
+  flex-wrap: wrap;
+}
+.approval-history-document {
+  display: grid;
+  flex: 0 0 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: var(--app-card-radius, 8px);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+.approval-history-identity {
+  min-inline-size: 0;
+}
+.approval-history-title h3,
+.approval-history-section h3 {
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+.approval-history-title h3 {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.approval-history-object,
+.approval-history-meta dt {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+.approval-history-object,
+.approval-history-meta dd {
+  overflow-wrap: anywhere;
+}
+.approval-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+}
+.approval-history-meta > div {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--el-border-color);
+}
+.approval-history-meta dd {
+  margin: 2px 0 0;
+  color: var(--el-text-color-primary);
+}
+.approval-history-section {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--app-section-gap, 8px);
+}
+.approval-history-section h3 {
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--el-color-primary);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.approval-history-steps {
+  overflow-x: auto;
+  padding: var(--app-content-padding, 8px);
+}
+.approval-history-steps :deep(.el-step) {
+  box-sizing: border-box;
+  display: flex;
+  min-inline-size: 164px;
+  padding-inline-end: 24px;
+}
+.approval-history-steps :deep(.el-step__head) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  z-index: 1;
+  pointer-events: none;
+}
+.approval-history-steps :deep(.el-step__line) {
+  top: 50%;
+  left: auto;
+  right: 0;
+  width: 24px;
+  transform: translateY(-50%);
+}
+.approval-history-steps :deep(.el-step__main) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 54px;
+  margin-inline-start: 12px;
+  padding: 6px 8px 6px 22px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--app-card-radius, 8px);
+  background: var(--el-fill-color-light);
+}
+.approval-history-steps :deep(.el-step__icon.is-icon) {
+  width: 24px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: var(--el-bg-color);
+}
+.approval-history-step-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.approval-history-steps :deep(.el-step__head.is-process),
+.approval-history-steps :deep(.el-step__title.is-process) {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+.approval-history-steps :deep(.el-step__head.is-process + .el-step__main) {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+}
+.approval-history-steps :deep(.el-step__head.is-success .el-step__line) {
+  background-color: var(--el-color-success);
+}
+.approval-history-steps :deep(.el-step__title.is-wait),
+.approval-history-steps :deep(.el-step__description.is-wait) {
+  color: var(--el-text-color-secondary);
+}
+.approval-history-table {
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: var(--app-card-radius, 8px);
+}
+.approval-history-table :deep(.approval-history-pending) {
+  --vxe-ui-table-row-background-color: var(--el-color-primary-light-9);
+  background-color: var(--el-color-primary-light-9);
+}
+@media (max-width: 768px) {
+  .approval-history-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* 本地查询不绑定写操作权限；输入宽度随视口变化，保留右侧查询与重置区域。 */
 .workflow-query-field :deep(.el-input) { width: clamp(220px, 32vw, 460px); }
 @media (max-width: 600px) {

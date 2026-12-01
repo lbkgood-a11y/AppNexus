@@ -217,6 +217,11 @@ public final class BusinessObjects {
   /** 业务代码提供声明；平台激活和租户授权独立维护。 */
   public interface Provider {
     Descriptor descriptor();
+    /**
+     * @return 审批工作台可复用的已登记只读详情操作标识，缺省沿用节点能力原入口。
+     * 该操作接收实例绑定的对象主键，仍由详情接口执行自身的统一授权。
+     */
+    default String approvalDocumentOperation(){return null;}
     /** @return 对象明确开放的类型化命令操作编码；专用入口无需声明 */
     default Set<String> commandOperations(){return Set.of();}
     /**

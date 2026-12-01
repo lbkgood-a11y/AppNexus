@@ -29,6 +29,7 @@ class WorkflowRuntimeTest {
   static String basis = "standard";
   static final Map<String, Integer> attempts = new HashMap<>();
   static final Set<String> inactive = new HashSet<>();
+  private static boolean documentReadAllowed;
 
   static WorkflowContext c(String actor) {
     return new WorkflowContext("tenant-a", actor, UUID.randomUUID().toString());
@@ -64,7 +65,7 @@ class WorkflowRuntimeTest {
 
           public boolean candidate(WorkflowContext c,String org,String kind,String reference){return resolve(c.tenantId(),org,kind,reference).contains(c.actorId());}
           public boolean allowed(WorkflowContext c, String p) {
-            return active(c.tenantId(), c.actorId());
+            return active(c.tenantId(), c.actorId()) && (!"test_document:read".equals(p) || documentReadAllowed);
           }
 
           public boolean active(String t, String a) {
@@ -328,6 +329,21 @@ class WorkflowRuntimeTest {
     String task =
         jdbc.queryForObject("SELECT id FROM wf_task WHERE instance_id=?", String.class, id);
     var context = c("reviewer");
+    var detail = com.appnexus.contracts.businessobject.DedicatedOperations.operation(
+        "TestDocument", "detail", "查看原单", "Open document", "test_document:read",
+        new com.appnexus.contracts.businessobject.BusinessObjects.PageOperation(
+            "test/documents", "/test/documents", "测试单据", "Test documents", "GET", "/api/test-documents/{id}"));
+    runtime.approvalDocuments(Map.of("TestDocument", detail));
+    try {
+      assertThat(runtime.task(context, task).get("document")).isEqualTo(Map.of("configured",true));
+      documentReadAllowed = true;
+      assertThat(runtime.task(context, task).get("document"))
+          .isEqualTo(Map.of("configured",true,"route","/test/documents"));
+      assertThatThrownBy(() -> runtime.task(c("author"), task)).hasMessage("TASK_DENIED");
+    } finally {
+      documentReadAllowed = false;
+      runtime.approvalDocuments(Map.of());
+    }
     var result = runtime.complete(context, task, "APPROVE", Map.of(), "审核依据已核对");
     assertThat(runtime.complete(context, task, "APPROVE", Map.of(), "审核依据已核对")).isEqualTo(result);
     assertThat(jdbc.queryForObject("SELECT state FROM wf_instance WHERE id=?", String.class, id))

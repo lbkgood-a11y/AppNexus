@@ -187,7 +187,9 @@ class MenuManagementTest extends DatabaseTestSupport {
     .containsExactly("master-data/warehouse","master-data/storage");
   assertThat(ownerItems.stream().filter(item->warehousing.id().equals(item.parentId()) && item.component()!=null)
       .map(MenuManagement.Menu::component))
-    .containsExactly("warehousing/inventory-overview","warehousing/personnel-authorization");
+    .containsExactly("warehousing/inventory-overview");
+  assertThat(ownerItems).extracting(MenuManagement.Menu::component)
+    .doesNotContain("warehousing/personnel-authorization");
   assertWarehouseDocuments(ownerItems,warehousing,"inbound","inbound-notices","inbound-workbench",
       "inbound-quality-orders","inbound-tasks","inbound-metering-orders","inbound-receipt-orders","inbound-templates");
   assertThat(jdbc.queryForList("SELECT code FROM access_permission WHERE code LIKE 'warehousing.%'",String.class))
@@ -209,7 +211,7 @@ class MenuManagementTest extends DatabaseTestSupport {
           "warehousing.inboundmetering:list_documents","warehousing.inboundmetering:read_document",
           "warehousing.receipt:list_documents","warehousing.receipt:read_document");
   assertThat(ownerItems).noneMatch(item->item.component()!=null && item.component().startsWith("warehousing/")
-      && !java.util.Set.of("warehousing/inventory-overview","warehousing/personnel-authorization","warehousing/inbound-notices","warehousing/inbound-workbench",
+      && !java.util.Set.of("warehousing/inventory-overview","warehousing/inbound-notices","warehousing/inbound-workbench",
           "warehousing/inbound-quality-orders","warehousing/inbound-metering-orders","warehousing/inbound-receipt-orders",
           "warehousing/inbound-templates","warehousing/inbound-tasks").contains(item.component()));
   assertThat(navigation.current(account,tenant.id(),member,1).items()).extracting(MenuManagement.Menu::id)

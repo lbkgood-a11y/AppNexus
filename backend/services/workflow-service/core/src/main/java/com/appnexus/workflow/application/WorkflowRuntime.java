@@ -22,6 +22,14 @@ import com.appnexus.workflow.application.WorkflowTransaction;
  */
 public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAccess, WorkflowStarter, WorkflowDefinitionCatalog, com.appnexus.workflow.api.WorkflowManagement {
   private java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> documentBindings;
+  private Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Operation> approvalDocuments=Map.of();
+
+  /**
+   * @param operations 组合应用装配时按业务对象编码解析的只读详情操作，权限由其原声明提供
+   */
+  public void approvalDocuments(Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Operation> operations) {
+    this.approvalDocuments=Map.copyOf(operations);
+  }
 
   /** 由装配层设置延迟公开契约；避免业务、配置和引擎相互初始化，非浏览器配置点。 */
   public void documentBindings(java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> bindings) {
@@ -457,6 +465,7 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     canRead(c, row);
     var result = new LinkedHashMap<String, Object>();
     result.put("instance", publicInstance(row));
+    result.put("document", approvalDocument(c,row));
     result.put(
         "tasks",
         statements.instanceTasks(c.tenantId(),id));
@@ -473,7 +482,7 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     return result;
   }
 
-  /** 任务只返回业务能力声明，不返回原始单据内容；业务页面仍执行字段和强制限制。 */
+  /** 任务返回业务能力和授权入口，原单字段由单据接口执行保护。 */
   public Map<String, Object> task(WorkflowContext c, String taskId) {
     requireActive(c);
     var t = required(statements.taskRecord(c.tenantId(),taskId));
@@ -487,10 +496,20 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
         n,
         "instance",
         publicInstance(i),
+        "document",
+        approvalDocument(c,i),
         "business",
         n.capability() != null && businesses.containsKey(n.capability())
             ? businesses.get(n.capability()).capability()
             : Map.of());
+  }
+
+  /** 工作流准入和原单读取分别执行，函数只返回当前账号可见的入口元数据。 */
+  private Map<String,Object> approvalDocument(WorkflowContext context,Map<String,Object> instance) {
+    var operation=approvalDocuments.get(str(instance,"object_type"));
+    if(operation==null) return Map.of();
+    if(!platform.allowed(context,operation.permissionCode())) return Map.of("configured",true);
+    return Map.of("configured",true,"route",operation.pageOperation().pagePath());
   }
 
   /** 暂存通过业务能力执行但不推进；提交先确认业务保存成功，再完成引擎任务。 完成时重新解析任职，已离岗人员不能沿用旧分配；实例锁防止或签及重复完成竞争。 */

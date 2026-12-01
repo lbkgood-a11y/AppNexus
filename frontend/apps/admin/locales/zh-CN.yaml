@@ -1242,6 +1242,13 @@ workflow:
   disable: 停用
   design: 设计
   process: 办理
+  approvalHistory: 审批历史
+  approvalProgress: 审批流程
+  approvalRecords: 审批记录
+  approvalSequence: 序号
+  approvalSubmitted: 流程已提交
+  approvalProcessedAt: 处理时间
+  initiator: 发起人
   history: 执行历史
   tasks: 人工任务
   deliveries: 结果交付
@@ -2949,7 +2956,6 @@ loginWarehouse:
   title: 选择登录仓库
   empty: 没有可选的启用仓库
   confirm: 确认仓库
-  authorizePersonnel: 仓库人员授权
 
 errorMessages:
   catalog: 全局异常目录

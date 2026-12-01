@@ -2,6 +2,11 @@ package com.appnexus.workflow.adapter.flowable;
 import com.appnexus.workflow.application.WorkflowRuntime;
 import com.appnexus.workflow.adapter.web.WorkflowController;
 import com.appnexus.workflow.adapter.persistence.WorkflowRecordMapper;
+import com.appnexus.contracts.businessobject.BusinessObjects.Operation;
+import com.appnexus.contracts.businessobject.BusinessObjects.Provider;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import com.appnexus.workflow.core.port.WorkflowEngine;
 import javax.sql.DataSource;
@@ -49,7 +54,30 @@ public class WorkflowEngineConfiguration {
     }
     var runtime=workflowRuntime(engine,source,manager,platform,registered,bridge,statements);
     runtime.documentBindings(documents::getObject);
+    runtime.approvalDocuments(approvalDocuments(providers));
     return runtime;
+  }
+
+  /** 复用唯一对象声明中的详情操作，在启动时拒绝失效引用及非站内只读入口。 */
+  private static Map<String,Operation> approvalDocuments(List<Provider> providers) {
+    var operations=new HashMap<String,Operation>();
+    var documents=new HashMap<String,Operation>();
+    for(var provider:providers){
+      for(var operation:provider.descriptor().operations()) operations.put(operation.operationId(),operation);
+    }
+    for(var provider:providers){
+      var operationId=provider.approvalDocumentOperation();
+      if(operationId==null) continue;
+      var operation=operations.get(operationId);
+      var page=operation==null?null:operation.pageOperation();
+      if(page==null || operation.permissionCode()==null || operation.permissionCode().isBlank()
+          || !"GET".equals(page.method()) || page.pagePath()==null
+          || !page.pagePath().matches("/[a-zA-Z0-9_/-]+") || page.pagePath().startsWith("//")){
+        throw new IllegalStateException("WORKFLOW_APPROVAL_DOCUMENT_INVALID: "+operationId);
+      }
+      documents.put(provider.descriptor().objectType(),operation);
+    }
+    return documents;
   }
 
   /** 显式端口装配入口；真实应用必须装配单据绑定公开契约。 */

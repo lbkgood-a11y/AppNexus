@@ -42,6 +42,8 @@ const error = ref("");
 let request = 0;
 const selectedNotice = ref<string>();
 const noticeList = computed(() => !selectedNotice.value);
+const approvalVersion = computed(() => typeof route.query.objectVersion === "string"
+  ? route.query.objectVersion : undefined);
 const warehouseFilter = ref("");
 const ownerFilter = ref("");
 const upstreamFilter = ref("");
@@ -237,12 +239,21 @@ function openNotice(id: string) {
 
 /** 兼容旧的通知定位链接，返回后清除定位参数并保留筛选与页码。 */
 function backToList() {
+  const { fromApprovalTask, fromApprovalInstance } = router.options.history.state;
+  if (approvalVersion.value && (
+    (typeof route.query.taskId === "string" && fromApprovalTask === route.query.taskId)
+    || (typeof route.query.instanceId === "string" && fromApprovalInstance === route.query.instanceId)
+  )) {
+    router.back();
+    return;
+  }
   request++;
   selectedNotice.value = undefined;
   result.value = undefined;
   number.value = appliedFilters.documentNo ?? "";
-  if (typeof route.query.number === "string") {
-    void router.replace({ query: { ...route.query, number: undefined }, hash: route.hash });
+  if (typeof route.query.number === "string" || typeof route.query.objectId === "string") {
+    void router.replace({ query: { ...route.query, number: undefined, objectId: undefined,
+      objectVersion: undefined, taskId: undefined, instanceId: undefined }, hash: route.hash });
     return;
   }
   void loadNoticePage(appliedFilters, currentPage.value);
@@ -259,7 +270,8 @@ watch(() => route.fullPath, () => {
   creating.value = false;
   editingId.value = undefined;
   request++;
-  selectedNotice.value = typeof route.query.number === "string" ? route.query.number : undefined;
+  selectedNotice.value = typeof route.query.objectId === "string" ? route.query.objectId
+    : typeof route.query.number === "string" ? route.query.number : undefined;
   number.value = selectedNotice.value ?? "";
   result.value = undefined;
   loading.value = false;
@@ -275,8 +287,8 @@ watch(() => route.fullPath, () => {
 
 <template>
   <InboundNoticeWorkspace v-if="creating || editingId" v-bind="$attrs" :id="editingId" @saved="showSavedNotice" @cancel="creating = false; editingId = undefined" />
-  <InboundNoticeWorkspace v-else-if="!noticeList" :key="selectedNotice" v-bind="$attrs"
-    :id="selectedNotice" readonly @cancel="backToList" />
+  <InboundNoticeWorkspace v-else-if="!noticeList" :key="`${selectedNotice}:${approvalVersion ?? ''}`" v-bind="$attrs"
+    :id="selectedNotice" :approval-version="approvalVersion" readonly @cancel="backToList" />
   <BusinessWorkspace v-else v-bind="$attrs" :title="title">
       <template #search>
         <el-form inline @submit.prevent="search()">

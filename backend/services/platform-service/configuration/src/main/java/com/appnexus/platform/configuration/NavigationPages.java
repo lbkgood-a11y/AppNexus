@@ -37,8 +37,6 @@ public final class NavigationPages {
             warehouseDocument("inbound-templates","入库品类模板","Inbound commodity templates","warehousing.commoditytemplate:list"),
             new Page("warehousing/inventory-overview","/warehousing/inventory-overview","库存总览","Inventory overview",
                 MenuManagement.Scope.TENANT,"warehousing.coil.stockbalance:read_overview",Gate.PERMISSION),
-            tenant("warehousing/personnel-authorization","/warehousing/personnel-authorization","仓库人员授权",
-                "Warehouse personnel authorization","access.tenant.role:grant"),
             new Page("master-data/country-region","/master-data/country-region","国别地区","Countries and regions",MenuManagement.Scope.TENANT,"masterdata.countryregion:read",Gate.PERMISSION),
             new Page("master-data/subdivision","/master-data/subdivision","行政区划","Subdivisions",MenuManagement.Scope.TENANT,"masterdata.subdivision:read",Gate.PERMISSION),
             new Page("master-data/product-sku","/master-data/product-sku","商品明细管理","Product SKUs",MenuManagement.Scope.TENANT,"masterdata.product:read",Gate.PERMISSION),

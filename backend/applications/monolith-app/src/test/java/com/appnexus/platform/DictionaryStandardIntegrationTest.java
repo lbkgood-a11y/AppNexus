@@ -23,6 +23,24 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
     @Autowired com.appnexus.platform.configuration.BusinessValueCatalog catalog;
     @Autowired com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
 
+    /** 平台目录从版本化资源一次性初始化，且系统预置无虚构的操作账号。 */
+    @Test void platformCatalogUsesVersionedDefaults() {
+        var expected = StandardDictionaryDefaults.entries().stream()
+            .map(entry -> List.of(entry.dictionaryCode(), entry.code(), entry.value(), entry.name()))
+            .toList();
+        var actual = jdbc.query("""
+            SELECT d.code dictionary_code, i.code, i.item_value, i.name
+            FROM platform_dictionary d
+            JOIN platform_dictionary_item i ON i.dictionary_id=d.id
+            """, (row, index) -> List.of(row.getString("dictionary_code"), row.getString("code"),
+                row.getString("item_value"), row.getString("name")));
+        assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM platform_dictionary_item
+            WHERE created_by IS NOT NULL OR updated_by IS NOT NULL
+            """, Integer.class)).isZero();
+    }
+
     /** 旧版本资源保持不变，用旧初始化器构造真实升级前状态。 */
     private UUID oldTenant() {
         UUID tenant = UUID.randomUUID();
@@ -133,6 +151,34 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
                 .hasMessageContaining("历史字典项不符合统一标准");
             dictionaries.updateItem(context, dictionary.id(), UUID.fromString(legacy),
                 new DictionaryManagement.UpdateItem(null, "可维护历史名称", null, DictionaryManagement.Status.DISABLED, 1, 0));
+            var platformDictionary = dictionaries.dictionaries(context).stream()
+                .filter(row -> row.code().equals("partner_nature")).findFirst().orElseThrow();
+            var base = dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "seed_fixture", "SEED_FIXTURE", "基础项", null, 5));
+            jdbc.update("""
+                UPDATE tenant_dictionary_item SET platform_item_id=(
+                    SELECT pi.id FROM platform_dictionary_item pi
+                    JOIN platform_dictionary pd ON pd.id=pi.dictionary_id
+                    WHERE pd.code='partner_nature' AND pi.code='private'
+                ), code='private', item_value='PRIVATE' WHERE id=UUID_TO_BIN(?)
+                """, base.id().toString());
+            assertThatThrownBy(() -> dictionaries.updateItem(context, platformDictionary.id(), base.id(),
+                new DictionaryManagement.UpdateItem(null, "拒绝修改排序", null, DictionaryManagement.Status.ENABLED, 6, 0)))
+                .hasMessageContaining("仅允许覆盖显示名称");
+            assertThatThrownBy(() -> dictionaries.deleteItem(context, platformDictionary.id(), base.id(), 0))
+                .hasMessageContaining("仅允许覆盖显示名称");
+            assertThatThrownBy(() -> dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "tenant_option", "STATE_OWNED", "冲突标识", null, 10)))
+                .hasMessageContaining("已被平台占用");
+            var renamed = dictionaries.updateItem(context, platformDictionary.id(), base.id(),
+                new DictionaryManagement.UpdateItem(null, "租户显示名称", null, DictionaryManagement.Status.ENABLED, 5, 0));
+            assertThat(renamed.value()).isEqualTo("PRIVATE");
+            assertThat(renamed.version()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT platform_name_override FROM tenant_dictionary_item WHERE id=UUID_TO_BIN(?)",
+                String.class, base.id().toString())).isEqualTo("租户显示名称");
+            var extension = dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "tenant_option", "TENANT_OPTION", "租户扩展", null, 10));
+            assertThat(extension.value()).isEqualTo("TENANT_OPTION");
         } finally {
             org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         }

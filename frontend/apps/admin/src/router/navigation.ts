@@ -24,8 +24,6 @@ const pages = {
   "warehousing/inbound-receipt-orders": { path: "/warehousing/inbound-receipt-orders", name: "WarehousingInboundReceiptOrders",
     component: () => import("@/views/warehousing/inbound-receipt-orders.vue") },
   "warehousing/inventory-overview": {path:"/warehousing/inventory-overview",name:"WarehousingInventoryOverview",component:()=>import("@/views/warehousing/inventory-overview.vue")},
-  "warehousing/personnel-authorization": { path: "/warehousing/personnel-authorization", name: "WarehousePersonnelAuthorization",
-    component: () => import("@/views/warehousing/personnel-authorization.vue") },
   "master-data/warehouse": {path:"/master-data/warehouse",name:"MasterDataWarehouse",component:()=>import("@/views/master-data/warehouse.vue")},
   "master-data/country-region": {path:"/master-data/country-region",name:"MasterDataCountryRegion",component:()=>import("@/views/master-data/country-region.vue")},
   "master-data/subdivision": {path:"/master-data/subdivision",name:"MasterDataSubdivision",component:()=>import("@/views/master-data/subdivision.vue")},

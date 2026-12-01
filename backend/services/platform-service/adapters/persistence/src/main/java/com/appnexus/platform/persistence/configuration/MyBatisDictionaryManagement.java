@@ -31,9 +31,64 @@ public class MyBatisDictionaryManagement implements DictionaryManagement, com.ap
  @Override @Transactional public Dictionary updateDictionary(Context context,UUID dictionaryId,UpdateDictionary input){var c=context(context);authority(c,"update");Objects.requireNonNull(dictionaryId);validate(input);var current=lockedDictionary(c,dictionaryId);if(current.version()!=input.version())conflict();authorizeWrite(c,"update",dictionaryId);if(mapper.updateDictionary(bytes(c.tenantId()),text(dictionaryId),input.name().trim(),blank(input.description()),input.status().name(),input.sortOrder(),input.version(),text(c.actorAccountId()))!=1)conflict();mapper.audit(bytes(c.tenantId()),text(dictionaryId),null,text(c.actorAccountId()),"DICTIONARY_UPDATED");return dictionary(mapper.dictionary(bytes(c.tenantId()),text(dictionaryId)));}
  @Override @Transactional public void deleteDictionary(Context context,UUID dictionaryId,long version){var c=context(context);authority(c,"delete");var current=lockedDictionary(c,Objects.requireNonNull(dictionaryId));validVersion(version);if(current.version()!=version)conflict();if(mapper.dictionaryItemCount(bytes(c.tenantId()),text(dictionaryId))>0)throw error("DICTIONARY_NOT_EMPTY","请先处理字典项");authorizeWrite(c,"delete",dictionaryId);if(mapper.deleteDictionary(bytes(c.tenantId()),text(dictionaryId),version,text(c.actorAccountId()))!=1)conflict();mapper.audit(bytes(c.tenantId()),text(dictionaryId),null,text(c.actorAccountId()),"DICTIONARY_DELETED");}
  @Override public List<Item> items(Context context,UUID dictionaryId){var c=context(context);require(c,"read");if(mapper.dictionary(bytes(c.tenantId()),text(Objects.requireNonNull(dictionaryId)))==null)notFound();return mapper.items(bytes(c.tenantId()),text(dictionaryId)).stream().map(this::item).toList();}
- @Override @Transactional public Item createItem(Context context,UUID dictionaryId,CreateItem input){var c=context(context);authority(c,"item_create");lockedDictionary(c,Objects.requireNonNull(dictionaryId));validate(input);parent(c,dictionaryId,input.parentId(),null);UUID id=id();authorizeWrite(c,"item_create",dictionaryId,id);mapper.createItem(bytes(c.tenantId()),text(id),text(dictionaryId),text(input.parentId()),input.code().trim(),input.value().trim(),input.name().trim(),blank(input.description()),input.sortOrder(),text(c.actorAccountId()));mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(id),text(c.actorAccountId()),"ITEM_CREATED");return item(mapper.item(bytes(c.tenantId()),text(dictionaryId),text(id)));}
- @Override @Transactional public Item updateItem(Context context,UUID dictionaryId,UUID itemId,UpdateItem input){var c=context(context);authority(c,"item_update");lockedDictionary(c,Objects.requireNonNull(dictionaryId));Objects.requireNonNull(itemId);validate(input);var current=lockedItem(c,dictionaryId,itemId);if(current.version()!=input.version())conflict();enablement(current,input.status());parent(c,dictionaryId,input.parentId(),itemId);authorizeWrite(c,"item_update",dictionaryId,itemId);if(mapper.updateItem(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(input.parentId()),input.name().trim(),blank(input.description()),input.status().name(),input.sortOrder(),input.version(),text(c.actorAccountId()))!=1)conflict();mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(c.actorAccountId()),"ITEM_UPDATED");return item(mapper.item(bytes(c.tenantId()),text(dictionaryId),text(itemId)));}
- @Override @Transactional public void deleteItem(Context context,UUID dictionaryId,UUID itemId,long version){var c=context(context);authority(c,"item_delete");lockedDictionary(c,Objects.requireNonNull(dictionaryId));var current=lockedItem(c,dictionaryId,Objects.requireNonNull(itemId));validVersion(version);if(current.version()!=version)conflict();if(mapper.childCount(bytes(c.tenantId()),text(dictionaryId),text(itemId))>0)throw error("DICTIONARY_ITEM_HAS_CHILDREN","存在下级字典项");if(mapper.referenceCount(bytes(c.tenantId()),text(itemId))>0)throw error("DICTIONARY_ITEM_REFERENCED","字典项已被业务引用，请改为停用");authorizeWrite(c,"item_delete",dictionaryId,itemId);if(mapper.deleteItem(bytes(c.tenantId()),text(dictionaryId),text(itemId),version,text(c.actorAccountId()))!=1)conflict();mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(c.actorAccountId()),"ITEM_DELETED");}
+ @Override
+ @Transactional
+ public Item createItem(Context context,UUID dictionaryId,CreateItem input) {
+   var c=context(context);
+   authority(c,"item_create");
+   lockedDictionary(c,Objects.requireNonNull(dictionaryId));
+   validate(input);
+   parent(c,dictionaryId,input.parentId(),null);
+   UUID id=id();
+   authorizeWrite(c,"item_create",dictionaryId,id);
+   if(mapper.createItem(bytes(c.tenantId()),text(id),text(dictionaryId),text(input.parentId()),
+       input.code(),input.value(),input.name().trim(),blank(input.description()),input.sortOrder(),
+       text(c.actorAccountId()))!=1)
+     throw error("DICTIONARY_CODE_CONFLICT","字典编码或值已被平台占用");
+   mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(id),text(c.actorAccountId()),"ITEM_CREATED");
+   return item(mapper.item(bytes(c.tenantId()),text(dictionaryId),text(id)));
+ }
+
+ @Override
+ @Transactional
+ public Item updateItem(Context context,UUID dictionaryId,UUID itemId,UpdateItem input) {
+   var c=context(context);
+   authority(c,"item_update");
+   lockedDictionary(c,Objects.requireNonNull(dictionaryId));
+   Objects.requireNonNull(itemId);
+   validate(input);
+   var current=lockedItem(c,dictionaryId,itemId);
+   if(current.version()!=input.version())conflict();
+   enablement(current,input.status());
+   parent(c,dictionaryId,input.parentId(),itemId);
+   authorizeWrite(c,"item_update",dictionaryId,itemId);
+   // 已锁定记录和版本，写入未命中说明请求试图变更平台管理属性。
+   if(mapper.updateItem(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(input.parentId()),
+       input.name().trim(),blank(input.description()),input.status().name(),input.sortOrder(),
+       input.version(),text(c.actorAccountId()))!=1)
+     throw error("DICTIONARY_DATA_CONFLICT","平台字典项仅允许覆盖显示名称");
+   mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(c.actorAccountId()),"ITEM_UPDATED");
+   return item(mapper.item(bytes(c.tenantId()),text(dictionaryId),text(itemId)));
+ }
+
+ @Override
+ @Transactional
+ public void deleteItem(Context context,UUID dictionaryId,UUID itemId,long version) {
+   var c=context(context);
+   authority(c,"item_delete");
+   lockedDictionary(c,Objects.requireNonNull(dictionaryId));
+   var current=lockedItem(c,dictionaryId,Objects.requireNonNull(itemId));
+   validVersion(version);
+   if(current.version()!=version)conflict();
+   if(mapper.childCount(bytes(c.tenantId()),text(dictionaryId),text(itemId))>0)
+     throw error("DICTIONARY_ITEM_HAS_CHILDREN","存在下级字典项");
+   if(mapper.referenceCount(bytes(c.tenantId()),text(itemId))>0)
+     throw error("DICTIONARY_ITEM_REFERENCED","字典项已被业务引用，请改为停用");
+   authorizeWrite(c,"item_delete",dictionaryId,itemId);
+   if(mapper.deleteItem(bytes(c.tenantId()),text(dictionaryId),text(itemId),version,text(c.actorAccountId()))!=1)
+     throw error("DICTIONARY_DATA_CONFLICT","平台字典项仅允许覆盖显示名称");
+   mapper.audit(bytes(c.tenantId()),text(dictionaryId),text(itemId),text(c.actorAccountId()),"ITEM_DELETED");
+ }
  @Override public List<Item> enabledItems(Context context,String code){var c=context(context);code(code);return mapper.enabledItems(bytes(c.tenantId()),code).stream().map(this::item).toList();}
 
  /** 写操作先锁定有效成员，再检查当前操作权限；不再要求授权管理 GRANT 能力。 */

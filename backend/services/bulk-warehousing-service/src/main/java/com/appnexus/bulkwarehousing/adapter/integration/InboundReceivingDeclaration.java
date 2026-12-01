@@ -27,6 +27,11 @@ public final class InboundReceivingDeclaration implements Provider {
   @Override public com.appnexus.contracts.businessobject.BusinessObjectRuntime runtime(){return runtime.get();}
 
   /** {@inheritDoc} */
+  @Override public String approvalDocumentOperation(){
+    return com.appnexus.bulkwarehousing.api.WarehouseBalances.OBJECT+".read_document";
+  }
+
+  /** {@inheritDoc} */
   @Override public Descriptor descriptor() {
     var issue=InboundOperations.ISSUE;
     var noticeNumber=new Field("noticeNo","入仓通知单号","Inbound notice number","TEXT","",true);
