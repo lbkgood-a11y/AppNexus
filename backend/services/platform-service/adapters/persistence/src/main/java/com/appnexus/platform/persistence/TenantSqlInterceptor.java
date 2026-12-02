@@ -9,7 +9,9 @@ import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.plugin.*;
 import org.apache.ibatis.reflection.SystemMetaObject;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.*;
+import com.appnexus.platform.persistence.platformscope.DeclarationReferenceMapper;
 
 /**
  * 单表 SQL 执行门禁：仅允许租户 Mapper 中显式声明的固定语句形状。
@@ -35,6 +37,7 @@ public final class TenantSqlInterceptor implements Interceptor {
         PLATFORM_ALLOWLIST_MISSING,
         PLATFORM_SQL_PARSE_FAILED,
         PLATFORM_TABLE_OUTSIDE_ALLOWLIST,
+        DECLARATION_SCAN_REQUIRES_STARTUP_TRANSACTION,
         SCOPE_DECLARATION_MISSING,
         INVALID_TENANT_TABLE_DECLARATION,
         UNSUPPORTED_TENANT_SQL_SHAPE,
@@ -278,6 +281,16 @@ public final class TenantSqlInterceptor implements Interceptor {
         var statement=(org.apache.ibatis.mapping.MappedStatement)meta.getValue("delegate.mappedStatement");
         String namespace=statement.getId().substring(0,statement.getId().lastIndexOf('.'));
         Class<?> mapper=Class.forName(namespace);
+        // 启动核对读取跨租户配置。只接受组合应用指定的只读事务，HTTP 请求不能进入。
+        if (mapper == DeclarationReferenceMapper.class &&
+            (statement.getSqlCommandType() != org.apache.ibatis.mapping.SqlCommandType.SELECT
+                || !handler.getBoundSql().getParameterMappings().isEmpty()
+                || RequestContextHolder.getRequestAttributes() != null
+                || !TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                || !"businessObjectDeclarationScan".equals(TransactionSynchronizationManager.getCurrentTransactionName()))) {
+            throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.DECLARATION_SCAN_REQUIRES_STARTUP_TRANSACTION, null);
+        }
         var declaration=mapper.getAnnotation(TenantScoped.class);
         var aggregate=mapper.getAnnotation(TenantAggregateScoped.class);
         // 未展开的范围位置表明当前会话未装配公共查询驱动，避免把它当普通 SQL 注释执行。

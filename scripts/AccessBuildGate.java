@@ -35,6 +35,21 @@ class AccessBuildGate {
     private static final Pattern OPERATION_CODE=Pattern.compile("\\bOperation\\s*\\(\\s*\"([^\"]+)\"");
     private record MapperMethod(String owner,MethodTree method,String source) {}
 
+    private static final String DECLARATION_MAPPER =
+        "com.appnexus.platform.persistence.platformscope.DeclarationReferenceMapper";
+    // 高德响应流读取及其虚拟线程、ClamAV 外部扫描超时。固定调用形状，避免把例外扩展到数据库任务。
+    private static final Set<String> EXTERNAL_IO_CALLS = Set.of(
+        "com.appnexus.platform.appapi.configuration.AmapProxyController.java dffb1afc7c52820762c24513baeb3fa41ca4a1f704354c359c5d0ca2da204495",
+        "com.appnexus.platform.persistence.configuration.AttachmentScanClient.java a0539c908e9dfa97b81bea6049e255f8ebe34640473c0e4b79196c763bbe6958");
+    // 固定启动核对仅开放六条只读投影，SQL 变更必须复核其列、范围及运行时事务门禁。
+    private static final Map<String,String> DECLARATION_READS = Map.of(
+        "enabledCoding", "e19224a44ccbb34755e29a0f05140322e0e4a9d8a1f20ccdd4c680f384bab20b",
+        "publishedBindings", "916cb649838a7d4b7b2d5732867262600b1d70868317aa1f621fe66069ba277b",
+        "roleOverrides", "0c52612adc01bb50809b0d903b4da276b835e7d2a986a10a76e8cd1b82c8ecc4",
+        "memberOverrides", "0f8ed66497add8a5b423998248605f7f798f06360ff45f7bb4158617def4aa9f",
+        "roleDefaults", "a010861ba0a83f51b6a0ae3f755fd919693de5364789a719463ab81bd12ff1b7",
+        "memberDefaults", "96597921b0453f3debcd0d69b54e4c2961da6469f390d6336803b49c12facba5");
+
     /** @param args 仓库根目录；第二个参数 --inventory 只输出待审核的现状清单。 */
     public static void main(String[] args) throws Exception {
         var root=Path.of(args[0]).toAbsolutePath();
@@ -55,6 +70,7 @@ class AccessBuildGate {
             var issues=new TreeMap<String,String>();
             for(var unit:units){
                 checkDirectDatabaseAccess(unit,issues);
+                checkRequestThreadBoundary(unit,issues);
                 new TreeScanner<Void,Void>(){
                     @Override public Void visitClass(ClassTree type,Void unused){
                         var anns=type.getModifiers().getAnnotations();
@@ -91,6 +107,91 @@ class AccessBuildGate {
             System.out.println("权限构建门禁通过。待复核 "+issues.keySet().stream().filter(baseline::contains).count()
                 +" 项；已明确不适用 "+issues.keySet().stream().filter(reviewed::contains).count()+" 项。");
         }
+    }
+
+    /** 筛查生产源码中的常见并发入口及请求上下文安装。运行时仍按可信身份与当前事务验证。 */
+    private static void checkRequestThreadBoundary(CompilationUnitTree unit,Map<String,String> issues) {
+        String owner=unit.getPackageName()+"."+Path.of(unit.getSourceFile().toUri()).getFileName();
+        new TreeScanner<Void,Void>() {
+            @Override public Void visitAnnotation(AnnotationTree annotation,Void unused) {
+                if (Set.of("Async","EnableAsync").contains(name(annotation))) reject(annotation);
+                return super.visitAnnotation(annotation,unused);
+            }
+
+            @Override public Void visitMethodInvocation(MethodInvocationTree call,Void unused) {
+                String select=call.getMethodSelect().toString();
+                if (restricted(select) || select.contains(".delayedExecutor(")) {
+                    // 仅略过完整外部 I/O 调用及其固定任务体，单个调度 API 没有通用例外。
+                    if (EXTERNAL_IO_CALLS.contains(owner+" "+fingerprint(call.toString()))) return null;
+                    reject(call);
+                }
+                return super.visitMethodInvocation(call,unused);
+            }
+
+            @Override public Void visitMemberReference(MemberReferenceTree reference,Void unused) {
+                if (restricted(reference.getQualifierExpression()+"."+reference.getName())
+                    || reference.getMode()==MemberReferenceTree.ReferenceMode.NEW
+                        && restrictedType(reference.getQualifierExpression().toString())) reject(reference);
+                return super.visitMemberReference(reference,unused);
+            }
+
+            @Override public Void visitNewClass(NewClassTree constructor,Void unused) {
+                if (restrictedType(constructor.getIdentifier().toString())) reject(constructor);
+                return super.visitNewClass(constructor,unused);
+            }
+
+            @Override public Void visitClass(ClassTree type,Void unused) {
+                if (type.getExtendsClause()!=null && restrictedType(type.getExtendsClause().toString()))
+                    reject(type.getExtendsClause());
+                return super.visitClass(type,unused);
+            }
+
+            @Override public Void visitIdentifier(IdentifierTree identifier,Void unused) {
+                checkStartupMapper(identifier.getName().toString(),identifier);
+                return super.visitIdentifier(identifier,unused);
+            }
+
+            @Override public Void visitMemberSelect(MemberSelectTree member,Void unused) {
+                checkStartupMapper(member.getIdentifier().toString(),member);
+                return super.visitMemberSelect(member,unused);
+            }
+
+            private void checkStartupMapper(String name,Tree node) {
+                if (name.equals("DeclarationReferenceMapper") &&
+                    !Set.of("com.appnexus.platform.DeclarationReferenceValidation.java",
+                        "com.appnexus.platform.persistence.TenantSqlInterceptor.java").contains(owner))
+                    add(issues,"STARTUP_READ",owner,node.toString(),"跨租户声明核对只能由组合应用启动装配调用");
+            }
+
+            @Override public Void visitImport(ImportTree declaration,Void unused) {
+                String target=declaration.getQualifiedIdentifier().toString();
+                if (target.startsWith("java.util.concurrent.") &&
+                    Set.of("Executor","ExecutorService","ScheduledExecutorService","Executors","ForkJoinPool",
+                        "StructuredTaskScope").contains(target.substring(target.lastIndexOf('.')+1))
+                    || target.startsWith("org.springframework.core.task.")) reject(declaration);
+                return super.visitImport(declaration,unused);
+            }
+
+            private boolean restricted(String select) {
+                String method=select.substring(select.lastIndexOf('.')+1);
+                return method.endsWith("Async")
+                    || Set.of("parallelStream","parallel","delayedExecutor","setRequestAttributes",
+                        "setThreadContextInheritable","startVirtualThread","ofVirtual","ofPlatform","commonPool",
+                        "newWorkStealingPool").contains(method)
+                    || select.endsWith("SecurityContextHolder.setStrategyName")
+                    || method.matches("new.*(Executor|ThreadPool)");
+            }
+
+            private boolean restrictedType(String type) {
+                return type.matches("(?:[a-zA-Z0-9_$.]+\\.)?(?:Thread|InheritableThreadLocal|Timer|ForkJoinPool|"
+                    +"[A-Za-z]*ThreadPoolExecutor|[A-Za-z]*TaskExecutor|StructuredTaskScope|"
+                    +"DelegatingSecurityContext[A-Za-z]*ExecutorService)(?:<.*>)?");
+            }
+
+            private void reject(Tree node) {
+                add(issues,"REQUEST_THREAD",owner,node.toString(),"生产请求链不得自行调度并发或安装请求上下文");
+            }
+        }.scan(unit,null);
     }
 
     /** @param lines 审核清单，每行精确指纹加不适用原因 @return 不可扩张的已审核指纹 */
@@ -328,6 +429,12 @@ class AccessBuildGate {
         var statement=xml.remove(key);
         var sqlAnnotations=annotations.stream().filter(a->SQL.contains(name(a))).toList();
         if(statement==null&&sqlAnnotations.isEmpty())return;
+        if (entry.owner().equals(DECLARATION_MAPPER) && statement==null && method.getParameters().isEmpty()
+            && sqlAnnotations.size()==1 && name(sqlAnnotations.getFirst()).equals("Select")
+            && sqlAnnotations.getFirst().getArguments().size()==1
+            && sqlAnnotations.getFirst().getArguments().getFirst() instanceof LiteralTree literal
+            && literal.getValue() instanceof String sql
+            && fingerprint(sql).equals(DECLARATION_READS.get(method.getName().toString()))) return;
         var guards=annotations.stream().filter(a->name(a).equals("GuardedScope")).toList();
         var fingerprint=method.getParameters()+" "+sqlAnnotations+" "+guards+" "+Objects.toString(statement,"");
         var parameters=new HashSet<String>();
@@ -482,11 +589,15 @@ class AccessBuildGate {
     }
 
     private static void add(Map<String,String> issues,String kind,String target,String fingerprint,String reason){
+        issues.put(kind+" "+target+" "+fingerprint(fingerprint),reason);
+    }
+
+    private static String fingerprint(String value) {
         try{
             // javac 的 AST 文本使用宿主换行符，统一为 LF 以保留跨平台的现有基线指纹。
-            var normalized=fingerprint.replace("\r\n","\n");
+            var normalized=value.replace("\r\n","\n");
             var digest=MessageDigest.getInstance("SHA-256").digest(normalized.getBytes(StandardCharsets.UTF_8));
-            issues.put(kind+" "+target+" "+HexFormat.of().formatHex(digest),reason);
+            return HexFormat.of().formatHex(digest);
         }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
 }

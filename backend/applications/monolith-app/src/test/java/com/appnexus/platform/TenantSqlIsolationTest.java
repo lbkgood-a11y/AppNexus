@@ -2,8 +2,11 @@ package com.appnexus.platform;
 import com.appnexus.masterdata.organization.port.OrganizationUnitRepository;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.apache.ibatis.annotations.*;
@@ -17,9 +20,88 @@ import static org.assertj.core.api.Assertions.*;
 /** 真实 MySQL 验证同业务 ID 在 A/B 租户隔离，测试表不进入生产迁移。 */
 @SpringBootTest(properties="app.public-url=http://localhost:18080")
 @ActiveProfiles("local")
+@ExtendWith(OutputCaptureExtension.class)
 class TenantSqlIsolationTest extends DatabaseTestSupport {
  @Autowired JdbcTemplate jdbc;
  @Autowired SqlSessionFactory factory;
+ @Autowired @org.springframework.beans.factory.annotation.Qualifier("validateDeclarationReferences")
+ org.springframework.beans.factory.SmartInitializingSingleton declarationReferences;
+
+ /** 通过真实配置表核对当前发布快照，草稿中的同一悬空引用不触发告警。 */
+ @Test void startupScanWarnsOnlyForPublishedBinding(CapturedOutput output) {
+  String tenant=UUID.randomUUID().toString();
+  String binding="""
+    [{"id":"fixture","name":"fixture","definitionVersion":0,"operationCode":"removed","service":"BUSINESS",
+      "operationId":"Product.removed","conditions":[]}]
+    """;
+  try {
+   jdbc.update("INSERT INTO business_object_configuration(tenant_id,object_type,draft) VALUES(?,?,?)",
+       tenant,"Product",binding);
+   scanAsStartup();
+   assertThat(output.getOut()).doesNotContain("source=published-binding");
+   jdbc.update("UPDATE business_object_configuration SET published_version=1,published=? WHERE tenant_id=? AND object_type=?",
+       binding,tenant,"Product");
+   scanAsStartup();
+   assertThat(output.getOut()).contains("source=published-binding count=1");
+  } finally {
+   jdbc.update("DELETE FROM business_object_configuration WHERE tenant_id=? AND object_type=?",tenant,"Product");
+  }
+ }
+
+ /** 已停用编码器与角色作为历史配置保留；启用后，同一悬空引用进入启动核对。 */
+ @Test void startupScanWarnsForEnabledEncoderAndRoleDefault(CapturedOutput output) {
+  String tenant=UUID.randomUUID().toString(), role=UUID.randomUUID().toString();
+  String defaults="""
+    {"masterdata.partner":{"scopeType":"RULES","rules":[{"subjectType":"ROLE_MEMBERS","subjectIds":[],
+      "recordIds":[],"conditions":[{"field":"removedDimension","operator":"EQ","values":["fixture"]}],
+      "allRecords":false}]}}
+    """;
+  try {
+   jdbc.update("""
+       INSERT INTO coding_rule_version(tenant_id,rule_key,rule_version,name,rule_json)
+       VALUES(UUID_TO_BIN(?),'probe',1,'fixture',JSON_OBJECT())
+       """, tenant);
+   jdbc.update("""
+       INSERT INTO business_object_encoder(tenant_id,object_type,encoder_key,field_key,name,rule_key,rule_version,enabled)
+       VALUES(UUID_TO_BIN(?),'BulkInboundReceipt','probe','removedField','fixture','probe',1,FALSE)
+       """, tenant);
+   jdbc.update("""
+       INSERT INTO access_role(id,tenant_id,scope_type,role_type,code,name,status,object_scope_defaults)
+       VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'TENANT','CUSTOM','probe','fixture','DISABLED',?)
+       """, role,tenant,defaults);
+   scanAsStartup();
+   assertThat(output.getOut()).doesNotContain("source=enabled-encoder","source=role-default");
+   jdbc.update("UPDATE business_object_encoder SET enabled=TRUE WHERE tenant_id=UUID_TO_BIN(?)",tenant);
+   jdbc.update("UPDATE access_role SET status='ENABLED' WHERE id=UUID_TO_BIN(?)",role);
+   scanAsStartup();
+   assertThat(output.getOut()).contains("source=enabled-encoder count=1","source=role-default count=1");
+  } finally {
+   jdbc.update("DELETE FROM access_role WHERE id=UUID_TO_BIN(?)",role);
+   jdbc.update("DELETE FROM business_object_encoder WHERE tenant_id=UUID_TO_BIN(?)",tenant);
+   jdbc.update("DELETE FROM coding_rule_version WHERE tenant_id=UUID_TO_BIN(?)",tenant);
+  }
+ }
+
+ /** Spring 的 Web 测试监听器会绑定模拟请求；装配回调与真实启动一样在无请求状态执行。 */
+ private void scanAsStartup() {
+  var attributes=RequestContextHolder.getRequestAttributes();
+  RequestContextHolder.resetRequestAttributes();
+  try {
+   declarationReferences.afterSingletonsInstantiated();
+  } finally {
+   RequestContextHolder.setRequestAttributes(attributes);
+  }
+ }
+
+ /** HTTP 线程及无只读启动事务的调用均无法使用跨租户声明投影。 */
+ @Test void declarationMapperRejectsOrdinarySession() {
+  try (var session=factory.openSession()) {
+   var mapper=session.getMapper(com.appnexus.platform.persistence.platformscope.DeclarationReferenceMapper.class);
+   assertThatThrownBy(mapper::enabledCoding)
+       .rootCause().isInstanceOfSatisfying(com.appnexus.error.AppException.class, failure ->
+           assertThat(failure.reason().name()).isEqualTo("DECLARATION_SCAN_REQUIRES_STARTUP_TRANSACTION"));
+  }
+ }
  /** 编码时钟是唯一允许的无表固定语句；仍经过生产拦截器，禁止通过通用SQL入口取时钟。 */
  @Test void codingClockUsesReviewedFixedStatement(){
   try(var session=factory.openSession()){
@@ -90,6 +172,11 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
    var mapper=session.getMapper(FixtureMapper.class);
    assertThatThrownBy(()->mapper.find(parameters)).hasStackTraceContaining("Verified tenant context required");
    context(a);mapper.insert(parameters);
+   assertThatThrownBy(()->java.util.concurrent.CompletableFuture.supplyAsync(()->{
+    try(var workerSession=factory.openSession(true)) {
+     return workerSession.getMapper(FixtureMapper.class).find(Map.of("id",1,"__verifiedTenant",new byte[16]));
+    }
+   }).join()).hasRootCauseMessage("Verified tenant context required");
    context(b);parameters.put("value","B");mapper.insert(parameters);
    context(a);session.clearCache();assertThat(mapper.find(parameters).get("value")).isEqualTo("A");
    parameters.put("value","A-updated");assertThat(mapper.update(parameters)).isEqualTo(1);
