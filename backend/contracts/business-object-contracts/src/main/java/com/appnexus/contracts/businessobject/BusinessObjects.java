@@ -226,6 +226,9 @@ public final class BusinessObjects {
     /** @return 原单读取授权通过后可展示的摘要字段键，缺省只支持工作流元数据。 */
     default Set<String> approvalSummaryFields(){return Set.of();}
 
+    /** @return 摘要字段中由服务端生成的 Markdown 块，默认没有；块中数据必须编码以保留文本语义。 */
+    default Set<String> approvalSummaryMarkdownFields(){return Set.of();}
+
     /**
      * 按已登记原单读取操作投影摘要事实，拒绝访问其他记录版本。
      * @param context 已完成工作流准入的可信账号及租户，仍需执行完整原单读取授权

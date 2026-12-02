@@ -1340,12 +1340,21 @@ workflow:
   process: Process
   approvalSummarySettings: Approval summary
   clearApprovalSummary: Clear approval summary
+  approvalSummaryMarkdown: "Use Markdown"
+  approvalSummaryMarkdownHint: "Supports paragraphs, emphasis, lists and tables. Put detail placeholders on their own line."
   approvalSummaryTitle: Approval summary title
   approvalSummaryDescription: Approval summary description
   approvalSummaryBusinessFields: "Available with document read access and a matching version: {fields}"
   approvalSummaryHint: "Use {id} or {type}. Leave empty for the default display."
   approvalHistory: Approval history
   approvalProgress: Approval progress
+  taskBasicInfo: Basic approval information
+  taskDescription: Approval description
+  taskDescriptionEmpty: No approval description is available for this task.
+  viewBusinessDocument: View business document
+  startedAt: Started at
+  currentNode: Current step
+  commentPlaceholder: Enter a comment
   approvalRecords: Approval records
   approvalSequence: No.
   approvalSubmitted: Workflow submitted

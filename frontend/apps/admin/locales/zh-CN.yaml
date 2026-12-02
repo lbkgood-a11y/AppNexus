@@ -1248,12 +1248,21 @@ workflow:
   process: 办理
   approvalSummarySettings: 审批摘要
   clearApprovalSummary: 清除审批摘要
+  approvalSummaryMarkdown: "使用 Markdown"
+  approvalSummaryMarkdownHint: "支持分段、强调、列表和表格。明细占位符请单独成行。"
   approvalSummaryTitle: 审批摘要标题
   approvalSummaryDescription: 审批摘要描述
   approvalSummaryBusinessFields: "有原单读取权限且版本一致时可使用业务字段 {fields}"
   approvalSummaryHint: "支持 {id}（单据标识）和 {type}（对象类型），留空使用默认展示。"
   approvalHistory: 审批历史
   approvalProgress: 审批流程
+  taskBasicInfo: 审批基本信息
+  taskDescription: 审批描述
+  taskDescriptionEmpty: 此待办暂无审批描述
+  viewBusinessDocument: 查看业务单据
+  startedAt: 发起时间
+  currentNode: 当前节点
+  commentPlaceholder: 请输入办理意见
   approvalRecords: 审批记录
   approvalSequence: 序号
   approvalSubmitted: 流程已提交

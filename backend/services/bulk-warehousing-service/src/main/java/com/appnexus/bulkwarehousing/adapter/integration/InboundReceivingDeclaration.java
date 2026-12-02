@@ -53,7 +53,12 @@ public final class InboundReceivingDeclaration implements Provider {
 
   /** {@inheritDoc} */
   @Override public Set<String> approvalSummaryFields() {
-    return Set.of("noticeNo", "expectedArrivalAt", "plannedQuantities", "contractNos", "remark");
+    return Set.of("noticeNo", "expectedArrivalAt", "plannedQuantities", "contractNos", "remark", "lineDetails");
+  }
+
+  /** {@inheritDoc} */
+  @Override public Set<String> approvalSummaryMarkdownFields() {
+    return Set.of("lineDetails");
   }
 
   /** {@inheritDoc} */
@@ -82,11 +87,38 @@ public final class InboundReceivingDeclaration implements Provider {
         case "contractNos" -> document.lines().stream().map(WarehouseBalances.NoticeLineView::contractNo)
             .filter(java.util.Objects::nonNull).filter(valueText -> !valueText.isBlank()).distinct().collect(Collectors.joining(" / "));
         case "remark" -> header.remark();
+        case "lineDetails" -> summaryLines(document.lines());
         default -> throw new IllegalStateException("BUSINESS_OBJECT_FIELD_UNDECLARED");
       };
       if (value != null) values.put(field, value);
     }
     return Map.copyOf(values);
+  }
+
+  /** 按原明细顺序展示关键字段，可见范围沿用已授权的仓储详情。 */
+  private static String summaryLines(List<WarehouseBalances.NoticeLineView> lines) {
+    var table = new StringBuilder("| # | 计划量 / Quantity | 合同号 / Contract | 备注 / Notes |\n| --- | ---: | --- | --- |");
+    int index = 0;
+    for (var line : lines) {
+      table.append("\n| ").append(++index).append(" | ")
+          .append(markdownCell(line.plannedQuantity() == null ? null : line.plannedQuantity().stripTrailingZeros().toPlainString()))
+          .append(" | ").append(markdownCell(line.contractNo()))
+          .append(" | ").append(markdownCell(line.remark())).append(" |");
+    }
+    return table.toString();
+  }
+
+  /** 只保留单行文本；编码标点防止明细值改变 Markdown 表结构。 */
+  private static String markdownCell(String value) {
+    if (value == null) return "";
+    var escaped = new StringBuilder();
+    value.codePoints().forEach(code -> {
+      if (Character.isISOControl(code)) escaped.append(' ');
+      else if (code < 128 && !Character.isLetterOrDigit(code) && code != ' ')
+        escaped.append("&#").append(code).append(';');
+      else escaped.appendCodePoint(code);
+    });
+    return escaped.toString();
   }
 
   private static UUID optionalId(String value) {

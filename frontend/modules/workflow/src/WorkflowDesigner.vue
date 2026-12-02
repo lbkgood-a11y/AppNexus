@@ -54,7 +54,7 @@ const summaryBusinessFields = computed(() =>
 /** 两种视图共用流程草稿，清空两个字段即恢复工作台默认展示。 */
 function updateApprovalSummary(field: "title" | "description", value: string) {
   const summary = { ...model.value.approvalSummary, [field]: value };
-  model.value.approvalSummary = summary.title || summary.description ? summary : null;
+  model.value.approvalSummary = summary.title || summary.description || summary.markdown ? summary : null;
 }
 /** 设计期间持续检查业务契约，前端提示与发布预检共享同一来源。 */
 const contractIssues = computed(() => businessContractIssues(model.value, currentProfile.value));
@@ -1183,11 +1183,21 @@ watch(
             :disabled="model.mode !== 'APPROVAL'" maxlength="100"
             @update:model-value="updateApprovalSummary('title', $event)" />
         </el-form-item>
+        <el-form-item>
+          <el-checkbox :model-value="model.approvalSummary?.markdown ?? false"
+            :disabled="model.mode !== 'APPROVAL'"
+            @update:model-value="model.approvalSummary = { ...model.approvalSummary, markdown: $event === true }">
+            {{ t("workflow.approvalSummaryMarkdown") }}
+          </el-checkbox>
+        </el-form-item>
         <el-form-item :label="t('workflow.approvalSummaryDescription')">
           <el-input :model-value="model.approvalSummary?.description"
             :disabled="model.mode !== 'APPROVAL'" type="textarea" maxlength="500"
             @update:model-value="updateApprovalSummary('description', $event)" />
           <small>{{ t("workflow.approvalSummaryHint", summaryVariables) }}</small>
+          <small v-if="model.approvalSummary?.markdown">
+            {{ t("workflow.approvalSummaryMarkdownHint") }}
+          </small>
           <small v-if="summaryBusinessFields">
             {{ t("workflow.approvalSummaryBusinessFields", { fields: summaryBusinessFields }) }}
           </small>

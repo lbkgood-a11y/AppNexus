@@ -30,6 +30,8 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     if (!approvalDocuments.keySet().containsAll(providers.keySet()))
       throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_READ_REQUIRED");
     for (var provider : providers.values()) {
+      if (!provider.approvalSummaryFields().containsAll(provider.approvalSummaryMarkdownFields()))
+        throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_FIELD_INVALID");
       for (String field : provider.approvalSummaryFields()) {
         if (WorkflowModelValidation.SUMMARY_METADATA.contains(field)
             || !WorkflowModelValidation.SUMMARY_TOKEN.matcher("{{" + field + "}}").matches())
@@ -531,13 +533,15 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
   }
 
   /** 实例准入后按冻结模板渲染；业务字段仍由原单的完整授权和版本约束保护。 */
-  private Map<String,String> approvalSummary(WorkflowContext context, WorkflowModel model, Map<String,Object> instance) {
+  private Map<String,Object> approvalSummary(WorkflowContext context, WorkflowModel model, Map<String,Object> instance) {
     var summary = model.approvalSummary();
     if (summary == null || model.mode() != WorkflowModel.Mode.APPROVAL) return Map.of();
     String objectType = str(instance, "object_type");
     String objectId = str(instance, "object_id");
     var values = new HashMap<>(Map.of("objectId", objectId, "objectType", objectType));
     var allowedFields = approvalSummaryFields(objectType);
+    var provider = approvalSummaryProviders.get(objectType);
+    var markdownFields = provider == null ? Set.<String>of() : provider.approvalSummaryMarkdownFields();
     var fields = new HashSet<String>();
     for (String template : List.of(Objects.toString(summary.title(), ""), Objects.toString(summary.description(), ""))) {
       var matcher = WorkflowModelValidation.SUMMARY_TOKEN.matcher(template);
@@ -545,7 +549,6 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
         if (allowedFields.contains(matcher.group(1))) fields.add(matcher.group(1));
       }
     }
-    var provider = approvalSummaryProviders.get(objectType);
     if (!fields.isEmpty() && platform.allowed(context,approvalDocuments.get(objectType).permissionCode())) {
       var identity = new com.appnexus.contracts.businessobject.BusinessObjects.Context(context.tenantId(),
           context.actorId(),context.requestId(),context.personId(),context.organizationId());
@@ -559,14 +562,30 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
         // 公共授权适配器也可用安全异常表示原单或引用范围拒绝。
       }
     }
-    return Map.of("title", renderSummary(summary.title(), values),
-        "description", renderSummary(summary.description(), values));
+    return Map.of("title", renderSummary(summary.title(), values, false, markdownFields),
+        "description", renderSummary(summary.description(), values, summary.markdown(), markdownFields),
+        "markdown", summary.markdown());
   }
 
-  private String renderSummary(String template, Map<String,String> values) {
+  private String renderSummary(String template, Map<String,String> values, boolean markdown, Set<String> markdownFields) {
     if (template == null) return "";
-    return WorkflowModelValidation.SUMMARY_TOKEN.matcher(template).replaceAll(match ->
-        java.util.regex.Matcher.quoteReplacement(values.getOrDefault(match.group(1), ""))).strip();
+    return WorkflowModelValidation.SUMMARY_TOKEN.matcher(template).replaceAll(match -> {
+      String key = match.group(1);
+      String value = values.getOrDefault(key, "");
+      if (markdownFields.contains(key)) {
+        value = markdown && !value.isBlank() ? "\n\n" + value + "\n\n" : "";
+      } else if (markdown) {
+        var escaped = new StringBuilder();
+        value.codePoints().forEach(code -> {
+          if (Character.isISOControl(code)) escaped.append(' ');
+          else if (code < 128 && !Character.isLetterOrDigit(code) && code != ' ')
+            escaped.append("&#").append(code).append(';');
+          else escaped.appendCodePoint(code);
+        });
+        value = escaped.toString();
+      }
+      return java.util.regex.Matcher.quoteReplacement(value);
+    }).strip();
   }
 
   /** 工作流准入和原单读取分别执行，函数只返回当前账号可见的入口元数据。 */

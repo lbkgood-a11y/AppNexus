@@ -99,7 +99,9 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
         .andExpect(jsonPath("$.instance.object_id").value(notice))
         .andExpect(jsonPath("$.approvalSummary.title").value("入仓审批 " + notice))
-        .andExpect(jsonPath("$.approvalSummary.description").value("BulkInboundReceipt 审批 AP-IN-001 2031-05-10T08:00:00Z 12 AH-01 摘要样本"));
+        .andExpect(jsonPath("$.approvalSummary.markdown").value(true))
+        .andExpect(jsonPath("$.approvalSummary.description").value(org.hamcrest.Matchers.containsString("| # |")))
+        .andExpect(jsonPath("$.approvalSummary.description").value(org.hamcrest.Matchers.containsString("| 1 | 12 | AH&#45;01 |")));
     mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(reviewerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist());
     mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(outsiderSession))
@@ -121,7 +123,9 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
     mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(readerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
         .andExpect(jsonPath("$.instance.object_id").value(notice))
-        .andExpect(jsonPath("$.approvalSummary.description").value("BulkInboundReceipt 审批 AP-IN-001 2031-05-10T08:00:00Z 12 AH-01 摘要样本"));
+        .andExpect(jsonPath("$.approvalSummary.markdown").value(true))
+        .andExpect(jsonPath("$.approvalSummary.description").value(org.hamcrest.Matchers.containsString("| # |")))
+        .andExpect(jsonPath("$.approvalSummary.description").value(org.hamcrest.Matchers.containsString("| 1 | 12 | AH&#45;01 |")));
     mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(readerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.header.documentNo").value("AP-IN-001"))
         .andExpect(jsonPath("$.lines.length()").value(1));
@@ -218,7 +222,7 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
             node("end",Kind.END,List.of())),
         List.of(new Edge("start","review",null,null,false),new Edge("review","end",null,null,false)),
         Map.of("APPROVED",CAPABILITY,"REJECTED",CAPABILITY), List.of(), null,
-        new WorkflowModel.ApprovalSummary("入仓审批 {{objectId}}", "{{objectType}} 审批 {{noticeNo}} {{expectedArrivalAt}} {{plannedQuantities}} {{contractNos}} {{remark}}"));
+        new WorkflowModel.ApprovalSummary("入仓审批 {{objectId}}", "{{objectType}} 审批 {{noticeNo}} {{expectedArrivalAt}} {{plannedQuantities}} {{contractNos}} {{remark}}\n\n{{lineDetails}}",true));
     var bypass=new WorkflowModel("缺少人工审批",TYPE,"approval",Mode.APPROVAL,CAPABILITY,List.of(),
         List.of(node("start",Kind.START,List.of()),node("end",Kind.END,List.of())),
         List.of(new Edge("start","end",null,null,false)),Map.of("APPROVED",CAPABILITY,"REJECTED",CAPABILITY));

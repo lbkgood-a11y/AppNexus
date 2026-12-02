@@ -41,7 +41,7 @@ export interface Edge {
 /** 审批型与端到端型共享图模型；实例绑定发布快照。 */
 export interface WorkflowModel {
   /** 随发布版本冻结的工作台显示模板，空值沿用原展示。 */
-  approvalSummary?: { title?: string; description?: string } | null;
+  approvalSummary?: { title?: string; description?: string; markdown?: boolean } | null;
   name: string;
   objectType: string;
   purpose: string;

@@ -17,6 +17,7 @@ import {
   type ManagementColumn,
 } from "@appnexus/ui";
 import WorkflowDesigner from "./WorkflowDesigner.vue";
+import ApprovalSummaryDescription from "./ApprovalSummaryDescription.vue";
 import type { WorkflowApi, Definition, Capability, Row, BusinessConfiguration, WorkbenchOverview } from "./index";
 /** 三工作区共享模板表格与反馈；只有已授权且已接通的动作才显示，任务权由后端逐次复核。 */
 const props = defineProps<{
@@ -739,73 +740,124 @@ async function recover() {
     <ManagedDialog
       v-model="taskOpen"
       :title="selectedTask?.approvalSummary?.title || selectedTask?.node.name || t('workflow.process')"
-      width="min(720px, calc(100vw - 32px))"
+      width="min(960px, calc(100vw - 32px))"
+      top="16px"
       :busy="busy"
-      ><FloatingError
-        v-if="error"
-        :title="error" scope="error"
-        type="error"
-        :closable="false"
-      /><template v-if="selectedTask"
-        ><section class="readonly-detail-section"><dl class="detail-field-grid"><div class="detail-readonly-field"><dt>{{ t('workflow.objectType') }}</dt><dd>{{
-            selectedTask.instance.object_type
-          }}</dd></div><div class="detail-readonly-field"><dt>{{ t('workflow.objectId') }}</dt><dd>{{
-            selectedTask.instance.object_id
-          }}</dd></div><div class="detail-readonly-field"><dt>{{ t('workflow.state') }}</dt><dd>{{
-            t("workflow.states." + selectedTask.task.state)
-          }}</dd></div></dl>
-          <p v-if="selectedTask.approvalSummary?.description">{{ selectedTask.approvalSummary.description }}</p>
-        </section><RecordAuditDetails v-if="selectedTask.task.audit" :audit="selectedTask.task.audit" /><el-button
-          v-if="approvalDocumentRoute"
-          class="business-link"
-          @click="businessRoute"
-          >{{ t("workflow.openDocument") }}</el-button
-        ><el-form class="business-border-label-form" label-position="top"
-          ><el-form-item
-            v-for="field in selectedTask.business.inputs || []"
-            :key="field"
-            :label="field"
-            :required="selectedTask.node.required?.includes(field)"
-            ><el-input v-model="values[field]" maxlength="2000" /></el-form-item
-        ></el-form>
-        <el-form class="business-border-label-form" label-position="top"
-          ><el-form-item :label="t('workflow.comment')"
-            ><el-input
-              v-model="comment"
-              type="textarea"
-              maxlength="2000"
-              show-word-limit /></el-form-item
-        ></el-form>
-        <div class="actions">
-          <template v-if="selectedTask.node.kind === 'HANDLE'"
-            ><el-button v-operation="'WorkflowTask.complete'" :loading="busy" @click="complete('SAVE')">{{
-              t("workflow.save")
-            }}</el-button
-            ><el-button v-operation="'WorkflowTask.complete'"
-              type="primary"
-              :loading="busy"
-              @click="complete('SUBMIT')"
-              >{{ t("workflow.submit") }}</el-button
-            ></template
-          ><template v-else
-            ><el-popconfirm
-              :title="t('workflow.confirmReject')"
-              @confirm="complete('REJECT')"
-              ><template #reference
-                ><el-button v-operation="'WorkflowTask.complete'" type="danger" :disabled="busy">{{
-                  t("workflow.reject")
-                }}</el-button></template
-              ></el-popconfirm
-            ><el-button v-operation="'WorkflowTask.complete'"
-              type="primary"
-              :loading="busy"
-              @click="complete('APPROVE')"
-              >{{ t("workflow.approve") }}</el-button
-            ></template
-          >
-        </div></template
-      ></ManagedDialog
     >
+      <template #title>
+        <div class="approval-task-heading">
+          <span>{{ selectedTask?.approvalSummary?.title || selectedTask?.node.name || t("workflow.process") }}</span>
+          <el-tag v-if="selectedTask" class="app-status-tag" size="small"
+            :type="selectedTask.task.state === 'OPEN' ? 'warning' : historyState(selectedTask.task.state).tone">
+            {{ historyState(selectedTask.task.state).label }}
+          </el-tag>
+        </div>
+      </template>
+      <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" />
+      <div v-if="selectedTask" class="approval-task">
+        <section>
+          <div class="approval-task-section-heading">
+            <h3>{{ t("workflow.taskBasicInfo") }}</h3>
+            <el-button v-if="approvalDocumentRoute" v-operation="'WorkflowTask.read'"
+              link type="primary" :disabled="busy" @click="businessRoute">
+              {{ t("workflow.viewBusinessDocument") }}
+              <AppIcon name="externalLink" :size="16" />
+            </el-button>
+          </div>
+          <dl class="approval-task-meta">
+            <div v-if="selectedTask.instance.audit?.createdByName">
+              <dt>{{ t("workflow.initiator") }}</dt><dd>{{ selectedTask.instance.audit.createdByName }}</dd>
+            </div>
+            <div><dt>{{ t("workflow.startedAt") }}</dt><dd>{{ formatTime(selectedTask.instance.created_at) }}</dd></div>
+            <div><dt>{{ t("workflow.objectType") }}</dt><dd>{{ selectedTask.instance.object_type }}</dd></div>
+            <div><dt>{{ t("workflow.objectId") }}</dt><dd>{{ selectedTask.instance.object_id }}</dd></div>
+          </dl>
+        </section>
+
+        <section>
+          <h3>{{ t("workflow.taskDescription") }}</h3>
+          <div class="approval-task-description">
+            <ApprovalSummaryDescription v-if="selectedTask.approvalSummary?.description?.trim()"
+              :description="selectedTask.approvalSummary.description" :markdown="selectedTask.approvalSummary.markdown" />
+            <p v-else class="approval-task-node-meta">{{ t("workflow.taskDescriptionEmpty") }}</p>
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ t("workflow.approvalProgress") }}</h3>
+          <!-- 任务详情只返回当前任务和实例摘要，无法推断其他分支或后续节点。 -->
+          <el-timeline class="approval-task-timeline">
+            <el-timeline-item type="success" hide-timestamp>
+              <template #dot><span class="approval-task-dot is-complete"><AppIcon name="check" :size="14" /></span></template>
+              <strong>{{ t("workflow.audit.STARTED") }}</strong>
+              <div class="approval-task-node-meta">{{ formatTime(selectedTask.instance.created_at) }}</div>
+            </el-timeline-item>
+            <el-timeline-item type="primary" hide-timestamp>
+              <template #dot>
+                <span class="approval-task-dot" :class="{ 'is-current': selectedTask.task.state === 'OPEN' }">
+                  <AppIcon v-if="selectedTask.task.state !== 'OPEN'" :name="historyState(selectedTask.task.state).icon" :size="14" />
+                </span>
+              </template>
+              <div class="approval-task-node" :class="{ 'is-current': selectedTask.task.state === 'OPEN' }"
+                :aria-current="selectedTask.task.state === 'OPEN' ? 'step' : undefined">
+                <div class="approval-task-heading">
+                  <strong>{{ selectedTask.node.name }}</strong>
+                  <el-tag v-if="selectedTask.task.state === 'OPEN'" class="app-status-tag" size="small">{{ t("workflow.currentNode") }}</el-tag>
+                </div>
+                <div v-if="selectedTask.task.actorName" class="approval-task-node-meta">
+                  {{ t("workflow.actor") }} · {{ selectedTask.task.actorName }}
+                </div>
+              </div>
+            </el-timeline-item>
+            <el-timeline-item hollow hide-timestamp>
+              <template v-if="selectedTask.instance.ended_at" #dot>
+                <span class="approval-task-dot is-complete"><AppIcon name="check" :size="14" /></span>
+              </template>
+              <strong>{{ t("workflow.kinds.END") }}</strong>
+              <div v-if="selectedTask.instance.ended_at" class="approval-task-node-meta">{{ formatTime(selectedTask.instance.ended_at) }}</div>
+            </el-timeline-item>
+          </el-timeline>
+        </section>
+
+        <section>
+          <h3>{{ t("workflow.comment") }}</h3>
+          <el-form class="business-border-label-form approval-task-form" label-position="top">
+            <el-form-item v-for="field in selectedTask.business.inputs || []" :key="field"
+              :label="field" :required="selectedTask.node.required?.includes(field)">
+              <el-input v-model="values[field]" maxlength="2000" />
+            </el-form-item>
+            <el-form-item data-form-style="special">
+              <el-input v-model="comment" type="textarea" :rows="4" maxlength="2000" show-word-limit
+                :aria-label="t('workflow.comment')" :placeholder="t('workflow.commentPlaceholder')" />
+            </el-form-item>
+          </el-form>
+        </section>
+      </div>
+      <template #footer>
+        <div v-if="selectedTask" class="approval-task-actions">
+          <template v-if="selectedTask.node.kind === 'HANDLE'">
+            <el-button v-operation="'WorkflowTask.complete'" :loading="busy" @click="complete('SAVE')">
+              {{ t("workflow.save") }}
+            </el-button>
+            <el-button v-operation="'WorkflowTask.complete'" type="primary" :loading="busy" @click="complete('SUBMIT')">
+              {{ t("workflow.submit") }}
+            </el-button>
+          </template>
+          <template v-else>
+            <el-popconfirm :title="t('workflow.confirmReject')" @confirm="complete('REJECT')">
+              <template #reference>
+                <el-button v-operation="'WorkflowTask.complete'" type="danger" plain :disabled="busy">
+                  {{ t("workflow.reject") }}
+                </el-button>
+              </template>
+            </el-popconfirm>
+            <el-button v-operation="'WorkflowTask.complete'" type="primary" :loading="busy" @click="complete('APPROVE')">
+              {{ t("workflow.approve") }}
+            </el-button>
+          </template>
+        </div>
+      </template>
+    </ManagedDialog>
     <ManagedDialog
       v-model="detailOpen"
       :title="t('workflow.approvalHistory')"
@@ -826,7 +878,8 @@ async function recover() {
               <div class="approval-history-object">{{ t("workflow.objectId") }} · {{ detail.instance.object_id || "—" }}</div>
             </div>
           </div>
-          <p v-if="detail.approvalSummary?.description">{{ detail.approvalSummary.description }}</p>
+          <ApprovalSummaryDescription v-if="detail.approvalSummary?.description"
+            :description="detail.approvalSummary.description" :markdown="detail.approvalSummary.markdown" />
           <dl class="approval-history-meta">
             <div><dt>{{ t("workflow.initiator") }}</dt><dd>{{ historyInitiator || "—" }}</dd></div>
             <div><dt>{{ t("workflow.recordCreated") }}</dt><dd>{{ formatTime(detail.instance.created_at) }}</dd></div>
@@ -999,6 +1052,120 @@ async function recover() {
   </div>
 </template>
 <style scoped>
+
+.approval-task {
+  display: grid;
+  gap: var(--app-section-gap, 8px);
+  color: var(--el-text-color-primary);
+}
+.approval-task > section {
+  display: grid;
+  gap: var(--app-section-gap, 8px);
+  min-inline-size: 0;
+}
+.approval-task > section + section {
+  padding-block-start: var(--app-content-padding, 8px);
+  border-block-start: 1px solid var(--el-border-color-lighter);
+}
+.approval-task-heading,
+.approval-task-section-heading,
+.approval-task-meta,
+.approval-task-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.approval-task-heading {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.approval-task-section-heading {
+  justify-content: space-between;
+}
+.approval-task-section-heading svg {
+  margin-inline-start: 6px;
+}
+.approval-task h3 {
+  margin: 0;
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--el-color-primary);
+  font-size: var(--el-font-size-medium);
+  font-weight: 600;
+}
+.approval-task-description,
+.approval-task-node {
+  padding: var(--app-content-padding, 8px);
+  border-radius: var(--app-card-radius, 8px);
+  overflow-wrap: anywhere;
+}
+.approval-task-description {
+  background: var(--el-fill-color-light);
+}
+.approval-task-description > p,
+.approval-task-meta,
+.approval-task-meta dd {
+  margin: 0;
+}
+.approval-task-meta dd {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.approval-task-meta dt,
+.approval-task-node-meta {
+  color: var(--el-text-color-secondary);
+}
+.approval-task-timeline {
+  margin: 0;
+  padding-block-start: var(--app-content-padding, 8px);
+  padding-inline-start: 8px;
+}
+.approval-task-timeline :deep(.el-timeline-item__wrapper) {
+  top: 0;
+}
+.approval-task-timeline :deep(.el-timeline-item:last-child) {
+  padding-block-end: 0;
+}
+.approval-task-dot {
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-inline-start: -4px;
+  border-radius: 50%;
+  color: var(--el-text-color-secondary);
+  background: var(--el-bg-color);
+  box-shadow: 0 0 0 3px var(--el-bg-color);
+}
+.approval-task-dot.is-complete {
+  color: var(--el-color-white);
+  background: var(--el-color-success);
+}
+.approval-task-dot.is-current {
+  background: var(--el-color-primary);
+}
+.approval-task-node.is-current {
+  background: var(--el-color-primary-light-9);
+}
+.approval-task-form > :last-child {
+  margin-block-end: 0;
+}
+.approval-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.approval-task-actions > .el-button {
+  min-inline-size: 88px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .approval-task-actions > .el-button,
+  .approval-task-section-heading > .el-button {
+    min-block-size: 44px;
+  }
+}
 
 .approval-history {
   display: grid;
