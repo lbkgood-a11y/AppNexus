@@ -222,6 +222,21 @@ public final class BusinessObjects {
      * 该操作接收实例绑定的对象主键，仍由详情接口执行自身的统一授权。
      */
     default String approvalDocumentOperation(){return null;}
+
+    /** @return 原单读取授权通过后可展示的摘要字段键，缺省只支持工作流元数据。 */
+    default Set<String> approvalSummaryFields(){return Set.of();}
+
+    /**
+     * 按已登记原单读取操作投影摘要事实，拒绝访问其他记录版本。
+     * @param context 已完成工作流准入的可信账号及租户，仍需执行完整原单读取授权
+     * @param recordId 当前实例绑定的记录 UUID
+     * @param version 实例提交时的业务版本
+     * @param fields 本声明许可的占位符子集，禁止返回未请求字段
+     * @return 已授权的展示文本，缺省没有业务字段
+     */
+    default Map<String,String> readApprovalSummary(Context context,String recordId,long version,Set<String> fields){
+      return Map.of();
+    }
     /** @return 对象明确开放的类型化命令操作编码；专用入口无需声明 */
     default Set<String> commandOperations(){return Set.of();}
     /**

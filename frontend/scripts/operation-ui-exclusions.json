@@ -1,5 +1,13 @@
 [
   {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = true\",null,null,\"{{ t(\\\"workflow.flowSettings\\\") }}\"]",
+    "reason": "仅打开当前流程的摘要设置弹窗，不发起请求。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"model.approvalSummary = null\",null,null,\"{{ t(\\\"workflow.clearApprovalSummary\\\") }}\"]",
+    "reason": "仅清除本地草稿中的摘要，持久化仍走已有流程保存权限。"
+  },
+  {
     "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"deadlineDay = deadlineDay === day.key ? '' : day.key\",null,null,\"{{ day.label }} {{ day.day }}\"]",
     "reason": "待办日历只按日期筛选已有授权记录的展示，不提交服务端命令。"
   },

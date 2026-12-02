@@ -945,6 +945,10 @@ welcome:
   description: Use the navigation to open platform, tenant and organization management.
   empty: Choose a business module to get started
 dictionary:
+  moreActions: "More actions"
+  platformTitle: "Platform business dictionaries"
+  platformSubtitle: "Manage shared dictionaries and base items. Tenant extensions are maintained in each tenant."
+  renameBaseItem: "Edit default name"
   typeQuery: Search dictionaries
   typeQueryPlaceholder: Name, code, or description
   noMatchingTypes: No matching dictionaries
@@ -1334,6 +1338,12 @@ workflow:
   disable: Disable
   design: Design
   process: Process
+  approvalSummarySettings: Approval summary
+  clearApprovalSummary: Clear approval summary
+  approvalSummaryTitle: Approval summary title
+  approvalSummaryDescription: Approval summary description
+  approvalSummaryBusinessFields: "Available with document read access and a matching version: {fields}"
+  approvalSummaryHint: "Use {id} or {type}. Leave empty for the default display."
   approvalHistory: Approval history
   approvalProgress: Approval progress
   approvalRecords: Approval records
@@ -1439,6 +1449,7 @@ workflow:
     WITHDRAWN: Workflow withdrawn
   codes:
     NUMERIC_FIELD_REQUIRED: Select a numeric field from this document for numeric comparisons
+    APPROVAL_SUMMARY_INVALID: Invalid approval summary workflow type, placeholder, or length.
     BUSINESS_PROFILE_MISMATCH: The object or purpose does not match the business entry contract
     BUSINESS_MATCH_FORBIDDEN: Configure matching conditions in business bindings rather than the approval workflow
     BUSINESS_OUTCOME_REQUIRED: Select a business action for this approval outcome

@@ -1,6 +1,13 @@
 package com.appnexus.bulkwarehousing.adapter.integration;
 
 import com.appnexus.bulkwarehousing.api.InboundOperations;
+import com.appnexus.bulkwarehousing.api.WarehouseBalances;
+import com.appnexus.platform.tenant.TenantAccess;
+import com.appnexus.platform.tenant.VerifiedTenantContext;
+import java.util.LinkedHashMap;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.DedicatedOperations;
 import java.util.Map;
@@ -14,9 +21,22 @@ public final class InboundReceivingDeclaration implements Provider {
   private final String nameZh;
   private final String nameEn;
 
-  /** @param object 本模块的唯一对象编码 @param nameZh 中文名 @param nameEn 英文名 */
+  private final Supplier<WarehouseBalances> balances;
+  private final Supplier<TenantAccess> tenants;
+
+  /**
+   * @param object 本模块唯一对象编码
+   * @param nameZh 中文名
+   * @param nameEn 英文名
+   * @param runtime 受控审批运行端口，延迟装配避免循环
+   * @param balances 原单授权读取用例
+   * @param tenants 当前有效成员目录
+   */
   public InboundReceivingDeclaration(String object, String nameZh, String nameEn,
-      java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectRuntime> runtime) {
+      java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectRuntime> runtime,
+      Supplier<WarehouseBalances> balances, Supplier<TenantAccess> tenants) {
+    this.balances = balances;
+    this.tenants = tenants;
     this.runtime=runtime;
     this.object = object;
     this.nameZh = nameZh;
@@ -29,6 +49,48 @@ public final class InboundReceivingDeclaration implements Provider {
   /** {@inheritDoc} */
   @Override public String approvalDocumentOperation(){
     return com.appnexus.bulkwarehousing.api.WarehouseBalances.OBJECT+".read_document";
+  }
+
+  /** {@inheritDoc} */
+  @Override public Set<String> approvalSummaryFields() {
+    return Set.of("noticeNo", "expectedArrivalAt", "plannedQuantities", "contractNos", "remark");
+  }
+
+  /** {@inheritDoc} */
+  @Override public Map<String,String> readApprovalSummary(Context context,String recordId,long version,Set<String> fields) {
+    if (!approvalSummaryFields().containsAll(fields)) throw new Rejection(403,"BUSINESS_OBJECT_FIELD_UNDECLARED");
+    var actor = UUID.fromString(context.actorId());
+    var tenant = UUID.fromString(context.tenantId());
+    var member = tenants.get().available(actor).stream().filter(m -> tenant.equals(m.tenantId())).findFirst()
+        .orElseThrow(() -> new Rejection(403,"BUSINESS_OBJECT_ACCESS_DENIED"));
+    // 进程内读取复用已验证成员与原单用例；人员、组织仅沿用会话复核后的身份。
+    var trusted = new VerifiedTenantContext(actor,tenant,member.memberId(),1,
+        optionalId(context.personId()),optionalId(context.organizationId()));
+    var document = balances.get().document(trusted,WarehouseBalances.DocumentKind.INBOUND_NOTICE,recordId);
+    var header = document.header();
+    if (!recordId.equalsIgnoreCase(header.noticeId()) || header.version() != version) return Map.of();
+
+    var values = new LinkedHashMap<String,String>();
+    for (var field : fields) {
+      String value = switch (field) {
+        case "noticeNo" -> header.documentNo();
+        case "expectedArrivalAt" -> header.expectedArrivalAt() == null ? null : header.expectedArrivalAt().toString();
+        // 多明细按原顺序逐项显示，禁止把不同基础单位的数量直接相加。
+        case "plannedQuantities" -> document.lines().stream().map(WarehouseBalances.NoticeLineView::plannedQuantity)
+            .filter(java.util.Objects::nonNull).map(quantity -> quantity.stripTrailingZeros().toPlainString())
+            .collect(Collectors.joining(" / "));
+        case "contractNos" -> document.lines().stream().map(WarehouseBalances.NoticeLineView::contractNo)
+            .filter(java.util.Objects::nonNull).filter(valueText -> !valueText.isBlank()).distinct().collect(Collectors.joining(" / "));
+        case "remark" -> header.remark();
+        default -> throw new IllegalStateException("BUSINESS_OBJECT_FIELD_UNDECLARED");
+      };
+      if (value != null) values.put(field, value);
+    }
+    return Map.copyOf(values);
+  }
+
+  private static UUID optionalId(String value) {
+    return value == null ? null : UUID.fromString(value);
   }
 
   /** {@inheritDoc} */

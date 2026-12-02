@@ -39,12 +39,23 @@ const route=useRoute();
 const catalog = ref<BusinessConfiguration>();
 const configurationLoading = ref(false);
 const view = ref(props.definition ? "advanced" : "business");
-const currentProfile = computed(
-  () =>
-    catalog.value?.documents.find(
-      (d) => d.capability === model.value.entryCapability,
-    )?.profile,
+const currentDocument = computed(() =>
+  catalog.value?.documents.find(d => d.capability === model.value.entryCapability),
 );
+const currentProfile = computed(() => currentDocument.value?.profile);
+const summarySettingsOpen = ref(false);
+const summaryVariables = { id: "{{objectId}}", type: "{{objectType}}" };
+const summaryBusinessFields = computed(() =>
+  currentDocument.value?.profile.objectType === model.value.objectType
+    ? currentDocument.value?.summaryFields?.map(field => "{{" + field + "}}").join(", ")
+    : undefined,
+);
+
+/** 两种视图共用流程草稿，清空两个字段即恢复工作台默认展示。 */
+function updateApprovalSummary(field: "title" | "description", value: string) {
+  const summary = { ...model.value.approvalSummary, [field]: value };
+  model.value.approvalSummary = summary.title || summary.description ? summary : null;
+}
 /** 设计期间持续检查业务契约，前端提示与发布预检共享同一来源。 */
 const contractIssues = computed(() => businessContractIssues(model.value, currentProfile.value));
 /** 目录加载失败保留原草稿；业务配置不在前端伪造单据或选人数据。 */
@@ -491,6 +502,11 @@ watch(
     </template>
     <template #headerActions>
       <div class="designer-window-actions">
+        <el-button v-if="model.mode === 'APPROVAL' || model.approvalSummary"
+          size="small" :disabled="busy" @click="summarySettingsOpen = true">
+          <AppIcon name="settings" :size="15" />
+          <span>{{ t("workflow.flowSettings") }}</span>
+        </el-button>
         <el-radio-group
           class="designer-view-switch"
           v-model="view"
@@ -1156,6 +1172,32 @@ watch(
         </el-config-provider>
       </aside>
     </div>
+    <ManagedDialog
+      v-model="summarySettingsOpen"
+      :title="t('workflow.approvalSummarySettings')"
+      width="min(600px, calc(100vw - 32px))"
+    >
+      <el-form label-position="top" :disabled="!canEdit || busy">
+        <el-form-item :label="t('workflow.approvalSummaryTitle')">
+          <el-input :model-value="model.approvalSummary?.title"
+            :disabled="model.mode !== 'APPROVAL'" maxlength="100"
+            @update:model-value="updateApprovalSummary('title', $event)" />
+        </el-form-item>
+        <el-form-item :label="t('workflow.approvalSummaryDescription')">
+          <el-input :model-value="model.approvalSummary?.description"
+            :disabled="model.mode !== 'APPROVAL'" type="textarea" maxlength="500"
+            @update:model-value="updateApprovalSummary('description', $event)" />
+          <small>{{ t("workflow.approvalSummaryHint", summaryVariables) }}</small>
+          <small v-if="summaryBusinessFields">
+            {{ t("workflow.approvalSummaryBusinessFields", { fields: summaryBusinessFields }) }}
+          </small>
+        </el-form-item>
+      </el-form>
+      <el-button v-if="model.approvalSummary && model.mode !== 'APPROVAL'"
+        :disabled="!canEdit || busy" @click="model.approvalSummary = null">
+        {{ t("workflow.clearApprovalSummary") }}
+      </el-button>
+    </ManagedDialog>
     <ManagedDialog
       v-model="previewOpen"
       :title="t('workflow.preview')"

@@ -23,6 +23,26 @@ import com.appnexus.workflow.application.WorkflowTransaction;
 public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAccess, WorkflowStarter, WorkflowDefinitionCatalog, com.appnexus.workflow.api.WorkflowManagement {
   private java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> documentBindings;
   private Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Operation> approvalDocuments=Map.of();
+  private Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Provider> approvalSummaryProviders=Map.of();
+
+  /** @param providers 每个对象的唯一声明，须同时已有批准使用的原单读取操作 */
+  public void approvalSummaryProviders(Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers) {
+    if (!approvalDocuments.keySet().containsAll(providers.keySet()))
+      throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_READ_REQUIRED");
+    for (var provider : providers.values()) {
+      for (String field : provider.approvalSummaryFields()) {
+        if (WorkflowModelValidation.SUMMARY_METADATA.contains(field)
+            || !WorkflowModelValidation.SUMMARY_TOKEN.matcher("{{" + field + "}}").matches())
+          throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_FIELD_INVALID");
+      }
+    }
+    this.approvalSummaryProviders = Map.copyOf(providers);
+  }
+
+  private Set<String> approvalSummaryFields(String objectType) {
+    var provider = objectType == null ? null : approvalSummaryProviders.get(objectType);
+    return provider == null ? Set.of() : provider.approvalSummaryFields();
+  }
 
   /**
    * @param operations 组合应用装配时按业务对象编码解析的只读详情操作，权限由其原声明提供
@@ -186,7 +206,9 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     require(c, "read");
     var documents = businesses(c).stream()
         .filter(b -> businessProfile(businesses.get(b.key()),b.key()) != null)
-        .map(b -> Map.of("capability", b.key(), "profile", businessProfile(businesses.get(b.key()),b.key()), "dataContract", ((com.appnexus.contracts.businessobject.BusinessObjects.Provider)businesses.get(b.key())).descriptor().operations().stream().flatMap(a->a.interaction().capabilities().stream()).filter(cap->cap.service()==com.appnexus.contracts.businessobject.InteractionContract.Service.WORKFLOW&&cap.reference().equals(b.key())).findFirst().orElseThrow().schema()))
+        .map(b -> Map.of("capability", b.key(), "profile", businessProfile(businesses.get(b.key()),b.key()),
+            "summaryFields", approvalSummaryFields(((com.appnexus.contracts.businessobject.BusinessObjects.Provider)businesses.get(b.key())).descriptor().objectType()).stream().sorted().toList(),
+            "dataContract", ((com.appnexus.contracts.businessobject.BusinessObjects.Provider)businesses.get(b.key())).descriptor().operations().stream().flatMap(a->a.interaction().capabilities().stream()).filter(cap->cap.service()==com.appnexus.contracts.businessobject.InteractionContract.Service.WORKFLOW&&cap.reference().equals(b.key())).findFirst().orElseThrow().schema()))
         .toList();
     return Map.of("documents", documents, "options", platform.configurationOptions(c));
   }
@@ -217,7 +239,7 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
       var profile = entry == null ? null : businessProfile(entry, m.entryCapability());
       if (profile != null) profiles.put(m.entryCapability(), profile);
     }
-    var errors=com.appnexus.workflow.application.WorkflowModelValidation.validate(m, caps, profiles);
+    var errors=com.appnexus.workflow.application.WorkflowModelValidation.validate(m, caps, profiles, m == null ? Set.of() : approvalSummaryFields(m.objectType()));
     if(errors.isEmpty()&&m!=null&&profiles.containsKey(m.entryCapability())
         &&profiles.get(m.entryCapability()).accountOnlyApproval()){
       try { validateAccountApprovalShape(m,m.entryCapability()); }
@@ -466,6 +488,7 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     var result = new LinkedHashMap<String, Object>();
     result.put("instance", publicInstance(row));
     result.put("document", approvalDocument(c,row));
+    result.put("approvalSummary", approvalSummary(c, definition(row), row));
     result.put(
         "tasks",
         statements.instanceTasks(c.tenantId(),id));
@@ -488,7 +511,8 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
     var t = required(statements.taskRecord(c.tenantId(),taskId));
     if (!c.actorId().equals(t.get("actor"))) throw fail("TASK_DENIED", 403);
     var i = instance(c.tenantId(), str(t, "instance_id"), false);
-    var n = definition(i).node(str(t, "node_id"));
+    var model = definition(i);
+    var n = model.node(str(t, "node_id"));
     return Map.of(
         "task",
         t,
@@ -498,10 +522,51 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
         publicInstance(i),
         "document",
         approvalDocument(c,i),
+        "approvalSummary",
+        approvalSummary(c, model, i),
         "business",
         n.capability() != null && businesses.containsKey(n.capability())
             ? businesses.get(n.capability()).capability()
             : Map.of());
+  }
+
+  /** 实例准入后按冻结模板渲染；业务字段仍由原单的完整授权和版本约束保护。 */
+  private Map<String,String> approvalSummary(WorkflowContext context, WorkflowModel model, Map<String,Object> instance) {
+    var summary = model.approvalSummary();
+    if (summary == null || model.mode() != WorkflowModel.Mode.APPROVAL) return Map.of();
+    String objectType = str(instance, "object_type");
+    String objectId = str(instance, "object_id");
+    var values = new HashMap<>(Map.of("objectId", objectId, "objectType", objectType));
+    var allowedFields = approvalSummaryFields(objectType);
+    var fields = new HashSet<String>();
+    for (String template : List.of(Objects.toString(summary.title(), ""), Objects.toString(summary.description(), ""))) {
+      var matcher = WorkflowModelValidation.SUMMARY_TOKEN.matcher(template);
+      while (matcher.find()) {
+        if (allowedFields.contains(matcher.group(1))) fields.add(matcher.group(1));
+      }
+    }
+    var provider = approvalSummaryProviders.get(objectType);
+    if (!fields.isEmpty() && platform.allowed(context,approvalDocuments.get(objectType).permissionCode())) {
+      var identity = new com.appnexus.contracts.businessobject.BusinessObjects.Context(context.tenantId(),
+          context.actorId(),context.requestId(),context.personId(),context.organizationId());
+      try {
+        var authorized = provider.readApprovalSummary(identity,objectId,number(instance,"object_version"),Set.copyOf(fields));
+        for (String field : fields) if (authorized.containsKey(field)) values.put(field,authorized.get(field));
+      } catch (com.appnexus.contracts.businessobject.BusinessObjects.Rejection denied) {
+        if (denied.status() != 403 && denied.status() != 404 && denied.status() != 409) throw denied;
+        // 原单被拒绝或版本已变，当前审批详情仅可降级为公开元数据。
+      } catch (SecurityException denied) {
+        // 公共授权适配器也可用安全异常表示原单或引用范围拒绝。
+      }
+    }
+    return Map.of("title", renderSummary(summary.title(), values),
+        "description", renderSummary(summary.description(), values));
+  }
+
+  private String renderSummary(String template, Map<String,String> values) {
+    if (template == null) return "";
+    return WorkflowModelValidation.SUMMARY_TOKEN.matcher(template).replaceAll(match ->
+        java.util.regex.Matcher.quoteReplacement(values.getOrDefault(match.group(1), ""))).strip();
   }
 
   /** 工作流准入和原单读取分别执行，函数只返回当前账号可见的入口元数据。 */

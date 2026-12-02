@@ -30,6 +30,7 @@ class MenuManagementTest extends DatabaseTestSupport {
  @Autowired JdbcTemplate jdbc;
  @Autowired MockMvc mvc;
  @Autowired NavigationQuery navigation;
+ @Autowired com.appnexus.platform.configuration.BusinessValueCatalog businessValues;
  UUID actor;
  /** 通过真实 MVC 转换器验证审计投影，避免仅直接调用 Advice 漏掉泛型集合序列化故障。 */
  @Test void menuListSerializesAuditProjection() throws Exception {
@@ -42,6 +43,160 @@ class MenuManagementTest extends DatabaseTestSupport {
   assertThat(rows.get(0).has("audit")).isTrue();
  }
  @BeforeEach void initialize(){actor=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class));administration.initializeAdministrator("admin-test");}
+ /** 共享字典使用真实平台授权，未认证调用不能读取目录。 */
+ @Test void platformDictionaryReadsSeededCatalogThroughUnifiedAuthorization() throws Exception {
+  String path="/bff/platform/dictionaries";
+  assertThat(navigation.current(actor,null,null,0).items()).extracting(MenuManagement.Menu::component)
+      .contains("platform/dictionaries");
+  String dictionary=jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM platform_dictionary WHERE code='partner_nature'",String.class);
+  mvc.perform(get(path)).andExpect(status().isUnauthorized());
+  mvc.perform(get(path).with(authenticated(actor.toString(),0)))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code == 'partner_nature')].id").value(dictionary));
+  mvc.perform(get(path+"/"+dictionary+"/items").with(authenticated(actor.toString(),0)))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code == 'private')].value").value("PRIVATE"));
+ }
+
+ /** 平台改名与租户继承值同事务，租户覆盖仍由租户独立维护。 */
+ @Test void platformDictionaryRenamePreservesTenantOverrideAndRejectsStaleVersion() throws Exception {
+  String dictionary=jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM platform_dictionary WHERE code='partner_nature'",String.class);
+  String item=jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM platform_dictionary_item WHERE dictionary_id=UUID_TO_BIN(?) AND code='private'",String.class,dictionary);
+  String inherited=UUID.randomUUID().toString(), overridden=UUID.randomUUID().toString();
+  for(String tenant:java.util.List.of(inherited,overridden)){
+   String tenantDictionary=UUID.randomUUID().toString();
+   String override=tenant.equals(overridden) ? "租户覆盖名称" : null;
+   jdbc.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),?)",tenant,"字典改名样本"+tenant);
+   jdbc.update("INSERT INTO tenant_dictionary(id,tenant_id,code,name) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'partner_nature','客商性质')",
+       tenantDictionary,tenant);
+   jdbc.update("""
+       INSERT INTO tenant_dictionary_item(id,tenant_id,dictionary_id,platform_item_id,platform_name_override,code,item_value,name)
+       VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),?,'private','PRIVATE',?)
+       """,UUID.randomUUID().toString(),tenant,tenantDictionary,item,override,override==null?"民营":override);
+  }
+  String path="/bff/platform/dictionaries/"+dictionary+"/items/"+item+"/name";
+  String change=tools.jackson.databind.json.JsonMapper.builder().build()
+      .writeValueAsString(java.util.Map.of("name","平台更新名称","version",0));
+  mvc.perform(put(path).with(authenticated(actor.toString(),0)).contentType("application/json").content(change))
+     .andExpect(status().isForbidden());
+  mvc.perform(put(path).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json").content(change))
+     .andExpect(status().isNoContent());
+  mvc.perform(put(path).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json").content(change))
+     .andExpect(status().isConflict());
+  assertThat(jdbc.queryForObject("SELECT name FROM tenant_dictionary_item WHERE platform_item_id=UUID_TO_BIN(?) AND tenant_id=UUID_TO_BIN(?)",
+      String.class,item,inherited)).isEqualTo("平台更新名称");
+  assertThat(jdbc.queryForObject("SELECT name FROM tenant_dictionary_item WHERE platform_item_id=UUID_TO_BIN(?) AND tenant_id=UUID_TO_BIN(?)",
+      String.class,item,overridden)).isEqualTo("租户覆盖名称");
+  assertThat(jdbc.queryForObject("SELECT item_value FROM platform_dictionary_item WHERE id=UUID_TO_BIN(?)",String.class,item))
+      .isEqualTo("PRIVATE");
+ }
+
+ /** 平台新增经过真实 API，已有与新开通租户均获得可引用的共享项。 */
+ @Test void createsSharedDictionariesAndItemsForExistingAndNewTenants() throws Exception {
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  UUID existing=UUID.randomUUID();
+  jdbc.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),'共享字典既有租户')",existing.toString());
+  String base="/bff/platform/dictionaries";
+  String payload=json.writeValueAsString(java.util.Map.of("code","shared_delivery_test","name","共享交付测试","sortOrder",20));
+  var response=mvc.perform(post(base).with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content(payload)).andExpect(status().isOk()).andReturn().getResponse();
+  String dictionary=json.readTree(response.getContentAsString()).path("id").asText();
+  // 模拟迁移前没有对应容器的旧租户；新项发布应在原事务补齐缺失容器。
+  assertThat(jdbc.update("DELETE FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?) AND code='shared_delivery_test'",
+      existing.toString())).isEqualTo(1);
+  String items=base+"/"+dictionary+"/items";
+  String createItem=json.writeValueAsString(java.util.Map.of("code","standard","value","001","name","标准交付","sortOrder",20));
+  var created=mvc.perform(post(items).with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content(createItem)).andExpect(status().isOk()).andReturn().getResponse();
+  String item=json.readTree(created.getContentAsString()).path("id").asText();
+  UUID newcomer=administration.createTenant(actor,UUID.randomUUID(),"共享字典后开通租户",actor).id();
+  for(UUID tenant:java.util.List.of(existing,newcomer)){
+   var row=jdbc.queryForMap("""
+       SELECT BIN_TO_UUID(i.platform_item_id) platform_item, i.item_value
+       FROM tenant_dictionary d JOIN tenant_dictionary_item i ON i.dictionary_id=d.id AND i.tenant_id=d.tenant_id
+       WHERE d.tenant_id=UUID_TO_BIN(?) AND d.code='shared_delivery_test' AND i.code='standard'
+       """,tenant.toString());
+   assertThat(row).containsEntry("platform_item",item).containsEntry("item_value","001");
+   assertThat(businessValues.options(tenant,java.util.Map.of("delivery","shared_delivery_test")).get("delivery"))
+       .containsExactly(new com.appnexus.platform.configuration.BusinessValueCatalog.Option("001","标准交付",true));
+  }
+  jdbc.update("""
+      INSERT INTO tenant_dictionary_item(id,tenant_id,dictionary_id,code,item_value,name)
+      SELECT UUID_TO_BIN(UUID()),tenant_id,id,'local_only','COLLISION','租户自定义'
+      FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?) AND code='shared_delivery_test'
+      """,existing.toString());
+  String collision=json.writeValueAsString(java.util.Map.of("code","base_collision","value","COLLISION","name","冲突","sortOrder",20));
+  mvc.perform(post(items).with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content(collision)).andExpect(status().isConflict());
+  assertThat(jdbc.queryForObject("""
+      SELECT COUNT(*) FROM platform_dictionary_item WHERE dictionary_id=UUID_TO_BIN(?) AND code='base_collision'
+      """,Integer.class,dictionary)).isZero();
+  assertThat(jdbc.queryForObject("""
+      SELECT COUNT(*) FROM tenant_dictionary_item WHERE tenant_id=UUID_TO_BIN(?) AND item_value='COLLISION'
+      """,Integer.class,existing.toString())).isEqualTo(1);
+  String dictionaryStatus=base+"/"+dictionary+"/status", itemStatus=items+"/"+item+"/status";
+  var binding=java.util.Map.of("delivery","shared_delivery_test");
+  putDictionaryStatus(dictionaryStatus,false,0,204);
+  assertThat(businessValues.options(existing,binding).get("delivery"))
+      .contains(new com.appnexus.platform.configuration.BusinessValueCatalog.Option("001","标准交付",false),
+          new com.appnexus.platform.configuration.BusinessValueCatalog.Option("COLLISION","租户自定义",true));
+  assertThat(businessValues.names(existing,java.util.List.of(
+      new com.appnexus.platform.configuration.BusinessValueCatalog.NameKey("shared_delivery_test","001"))))
+      .containsValue("标准交付");
+  putDictionaryStatus(dictionaryStatus,false,0,409);
+  putDictionaryStatus(dictionaryStatus,true,1,204);
+  putDictionaryStatus(itemStatus,false,0,204);
+  assertThat(businessValues.options(newcomer,binding).get("delivery"))
+      .containsExactly(new com.appnexus.platform.configuration.BusinessValueCatalog.Option("001","标准交付",false));
+  String history=base+"/"+dictionary+"/status-history";
+  mvc.perform(get(history).with(authenticated(actor.toString(),0)).param("size","1"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+      .andExpect(jsonPath("$.items[0].after").value("ENABLED"));
+  mvc.perform(get(history).with(authenticated(actor.toString(),0)).param("itemId",item))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+      .andExpect(jsonPath("$.items[0].after").value("DISABLED"))
+      .andExpect(jsonPath("$.items[0].actor").value(actor.toString()));
+  String child=createPlatformChild(items,item,"priority","PRIORITY");
+  String grandchild=createPlatformChild(items,child,"priority_express","PRIORITY_EXPRESS");
+  UUID later=administration.createTenant(actor,UUID.randomUUID(),"共享层级后开通租户",actor).id();
+  for(UUID tenant:java.util.List.of(existing,newcomer,later)){
+   assertThat(jdbc.queryForObject("""
+       SELECT BIN_TO_UUID(parent.platform_item_id)
+       FROM tenant_dictionary_item child JOIN tenant_dictionary_item parent
+         ON parent.id=child.parent_id AND parent.tenant_id=child.tenant_id AND parent.dictionary_id=child.dictionary_id
+       WHERE child.tenant_id=UUID_TO_BIN(?) AND child.platform_item_id=UUID_TO_BIN(?)
+       """,String.class,tenant.toString(),grandchild)).isEqualTo(child);
+  }
+  String foreign=jdbc.queryForObject("""
+      SELECT BIN_TO_UUID(i.id) FROM platform_dictionary_item i JOIN platform_dictionary d ON d.id=i.dictionary_id
+      WHERE d.code='partner_nature' AND i.code='private'
+      """,String.class);
+  String invalid=json.writeValueAsString(java.util.Map.of("parentId",foreign,"code","other_parent",
+      "value","OTHER_PARENT","name","无效上级","sortOrder",20));
+  mvc.perform(post(items).with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content(invalid)).andExpect(status().isConflict());
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM platform_dictionary_item WHERE code='other_parent'",Integer.class)).isZero();
+
+ }
+
+ /** 以真实平台会话新增子项并取得平台标识，用于验证租户本地外键。 */
+ private String createPlatformChild(String path,String parent,String code,String value) throws Exception {
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  String payload=json.writeValueAsString(java.util.Map.of("parentId",parent,"code",code,"value",value,
+      "name","共享子项","sortOrder",20));
+  var response=mvc.perform(post(path).with(authenticated(actor.toString(),0)).with(csrf())
+      .contentType("application/json").content(payload)).andExpect(status().isOk()).andReturn().getResponse();
+  var item=json.readTree(response.getContentAsString());
+  assertThat(item.path("parentId").asText()).isEqualTo(parent);
+  return item.path("id").asText();
+ }
+
+ /** 使用真实 CSRF 会话提交当前版本，成功和冲突由统一字典契约返回。 */
+ private void putDictionaryStatus(String path,boolean enabled,long version,int expected) throws Exception {
+  String payload=tools.jackson.databind.json.JsonMapper.builder().build()
+      .writeValueAsString(java.util.Map.of("enabled",enabled,"version",version));
+  mvc.perform(put(path).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json").content(payload))
+      .andExpect(status().is(expected));
+ }
+
  private MenuManagement.Command command(UUID parent,MenuManagement.Type type,String code){return new MenuManagement.Command(parent,type,code,"菜单","Menu",null,null,"ri/menu-line",null,10,true,true,MenuManagement.Scope.PLATFORM,type==MenuManagement.Type.EXTERNAL?"https://example.com/track":null);}
 
 
@@ -97,6 +252,7 @@ class MenuManagementTest extends DatabaseTestSupport {
   jdbc.update("INSERT INTO identity_account(id,username,display_name,password_hash) VALUES(UUID_TO_BIN(?),?,?,?)",ordinary.toString(),"menu-ordinary","Menu Ordinary","$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
   assertThatThrownBy(()->menus.list(ordinary)).isInstanceOf(SecurityException.class);
   mvc.perform(get("/bff/platform/menus").with(authenticated(ordinary.toString(),0))).andExpect(status().isForbidden());
+  mvc.perform(get("/bff/platform/dictionaries").with(authenticated(ordinary.toString(),0))).andExpect(status().isForbidden());
   mvc.perform(post("/bff/platform/menus").with(authenticated(actor.toString(),0)).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
   mvc.perform(post("/bff/platform/menus").with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json").content("{}" )).andExpect(status().isBadRequest());
  }

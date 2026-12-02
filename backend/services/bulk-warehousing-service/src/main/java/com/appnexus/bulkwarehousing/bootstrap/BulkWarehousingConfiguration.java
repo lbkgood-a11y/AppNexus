@@ -371,9 +371,17 @@ public class BulkWarehousingConfiguration {
     return new InboundReceivingController(receiving);
   }
 
-  /** @return 入仓履约唯一对象声明 */
-  @Bean public BusinessObjects.Provider inboundReceivingDeclaration(org.springframework.beans.factory.ObjectProvider<InboundReceivingService> receiving) {
-    return new InboundReceivingDeclaration(InboundOperations.OBJECT,"入仓通知单","Inbound notice",receiving::getObject);
+  /**
+   * @param receiving 延迟装配入仓审批运行端口，避免声明目录循环
+   * @param balances 原单详情的统一授权读取用例，供审批摘要使用
+   * @param tenants 服务端有效租户成员目录
+   * @return 入仓履约唯一对象声明
+   */
+  @Bean public BusinessObjects.Provider inboundReceivingDeclaration(org.springframework.beans.factory.ObjectProvider<InboundReceivingService> receiving,
+      org.springframework.beans.factory.ObjectProvider<WarehouseBalances> balances,
+      org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants) {
+    return new InboundReceivingDeclaration(InboundOperations.OBJECT,"入仓通知单","Inbound notice",
+        receiving::getObject,balances::getObject,tenants::getObject);
   }
 
   /**

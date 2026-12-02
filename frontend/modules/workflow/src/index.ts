@@ -40,6 +40,8 @@ export interface Edge {
 }
 /** 审批型与端到端型共享图模型；实例绑定发布快照。 */
 export interface WorkflowModel {
+  /** 随发布版本冻结的工作台显示模板，空值沿用原展示。 */
+  approvalSummary?: { title?: string; description?: string } | null;
   name: string;
   objectType: string;
   purpose: string;
@@ -206,7 +208,7 @@ export interface BusinessProfile {
 }
 /** 当前租户真实目录，只有名称及稳定 ID，不包含凭据、联系方式或任意对象原文。 */
 export interface BusinessConfiguration {
-  documents: { capability: string; profile: BusinessProfile; dataContract?: {code:string;version:number;purpose:string;fields:{path:string;type:string;required:boolean;unit:string}[]} }[];
+  documents: { capability: string; profile: BusinessProfile; summaryFields?: string[]; dataContract?: {code:string;version:number;purpose:string;fields:{path:string;type:string;required:boolean;unit:string}[]} }[];
   options: Record<
     "members" | "organizations" | "positions",
     { id: string; name: string }[]

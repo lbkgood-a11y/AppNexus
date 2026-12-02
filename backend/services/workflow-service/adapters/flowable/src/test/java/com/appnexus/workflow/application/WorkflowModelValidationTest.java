@@ -32,6 +32,24 @@ class WorkflowModelValidationTest {
     assertThat(WorkflowModelValidation.validate(model,List.of(capability),Map.of("entry",profile)))
         .contains("BUSINESS_OUTCOME_REQUIRED:APPROVED","BUSINESS_OUTCOME_REQUIRED:REJECTED");
   }
+  /** 摘要只引用公开标识，同时限制长度及适用流程。 */
+  @Test void restrictsApprovalSummaryTemplates() {
+    for (var summary : List.of(
+        new ApprovalSummary("单据 {{driverPhone}}", null),
+        new ApprovalSummary("字".repeat(101), null),
+        new ApprovalSummary(null, "字".repeat(501)))) {
+      var model = new WorkflowModel("测试","Document","approval",Mode.APPROVAL,"entry",List.of(),
+          List.of(),List.of(),Map.of(),List.of(),null,summary);
+      assertThat(WorkflowModelValidation.validate(model,List.of(),Map.of()))
+          .contains("APPROVAL_SUMMARY_INVALID");
+    }
+    var summary = new ApprovalSummary("{{objectId}}", "{{objectType}}");
+    var model = new WorkflowModel("测试","Document","approval",Mode.APPROVAL,"entry",List.of(),
+        List.of(),List.of(),Map.of(),List.of(),null,summary);
+    assertThat(WorkflowModelValidation.validate(model,List.of(),Map.of()))
+        .doesNotContain("APPROVAL_SUMMARY_INVALID");
+  }
+
   /** 旧草稿缺少撤回必须在发布用校验中拒绝，完整契约可通过且不误判对象和用途。 */
   @Test void requiresWithdrawalBeforePublication() {
     var capability = new WorkflowBusiness.Capability("entry","入口","test:execute","/test",Set.of(),Set.of());

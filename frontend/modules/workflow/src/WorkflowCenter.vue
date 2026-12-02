@@ -738,7 +738,7 @@ async function recover() {
     </div>
     <ManagedDialog
       v-model="taskOpen"
-      :title="selectedTask?.node.name || t('workflow.process')"
+      :title="selectedTask?.approvalSummary?.title || selectedTask?.node.name || t('workflow.process')"
       width="min(720px, calc(100vw - 32px))"
       :busy="busy"
       ><FloatingError
@@ -753,7 +753,9 @@ async function recover() {
             selectedTask.instance.object_id
           }}</dd></div><div class="detail-readonly-field"><dt>{{ t('workflow.state') }}</dt><dd>{{
             t("workflow.states." + selectedTask.task.state)
-          }}</dd></div></dl></section><RecordAuditDetails v-if="selectedTask.task.audit" :audit="selectedTask.task.audit" /><el-button
+          }}</dd></div></dl>
+          <p v-if="selectedTask.approvalSummary?.description">{{ selectedTask.approvalSummary.description }}</p>
+        </section><RecordAuditDetails v-if="selectedTask.task.audit" :audit="selectedTask.task.audit" /><el-button
           v-if="approvalDocumentRoute"
           class="business-link"
           @click="businessRoute"
@@ -816,7 +818,7 @@ async function recover() {
             <span class="approval-history-document"><AppIcon name="document" :size="26" /></span>
             <div class="approval-history-identity">
               <div class="approval-history-title">
-                <h3>{{ historyNodes.find(node => node.state === "OPEN")?.node_name || historyNodes.at(-1)?.node_name || t("workflow.approvalHistory") }}</h3>
+                <h3>{{ detail.approvalSummary?.title || historyNodes.find(node => node.state === "OPEN")?.node_name || historyNodes.at(-1)?.node_name || t("workflow.approvalHistory") }}</h3>
                 <el-tag class="app-status-tag" :type="historyState(detail.instance.result || detail.instance.state).tone">
                   {{ historyState(detail.instance.result || detail.instance.state).label }}
                 </el-tag>
@@ -824,6 +826,7 @@ async function recover() {
               <div class="approval-history-object">{{ t("workflow.objectId") }} · {{ detail.instance.object_id || "—" }}</div>
             </div>
           </div>
+          <p v-if="detail.approvalSummary?.description">{{ detail.approvalSummary.description }}</p>
           <dl class="approval-history-meta">
             <div><dt>{{ t("workflow.initiator") }}</dt><dd>{{ historyInitiator || "—" }}</dd></div>
             <div><dt>{{ t("workflow.recordCreated") }}</dt><dd>{{ formatTime(detail.instance.created_at) }}</dd></div>

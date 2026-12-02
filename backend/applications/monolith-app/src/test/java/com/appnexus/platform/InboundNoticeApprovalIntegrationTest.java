@@ -97,20 +97,31 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
     String instance=jdbc.queryForObject("SELECT instance_id FROM wf_task WHERE tenant_id=? AND id=?",String.class,t,task);
     mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(applicantSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
-        .andExpect(jsonPath("$.instance.object_id").value(notice));
+        .andExpect(jsonPath("$.instance.object_id").value(notice))
+        .andExpect(jsonPath("$.approvalSummary.title").value("入仓审批 " + notice))
+        .andExpect(jsonPath("$.approvalSummary.description").value("BulkInboundReceipt 审批 AP-IN-001 2031-05-10T08:00:00Z 12 AH-01 摘要样本"));
     mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(reviewerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist());
     mvc.perform(get("/api/workflow/instances/{id}",instance).cookie(outsiderSession))
         .andExpect(status().isNotFound());
     mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(reviewerSession))
-        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist());
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").doesNotExist())
+        .andExpect(jsonPath("$.approvalSummary.description").value(TYPE + " 审批"));
     mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(reviewerSession))
         .andExpect(status().isForbidden());
-    grantDocumentEntry(admin,tenant,reviewer);
+    grantDocumentEntry(admin,tenant,reviewer,false);
+    Cookie restrictedReader=session(reviewer,tenant);
+    mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(restrictedReader))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
+        .andExpect(jsonPath("$.approvalSummary.description").value(TYPE + " 审批"));
+    mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(restrictedReader))
+        .andExpect(status().isForbidden());
+    grantDocumentEntry(admin,tenant,reviewer,true);
     Cookie readerSession=session(reviewer,tenant);
     mvc.perform(get("/api/workflow/tasks/{id}",task).cookie(readerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.document.route").value("/warehousing/inbound-notices"))
-        .andExpect(jsonPath("$.instance.object_id").value(notice));
+        .andExpect(jsonPath("$.instance.object_id").value(notice))
+        .andExpect(jsonPath("$.approvalSummary.description").value("BulkInboundReceipt 审批 AP-IN-001 2031-05-10T08:00:00Z 12 AH-01 摘要样本"));
     mvc.perform(get("/api/bulk-warehouse-documents/INBOUND_NOTICE/{id}",notice).cookie(readerSession))
         .andExpect(status().isOk()).andExpect(jsonPath("$.header.documentNo").value("AP-IN-001"))
         .andExpect(jsonPath("$.lines.length()").value(1));
@@ -171,14 +182,15 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
     }
   }
 
-  /** 通过统一授权授予仓储详情及其引用主数据的读取范围。 */
-  private void grantDocumentEntry(UUID admin,UUID tenant,UUID reviewer) {
+  /** 通过统一授权授予原单权限；可刻意缺少商品读取范围以复验引用限制。 */
+  private void grantDocumentEntry(UUID admin,UUID tenant,UUID reviewer,boolean includeProduct) {
     var context=new RoleManagement.Context(admin,tenant,null);
-    var role=roles.create(context,new RoleManagement.Create("inbound_approval_reader","审批原单读取",null,100));
+    var role=roles.create(context,new RoleManagement.Create(includeProduct ? "inbound_approval_reader" : "inbound_approval_partial_reader","审批原单读取",null,100));
     var permissionIds=new java.util.HashSet<UUID>();
     var policies=new java.util.HashSet<RolePermissionManagement.DataPolicy>();
     for(String resource:List.of(com.appnexus.bulkwarehousing.api.WarehouseBalances.RESOURCE,
         "masterdata.warehouse","masterdata.partner","masterdata.product")){
+      if (!includeProduct && "masterdata.product".equals(resource)) continue;
       var permission=UUID.fromString(jdbc.queryForObject(
           "SELECT BIN_TO_UUID(id) FROM access_permission WHERE code=?",String.class,resource+":read"));
       permissionIds.add(permission);
@@ -205,7 +217,8 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
         List.of(node("start",Kind.START,List.of()),node("review",Kind.REVIEW,List.of(new Person("MEMBER",reviewer.toString()))),
             node("end",Kind.END,List.of())),
         List.of(new Edge("start","review",null,null,false),new Edge("review","end",null,null,false)),
-        Map.of("APPROVED",CAPABILITY,"REJECTED",CAPABILITY));
+        Map.of("APPROVED",CAPABILITY,"REJECTED",CAPABILITY), List.of(), null,
+        new WorkflowModel.ApprovalSummary("入仓审批 {{objectId}}", "{{objectType}} 审批 {{noticeNo}} {{expectedArrivalAt}} {{plannedQuantities}} {{contractNos}} {{remark}}"));
     var bypass=new WorkflowModel("缺少人工审批",TYPE,"approval",Mode.APPROVAL,CAPABILITY,List.of(),
         List.of(node("start",Kind.START,List.of()),node("end",Kind.END,List.of())),
         List.of(new Edge("start","end",null,null,false)),Map.of("APPROVED",CAPABILITY,"REJECTED",CAPABILITY));
@@ -236,8 +249,9 @@ class InboundNoticeApprovalIntegrationTest extends WorkflowDatabaseTestSupport {
   private static String notice(String id,String number,String warehouse,String partner,String product,String unit) {
     return """
         {"id":"%s","noticeNo":"%s","warehouseId":"%s","ownerPartnerId":"%s",
+         "expectedArrivalAt":"2031-05-10T08:00:00Z","remark":"摘要样本",
          "lines":[{"id":"%s","item":{"productId":"%s","identityId":"%s","kind":"PRODUCT","productVersion":0},
-                   "baseUnitId":"%s","limit":20}]}
+                   "baseUnitId":"%s","limit":20,"plannedQuantity":12,"contractNo":"AH-01"}]}
         """.formatted(id,number,warehouse,partner,id(),product,product,unit);
   }
 

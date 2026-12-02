@@ -41,6 +41,54 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
             """, Integer.class)).isZero();
     }
 
+    /** 真实 MySQL 迁移回填旧项、引用和名称覆盖；同值异码时拒绝整个回填。 */
+    @Test void sharedBackfillPreservesLegacyIdentityAndRejectsAmbiguousValue() {
+        try (var scratch = startMySql()) {
+            String url=scratch.getJdbcUrl()+"?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
+            var source=new org.springframework.jdbc.datasource.DriverManagerDataSource(url,scratch.getUsername(),scratch.getPassword());
+            org.flywaydb.core.Flyway.configure().dataSource(source).target("241").load().migrate();
+            var isolated=new JdbcTemplate(source);
+            new TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(source)).executeWithoutResult(transaction -> {
+                String tenant=UUID.randomUUID().toString(), dictionary=UUID.randomUUID().toString();
+                String item=UUID.randomUUID().toString();
+                isolated.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),'共享字典存量样本')",tenant);
+                isolated.update("INSERT INTO tenant_dictionary(id,tenant_id,code,name) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'partner_nature','客商性质')",dictionary,tenant);
+                isolated.update("""
+                    INSERT INTO tenant_dictionary_item(id,tenant_id,dictionary_id,code,item_value,name)
+                    VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),'private','PRIVATE','存量名称覆盖')
+                    """,item,tenant,dictionary);
+                isolated.update("""
+                    INSERT INTO tenant_dictionary_item_reference(tenant_id,item_id,consumer,reference_key)
+                    VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'dictionary_test','legacy-reference')
+                    """,tenant,item);
+                var connection=org.springframework.jdbc.datasource.DataSourceUtils.getConnection(isolated.getDataSource());
+                var context=new org.flywaydb.core.api.migration.Context() {
+                    @Override public java.sql.Connection getConnection() { return connection; }
+                    @Override public org.flywaydb.core.api.configuration.Configuration getConfiguration() { return null; }
+                };
+                var migration=new db.migration.V242__backfill_shared_dictionary_links();
+                isolated.update("UPDATE tenant_dictionary_item SET code='conflict' WHERE id=UUID_TO_BIN(?)",item);
+                assertThatThrownBy(() -> migration.migrate(context)).isInstanceOf(java.sql.SQLException.class)
+                    .hasMessage("PLATFORM_DICTIONARY_ITEM_CONFLICT");
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?)",
+                    Integer.class,tenant)).isEqualTo(1);
+                isolated.update("UPDATE tenant_dictionary_item SET code='private' WHERE id=UUID_TO_BIN(?)",item);
+                assertThatCode(() -> migration.migrate(context)).doesNotThrowAnyException();
+                assertThat(isolated.queryForMap("""
+                    SELECT BIN_TO_UUID(i.id) id, i.platform_name_override, i.name, p.code
+                    FROM tenant_dictionary_item i JOIN platform_dictionary_item p ON p.id=i.platform_item_id
+                    WHERE i.id=UUID_TO_BIN(?)
+                    """,item)).containsEntry("id",item).containsEntry("platform_name_override","存量名称覆盖")
+                        .containsEntry("name","存量名称覆盖").containsEntry("code","private");
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary_item_reference WHERE item_id=UUID_TO_BIN(?)",
+                    Integer.class,item)).isEqualTo(1);
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?)",
+                    Integer.class,tenant)).isGreaterThan(1);
+                transaction.setRollbackOnly();
+            });
+        }
+    }
+
     /** 旧版本资源保持不变，用旧初始化器构造真实升级前状态。 */
     private UUID oldTenant() {
         UUID tenant = UUID.randomUUID();

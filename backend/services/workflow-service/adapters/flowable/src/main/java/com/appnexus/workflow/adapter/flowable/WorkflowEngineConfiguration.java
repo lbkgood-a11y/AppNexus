@@ -55,6 +55,8 @@ public class WorkflowEngineConfiguration {
     var runtime=workflowRuntime(engine,source,manager,platform,registered,bridge,statements);
     runtime.documentBindings(documents::getObject);
     runtime.approvalDocuments(approvalDocuments(providers));
+    runtime.approvalSummaryProviders(providers.stream().filter(provider -> !provider.approvalSummaryFields().isEmpty())
+        .collect(java.util.stream.Collectors.toUnmodifiableMap(provider -> provider.descriptor().objectType(), provider -> provider)));
     return runtime;
   }
 

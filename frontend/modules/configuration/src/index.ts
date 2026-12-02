@@ -19,7 +19,7 @@ export type DictionaryStatus="ENABLED"|"DISABLED";
 /** 字典类型，code 创建后不可修改，version 用于乐观并发控制。 */
 export interface BusinessDictionary {id:string;code:string;name:string;description?:string|null;status:DictionaryStatus;sortOrder:number;version:number;updatedAt:string}
 /** 层级字典项；value 是业务持久化稳定值，referenced 表示禁止直接删除。 */
-export interface DictionaryItem {id:string;dictionaryId:string;parentId?:string|null;code:string;value:string;name:string;description?:string|null;status:DictionaryStatus;sortOrder:number;referenced:boolean;version:number;updatedAt:string}
+export interface DictionaryItem {id:string;dictionaryId:string;parentId?:string|null;code:string;value:string;name:string;description?:string|null;status:DictionaryStatus;sortOrder:number;referenced?:boolean;version:number;updatedAt:string}
 /** 字典管理请求边界；组件不依赖应用 HTTP、CSRF 或租户上下文实现。 */
 export interface DictionaryManagementApi {
  /** 当前成员操作能力；只控制展示，后端仍逐请求检查。 */
@@ -28,6 +28,22 @@ export interface DictionaryManagementApi {
  update:(id:string,input:Pick<BusinessDictionary,"name"|"description"|"status"|"sortOrder"|"version">)=>Promise<BusinessDictionary>;remove:(id:string,version:number)=>Promise<void>;
  items:(dictionaryId:string)=>Promise<DictionaryItem[]>;createItem:(dictionaryId:string,input:Omit<DictionaryItem,"id"|"dictionaryId"|"status"|"referenced"|"version"|"updatedAt">)=>Promise<DictionaryItem>;
  updateItem:(dictionaryId:string,itemId:string,input:Pick<DictionaryItem,"parentId"|"name"|"description"|"status"|"sortOrder"|"version">)=>Promise<DictionaryItem>;removeItem:(dictionaryId:string,itemId:string,version:number)=>Promise<void>;
+}
+
+/** 平台状态变更的不可变历史，时间由数据库按 UTC 生成。 */
+export interface PlatformDictionaryHistory {
+ before:DictionaryStatus; after:DictionaryStatus; actor:string; at:string; version:number;
+}
+export interface PlatformDictionaryHistoryPage { items:PlatformDictionaryHistory[]; total:number }
+
+/** 平台目录复用字典工作区；平台创建共用表单，基础项改名保留专用操作。 */
+export interface PlatformDictionaryApi extends Pick<DictionaryManagementApi,"capabilities"|"list"|"items"|"create"|"createItem"> {
+ /** 使用详情当前版本提交默认名称。租户覆盖与稳定业务值沿用原记录。 */
+ renameItem:(dictionaryId:string,itemId:string,input:{name:string;version:number})=>Promise<void>;
+ /** itemId 缺省时变更共享字典，传入时只变更该基础项；版本必须来自当前列表。 */
+ setStatus:(dictionaryId:string,itemId:string|undefined,input:{enabled:boolean;version:number})=>Promise<void>;
+ /** 页码从 1 开始，每页最多 100 项；无 itemId 时只查询字典自身。 */
+ history:(dictionaryId:string,itemId:string|undefined,page:number,size:number)=>Promise<PlatformDictionaryHistoryPage>;
 }
 
 /** 代码登记的只读功能快照；操作码不等同于按钮实例，也不表示当前主体已有权限。 */

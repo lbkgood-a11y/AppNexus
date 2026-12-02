@@ -169,8 +169,14 @@ class PlatformAdministrationTest extends DatabaseTestSupport {
  @Test void auditFailureRollsBackEntireTenantCreation(){
   UUID admin=user(),request=UUID.randomUUID(),testActor=user();
   jdbc.update("INSERT INTO platform_administrator(account_id) VALUES(UUID_TO_BIN(?))",testActor.toString());
+  // 使用真实平台角色，确保失败发生在审计写入，不能由前置权限拒绝代替。
+  jdbc.update("""
+      INSERT INTO access_account_role(account_id,role_id,scope_type,assigned_by)
+      SELECT UUID_TO_BIN(?),id,'PLATFORM',UUID_TO_BIN(?) FROM access_role WHERE system_key='PLATFORM_SUPER_ADMIN'
+      """,testActor.toString(),actor.toString());
   jdbc.execute("ALTER TABLE platform_administration_audit ADD CONSTRAINT reject_tenant_creation CHECK(actor_account_id<>X'"+testActor.toString().replace("-","")+"')");
-  try{assertThatThrownBy(()->service.createTenant(testActor,request,"Rollback Tenant",admin)).isInstanceOf(RuntimeException.class);}
+  try{assertThatThrownBy(()->service.createTenant(testActor,request,"Rollback Tenant",admin))
+      .hasRootCauseInstanceOf(java.sql.SQLException.class).hasStackTraceContaining("reject_tenant_creation");}
   finally{jdbc.execute("ALTER TABLE platform_administration_audit DROP CHECK reject_tenant_creation");}
   assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM platform_tenant_creation WHERE request_id=UUID_TO_BIN(?)",Integer.class,request.toString())).isZero();
   assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_member WHERE account_id=UUID_TO_BIN(?)",Integer.class,admin.toString())).isZero();

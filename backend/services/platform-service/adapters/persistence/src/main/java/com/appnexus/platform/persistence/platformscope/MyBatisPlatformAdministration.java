@@ -16,13 +16,16 @@ public class MyBatisPlatformAdministration implements PlatformAdministration, Da
     /** @return 由平台管理资格、固定租户档案查询与事务约束保护的资源 */
     @Override public Set<String> enforcedResources(){return Set.of(TENANT_RESOURCE);}
     private final com.appnexus.platform.persistence.configuration.MyBatisDictionaryProvisioning dictionaryProvisioning;
+    private final com.appnexus.platform.configuration.SharedDictionaryProvisioning sharedDictionaries;
     private final AdministrationMapper mapper;
     private final OrganizationAdministratorBootstrap bootstrap;
     private final FieldProtection protection;
     private final AccountSessionRevocationMapper revocations;
     private final org.springframework.context.ApplicationEventPublisher events;
-    public MyBatisPlatformAdministration(com.appnexus.platform.persistence.configuration.MyBatisDictionaryProvisioning dictionaryProvisioning,AdministrationMapper mapper,OrganizationAdministratorBootstrap bootstrap,FieldProtection protection,
+    public MyBatisPlatformAdministration(com.appnexus.platform.persistence.configuration.MyBatisDictionaryProvisioning dictionaryProvisioning,
+            com.appnexus.platform.configuration.SharedDictionaryProvisioning sharedDictionaries, AdministrationMapper mapper,OrganizationAdministratorBootstrap bootstrap,FieldProtection protection,
             AccountSessionRevocationMapper revocations,org.springframework.context.ApplicationEventPublisher events) {
+        this.sharedDictionaries=sharedDictionaries;
         this.dictionaryProvisioning=dictionaryProvisioning;this.mapper=mapper; this.bootstrap=bootstrap;this.protection=protection;this.revocations=revocations;this.events=events;
     }
     public boolean isAdministrator(UUID actor) { return mapper.administrator(actor.toString()); }
@@ -104,8 +107,10 @@ public class MyBatisPlatformAdministration implements PlatformAdministration, Da
         }
         if(mapper.lockAccount(administrator.toString())==null) throw new IllegalArgumentException("Active administrator account required");
         UUID tenant=com.fasterxml.uuid.Generators.timeBasedEpochGenerator().generate(),member=com.fasterxml.uuid.Generators.timeBasedEpochGenerator().generate();
+        sharedDictionaries.lockCatalog(actor);
         mapper.createTenant(tenant.toString(),name);
         // 与租户开通同事务初始化业务字典；使用真实开通账号，不复制其他租户定制。
+        sharedDictionaries.inherit(tenant,actor);
         dictionaryProvisioning.seed(tenant,actor);
         // 模块通过公开事件参与同一开通事务；地理数据失败必须回滚租户，避免空目录租户被交付。
         events.publishEvent(new com.appnexus.platform.tenant.TenantProvisioned(tenant,actor));
