@@ -1,0 +1,143 @@
+package com.appnexus.platform;
+
+import com.appnexus.platform.configuration.ScheduledTaskManagement;
+import com.appnexus.platform.persistence.platformscope.MyBatisPlatformAdministration;
+import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** 使用真实 MySQL 和会话过滤器验证页面调用的 API 及进程内触发。 */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("local")
+@AutoConfigureMockMvc
+class ScheduledTaskHttpTest extends DatabaseTestSupport {
+    private static final String PATH = "/api/configuration/scheduled-tasks";
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired MyBatisPlatformAdministration administration;
+    @Autowired PasswordEncoder encoder;
+    @Autowired ScheduledTaskManagement tasks;
+
+    /** 创建、启停、跨租户拒绝和幂等立即执行走真实 HTTP 门禁；用到期游标验证自动执行。 */
+    @Test
+    void planRunsManuallyAndAutomaticallyWithTenantIsolation() throws Exception {
+        administration.initializeAdministrator("admin-test");
+        var actor = UUID.fromString(jdbc.queryForObject(
+            "SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'", String.class));
+        var owner = tenant(actor);
+        var foreign = tenant(actor);
+        var ordinaryAccount = account(actor);
+        administration.addMember(actor, owner.tenant(), ordinaryAccount);
+        var ordinary = session(ordinaryAccount, owner.tenant());
+        mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PATH).cookie(ordinary.cookie())).andExpect(status().isForbidden());
+
+        var next = Instant.now().plusSeconds(120).truncatedTo(ChronoUnit.MINUTES);
+        var definition = """
+            {"name":"Schedule check","startsAt":"%s","intervalMinutes":1}
+            """.formatted(next);
+        mvc.perform(post(PATH + "/preview").cookie(owner.cookie()).with(csrf())
+            .contentType("application/json").content(definition))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(next.toString()));
+        var response = mvc.perform(post(PATH).cookie(owner.cookie()).with(csrf())
+            .contentType("application/json").content(definition))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.enabled").value(false))
+            .andReturn().getResponse().getContentAsString();
+        var id = JsonMapper.builder().build().readTree(response).get("id").asString();
+        mvc.perform(get(PATH).cookie(owner.cookie())).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(get(PATH).cookie(foreign.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(PATH + "/" + id + "/runs").cookie(foreign.cookie())).andExpect(status().isNotFound());
+
+        var runPath = PATH + "/" + id + "/runs";
+        var runRequest = """
+            {"requestKey":"%s"}
+            """.formatted(UUID.randomUUID());
+        mvc.perform(post(runPath).cookie(ordinary.cookie()).with(csrf()).contentType("application/json").content(runRequest))
+            .andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post(runPath).cookie(owner.cookie()).with(csrf()).contentType("application/json").content(runRequest))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.triggerSource").value("MANUAL"));
+        }
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM scheduled_task_execution WHERE plan_id=UUID_TO_BIN(?)", Integer.class, id)).isEqualTo(1);
+
+        var enablePath = PATH + "/" + id + "/enabled";
+        mvc.perform(put(enablePath).cookie(owner.cookie()).with(csrf()).contentType("application/json")
+            .content("{\"revision\":1,\"enabled\":true}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nextTriggerAt").value(next.toString()));
+        mvc.perform(put(enablePath).cookie(owner.cookie()).with(csrf()).contentType("application/json")
+            .content("{\"revision\":1,\"enabled\":false}")).andExpect(status().isConflict());
+
+        // 隔离数据库夹具将计划移到本分钟，避免等待真实时钟跨分钟。
+        jdbc.update("""
+            UPDATE scheduled_task_plan SET starts_at=DATE_FORMAT(CURRENT_TIMESTAMP(),'%Y-%m-%d %H:%i:00'),
+                next_trigger_at=DATE_FORMAT(CURRENT_TIMESTAMP(),'%Y-%m-%d %H:%i:00') WHERE id=UUID_TO_BIN(?)
+            """, id);
+        tasks.scan();
+        tasks.scan();
+        mvc.perform(get(runPath).cookie(owner.cookie())).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].triggerSource").value("SCHEDULE"))
+            .andExpect(jsonPath("$[0].status").value("SUCCEEDED"))
+            .andExpect(jsonPath("$[1].triggerSource").value("MANUAL"));
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM scheduled_task_attempt a JOIN scheduled_task_execution e ON a.execution_id=e.id
+            WHERE e.plan_id=UUID_TO_BIN(?)
+            """, Integer.class, id)).isEqualTo(2);
+    }
+
+    private UUID account(UUID actor) {
+        var account = UUID.randomUUID();
+        administration.createUser(actor, account, "schedule-" + account, "Schedule test", encoder.encode(UUID.randomUUID().toString()));
+        return account;
+    }
+
+    private Session tenant(UUID actor) {
+        var account = account(actor);
+        var tenant = administration.createTenant(actor, UUID.randomUUID(), "Schedule test", account);
+        return session(account, tenant.id());
+    }
+
+    private Session session(UUID account, UUID tenant) {
+        var member = jdbc.queryForObject("""
+            SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)
+            """, String.class, tenant.toString(), account.toString());
+        var session = sessionRepository.createSession();
+        var security = SecurityContextHolder.createEmptyContext();
+        security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+            User.withUsername(account.toString()).password("").authorities("ACCOUNT").build(), null,
+            List.of(new SimpleGrantedAuthority("ACCOUNT"))));
+        session.setAttribute("SPRING_SECURITY_CONTEXT", security);
+        session.setAttribute("appnexus.credentialVersion", 0L);
+        session.setAttribute("appnexus.tenant", tenant.toString());
+        session.setAttribute("appnexus.member", member);
+        session.setAttribute("appnexus.tenantVersion", 1L);
+        sessionRepository.save(session);
+        var cookie = new Cookie("JSESSIONID", Base64.getEncoder().encodeToString(session.getId().getBytes(StandardCharsets.UTF_8)));
+        return new Session(tenant, cookie);
+    }
+
+    private record Session(UUID tenant, Cookie cookie) {}
+}

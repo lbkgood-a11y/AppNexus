@@ -67,6 +67,7 @@ public final class NavigationPages {
             tenant("roles/index","/access/roles","租户角色","Tenant roles","access.tenant.role:read"),
             tenant("roles/authorization","/access/authorization","授权中心","Authorization","access.tenant.role:grant"),
             new Page("configuration/coding-rules","/configuration/coding-rules","编码规则","Coding rules",MenuManagement.Scope.TENANT,"coding.rule:manage",Gate.PERMISSION),
+            new Page("configuration/scheduled-tasks","/configuration/scheduled-tasks","定时任务","Scheduled tasks",MenuManagement.Scope.TENANT,"configuration.scheduledtask:read",Gate.PERMISSION),
             new Page("configuration/parameters","/configuration/parameters","租户参数","Tenant parameters",MenuManagement.Scope.TENANT,"configuration.parameter:save",Gate.PERMISSION),
             new Page("configuration/dictionaries","/configuration/dictionaries","业务字典","Dictionaries",MenuManagement.Scope.TENANT,"configuration.dictionary:read",Gate.PERMISSION)
         );
