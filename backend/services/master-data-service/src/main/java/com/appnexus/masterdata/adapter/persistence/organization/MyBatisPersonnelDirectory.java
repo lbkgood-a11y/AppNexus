@@ -53,7 +53,7 @@ public final class MyBatisPersonnelDirectory implements PersonnelDirectory {
   @Override public List<Affiliation> affiliations(UUID tenant,UUID person){
     var result=new ArrayList<Affiliation>();
     result.addAll(mapper.statement5(tenant.toString(),person.toString()).stream().map(row->new Affiliation(text(row,"id"),"organizations",Map.of("organizationId",text(row,"org"),"isPrimary",String.valueOf(flag(row,"is_primary")),"enabled",String.valueOf(flag(row,"enabled")),"startsOn",Objects.toString(text(row,"starts_on"),""),"endsOn",Objects.toString(text(row,"ends_on"),""),"remarks",text(row,"remarks")))).toList());
-    result.addAll(mapper.statement6(tenant.toString(),person.toString()).stream().map(row->new Affiliation(text(row,"id"),"positions",Map.of("organizationId",text(row,"org"),"positionId",text(row,"pos"),"enabled",String.valueOf(flag(row,"enabled")),"startsOn",day(row.get("starts_at")),"endsOn",day(row.get("ends_at")),"remarks",text(row,"remarks")))).toList());
+    result.addAll(mapper.statement6(tenant.toString(),person.toString()).stream().map(row->new Affiliation(text(row,"id"),"positions",Map.of("organizationId",text(row,"org"),"positionId",text(row,"pos"),"enabled",String.valueOf(flag(row,"enabled")),"startsOn",flag(row,"start_unspecified")?"":day(row.get("starts_at")),"endsOn",day(row.get("ends_at")),"remarks",text(row,"remarks")))).toList());
     return List.copyOf(result);
   }
   @Override public boolean saveAffiliation(UUID tenant,UUID person,String section,UUID id,boolean create,Map<String,String> values){
@@ -67,10 +67,11 @@ public final class MyBatisPersonnelDirectory implements PersonnelDirectory {
     }
     if(!section.equals("positions"))throw new IllegalArgumentException("INVALID_PERSON_AFFILIATION");
     String pos=values.get("positionId");if(catalog.positions().stream().noneMatch(p->p.id().equalsIgnoreCase(pos)&&p.organizationId().equalsIgnoreCase(org)&&p.enabled()))throw new IllegalArgumentException("PERSON_ORGANIZATION_UNAVAILABLE");
-    String starts=values.getOrDefault("startsOn","").isBlank()?"1970-01-02":values.get("startsOn");String ends=values.getOrDefault("endsOn","");boolean enabled=!values.getOrDefault("enabled","true").equals("false");
-    if(create)return mapper.statement10(tenant.toString(),id.toString(),person.toString(),pos,starts,ends,enabled,values.getOrDefault("remarks",""))==1;
+    boolean startUnspecified=values.getOrDefault("startsOn","").isBlank();
+    String starts=startUnspecified?"1970-01-02":values.get("startsOn");String ends=values.getOrDefault("endsOn","");boolean enabled=!values.getOrDefault("enabled","true").equals("false");
+    if(create)return mapper.statement10(tenant.toString(),id.toString(),person.toString(),pos,starts,ends,enabled,values.getOrDefault("remarks",""),startUnspecified)==1;
     if(!enabled)mapper.statement11(tenant.toString(),person.toString(),id.toString());
-    return mapper.statement12(pos,starts,ends,enabled,values.getOrDefault("remarks",""),tenant.toString(),person.toString(),id.toString())==1;
+    return mapper.statement12(pos,starts,ends,enabled,values.getOrDefault("remarks",""),tenant.toString(),person.toString(),id.toString(),startUnspecified)==1;
   }
   @Override public boolean deleteAffiliation(UUID tenant,UUID person,String section,UUID id){
     if(section.equals("positions"))mapper.statement13(tenant.toString(),person.toString(),id.toString());

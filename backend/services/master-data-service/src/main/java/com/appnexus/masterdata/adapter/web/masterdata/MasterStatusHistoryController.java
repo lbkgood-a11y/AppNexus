@@ -1,6 +1,7 @@
 package com.appnexus.masterdata.adapter.web.masterdata;
 
 import com.appnexus.contracts.operation.OperationBinding;
+import com.appnexus.contracts.operation.RecordAuditNames;
 import com.appnexus.masterdata.api.masterdata.StatusHistory.Page;
 import com.appnexus.masterdata.api.masterdata.StatusHistory.Subject;
 import com.appnexus.masterdata.application.masterdata.StatusHistoryQuery;
@@ -25,6 +26,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/person/{id}/status-history")
     @OperationBinding(id="Person.readStatusHistory", reference=true, enforceDeclaredPermission=true)
     public Page person(HttpServletRequest request, @PathVariable String id,
@@ -33,6 +35,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/partner/{id}/status-history")
     @OperationBinding(id="BusinessPartner.readStatusHistory", reference=true)
     public Page partner(HttpServletRequest request, @PathVariable String id,
@@ -41,6 +44,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/warehouse/{id}/status-history")
     @OperationBinding(id="Warehouse.readStatusHistory", reference=true)
     public Page warehouse(HttpServletRequest request, @PathVariable String id,
@@ -49,6 +53,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/storage-area/{id}/status-history")
     @OperationBinding(id="StorageArea.readStatusHistory", reference=true)
     public Page storage_area(HttpServletRequest request, @PathVariable String id,
@@ -57,6 +62,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/storage-location/{id}/status-history")
     @OperationBinding(id="StorageLocation.readStatusHistory", reference=true)
     public Page storage_location(HttpServletRequest request, @PathVariable String id,
@@ -65,6 +71,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/country-region/{id}/status-history")
     @OperationBinding(id="CountryRegion.readStatusHistory", reference=true)
     public Page country_region(HttpServletRequest request, @PathVariable String id,
@@ -73,6 +80,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/subdivision/{id}/status-history")
     @OperationBinding(id="Subdivision.readStatusHistory", reference=true)
     public Page subdivision(HttpServletRequest request, @PathVariable String id,
@@ -81,6 +89,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-category/{id}/status-history")
     @OperationBinding(id="ProductCategory.readStatusHistory", reference=true)
     public Page product_category(HttpServletRequest request, @PathVariable String id,
@@ -89,6 +98,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-unit/{id}/status-history")
     @OperationBinding(id="ProductUnit.readStatusHistory", reference=true)
     public Page product_unit(HttpServletRequest request, @PathVariable String id,
@@ -97,6 +107,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-attribute/groups/{id}/status-history")
     @OperationBinding(id="ProductAttribute.readGroupStatusHistory", reference=true)
     public Page groups(HttpServletRequest request, @PathVariable String id,
@@ -105,6 +116,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-attribute/{id}/status-history")
     @OperationBinding(id="ProductAttribute.readStatusHistory", reference=true)
     public Page product_attribute(HttpServletRequest request, @PathVariable String id,
@@ -113,6 +125,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-template/{id}/status-history")
     @OperationBinding(id="ProductTemplate.readStatusHistory", reference=true)
     public Page product_template(HttpServletRequest request, @PathVariable String id,
@@ -121,6 +134,7 @@ public final class MasterStatusHistoryController {
     }
 
     /** 读取目标的启停历史；page 从 1 开始，size 为每页 1–100 条。 */
+    @RecordAuditNames(paths={"rows"})
     @GetMapping("/product-unit/conversions/{id}/status-history")
     @OperationBinding(id="ProductUnit.readConversionStatusHistory", reference=true)
     public Page conversions(HttpServletRequest request, @PathVariable String id,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { AppPagination, ManagedDialog } from "@appnexus/ui";
+import { AppPagination, ManagedDialog, VxeColumn, VxeTable } from "@appnexus/ui";
 import type { ProductApi, ProductChange, ProductRecord } from "./product";
 
 /** 商品及规格、SKU、组件共用授权的商品聚合历史；分页按父商品事件进行。 */

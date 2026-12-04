@@ -46,7 +46,11 @@ function move(index:number,delta:number){const other=index+delta;if(other<0||oth
 async function save(){
  if(!await form.value?.validate().catch(()=>false))return;
  if(!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key.value)){await setErrorFeedback(error,t('coding.keyRule'));return;}
- busy.value=true;error.value="";try{await props.api.saveCodingRule(key.value,{revision:draft.revision,name:draft.name,rule:JSON.parse(JSON.stringify(draft.rule))});ElMessage.success(t('businessObject.saved'));await load();dialog.value=false;}catch(e){await setErrorFeedback(error,props.errorText(e));}finally{busy.value=false;}
+ busy.value=true;error.value="";try{await props.api.saveCodingRule(key.value,{revision:draft.revision,name:draft.name,rule:JSON.parse(JSON.stringify(draft.rule))});ElMessage.success(t('businessObject.saved'));await load();dialog.value=false;}catch(e){
+  const code=(e as {response?:{data?:{code?:string}}})?.response?.data?.code;
+  const duplicate=draft.revision===-1 && code==="CODING_VERSION_CONFLICT";
+  await setErrorFeedback(error,duplicate?t("coding.duplicateRuleKey"):props.errorText(e));
+ }finally{busy.value=false;}
 }
 onMounted(load);
 </script>

@@ -3,6 +3,8 @@ package com.appnexus.bulkwarehousing.adapter.web;
 import com.appnexus.contracts.operation.ResponseReferenceNames;
 import com.appnexus.contracts.operation.ResponseReferenceNames.Binding;
 import com.appnexus.bulkwarehousing.api.WarehouseBalances;
+import com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase;
+import java.util.UUID;
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
 import com.appnexus.contracts.operation.OperationBinding;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
@@ -14,10 +16,12 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public final class WarehouseQueryController {
   private final WarehouseBalances balances;
+  private final WarehouseInventorySnapshotUseCase snapshots;
 
-  /** @param balances 经过统一权限校验的仓储查询 */
-  public WarehouseQueryController(WarehouseBalances balances) {
+  /** @param balances 经过统一权限校验的仓储查询 @param snapshots 仓储快照采集和授权查询用例 */
+  public WarehouseQueryController(WarehouseBalances balances, WarehouseInventorySnapshotUseCase snapshots) {
     this.balances=balances;
+    this.snapshots=snapshots;
   }
 
   /**
@@ -38,6 +42,20 @@ public final class WarehouseQueryController {
       @RequestParam(defaultValue="20") int limit) {
     return balances.overview(context(request),new WarehouseBalances.OverviewFilter(warehouseId,ownerId,productId),
         afterId,limit);
+  }
+
+  /**
+   * @param request 可信租户请求
+   * @param id 快照 UUID，不能用其他租户的任务引用定位
+   * @param offset 偏移条数，默认 0，每页 50 条
+   * @return 授权仓库的库存快照页
+   */
+  @com.appnexus.contracts.operation.RecordAuditSource(table="bw_inventory_daily_snapshot")
+  @GetMapping("/api/bulk-warehouse-inventory-snapshots/{id}")
+  @OperationBinding(id="BulkWarehouseStockBalance.read_daily_snapshot",reference=true,enforceDeclaredPermission=true)
+  public WarehouseInventorySnapshotUseCase.Detail inventorySnapshot(HttpServletRequest request, @PathVariable UUID id,
+      @RequestParam(defaultValue="0") int offset) {
+    return snapshots.detail(context(request), id, offset);
   }
 
   /**

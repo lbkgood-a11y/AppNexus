@@ -57,6 +57,17 @@ public class MyBatisScheduledTaskRepository implements ScheduledTaskRepository {
     }
 
     @Override
+    public List<CatalogOption> catalogOptions(UUID tenantId) {
+        return mapper.catalogOptions(tenantId.toString(), KEY).stream()
+            .map(row -> new CatalogOption(uuid(row.id()), row.nameZh(), row.nameEn(), row.targetKey())).toList();
+    }
+
+    @Override
+    public Optional<String> catalogTarget(UUID tenantId, UUID catalogId) {
+        return Optional.ofNullable(mapper.lockCatalog(tenantId.toString(), KEY, catalogId.toString()));
+    }
+
+    @Override
     public Instant now(UUID tenantId) {
         var time = mapper.now(tenantId.toString(), KEY);
         if (time == null) throw new Rejected(Rejection.MISSING);
@@ -83,18 +94,19 @@ public class MyBatisScheduledTaskRepository implements ScheduledTaskRepository {
     }
 
     @Override
-    public Plan insert(UUID tenantId, UUID actor, Definition definition) {
+    public Plan insert(UUID tenantId, UUID actor, Definition definition, String targetKey) {
         var tenant = tenantId.toString();
         if (mapper.lockTenant(tenant, KEY) == null) throw new Rejected(Rejection.MISSING);
         var id = UUID.randomUUID();
         requireOne(mapper.insert(tenant, KEY, id.toString(), actor.toString(), definition.name(),
-            definition.startsAt(), interval(definition)));
+            definition.startsAt(), interval(definition), catalogKey(definition), targetKey,
+            text(definition.warehouseId()), definition.timeZone(), definition.dailyTime()));
         return plan(tenantId, id, false).orElseThrow();
     }
 
     @Override
     public Plan save(UUID tenantId, UUID actor, Plan plan) {
-        requireOne(mapper.save(tenantId.toString(), KEY, plan.id().toString(), actor.toString(), plan, interval(plan.definition())));
+        requireOne(mapper.save(tenantId.toString(), KEY, plan.id().toString(), actor.toString(), plan, interval(plan.definition()), catalogKey(plan.definition()), text(plan.definition().warehouseId()), text(plan.runAccountId())));
         return plan(tenantId, plan.id(), false).orElseThrow();
     }
 
@@ -116,8 +128,8 @@ public class MyBatisScheduledTaskRepository implements ScheduledTaskRepository {
     }
 
     @Override
-    public Run executeDatabaseCheck(UUID tenantId, Plan plan, UUID actor, UUID requestKey, Instant scheduledAt,
-                                    Instant skippedFrom, String skipCode) {
+    public Run recordExecution(UUID tenantId, Plan plan, UUID actor, UUID requestKey, Instant scheduledAt,
+                               Instant skippedFrom, String skipCode, UUID snapshotId) {
         var tenant = tenantId.toString();
         var execution = UUID.randomUUID().toString();
         var account = actor == null ? null : actor.toString();
@@ -126,25 +138,36 @@ public class MyBatisScheduledTaskRepository implements ScheduledTaskRepository {
         var checkedAt = skipCode == null ? now(tenantId) : null;
         var row = new ScheduledTaskMapper.ExecutionPo(execution, plan.id().toString(), plan.revision(),
             actor == null ? "SCHEDULE" : "MANUAL", scheduledAt, skippedFrom, account, request,
-            plan.definition().startsAt().toString(), plan.definition().intervalMinutes(),
-            skipCode == null ? "SUCCEEDED" : "SKIPPED", checkedAt, skipCode);
+            plan.definition().startsAt() == null ? null : plan.definition().startsAt().toString(), plan.definition().intervalMinutes(),
+            skipCode == null ? "SUCCEEDED" : "SKIPPED", checkedAt, skipCode, plan.targetKey(), text(snapshotId),
+            text(plan.definition().warehouseId()), plan.definition().timeZone(), plan.definition().dailyTime());
         requireOne(mapper.insertRun(tenant, KEY, row));
         if (checkedAt != null) requireOne(mapper.attempt(tenant, KEY, UUID.randomUUID().toString(), execution, checkedAt, account));
         return run(mapper.run(tenant, KEY, execution));
     }
 
     private static Plan plan(ScheduledTaskMapper.PlanPo row) {
-        return new Plan(uuid(row.id()), new Definition(row.name(), row.startsAt(), row.minutes()), row.enabled(),
-            row.revision(), row.nextTriggerAt(), uuid(row.createdBy()), row.createdAt(), uuid(row.updatedBy()), row.updatedAt());
+        return new Plan(uuid(row.id()), new Definition(row.name(), row.startsAt(), row.minutes(), uuid(row.catalogId()), uuid(row.warehouseId()),
+            row.dailyTime() == null ? null : row.timeZone(), row.dailyTime()), row.enabled(),
+            row.revision(), row.nextTriggerAt(), uuid(row.createdBy()), row.createdAt(), uuid(row.updatedBy()), row.updatedAt(),
+            row.targetKey(), uuid(row.runAccountId()));
     }
 
     private static Run run(ScheduledTaskMapper.RunPo row) {
-        return new Run(uuid(row.id()), row.triggerSource(), row.scheduledAt(), row.status(), row.startedAt(),
-            row.finishedAt(), row.failureCode(), uuid(row.createdBy()), row.createdAt(), uuid(row.updatedBy()), row.updatedAt());
+        return new Run(uuid(row.id()), row.planRevision(), row.triggerSource(), row.scheduledAt(), row.status(), row.startedAt(),
+            row.finishedAt(), row.failureCode(), uuid(row.snapshotId()), uuid(row.createdBy()), row.createdAt(), uuid(row.updatedBy()), row.updatedAt());
     }
 
     private static UUID uuid(String value) {
         return value == null ? null : UUID.fromString(value);
+    }
+
+    private static String text(UUID value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static String catalogKey(Definition definition) {
+        return definition.catalogId() == null ? null : definition.catalogId().toString();
     }
 
     private static Integer interval(Definition definition) {

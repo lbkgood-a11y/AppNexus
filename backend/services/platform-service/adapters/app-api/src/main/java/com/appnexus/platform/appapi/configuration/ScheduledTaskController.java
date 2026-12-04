@@ -32,6 +32,12 @@ public class ScheduledTaskController {
     /** 同一执行意图重试时复用此 UUID。 */
     public record RunRequest(UUID requestKey) {}
 
+    @GetMapping("/catalog-options")
+    @OperationBinding(id="ScheduledTaskPlan.catalogOptions", reference=true, enforceDeclaredPermission=true)
+    List<CatalogOption> catalogOptions(HttpServletRequest request) {
+        return tasks.catalogOptions(context(request));
+    }
+
     @GetMapping
     @OperationBinding(id="ScheduledTaskPlan.list", reference=true, enforceDeclaredPermission=true)
     List<Plan> list(HttpServletRequest request, @RequestParam(defaultValue="0") int offset) {

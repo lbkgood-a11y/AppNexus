@@ -49,6 +49,7 @@ const pages = {
   "platform/error-messages": {path:"/platform/error-messages",name:"ErrorMessages",component:()=>import("@/views/platform/error-messages.vue")},
   "platform/dictionaries": {path:"/platform/dictionaries",name:"PlatformDictionaryManagement",component:()=>import("@/views/platform/dictionaries.vue")},
   "platform/audits": {path:"/platform/audits",name:"PlatformAuditCenter",component:()=>import("@/views/platform/audits.vue")},
+  "platform/scheduled-catalog": {path:"/platform/scheduled-catalog",name:"ScheduledTaskCatalog",component:()=>import("@/views/platform/scheduled-catalog.vue")},
   "platform/events": {path:"/platform/events",name:"EventWorkbench",component:()=>import("@/views/platform/events.vue")},
   "configuration/scheduled-tasks": {path:"/configuration/scheduled-tasks",name:"ScheduledTasks",component:()=>import("@/views/configuration/scheduled-tasks.vue")},
   "configuration/attachments": {path:"/configuration/attachments",name:"AttachmentLedger",component:()=>import("@/views/configuration/attachments.vue")},

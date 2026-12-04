@@ -27,6 +27,8 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
   @Autowired MasterDataManagement masterData;
   @Autowired com.appnexus.masterdata.api.masterdata.MasterDataReferenceNames referenceNames;
   @Autowired com.appnexus.bulkwarehousing.api.WarehouseBalances balances;
+  @Autowired com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase snapshots;
+  @Autowired com.appnexus.platform.configuration.ScheduledTaskManagement schedule;
   @Autowired com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
   /** 新租户管理员及普通成员使用真实 RBAC 执行器，验证新权限不会向普通成员扩散。 */
   @Test void administratorCanManageButOrdinaryAndRevokedMembersCannot(){
@@ -127,6 +129,90 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
       });
     }finally{org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();}
 
+    var trigger = java.time.Instant.parse("2024-12-03T17:00:00Z");
+    var zone = java.time.ZoneId.of("Asia/Shanghai");
+    var capture = new com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase.Capture(
+        tenant, account, UUID.fromString(warehouse), trigger, zone);
+    var snapshot = snapshots.capture(capture);
+    assertThat(snapshot.businessDate()).isEqualTo(java.time.LocalDate.parse("2024-12-04"));
+    assertThat(snapshot.observedAt()).isNotNull();
+    var onHand = jdbc.queryForObject("""
+        SELECT on_hand_quantity FROM bw_inventory_daily_snapshot_line
+        WHERE tenant_id=UUID_TO_BIN(?) AND snapshot_id=UUID_TO_BIN(?) AND product_id=UUID_TO_BIN(?) AND unit_id=UUID_TO_BIN(?)
+        """,java.math.BigDecimal.class,t,snapshot.id().toString(),product,unit);
+    assertThat(onHand).isEqualByComparingTo("80");
+    jdbc.update("UPDATE bw_stock_receipt SET shipped_quantity=1,pending_quantity=39 WHERE tenant_id=UUID_TO_BIN(?)",t);
+    assertThat(snapshots.capture(capture)).isEqualTo(snapshot);
+    assertThat(jdbc.queryForObject("""
+        SELECT on_hand_quantity FROM bw_inventory_daily_snapshot_line WHERE snapshot_id=UUID_TO_BIN(?)
+        """, java.math.BigDecimal.class, snapshot.id().toString())).isEqualByComparingTo("80");
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM bw_inventory_daily_snapshot WHERE tenant_id=UUID_TO_BIN(?)
+        """,Integer.class,t)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM bw_inventory_daily_snapshot_line WHERE tenant_id=UUID_TO_BIN(?)
+        """,Integer.class,t)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM bw_inventory_daily_snapshot WHERE tenant_id=UUID_TO_BIN(?) AND created_by IS NOT NULL
+        """,Integer.class,t)).isZero();
+    assertThatThrownBy(() -> snapshots.capture(new com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase.Capture(
+        foreign, account, UUID.fromString(warehouse), trigger, zone))).isInstanceOf(SecurityException.class);
+    assertThatThrownBy(() -> snapshots.capture(new com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase.Capture(
+        tenant, account, UUID.fromString(ids.get(2)), trigger, zone))).isInstanceOf(RuntimeException.class);
+
+    var catalogId = UUID.randomUUID();
+    jdbc.update("""
+        INSERT INTO scheduled_task_catalog(id,code,name_zh,name_en,target_key,target_version,default_parameters,enabled)
+        VALUES(UUID_TO_BIN(?),?,'库存日快照','Daily inventory snapshot','inventory.daily-snapshot',1,JSON_OBJECT(),TRUE)
+        """, catalogId.toString(), "inventory-" + catalogId);
+    jdbc.update("""
+        INSERT INTO scheduled_task_catalog_tenant(id,catalog_id,tenant_id)
+        VALUES(UUID_TO_BIN(UUID()),UUID_TO_BIN(?),UUID_TO_BIN(?))
+        """, catalogId.toString(), t);
+    var dailyTime = java.time.LocalTime.now(zone).truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString();
+    var definition = new com.appnexus.platform.configuration.ScheduledTaskManagement.Definition(
+        "库存日快照", null, 0, catalogId, UUID.fromString(warehouse), zone.getId(), dailyTime);
+    com.appnexus.platform.configuration.ScheduledTaskManagement.Plan plan;
+    com.appnexus.platform.configuration.ScheduledTaskManagement.Run run;
+    org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+        new org.springframework.web.context.request.ServletRequestAttributes(request));
+    try {
+      assertThat(schedule.catalogOptions(authorized)).anyMatch(option -> option.id().equals(catalogId)
+          && option.targetKey().equals("inventory.daily-snapshot"));
+      assertThat(schedule.preview(authorized, definition)).hasSize(5);
+      plan = schedule.create(authorized, definition);
+      assertThat(plan.targetKey()).isEqualTo("inventory.daily-snapshot");
+      plan = schedule.enable(authorized, plan.id(), plan.revision(), true);
+      run = schedule.run(authorized, plan.id(), UUID.randomUUID());
+      assertThat(run.status()).isEqualTo("SUCCEEDED");
+      assertThat(run.snapshotId()).isNotNull();
+      var detail = snapshots.detail(authorized, snapshot.id(), 0);
+      assertThat(detail.warehouseName()).isEqualTo("仓库 0");
+      assertThat(detail.businessDate()).isEqualTo(snapshot.businessDate());
+      assertThat(detail.lines()).singleElement().satisfies(line -> {
+        assertThat(line.productName()).isEqualTo("商品");
+        assertThat(line.unitName()).isEqualTo("件");
+        assertThat(new java.math.BigDecimal(line.onHand())).isEqualByComparingTo("80");
+      });
+      assertThatThrownBy(() -> snapshots.detail(authorized, UUID.randomUUID(), 0))
+          .hasMessage("INVENTORY_SNAPSHOT_UNAVAILABLE");
+      assertThatThrownBy(() -> snapshots.detail(
+          new com.appnexus.platform.tenant.VerifiedTenantContext(account, foreign, ordinary, 1), snapshot.id(), 0))
+          .isInstanceOf(SecurityException.class);
+    } finally {
+      org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+    }
+    // 隔离夹具按数据库时钟移到当前分钟，验证真实后台扫描，无需等待一天。
+    jdbc.update("""
+        UPDATE scheduled_task_plan SET
+          daily_time=DATE_FORMAT(CONVERT_TZ(CURRENT_TIMESTAMP(6),'+00:00','+08:00'),'%H:%i'),
+          next_trigger_at=DATE_FORMAT(CURRENT_TIMESTAMP(6),'%Y-%m-%d %H:%i:00')
+        WHERE id=UUID_TO_BIN(?)
+        """, plan.id().toString());
+    schedule.scan();
+    var automatic = schedule.runs(authorized, plan.id(), 0).getFirst();
+    assertThat(automatic.triggerSource()).isEqualTo("SCHEDULE");
+    assertThat(automatic.snapshotId()).isEqualTo(run.snapshotId());
   }
 
   /** 大批量名称仍按类型与批次查询，权限检查次数与不同记录数无关。 */

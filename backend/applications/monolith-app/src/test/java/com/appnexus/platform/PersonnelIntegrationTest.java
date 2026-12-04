@@ -301,6 +301,21 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     assertThatThrownBy(()->personnel.saveDetail(f.admin(),id,"organizations",null,new com.appnexus.masterdata.organization.PersonnelData.DetailInput(current,Map.of("organizationId",other.org())))).hasMessage("PERSON_ORGANIZATION_UNAVAILABLE");
     assertThat(personnel.read(f.admin(),id).audit().updatedBy()).isEqualToIgnoringCase(f.admin().accountId().toString());
   }
+  /** 空开始日期保留空值，显式输入同一技术占位日期仍应原样回读。 */
+  @Test void positionStartPreservesBlankAndExplicitDate() {
+    var f = fixture();
+    String id = person(f, "POSITION-DATE");
+    var values = new LinkedHashMap<>(Map.of("organizationId", f.org(), "positionId", f.position(),
+        "startsOn", "", "endsOn", ""));
+    String detail = personnel.saveDetail(f.admin(), id, "positions", null,
+        new com.appnexus.masterdata.organization.PersonnelData.DetailInput(version(f,id),values)).get("id");
+    assertThat(personnel.read(f.admin(), id).details().getFirst().values().get("startsOn")).isEmpty();
+    values.put("startsOn", "1970-01-02");
+    personnel.saveDetail(f.admin(), id, "positions", detail,
+        new com.appnexus.masterdata.organization.PersonnelData.DetailInput(version(f,id),values));
+    assertThat(personnel.read(f.admin(), id).details().getFirst().values().get("startsOn")).isEqualTo("1970-01-02");
+  }
+
   @Test void oneAccountRepresentsMultiplePeopleOnlyInItsValidOrganizationsAndNeverGainsBusinessPermission(){
     var f=fixture();var other=fixture();String first=person(f,"FIRST"),second=person(f,"SECOND");
     assertThat(personnel.canRepresent(f.user(),first,f.org())).isFalse();

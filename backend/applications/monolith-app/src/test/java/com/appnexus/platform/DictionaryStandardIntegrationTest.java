@@ -32,9 +32,16 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
             SELECT d.code dictionary_code, i.code, i.item_value, i.name
             FROM platform_dictionary d
             JOIN platform_dictionary_item i ON i.dictionary_id=d.id
+            WHERE d.code NOT IN ('common_status','menu_type','role_scope_type','role_type',
+                'organization_relation_type','organization_capability')
             """, (row, index) -> List.of(row.getString("dictionary_code"), row.getString("code"),
                 row.getString("item_value"), row.getString("name")));
         assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(jdbc.queryForList("""
+            SELECT i.item_value FROM platform_dictionary d
+            JOIN platform_dictionary_item i ON i.dictionary_id=d.id
+            WHERE d.code='organization_relation_type'
+            """, String.class)).containsExactlyInAnyOrder("BUSINESS_OWNERSHIP", "FINANCIAL_OWNERSHIP");
         assertThat(jdbc.queryForObject("""
             SELECT COUNT(*) FROM platform_dictionary_item
             WHERE created_by IS NOT NULL OR updated_by IS NOT NULL

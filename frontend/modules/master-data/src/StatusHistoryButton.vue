@@ -69,7 +69,7 @@ function time(value: string) {
     </el-result>
     <template v-else>
       <VxeTable :loading="busy" :data="data.rows">
-        <VxeColumn field="version" :title="t('productV1.version')" width="90" />
+        <VxeColumn field="version" :title="t('masterData.recordVersion')" width="90" />
         <VxeColumn :title="t('productV1.before')" min-width="110">
           <template #default="{ row }">{{ t(row.beforeEnabled ? "masterData.enabled" : "masterData.disabled") }}</template>
         </VxeColumn>
@@ -77,7 +77,7 @@ function time(value: string) {
           <template #default="{ row }">{{ t(row.afterEnabled ? "masterData.enabled" : "masterData.disabled") }}</template>
         </VxeColumn>
         <VxeColumn :title="t('recordAudit.createdBy')" min-width="160">
-          <template #default="{ row }">{{ row.createdByName || row.createdBy || t("recordAudit.unknownActor") }}</template>
+          <template #default="{ row }">{{ row.createdByName || t(row.createdBy ? "referenceName.unavailable" : "recordAudit.unknownActor") }}</template>
         </VxeColumn>
         <VxeColumn :title="t('recordAudit.createdAt')" min-width="180">
           <template #default="{ row }">{{ time(row.createdAt) }}</template>

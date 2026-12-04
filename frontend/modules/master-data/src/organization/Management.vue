@@ -114,7 +114,7 @@ async function loadRelationTypes() {
 async function write(action: () => Promise<unknown>) {
   saving.value = true; error.value = ""; dialogError.value = "";
   try { await action(); dialog.value = ""; ElMessage.success(t("organization.saved")); await load(); }
-  catch (cause) { await setErrorFeedback(dialogError, props.errorText(cause)); } finally { saving.value = false; }
+  catch (cause) { await setErrorFeedback(dialog.value ? dialogError : error, props.errorText(cause)); } finally { saving.value = false; }
 }
 function ensureSelection() {
   if (!types.value.some(item => item.id === selectedTypeId.value)) selectedTypeId.value = types.value.find(item => item.enabled)?.id || types.value[0]?.id || "";
@@ -174,7 +174,19 @@ function validateDialog() {
 }
 async function toggleType(row: OrganizationType) { await write(() => props.api.updateType(row.id, { name: row.name, enabled: !row.enabled, version: row.version })); }
 async function toggleUnit(row: OrganizationTreeUnit) {
-  if (row.enabled) { const impact = await props.api.impact(row.id); await ElMessageBox.confirm(t("organization.impactSummary", { ...impact }), t("organization.disable"), { type: "warning", confirmButtonText: t("organization.disable") }); }
+  if (row.enabled) {
+    try {
+      const impact = await props.api.impact(row.id);
+      if (Object.values(impact).some(count => count > 0)) {
+        await setErrorFeedback(error, t("organization.disableBlocked", { ...impact }));
+        return;
+      }
+      await ElMessageBox.confirm(t("organization.impactSummary", { ...impact }), t("organization.disable"), { type: "warning", confirmButtonText: t("organization.disable") });
+    } catch (cause) {
+      if (cause !== "cancel" && cause !== "close") await setErrorFeedback(error, props.errorText(cause));
+      return;
+    }
+  }
   await write(() => props.api.updateTreeUnit(row.id, { name: row.name, enabled: !row.enabled, version: row.version }));
 }
 async function endAssignment(row: OrganizationAssignment) {
@@ -204,12 +216,21 @@ onMounted(load);
 /** 表单按实际对象类型及创建/更新场景关联接口，不将岗位、成员任职误记成组织单元操作。 */
 const saveOperation = computed(() => organizationSaveOperation(dialog.value,Boolean(selected.value)));
 /** 默认展开仅在首次取得树数据时初始化，避免其他节点交互触发根节点重新展开。 */
-const initialExpandedKeys = ref<string[]>([]);
+const expandedKeys = ref<string[]>([]);
+const treeNodeProps = { label: "name", children: "children" };
+/** 按稳定组织 ID 记录展开状态，错误反馈触发重新渲染时保留可见分支。 */
+function rememberExpansion(row: OrganizationTreeUnit, expanded: boolean) {
+  if (expanded) {
+    if (!expandedKeys.value.includes(row.id)) expandedKeys.value = [...expandedKeys.value, row.id];
+  } else {
+    expandedKeys.value = expandedKeys.value.filter(id => id !== row.id);
+  }
+}
 let expansionInitialized = false;
 watch(tree, nodes => {
   if (expansionInitialized || !nodes.length) return;
   expansionInitialized = true;
-  initialExpandedKeys.value = nodes.slice(0, 1).map(node => node.id);
+  expandedKeys.value = nodes.slice(0, 1).map(node => node.id);
 }, { immediate: true });
 </script>
 
@@ -218,13 +239,13 @@ watch(tree, nodes => {
     <el-card v-if="loading && !capabilities.length" v-loading="loading" shadow="never"><el-skeleton :rows="8" /></el-card>
     <BusinessWorkspace v-else :title="t('organization.title')" :description="t('organization.description')">
       <template #navigation><el-tabs v-model="workspaceView" class="organization-navigation"><el-tab-pane :label="t('organization.structure')" name="structure" /><el-tab-pane :label="t('organization.assignmentManagement')" name="assignments" /><el-tab-pane :label="t('organization.relations')" name="relations" /><el-tab-pane :label="t('organization.types')" name="types" /></el-tabs></template>
-      <template v-if="error || relationTypesError" #feedback><FloatingError v-if="error" :title="error" scope="error" type="error" show-icon :closable="false" /><FloatingError v-else-if="relationTypesError" :title="relationTypesError" scope="relationTypesError" /></template>
+      <template #feedback><FloatingError v-if="error" :title="error" scope="error" type="error" show-icon :closable="false" /><FloatingError v-else-if="relationTypesError" :title="relationTypesError" scope="relationTypesError" /></template>
       <template #data>
         <TreeListTemplate v-if="workspaceView === 'structure'" v-model:collapsed="treeCollapsed" :tree-label="t('organization.structure')" embedded>
           <template #treeHeader><strong>{{ t("organization.structure") }}</strong></template>
           <template #tree>
             <div class="organization-tree-controls"><el-select :model-value="selectedTypeId" :aria-label="t('organization.type')" @change="selectType"><el-option v-for="item in types" :key="item.id" :label="item.name" :value="item.id" :disabled="!item.enabled" /></el-select><el-input v-model="treeKeyword" clearable :placeholder="t('organization.searchPlaceholder')"><template #prefix><AppIcon name="search" :size="16" /></template></el-input></div>
-            <el-tree :data="tree" node-key="id" :props="{ label: 'name', children: 'children' }" :current-node-key="selectedUnitId" highlight-current :default-expanded-keys="initialExpandedKeys" empty-text="" @node-click="row => selectedUnitId = row.id"><template #default="{ data }"><span class="organization-tree-node"><span>{{ data.name }}</span><el-tag class="app-status-tag" v-if="!data.enabled" size="small" type="info">{{ t("organization.disabled") }}</el-tag></span></template></el-tree>
+            <el-tree :data="tree" node-key="id" :props="treeNodeProps" :current-node-key="selectedUnitId" highlight-current :default-expanded-keys="expandedKeys" :expand-on-click-node="false" empty-text="" @node-expand="row => rememberExpansion(row, true)" @node-collapse="row => rememberExpansion(row, false)" @node-click="row => selectedUnitId = row.id"><template #default="{ data }"><span class="organization-tree-node"><span>{{ data.name }}</span><el-tag class="app-status-tag" v-if="!data.enabled" size="small" type="info">{{ t("organization.disabled") }}</el-tag></span></template></el-tree>
             <el-empty v-if="!tree.length" :description="treeKeyword ? t('organization.noSearchResults') : t('organization.empty')" :image-size="56" />
           </template>
           <template #header>
@@ -266,7 +287,7 @@ watch(tree, nodes => {
       <el-form class="business-border-label-form" label-position="top" @submit.prevent="save">
         <template v-if="['type', 'unit', 'position'].includes(dialog)"><el-form-item v-if="!selected" :label="t('organization.code')" required><el-input v-model="code" maxlength="50" show-word-limit /></el-form-item><el-form-item v-else :label="t('organization.code')"><span>{{selected.code}}</span></el-form-item><el-form-item v-if="selected" :label="t('organization.status')"><el-tag class="app-status-tag" :type="selected.enabled?'success':'info'">{{t(selected.enabled?'organization.enabled':'organization.disabled')}}</el-tag></el-form-item><el-form-item :label="dialog === 'position' ? t('organization.positionName') : t('organization.name')" required><el-input v-model="name" maxlength="100" show-word-limit /></el-form-item></template>
         <el-form-item v-if="dialog === 'unit' && !selected" :label="t('organization.type')" required><el-select v-model="typeId"><el-option v-for="item in types.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
-        <el-form-item v-if="dialog === 'unit' || dialog === 'move'" :label="t('organization.parent')"><el-select v-model="parentId" clearable :placeholder="t('organization.tenantRoot')"><el-option v-for="item in units.filter(value => value.enabled && value.typeId === (selected && 'typeId' in selected ? selected.typeId : typeId) && value.id !== selected?.id)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
+        <el-form-item v-if="dialog === 'unit' || dialog === 'move'" :label="t('organization.parent')"><span v-if="dialog === 'unit' && selected">{{ units.find(item => item.id === parentId)?.name ?? t("organization.tenantRoot") }}</span><el-select v-else v-model="parentId" clearable :placeholder="t('organization.tenantRoot')"><el-option v-for="item in units.filter(value => value.enabled && value.typeId === (selected && 'typeId' in selected ? selected.typeId : typeId) && value.id !== selected?.id)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
         <template v-if="dialog === 'relation'"><el-form-item :label="t('organization.relationType')" required><el-select v-model="relationType"><el-option v-for="item in relationTypes" :key="item.value" :label="item.name" :value="item.value" /></el-select></el-form-item><el-form-item :label="t('organization.source')" required><el-select v-model="sourceId" filterable><el-option v-for="item in units.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item><el-form-item :label="t('organization.target')" required><el-select v-model="targetId" filterable><el-option v-for="item in units.filter(value => value.enabled && value.id !== sourceId)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item></template>
         <el-form-item v-if="dialog === 'position' && !selected" :label="t('organization.name')" required><el-select v-model="sourceId" filterable><el-option v-for="item in units.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
         <template v-if="dialog === 'assignment'"><el-form-item :label="t('organization.person')" required><el-select v-model="personId" filterable><el-option v-for="item in members" :key="item.id" :label="item.displayName" :value="item.id" /></el-select></el-form-item><el-form-item :label="t('organization.positionName')" required><el-select v-model="positionId" filterable><el-option v-for="item in positions.filter(value => value.enabled)" :key="item.id" :label="labelUnit(item.organizationId) + ' · ' + item.name" :value="item.id" /></el-select></el-form-item><el-form-item :label="t('organization.startsAt')" required><el-date-picker v-model="startsAt" type="datetime" /></el-form-item><el-form-item :label="t('organization.endsAt')"><el-date-picker v-model="endsAt" type="datetime" clearable /></el-form-item></template>

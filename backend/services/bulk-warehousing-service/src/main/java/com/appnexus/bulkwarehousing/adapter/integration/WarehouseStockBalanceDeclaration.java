@@ -1,12 +1,14 @@
 package com.appnexus.bulkwarehousing.adapter.integration;
 
 import com.appnexus.bulkwarehousing.api.WarehouseBalances;
+import com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase;
+import com.appnexus.contracts.businessobject.InteractionContract;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** 入仓通知和库存总览的唯一读取声明，沿用已有数据资源及授权。 */
+/** 入仓通知、库存总览和库存快照的唯一对象声明，复用已有数据资源及授权。 */
 public final class WarehouseStockBalanceDeclaration implements Provider {
   /** {@inheritDoc} */
   @Override public Descriptor descriptor() {
@@ -21,8 +23,17 @@ public final class WarehouseStockBalanceDeclaration implements Provider {
         "read_overview","库存总览","Inventory overview",WarehouseBalances.OVERVIEW_PERMISSION,
         new PageOperation("warehousing/inventory-overview","/warehousing/inventory-overview",
             "库存总览","Inventory overview","GET","/api/bulk-warehouse-inventory"));
+    var snapshot = com.appnexus.contracts.businessobject.DedicatedOperations.operation("BulkWarehouseStockBalance",
+        "read_daily_snapshot","读取库存日快照","Read daily inventory snapshot",WarehouseBalances.OVERVIEW_PERMISSION,
+        new PageOperation("configuration/scheduled-tasks","/configuration/scheduled-tasks",
+            "库存日快照","Inventory snapshot","GET","/api/bulk-warehouse-inventory-snapshots/{id}"));
+    var captureCode = "capture_daily_snapshot";
+    var capture = new Operation(captureCode,"采集库存日快照","Capture daily inventory snapshot",
+        WarehouseInventorySnapshotUseCase.AUTHORITY,WarehouseInventorySnapshotUseCase.OPERATION,null,List.of(),
+        new InteractionContract(WarehouseInventorySnapshotUseCase.OPERATION,1,WarehouseBalances.OBJECT,captureCode,
+            "采集库存日快照","Capture daily inventory snapshot",InteractionContract.Trigger.SCHEDULE,List.of()));
     return new Descriptor(WarehouseBalances.OBJECT,"在库货权余额","On-hand title balance","bulk-warehousing",
-        1,Category.TRANSACTION,List.of(),List.of(overview,document,noticeList),new DataAccess("TENANT",List.of(
+        1,Category.TRANSACTION,List.of(),List.of(overview,document,noticeList,capture,snapshot),new DataAccess("TENANT",List.of(
             new DataResource(WarehouseBalances.RESOURCE,"","在库货权余额","On-hand title balance",List.of())),
         Map.of("read_overview",Set.of("ALL"),"read_document",Set.of("ALL"),"list_inbound_notices",Set.of("ALL"))));
   }

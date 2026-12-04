@@ -2,6 +2,7 @@ package com.appnexus.platform.configuration;
 
 import com.appnexus.platform.configuration.internal.application.scheduledtask.ScheduledTaskService;
 import com.appnexus.platform.configuration.port.ScheduledTaskRepository;
+import com.appnexus.platform.configuration.port.ScheduledInventorySnapshot;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import java.time.Instant;
 import java.util.List;
@@ -11,16 +12,42 @@ import java.util.UUID;
 public interface ScheduledTaskManagement {
     String SCAN_OPERATION = "ScheduledTaskPlan.scan";
     String SCAN_AUTHORITY = "system.configuration.scheduledtask:scan";
-    /** 计划配置。起始时间为 UTC 分钟，间隔分钟数为零时只运行一次。 */
-    record Definition(String name, Instant startsAt, int intervalMinutes) {}
+    String DATABASE_CHECK = "system.database-check";
+    String INVENTORY_SNAPSHOT = "inventory.daily-snapshot";
+    /**
+     * 计划配置。数据库检查使用 UTC 起始时刻，库存日快照使用当地每日时间。
+     * @param name 租户展示名称，去除两端空白后最多 120 字符
+     * @param startsAt 数据库检查的 UTC 分钟锚点，库存日快照应为空
+     * @param intervalMinutes 数据库检查固定间隔分钟数，0 为单次；库存日快照应为 0
+     * @param catalogId 已向本租户开放的选项，空值沿用内置数据库检查
+     * @param warehouseId 库存日快照的授权仓库 UUID
+     * @param timeZone 库存日快照的 IANA 时区，数据库检查应为空
+     * @param dailyTime 库存日快照的当地时间，格式 HH:mm
+     */
+    record Definition(String name, Instant startsAt, int intervalMinutes, UUID catalogId, UUID warehouseId, String timeZone, String dailyTime) {
+        /** 原数据库检查配置继续兼容已有入口。 */
+        public Definition(String name, Instant startsAt, int intervalMinutes, UUID catalogId) {
+            this(name, startsAt, intervalMinutes, catalogId, null, null, null);
+        }
+        /** 保留原内置检查计划的调用契约。 */
+        public Definition(String name, Instant startsAt, int intervalMinutes) {
+            this(name, startsAt, intervalMinutes, null);
+        }
+    }
+
+    /** 已开放且已接通执行器的目录选项。 */
+    record CatalogOption(UUID id, String nameZh, String nameEn, String targetKey) {}
+
+    /** @return 当前租户能用于配置计划的已启用目录项 */
+    List<CatalogOption> catalogOptions(VerifiedTenantContext context);
 
     /** 已授权的计划及其最后修改所用的修订号。 */
     record Plan(UUID id, Definition definition, boolean enabled, long revision, Instant nextTriggerAt,
-                UUID createdBy, Instant createdAt, UUID updatedBy, Instant updatedAt) {}
+                UUID createdBy, Instant createdAt, UUID updatedBy, Instant updatedAt, String targetKey, UUID runAccountId) {}
 
     /** 计划的执行历史摘要，系统自动执行可无发起人。 */
-    record Run(UUID id, String triggerSource, Instant scheduledAt, String status,
-               Instant startedAt, Instant finishedAt, String failureCode,
+    record Run(UUID id, long planRevision, String triggerSource, Instant scheduledAt, String status,
+               Instant startedAt, Instant finishedAt, String failureCode, UUID snapshotId,
                UUID createdBy, Instant createdAt, UUID updatedBy, Instant updatedAt) {}
 
     /** 用例拒绝，供入口转换为统一异常。 */
@@ -66,7 +93,7 @@ public interface ScheduledTaskManagement {
     void scan();
 
     /** @return 由组合根装配的定时任务用例 */
-    static ScheduledTaskManagement create(ScheduledTaskRepository repository) {
-        return new ScheduledTaskService(repository);
+    static ScheduledTaskManagement create(ScheduledTaskRepository repository, ScheduledInventorySnapshot snapshots) {
+        return new ScheduledTaskService(repository, snapshots);
     }
 }

@@ -19,6 +19,12 @@ public interface ScheduledTaskRepository {
     /** @return 固定扫描操作的同连接事务结果 */
     <T> T scanTransaction(UUID tenantId, Supplier<T> work);
 
+    /** @return 当前租户已开放且可以实际分派的目录项 */
+    List<CatalogOption> catalogOptions(UUID tenantId);
+
+    /** @return 当前计划对应目录项是否启用且仍向可信租户开放 */
+    Optional<String> catalogTarget(UUID tenantId, UUID catalogId);
+
     /** @return 当前数据库 UTC 时间 */
     Instant now(UUID tenantId);
 
@@ -32,7 +38,7 @@ public interface ScheduledTaskRepository {
     Optional<Plan> plan(UUID tenantId, UUID planId, boolean lock);
 
     /** @return 新建且暂停的计划 */
-    Plan insert(UUID tenantId, UUID actor, Definition definition);
+    Plan insert(UUID tenantId, UUID actor, Definition definition, String targetKey);
 
     /** @return 修改后的计划，调用者已持有计划锁 */
     Plan save(UUID tenantId, UUID actor, Plan plan);
@@ -51,6 +57,6 @@ public interface ScheduledTaskRepository {
      * 持久化执行与尝试共同提交，数据库连接异常时回滚以便重试。
      * @return 已记录的执行或跳过结果
      */
-    Run executeDatabaseCheck(UUID tenantId, Plan plan, UUID actor, UUID requestKey,
-                             Instant scheduledAt, Instant skippedFrom, String skipCode);
+    Run recordExecution(UUID tenantId, Plan plan, UUID actor, UUID requestKey, Instant scheduledAt,
+                        Instant skippedFrom, String skipCode, UUID snapshotId);
 }

@@ -16,7 +16,7 @@ import com.appnexus.platform.persistence.platformscope.DeclarationReferenceMappe
 /**
  * 单表 SQL 执行门禁：仅允许租户 Mapper 中显式声明的固定语句形状。
  * 不尝试用正则改写任意 SQL；联表、子查询、批处理、动态 SQL 及租户列更新默认拒绝。
- * 当前请求属性由安全过滤器建立；后台任务尚无受控上下文入口，默认拒绝。
+ * HTTP 请求属性由安全过滤器建立。后台只读聚合须由语句显式声明并绑定到调度事务。
  */
 @Component
 @Intercepts({
@@ -151,10 +151,13 @@ public final class TenantSqlInterceptor implements Interceptor {
             // 跨主体或跨租户仍使用原拒绝，只有可信主体下的声明不匹配进入契约诊断。
             if(!sameScopeTenant(parameters.getValue(guard.tenant()),subject.tenantId()))
                 throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
-            if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
-                &&request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context
-                &&(!context.accountId().equals(subject.accountId())||!context.memberId().equals(subject.memberId())
-                ||!context.tenantId().equals(subject.tenantId())))throw new SecurityException("SCOPED_SQL_SUBJECT_MISMATCH");
+            var attributes = RequestContextHolder.getRequestAttributes();
+            var context = attributes instanceof ServletRequestAttributes request
+                    && request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext verified
+                ? verified : TransactionalScheduledTenantReadScope.currentSubject();
+            if(context != null && (!context.accountId().equals(subject.accountId())
+                    || !context.memberId().equals(subject.memberId()) || !context.tenantId().equals(subject.tenantId())))
+                throw new SecurityException("SCOPED_SQL_SUBJECT_MISMATCH");
             if(!guard.resource().equals(predicate.plan().resource()))
                 throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PREDICATE_RESOURCE_MISMATCH, null);
             if(!sql.getSql().contains(ScopedSql.fragment(predicate.sql())))
@@ -263,6 +266,28 @@ public final class TenantSqlInterceptor implements Interceptor {
         return expected.toString().equals(String.valueOf(parameter));
     }
 
+    private static List<String> scheduledReadAuthorities(Class<?> mapper, String statementName) {
+        return Arrays.stream(mapper.getMethods()).filter(method -> method.getName().equals(statementName))
+            .map(method -> method.getAnnotation(ScheduledTenantRead.class)).filter(Objects::nonNull)
+            .map(ScheduledTenantRead::value).distinct().toList();
+    }
+
+    private void verifyScheduledQuery(org.apache.ibatis.mapping.MappedStatement statement, Object parameters)
+            throws ClassNotFoundException {
+        var id = statement.getId();
+        var split = id.lastIndexOf('.');
+        var mapper = Class.forName(id.substring(0, split));
+        if (!mapper.isAnnotationPresent(TenantAggregateScoped.class)) return;
+        var authorities = scheduledReadAuthorities(mapper, id.substring(split + 1));
+        if (authorities.isEmpty()) return;
+        var context = authorities.size() == 1 ? TransactionalScheduledTenantReadScope.current(authorities.getFirst()) : null;
+        if (context == null) throw new IllegalStateException("Verified tenant context required");
+        if (!(parameters instanceof Map<?,?> map) || !(map.get("__verifiedTenant") instanceof byte[] tenant)
+                || !sameScopeTenant(tenant, context.tenantId())) {
+            throw new SecurityException("Mapper tenant does not match verified context");
+        }
+    }
+
     @Override public Object intercept(Invocation invocation) throws Throwable {
         if (invocation.getTarget() instanceof org.apache.ibatis.executor.Executor) {
             Object executor=invocation.getTarget();
@@ -274,6 +299,15 @@ public final class TenantSqlInterceptor implements Interceptor {
                 invocation.getArgs()[0] instanceof org.apache.ibatis.mapping.MappedStatement mapped &&
                 mapped.getSqlCommandType() == org.apache.ibatis.mapping.SqlCommandType.FLUSH)
                 throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.EXPLICIT_BATCH_FLUSH, null);
+            if (invocation.getMethod().getName().equals("update")
+                    && TransactionalScheduledTenantReadScope.currentSubject() != null) {
+                throw new SecurityException("SCHEDULED_TENANT_READ_ONLY");
+            }
+            if (invocation.getMethod().getName().equals("query") && RequestContextHolder.getRequestAttributes() == null
+                    && invocation.getArgs()[0] instanceof org.apache.ibatis.mapping.MappedStatement mapped) {
+                // Executor 阶段先校验，防止事务内 Mapper 缓存复用已经退出的后台读取范围。
+                verifyScheduledQuery(mapped, invocation.getArgs()[1]);
+            }
             return invocation.proceed();
         }
         var handler=(StatementHandler)invocation.getTarget();
@@ -316,9 +350,18 @@ public final class TenantSqlInterceptor implements Interceptor {
             if(referenced.isEmpty() || !allowed.containsAll(referenced))
                 throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_TABLE_OUTSIDE_ALLOWLIST, null);
             var attributes=RequestContextHolder.getRequestAttributes();
-            if(!(attributes instanceof ServletRequestAttributes request) ||
-                !(request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))
-                throw new IllegalStateException("Verified tenant context required");
+            VerifiedTenantContext context = null;
+            if (attributes instanceof ServletRequestAttributes request
+                    && request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext verified) {
+                context = verified;
+            } else if (attributes == null && aggregate.requireTenantMatch()
+                    && statement.getSqlCommandType() == org.apache.ibatis.mapping.SqlCommandType.SELECT) {
+                var authorities = scheduledReadAuthorities(mapper, statementName);
+                if (authorities.size() == 1) {
+                    context = TransactionalScheduledTenantReadScope.current(authorities.getFirst());
+                }
+            }
+            if (context == null) throw new IllegalStateException("Verified tenant context required");
             BoundSql boundSql=handler.getBoundSql();
             if(boundSql.getParameterMappings().stream().noneMatch(mapping->mapping.getProperty().equals("__verifiedTenant")))
                 throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_TENANT_BINDING_MISSING, null);

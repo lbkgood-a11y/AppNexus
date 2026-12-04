@@ -145,6 +145,17 @@ public class BulkWarehousingConfiguration {
     return new GroundWeighingController(weighing);
   }
   /** @param operations 固定调度授权 @param gate 统一事务许可 @param mapper 定向质量库存 SQL @return 同库 Outbox 消费者 */
+  /** @return 已接通后台读取与同库写入的仓储日快照用例 */
+  @Bean public com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase warehouseInventorySnapshots(
+      WarehouseBalances inventory, com.appnexus.bulkwarehousing.adapter.persistence.WarehouseInventorySnapshotMapper mapper,
+      PlatformTransactionManager manager, com.appnexus.platform.tenant.ScheduledTenantReadScope reads,
+      BusinessObjects.ScheduledOperations operations, ScopedWriteGate gate, AccessPlanning access,
+      com.appnexus.masterdata.api.masterdata.MasterDataReferenceNames names) {
+    return new com.appnexus.bulkwarehousing.application.WarehouseInventorySnapshotService(inventory,
+        new com.appnexus.bulkwarehousing.adapter.persistence.MyBatisWarehouseInventorySnapshotRepository(mapper, manager),
+        reads, operations, gate, access, names::load);
+  }
+
   @Bean public ApplyInboundBatchQualityService applyInboundBatchQuality(BusinessObjects.ScheduledOperations operations,
       ScopedWriteGate gate, InboundBatchQualityMapper mapper) {
     return new ApplyInboundBatchQualityService(operations, gate, new MyBatisInboundBatchQualityProjection(mapper));
@@ -349,8 +360,9 @@ public class BulkWarehousingConfiguration {
     return new ReadInboundSiteTelemetryService(detail,access,fields,source,java.time.Clock.systemUTC());
   }
   /** @param balances 授权仓储读取用例 @return 入仓通知与库存总览查询入口 */
-  @Bean public WarehouseQueryController warehouseQueryController(WarehouseBalances balances) {
-    return new WarehouseQueryController(balances);
+  @Bean public WarehouseQueryController warehouseQueryController(WarehouseBalances balances,
+      com.appnexus.bulkwarehousing.api.WarehouseInventorySnapshotUseCase snapshots) {
+    return new WarehouseQueryController(balances,snapshots);
   }
 
   /** @return 在库货权余额资源唯一声明 */

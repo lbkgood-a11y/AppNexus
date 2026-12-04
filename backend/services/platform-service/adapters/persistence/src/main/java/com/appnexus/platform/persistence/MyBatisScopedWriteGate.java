@@ -35,7 +35,12 @@ public final class MyBatisScopedWriteGate implements ScopedWriteGate {
 
     @Override public void authorizeOperation(AccessPlan plan){
         if(!plan.tenantWide())throw denied();
-        add(plan,new Grant(plan.subject().tenantId(),null,plan.permissionCode(),null));
+        var subject=plan.subject();
+        var scheduled=TransactionalScheduledTenantReadScope.currentSubject();
+        if(scheduled!=null&&(!scheduled.tenantId().equals(subject.tenantId())
+            ||!scheduled.accountId().equals(subject.accountId())||!scheduled.memberId().equals(subject.memberId())))throw denied();
+        // 后台许可只在签发它的读取回调中有效，不复用事务内其他主体的许可。
+        add(plan,new Grant(subject.tenantId(),null,plan.permissionCode(),TransactionalScheduledTenantReadScope.currentToken()));
     }
 
     @Override public void authorizeCatalogPublication(AccessAuthorization authorization,AccessAuthorization.Subject subject,String permission){
@@ -78,7 +83,8 @@ public final class MyBatisScopedWriteGate implements ScopedWriteGate {
 
     @Override public void requireOperation(UUID tenant,String[] permissions){
         var grants=grants();
-        if(grants==null||grants.stream().noneMatch(grant->tenant.equals(grant.tenant())&&grant.id()==null&&grant.target()==null
+        var scheduledToken=TransactionalScheduledTenantReadScope.currentToken();
+        if(grants==null||grants.stream().noneMatch(grant->tenant.equals(grant.tenant())&&grant.id()==null&&grant.target()==scheduledToken
             &&Arrays.asList(permissions).contains(grant.permission())))throw AppException.contract(WRITE_PLAN_REQUIRED, WriteFailure.OPERATION_GRANT_MISSING, null);
     }
 

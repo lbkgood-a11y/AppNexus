@@ -15,6 +15,7 @@ const business = ref("");
 const fileName = ref("");
 const typeKey = ref("");
 const createdBy = ref("");
+const uploaderInvalid = ref(false);
 const dates = ref<[Date, Date]>();
 const types = ["jpeg", "png", "pdf", "docx", "xlsx", "pptx", "txt", "csv"];
 const active = ref<AttachmentFilter>({});
@@ -113,6 +114,9 @@ async function load() {
 }
 
 function filter() {
+  const uploaderId = createdBy.value.trim();
+  uploaderInvalid.value = !!uploaderId && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(uploaderId);
+  if (uploaderInvalid.value) return;
   const businessId = business.value.trim();
   const interval = dates.value;
   const until = interval ? new Date(interval[1]) : undefined;
@@ -121,7 +125,7 @@ function filter() {
     businessId: businessId || undefined,
     fileName: fileName.value.trim() || undefined,
     typeKey: typeKey.value || undefined,
-    createdBy: createdBy.value.trim() || undefined,
+    createdBy: uploaderId || undefined,
     from: interval?.[0].toISOString(),
     until: until?.toISOString()
   };
@@ -231,7 +235,7 @@ onBeforeUnmount(() => {
             <el-option v-for="type in types" :key="type" :label="type.toUpperCase()" :value="type" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('attachments.createdBy')"><el-input v-model="createdBy" clearable maxlength="36" /></el-form-item>
+        <el-form-item :label="t('attachments.createdBy')" :error="uploaderInvalid ? t('attachments.uploaderIdHint') : ''"><el-input v-model="createdBy" :placeholder="t('attachments.uploaderIdHint')" clearable maxlength="36" @input="uploaderInvalid=false" /></el-form-item>
         <el-form-item :label="t('attachments.createdAt')">
           <el-date-picker v-model="dates" type="daterange" :start-placeholder="t('attachments.startDate')"
             :end-placeholder="t('attachments.endDate')" />

@@ -13,6 +13,11 @@ public final class MyBatisGeographyCatalog implements GeographyCatalog {
   private final GeographyMapper mapper;
   private final com.appnexus.platform.authorization.ScopedWriteGate gate;
   private final org.springframework.transaction.support.TransactionTemplate transaction;
+  /** 兼容 JDBC 驱动对 SQL 布尔列返回布尔值或数值，未知值不作为启用。 */
+  private static boolean enabled(Object value) {
+    return Boolean.TRUE.equals(value) || value instanceof Number number && number.intValue() == 1;
+  }
+
   private static final Map<String,String> STANDARDS=standardNames();
   private final tools.jackson.databind.json.JsonMapper json=tools.jackson.databind.json.JsonMapper.builder().build();
 
@@ -60,6 +65,6 @@ public final class MyBatisGeographyCatalog implements GeographyCatalog {
   public static List<Node> nodes(GeographyMapper mapper,UUID tenantId){
     Objects.requireNonNull(tenantId);
     var graph=new TenantGeography(mapper,tenantId,false);
-    return mapper.catalog(tenantId.toString()).stream().map(row->new Node((String)row.get("code"),graph.name((String)row.get("code")),graph.country((String)row.get("code")),(String)row.get("parent_code"),Boolean.TRUE.equals(row.get("enabled")))).toList();
+    return mapper.catalog(tenantId.toString()).stream().map(row->new Node((String)row.get("code"),graph.name((String)row.get("code")),graph.country((String)row.get("code")),(String)row.get("parent_code"),enabled(row.get("enabled")))).toList();
   }
 }

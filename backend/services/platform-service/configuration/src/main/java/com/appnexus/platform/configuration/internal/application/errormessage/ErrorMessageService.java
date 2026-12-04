@@ -427,6 +427,8 @@ public final class ErrorMessageService implements ErrorMessageManagement {
             "入仓模板已变化，请重新加载。", "The inbound template changed. Reload it."),
         plain("INBOUND_VERSION_CONFLICT", "bulk-warehousing-service", "bulk-warehousing-service", 409,
             "入仓通知已变化，请重新加载后重试。", "The inbound notice changed. Reload and try again."),
+        plain("INVENTORY_SNAPSHOT_UNAVAILABLE", "bulk-warehousing-service", "bulk-warehousing-service", 404,
+            "库存快照不可用。", "The inventory snapshot is unavailable."),
         plain("OUTBOUND_INPUT_INVALID", "bulk-warehousing-service", "bulk-warehousing-service", 400,
             "请检查库存或出库查询参数。", "Check the stock or outbound query inputs."),
         plain("OUTBOUND_WEIGHT_UNIT_REQUIRED", "bulk-warehousing-service", "bulk-warehousing-service", 400,

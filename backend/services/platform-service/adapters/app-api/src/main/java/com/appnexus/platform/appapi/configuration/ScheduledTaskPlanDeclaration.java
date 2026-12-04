@@ -21,6 +21,8 @@ public final class ScheduledTaskPlanDeclaration implements Provider {
             Category.CONFIGURATION, List.of(), List.of(
                 operation("ScheduledTaskPlan", "list", "查看任务计划", "List schedules", RESOURCE + ":read",
                     page("查看任务计划", "List schedules", "GET", "")),
+                operation("ScheduledTaskPlan", "catalogOptions", "查看可选任务目标", "List available task targets", RESOURCE + ":manage",
+                    page("查看可选任务目标", "List available task targets", "GET", "/catalog-options")),
                 operation("ScheduledTaskPlan", "create", "新建任务计划", "Create schedule", RESOURCE + ":manage",
                     page("新建任务计划", "Create schedule", "POST", "")),
                 operation("ScheduledTaskPlan", "update", "编辑任务计划", "Edit schedule", RESOURCE + ":manage",

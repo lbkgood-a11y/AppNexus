@@ -53,16 +53,42 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
         mvc.perform(get(PATH)).andExpect(status().isUnauthorized());
         mvc.perform(get(PATH).cookie(ordinary.cookie())).andExpect(status().isForbidden());
 
+        var catalogPath = "/bff/platform/scheduled-catalog";
+        var platform = session(actor, null).cookie();
+        mvc.perform(get(catalogPath).cookie(owner.cookie())).andExpect(status().isForbidden());
+        var draft = """
+            {"code":"check-%s","nameZh":"数据库检查目录项","nameEn":"Database check catalog entry","targetKey":"system.database-check"}
+            """.formatted(UUID.randomUUID());
+        var created = mvc.perform(post(catalogPath).cookie(platform).with(csrf())
+            .contentType("application/json").content(draft))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.enabled").value(false))
+            .andReturn().getResponse().getContentAsString();
+        var catalog = JsonMapper.builder().build().readTree(created).get("id").asString();
+        var directoryEntry = catalogPath + "/" + catalog;
+        var bindingPath = directoryEntry + "/tenants/" + owner.tenant();
+        mvc.perform(put(bindingPath).cookie(platform).with(csrf()).contentType("application/json")
+            .content("{\"revision\":1,\"open\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(put(directoryEntry + "/enabled").cookie(platform).with(csrf()).contentType("application/json")
+            .content("{\"revision\":2,\"enabled\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(3));
+        var optionsPath = PATH + "/catalog-options";
+        mvc.perform(get(optionsPath).cookie(owner.cookie())).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value(catalog));
+        mvc.perform(get(optionsPath).cookie(foreign.cookie())).andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
+
         var next = Instant.now().plusSeconds(120).truncatedTo(ChronoUnit.MINUTES);
         var definition = """
-            {"name":"Schedule check","startsAt":"%s","intervalMinutes":1}
-            """.formatted(next);
+            {"name":"Schedule check","startsAt":"%s","intervalMinutes":1,"catalogId":"%s"}
+            """.formatted(next, catalog);
         mvc.perform(post(PATH + "/preview").cookie(owner.cookie()).with(csrf())
             .contentType("application/json").content(definition))
             .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(next.toString()));
+        mvc.perform(post(PATH).cookie(foreign.cookie()).with(csrf())
+            .contentType("application/json").content(definition)).andExpect(status().isNotFound());
         var response = mvc.perform(post(PATH).cookie(owner.cookie()).with(csrf())
             .contentType("application/json").content(definition))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.enabled").value(false))
+            .andExpect(jsonPath("$.definition.catalogId").value(catalog))
             .andReturn().getResponse().getContentAsString();
         var id = JsonMapper.builder().build().readTree(response).get("id").asString();
         mvc.perform(get(PATH).cookie(owner.cookie())).andExpect(status().isOk())
@@ -83,6 +109,13 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
         }
         assertThat(jdbc.queryForObject(
             "SELECT COUNT(*) FROM scheduled_task_execution WHERE plan_id=UUID_TO_BIN(?)", Integer.class, id)).isEqualTo(1);
+
+        mvc.perform(put(bindingPath).cookie(platform).with(csrf()).contentType("application/json")
+            .content("{\"revision\":3,\"open\":false}")).andExpect(status().isOk());
+        mvc.perform(post(runPath).cookie(owner.cookie()).with(csrf()).contentType("application/json")
+            .content("{\"requestKey\":\"" + UUID.randomUUID() + "\"}")).andExpect(status().isNotFound());
+        mvc.perform(put(bindingPath).cookie(platform).with(csrf()).contentType("application/json")
+            .content("{\"revision\":4,\"open\":true}")).andExpect(status().isOk());
 
         var enablePath = PATH + "/" + id + "/enabled";
         mvc.perform(put(enablePath).cookie(owner.cookie()).with(csrf()).contentType("application/json")
@@ -121,7 +154,7 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
     }
 
     private Session session(UUID account, UUID tenant) {
-        var member = jdbc.queryForObject("""
+        var member = tenant == null ? null : jdbc.queryForObject("""
             SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)
             """, String.class, tenant.toString(), account.toString());
         var session = sessionRepository.createSession();
@@ -131,9 +164,11 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
             List.of(new SimpleGrantedAuthority("ACCOUNT"))));
         session.setAttribute("SPRING_SECURITY_CONTEXT", security);
         session.setAttribute("appnexus.credentialVersion", 0L);
-        session.setAttribute("appnexus.tenant", tenant.toString());
-        session.setAttribute("appnexus.member", member);
-        session.setAttribute("appnexus.tenantVersion", 1L);
+        if (tenant != null) {
+            session.setAttribute("appnexus.tenant", tenant.toString());
+            session.setAttribute("appnexus.member", member);
+            session.setAttribute("appnexus.tenantVersion", 1L);
+        }
         sessionRepository.save(session);
         var cookie = new Cookie("JSESSIONID", Base64.getEncoder().encodeToString(session.getId().getBytes(StandardCharsets.UTF_8)));
         return new Session(tenant, cookie);
