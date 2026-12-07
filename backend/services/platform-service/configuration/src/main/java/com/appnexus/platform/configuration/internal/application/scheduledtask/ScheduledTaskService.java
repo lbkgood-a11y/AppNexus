@@ -17,6 +17,7 @@ import java.util.UUID;
 
 /** 协调调度、游标和执行记录。自动和立即执行通过同一计划锁串行。 */
 public final class ScheduledTaskService implements ScheduledTaskManagement {
+    private static final System.Logger LOG = System.getLogger(ScheduledTaskService.class.getName());
     private static final UUID SCAN_SCOPE = new UUID(0, 0);
     private static final String READ = "configuration.scheduledtask:read";
     private static final String MANAGE = "configuration.scheduledtask:manage";
@@ -119,24 +120,35 @@ public final class ScheduledTaskService implements ScheduledTaskManagement {
             try {
                 scanPlan(key);
             } catch (TargetDenied denied) {
-                // 目标事务已回滚。只对同一修订及尚未被消费的计划时刻记账。
-                repository.scanTransaction(key.tenantId(), () -> {
-                    var current = repository.plan(key.tenantId(), key.planId(), true).orElse(null);
-                    if (current != null && current.enabled() && current.revision() == denied.revision
-                            && current.nextTriggerAt() != null && !current.nextTriggerAt().isAfter(denied.tick)) {
-                        repository.recordExecution(key.tenantId(), current, null, null, denied.tick,
-                            current.nextTriggerAt(), "TARGET_ACCESS_DENIED", null);
-                        repository.advance(key.tenantId(), key.planId(), nextTrigger(current.definition(), denied.tick));
-                    }
-                    return null;
-                });
+                try {
+                    // 目标事务已回滚。只对同一修订及尚未被消费的计划时刻记账。
+                    repository.scanTransaction(key.tenantId(), () -> {
+                        var current = repository.tryLockPlanForScan(key.tenantId(), key.planId()).orElse(null);
+                        if (current != null && current.enabled() && current.revision() == denied.revision
+                                && current.nextTriggerAt() != null && !current.nextTriggerAt().isAfter(denied.tick)) {
+                            repository.recordExecution(key.tenantId(), current, null, null, denied.tick,
+                                current.nextTriggerAt(), "TARGET_ACCESS_DENIED", null);
+                            repository.advance(key.tenantId(), key.planId(), nextTrigger(current.definition(), denied.tick));
+                        }
+                        return null;
+                    });
+                } catch (RuntimeException recordingFailure) {
+                    LOG.log(System.Logger.Level.WARNING,
+                        "Scheduled plan denial record failed planId={0} tenantId={1} type={2}",
+                        key.planId(), key.tenantId(), recordingFailure.getClass().getSimpleName());
+                }
+            } catch (RuntimeException failure) {
+                // 单条计划异常不得阻塞同批其余租户的到期计划，且日志只记录标识和异常类型。
+                LOG.log(System.Logger.Level.WARNING,
+                    "Scheduled plan scan failed planId={0} tenantId={1} type={2}",
+                    key.planId(), key.tenantId(), failure.getClass().getSimpleName());
             }
         }
     }
 
     private void scanPlan(ScheduledTaskRepository.Key key) {
         repository.scanTransaction(key.tenantId(), () -> {
-            var plan = repository.plan(key.tenantId(), key.planId(), true).orElse(null);
+            var plan = repository.tryLockPlanForScan(key.tenantId(), key.planId()).orElse(null);
             if (plan == null || !plan.enabled() || plan.nextTriggerAt() == null) return null;
             var now = repository.now(key.tenantId());
             var skippedFrom = plan.nextTriggerAt();

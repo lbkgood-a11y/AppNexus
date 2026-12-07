@@ -24,6 +24,7 @@ const code = ref("");
 const nameZh = ref("");
 const nameEn = ref("");
 const targetKey = ref("system.database-check");
+const tenantLoading = ref(false);
 let queryEpoch = 0;
 
 const title = computed(() => t("任务目录", "Task catalog"));
@@ -91,11 +92,14 @@ async function toggle(row: CatalogEntry) {
 
 async function searchTenants(query: string) {
   const epoch = ++queryEpoch;
+  tenantLoading.value = true;
   try {
     const data = await scheduledCatalogApi.searchTenants(query);
     if (epoch === queryEpoch) options.value = data.items;
   } catch (failure) {
     if (epoch === queryEpoch) formError.value = requestErrorMessage(failure);
+  } finally {
+    if (epoch === queryEpoch) tenantLoading.value = false;
   }
 }
 
@@ -171,7 +175,8 @@ onMounted(load);
       <ManagedDialog v-if="createOpen" v-model="createOpen" :title="t('新建目录项', 'New catalog entry')" :busy="saving">
         <FloatingError :title="formError" />
         <el-form label-position="top" @submit.prevent>
-          <el-form-item :label="t('编码', 'Code')" required><el-input v-model="code" maxlength="96" /></el-form-item>
+          <el-form-item :label="t('编码', 'Code')" required><el-input v-model="code" maxlength="96"
+            :placeholder="t('小写字母或数字开头，如 daily-snapshot', 'Lowercase alphanumeric, e.g. daily-snapshot')" /></el-form-item>
           <el-form-item :label="t('中文名称', 'Chinese name')" required><el-input v-model="nameZh" maxlength="120" /></el-form-item>
           <el-form-item :label="t('英文名称', 'English name')" required><el-input v-model="nameEn" maxlength="120" /></el-form-item>
           <el-form-item :label="t('执行目标', 'Execution target')"><el-select v-model="targetKey">
@@ -188,7 +193,7 @@ onMounted(load);
         <FloatingError :title="formError" />
         <el-form label-position="top" @submit.prevent>
           <el-form-item :label="t('租户', 'Tenant')">
-            <el-select v-model="tenant" filterable remote :remote-method="searchTenants" :disabled="saving">
+            <el-select v-model="tenant" filterable remote :remote-method="searchTenants" :loading="tenantLoading" :disabled="saving">
               <el-option v-for="item in options" :key="item.id" :value="item.id" :label="item.name"
                 :disabled="!item.enabled && !opened.includes(item.id)" />
             </el-select>

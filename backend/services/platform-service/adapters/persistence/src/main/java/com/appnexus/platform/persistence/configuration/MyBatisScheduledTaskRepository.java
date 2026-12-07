@@ -94,6 +94,14 @@ public class MyBatisScheduledTaskRepository implements ScheduledTaskRepository {
     }
 
     @Override
+    public Optional<Plan> tryLockPlanForScan(UUID tenantId, UUID planId) {
+        var tenant = tenantId.toString();
+        if (mapper.shareTenant(tenant, KEY) == null) return Optional.empty();
+        return Optional.ofNullable(mapper.tryLockPlanForScan(tenant, KEY, planId.toString()))
+            .map(MyBatisScheduledTaskRepository::plan);
+    }
+
+    @Override
     public Plan insert(UUID tenantId, UUID actor, Definition definition, String targetKey) {
         var tenant = tenantId.toString();
         if (mapper.lockTenant(tenant, KEY) == null) throw new Rejected(Rejection.MISSING);

@@ -2,6 +2,7 @@ package com.appnexus.platform.appapi.configuration;
 
 import com.appnexus.contracts.operation.EndpointPolicy;
 import com.appnexus.contracts.operation.OperationBinding;
+import com.appnexus.contracts.operation.RecordAuditSource;
 import com.appnexus.platform.configuration.ScheduledTaskManagement;
 import com.appnexus.platform.configuration.ScheduledTaskManagement.*;
 import com.appnexus.platform.security.AccountSettingsController;
@@ -39,6 +40,7 @@ public class ScheduledTaskController {
     }
 
     @GetMapping
+    @RecordAuditSource(table="scheduled_task_plan")
     @OperationBinding(id="ScheduledTaskPlan.list", reference=true, enforceDeclaredPermission=true)
     List<Plan> list(HttpServletRequest request, @RequestParam(defaultValue="0") int offset) {
         return tasks.plans(context(request), offset);
@@ -94,7 +96,12 @@ public class ScheduledTaskController {
             case MISSING -> "任务不存在";
             case CONFLICT -> "任务已被修改，请重新加载";
         });
-        detail.setProperty("code", "SCHEDULED_TASK_" + rejected.reason().name());
+        var code = switch (rejected.reason()) {
+            case INVALID -> "SCHEDULED_TASK_INVALID";
+            case MISSING -> "SCHEDULED_TASK_MISSING";
+            case CONFLICT -> "SCHEDULED_TASK_CONFLICT";
+        };
+        detail.setProperty("code", code);
         return org.springframework.http.ResponseEntity.status(status).body(detail);
     }
 

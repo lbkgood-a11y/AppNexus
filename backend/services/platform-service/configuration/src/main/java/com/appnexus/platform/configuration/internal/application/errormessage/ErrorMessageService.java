@@ -827,7 +827,19 @@ public final class ErrorMessageService implements ErrorMessageManagement {
         plain("SCOPED_SQL_PLAN_REQUIRED", "platform-persistence", "platform-persistence", 500,
             "服务暂时无法完成请求。", "The service could not complete the request."),
         plain("SCOPED_WRITE_PLAN_REQUIRED", "platform-persistence", "platform-persistence", 500,
-            "服务暂时无法完成请求。", "The service could not complete the request.")
+            "服务暂时无法完成请求。", "The service could not complete the request."),
+        plain("SCHEDULED_TASK_INVALID", "platform-configuration", "platform-app-api", 400,
+            "任务配置无效或已无可用触发时间。", "The task configuration is invalid or has no upcoming trigger time."),
+        plain("SCHEDULED_TASK_MISSING", "platform-configuration", "platform-app-api", 404,
+            "定时任务或所选目录项不存在。", "The scheduled task or selected catalog entry is unavailable."),
+        plain("SCHEDULED_TASK_CONFLICT", "platform-configuration", "platform-app-api", 409,
+            "任务已被修改，请重新加载后重试。", "The task changed. Reload and try again."),
+        plain("SCHEDULED_TASK_CATALOG_INVALID", "platform-configuration", "platform-platform-api", 400,
+            "目录配置无效。", "The catalog configuration is invalid."),
+        plain("SCHEDULED_TASK_CATALOG_MISSING", "platform-configuration", "platform-platform-api", 404,
+            "目录项或开放租户不存在。", "The catalog entry or open tenant is unavailable."),
+        plain("SCHEDULED_TASK_CATALOG_CONFLICT", "platform-configuration", "platform-platform-api", 409,
+            "目录编码重复或修订号已变化，请刷新后重试。", "The catalog code already exists or the revision changed. Refresh and try again.")
     ).stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
         entry -> entry.definition().code(), java.util.function.Function.identity()));
 

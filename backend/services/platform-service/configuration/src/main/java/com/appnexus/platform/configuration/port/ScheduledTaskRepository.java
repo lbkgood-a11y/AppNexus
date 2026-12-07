@@ -37,6 +37,9 @@ public interface ScheduledTaskRepository {
     /** @return 当前租户的计划；写入用例以事务锁定计划 */
     Optional<Plan> plan(UUID tenantId, UUID planId, boolean lock);
 
+    /** @return 尝试以跳过已加锁行的方式锁定单个待扫描计划；若已被其他实例锁定或租户不可用则返回空 */
+    Optional<Plan> tryLockPlanForScan(UUID tenantId, UUID planId);
+
     /** @return 新建且暂停的计划 */
     Plan insert(UUID tenantId, UUID actor, Definition definition, String targetKey);
 

@@ -93,8 +93,16 @@ interface ScheduledTaskMapper extends com.appnexus.contracts.businessobject.Busi
     PlanPo plan(@Param("tenant") String tenant, @Param("key") String key, @Param("id") String id);
 
     @GuardedScope(tenant="tenant",serviceOperation="system.configuration.scheduledtask:storage",serviceKeys={"key"})
+    @Select("SELECT BIN_TO_UUID(id) FROM platform_tenant WHERE id=UUID_TO_BIN(#{tenant}) AND enabled=TRUE" + KEY_FILTER + "FOR SHARE")
+    String shareTenant(@Param("tenant") String tenant, @Param("key") String key);
+
+    @GuardedScope(tenant="tenant",serviceOperation="system.configuration.scheduledtask:storage",serviceKeys={"key"})
     @Select(LOCKED_PLAN + " FOR UPDATE")
     PlanPo lockPlan(@Param("tenant") String tenant, @Param("key") String key, @Param("id") String id);
+
+    @GuardedScope(tenant="tenant",serviceOperation="system.configuration.scheduledtask:storage",serviceKeys={"key"})
+    @Select(LOCKED_PLAN + " FOR UPDATE SKIP LOCKED")
+    PlanPo tryLockPlanForScan(@Param("tenant") String tenant, @Param("key") String key, @Param("id") String id);
 
     @GuardedScope(tenant="tenant",serviceOperation="system.configuration.scheduledtask:storage",serviceKeys={"key"})
     @Insert("""

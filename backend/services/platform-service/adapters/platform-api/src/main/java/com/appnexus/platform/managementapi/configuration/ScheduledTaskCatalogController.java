@@ -78,7 +78,12 @@ public class ScheduledTaskCatalogController {
             case MISSING -> "目录或开放租户不存在";
             case CONFLICT -> "目录编码重复或修订号已变化";
         });
-        body.setProperty("code", "SCHEDULED_TASK_CATALOG_" + rejected.reason().name());
+        var code = switch (rejected.reason()) {
+            case INVALID -> "SCHEDULED_TASK_CATALOG_INVALID";
+            case MISSING -> "SCHEDULED_TASK_CATALOG_MISSING";
+            case CONFLICT -> "SCHEDULED_TASK_CATALOG_CONFLICT";
+        };
+        body.setProperty("code", code);
         return ResponseEntity.status(status).body(body);
     }
 

@@ -17,8 +17,7 @@ const labels = computed(() => locale.value.startsWith("zh") ? {
   save: "保存", none: "无后续触发", invalid: "请填写名称和有效的起始时间", invalidSnapshot: "请填写名称、仓库、时区和每日时间",
   manual: "手动", automatic: "自动", source: "触发来源", scheduledAt: "计划时刻", finishedAt: "完成时刻", result: "结果说明",
   success: "成功", skipped: "已跳过", missed: "超出触发窗口", targetUnavailable: "目录项已停用或已取消开放", accessDenied: "执行授权已失效", prev: "上一页", nextPage: "下一页",
-  refresh: "刷新", saved: "已保存", updated: "状态已更新", ran: "任务执行成功",
-  created: "创建时间", updatedAt: "修改时间", createdBy: "创建账号", updatedBy: "修改账号"
+  refresh: "刷新", saved: "已保存", updated: "状态已更新", ran: "任务执行成功"
 } : {
   title: "Scheduled tasks", name: "Name", target: "Target", check: "Database connectivity check", snapshot: "Daily inventory snapshot", warehouse: "Warehouse", zone: "Schedule time zone", daily: "Daily", dailyTime: "Daily time", snapshotId: "Snapshot ID", snapshotDetail: "View snapshot", businessDay: "Business date", observedAt: "Observed at", product: "Product", unit: "Unit", onHand: "On hand", pending: "Pending", schedule: "Schedule",
   once: "One-time", interval: "Fixed interval", minutes: "min", start: "Start time", next: "Next trigger",
@@ -27,8 +26,7 @@ const labels = computed(() => locale.value.startsWith("zh") ? {
   save: "Save", none: "No upcoming trigger", invalid: "Enter a name and a valid start time", invalidSnapshot: "Enter a name, warehouse, time zone and daily time",
   manual: "Manual", automatic: "Automatic", source: "Trigger source", scheduledAt: "Scheduled for", finishedAt: "Finished at", result: "Result details",
   success: "Succeeded", skipped: "Skipped", missed: "Trigger window expired", targetUnavailable: "Catalog entry unavailable", accessDenied: "Execution access denied", prev: "Previous", nextPage: "Next",
-  refresh: "Refresh", saved: "Saved", updated: "Status updated", ran: "Task succeeded",
-  created: "Created at", updatedAt: "Updated at", createdBy: "Created by", updatedBy: "Updated by"
+  refresh: "Refresh", saved: "Saved", updated: "Status updated", ran: "Task succeeded"
 });
 
 const plans = ref<ScheduledPlan[]>([]);
@@ -44,6 +42,12 @@ const historyError = ref("");
 const editor = ref(false);
 const historyOpen = ref(false);
 const active = ref<ScheduledPlan>();
+const activeAudit = computed(() => active.value ? (active.value.audit ?? {
+  createdBy: active.value.createdBy,
+  createdAt: active.value.createdAt,
+  updatedBy: active.value.updatedBy,
+  updatedAt: active.value.updatedAt
+}) : undefined);
 const historyPlan = ref<ScheduledPlan>();
 const name = ref("");
 const start = ref<Date>();
@@ -365,12 +369,7 @@ async function change(plan: ScheduledPlan, run: boolean) {
             {{ preview.length ? preview.map(value => date(value, snapshotTarget ? timeZone : undefined)).join(" · ") : labels.none }}
           </el-form-item>
         </el-form>
-        <el-descriptions v-if="active" :column="1">
-          <el-descriptions-item :label="labels.created">{{ date(active.createdAt) }}</el-descriptions-item>
-          <el-descriptions-item :label="labels.createdBy">{{ active.createdBy ?? "—" }}</el-descriptions-item>
-          <el-descriptions-item :label="labels.updatedAt">{{ date(active.updatedAt) }}</el-descriptions-item>
-          <el-descriptions-item :label="labels.updatedBy">{{ active.updatedBy ?? "—" }}</el-descriptions-item>
-        </el-descriptions>
+        <RecordAuditDetails v-if="activeAudit" :audit="activeAudit" inline />
         <template #footer>
           <el-button v-operation="'ScheduledTaskPlan.preview'" :disabled="saving" @click="submit(true)">{{ labels.preview }}</el-button>
           <el-button v-if="active" v-operation="'ScheduledTaskPlan.update'" type="primary" :loading="saving" @click="submit(false)">{{ labels.save }}</el-button>

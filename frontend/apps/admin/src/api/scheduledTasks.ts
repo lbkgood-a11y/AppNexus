@@ -25,6 +25,7 @@ export interface ScheduledPlan {
   createdAt: string;
   updatedBy: string | null;
   updatedAt: string;
+  audit?: RecordAudit;
 }
 
 /** 持久化执行摘要，自动执行没有发起账号。 */
