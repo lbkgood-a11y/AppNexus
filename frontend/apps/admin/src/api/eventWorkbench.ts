@@ -49,6 +49,8 @@ export interface EventDetail {
 
 /** 真实注册的订阅及其平台级执行状态，业务效果使用界面翻译键。 */
 export interface EventSubscription {
+  /** 已接入的出站协议元数据，不包含连接地址、密钥或业务值。 */
+  connector?:Partial<{protocol:string;timeoutMillis:number;attempts:number;reconciliationRequired:boolean}>;
   type: string;
   consumer: string;
   producer: string;

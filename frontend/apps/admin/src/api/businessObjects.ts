@@ -10,6 +10,23 @@ async function write(method:"put"|"post",path:string,data:unknown) {
 export function businessObjectApi(platform=false):BusinessObjectApi {
   const base=platform?'/bff/platform/business-objects':'/api/business-objects';const id=encodeURIComponent;
   return {
+    capabilities:()=>http.request('get',base+'/capabilities'),
+    noticeOptions:async number=>{
+      const page=await http.request<{rows:{noticeId:string;documentNo:string}[]}>('get','/api/bulk-inbound-notices',
+        {params:{documentNo:number,page:1,pageSize:20}});
+      return page.rows.map(({noticeId,documentNo})=>({noticeId,documentNo}));
+    },
+    operationPlans:type=>http.request('get',`${base}/${id(type)}/operation-plans`),
+    traceOperations:(type,trace)=>http.request('get',`${base}/${id(type)}/operation-plans/traces/${id(trace)}`),
+    release:(type,input)=>write('put',`${base}/${id(type)}/release`,input),
+    publishOperations:(type,input)=>write('put',`${base}/${id(type)}/operation-plans`,input),
+    creationPlan:type=>http.request('get',`${base}/${id(type)}/creation-plan`),
+    publishCreation:(type,rule)=>write('put',`${base}/${id(type)}/creation-plan`,rule),
+    studio:type=>http.request('get',`${base}/${id(type)}/studio`),
+    configureStudio:(type,input)=>write('put',`${base}/${id(type)}/studio`,input),
+    recordOptions:(type,record)=>http.request('get',`${base}/${id(type)}/studio/${id(record)}`),
+    saveAttribute:(type,record,input)=>write('put',`${base}/${id(type)}/studio/${id(record)}`,input) as ReturnType<BusinessObjectApi['saveAttribute']>,
+    runLink:(type,record,input)=>write('post',`${base}/${id(type)}/studio/${id(record)}/runs`,input) as Promise<string>,
     codingRules:()=>http.request('get','/api/coding-rules'),
     saveCodingRule:(key,input)=>write('put',`/api/coding-rules/${id(key)}`,input),
     codingRuleOptions:type=>http.request('get',`/api/business-objects/${id(type)}/coding-rules`),

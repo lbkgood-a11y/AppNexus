@@ -23,6 +23,14 @@ public class AuthorityEventWorker {
     private final boolean enabled;
     private final Map<TransactionalBusinessEvents.Type, Map<String,TransactionalBusinessEvents.Consumer>> consumers;
     private final AtomicBoolean running=new AtomicBoolean();
+    /** 只串行化单实例内的短租约领取，防止同时扫描时跳过整批候选。消费事务在锁外独立运行。 */
+    private final Object claimMonitor=new Object();
+
+    private java.util.Optional<ReliableEvents.Event> claimNext(boolean actionsOnly){
+        synchronized(claimMonitor){
+            return actionsOnly?events.claimAction():events.claim();
+        }
+    }
     /**
      * @param events 共享租约及幂等端口
      * @param operations 统一业务对象的定时系统操作准入
@@ -55,8 +63,52 @@ public class AuthorityEventWorker {
             // 在领取或重置任何记录前，复核调度入口和统一声明的绑定。
             operations.require(TaskManagement.PROCESS_EVENTS,TaskManagement.EVENT_WORKER_AUTHORITY);
             for(int index=0;index<20;index++){
-                var claimed=events.claim();if(claimed.isEmpty())break;var event=claimed.get();
+                var claimed=claimNext(false);
+                if(claimed.isEmpty())break;
+                attempt(claimed.get());
+            }
+        }finally{running.set(false);}
+    }
+
+    /** 三个独立平台消费者只领取操作事件。与原扫描器共用跳锁租约，每次只持有一条投递。 */
+    private void processActions(){
+        if(!enabled)return;
+        operations.require(TaskManagement.PROCESS_EVENTS,TaskManagement.EVENT_WORKER_AUTHORITY);
+        operations.require("BusinessObject.dispatchOperation","system.businessobject:dispatch");
+        for(int i=0;i<5;i++){
+            var next=claimNext(true);
+            if(next.isEmpty())return;
+            attempt(next.get());
+        }
+    }
+
+    /** 固定消费通道一，延迟单位毫秒，使用原平台事件扫描间隔。 */
+    @Scheduled(fixedDelayString="${app.events.worker.delay:5000}",scheduler="objectActionScheduler")
+    public void processFirst(){processActions();}
+    /** 固定消费通道二，独立订阅调度，禁止传递请求线程状态。 */
+    @Scheduled(fixedDelayString="${app.events.worker.delay:5000}",scheduler="objectActionScheduler")
+    public void processSecond(){processActions();}
+    /** 固定消费通道三，每个目标均进入独立的可靠消费事务。 */
+    @Scheduled(fixedDelayString="${app.events.worker.delay:5000}",scheduler="objectActionScheduler")
+    public void processThird(){processActions();}
+
+    /** 宿主管理专用调度器生命周期，三条消费通道不替换默认任务调度器。 */
+    @org.springframework.context.annotation.Bean(defaultCandidate=false)
+    public static org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler objectActionScheduler(){
+        var scheduler=new org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(3);
+        scheduler.setThreadNamePrefix("object-action-");
+        return scheduler;
+    }
+
+    /** 单投递失败只更新自己的租约与尝试历史，兄弟分支独立提交。 */
+    private void attempt(ReliableEvents.Event event){
                 try{dispatch(event);}catch(SecurityException|IllegalArgumentException permanent){events.fail(event,true);}
+                catch(com.appnexus.error.ProtocolRejection rejection){
+                    // 拒绝和非法输入不能等待未来授权变化后自动重放。冲突及临时故障保留已有退避。
+                    events.fail(event,"OBJECT_ACTION".equals(event.type())&&
+                        (rejection.status()==400||rejection.status()==401||rejection.status()==403||rejection.status()==404));
+                }
                 catch(AppException failure){
                     // 原门禁以 SecurityException 拒绝且不重试，迁移为契约异常后保留终止语义。
                     var kind = failure.definition().kind();
@@ -66,8 +118,6 @@ public class AuthorityEventWorker {
                         failure.reason()==null?"none":failure.reason().name(), permanent);
                     events.fail(event,permanent);
                 }catch(RuntimeException transientFailure){events.fail(event,false);}
-            }
-        }finally{running.set(false);}
     }
 
     private void dispatch(ReliableEvents.Event event) {

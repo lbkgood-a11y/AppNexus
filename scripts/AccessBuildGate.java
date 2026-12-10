@@ -31,6 +31,8 @@ class AccessBuildGate {
     private static final Pattern CONDITIONAL_OBJECT=Pattern.compile("return\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*\\?\\s*([A-Z_]+)\\s*:\\s*([A-Z_]+)\\s*;");
     private static final Pattern QUALIFIED_OPERATION=Pattern.compile("\\boperation\\s*\\(\\s*([A-Za-z][A-Za-z0-9_.]*\\.[A-Z_]+)\\s*,\\s*\"([^\"]+)\"");
     private static final Pattern KIND_DESCRIPTOR=Pattern.compile("return\\s*\\(\\)\\s*->\\s*descriptor\\(\\s*Kind\\.([A-Z_]+)");
+    /** 主档工厂在原 descriptor 外增加创建端口，仍需同时匹配固定枚举与真实操作声明。 */
+    private static final Pattern CREATION_PROVIDER=Pattern.compile("return\\s+provider\\(\\s*Kind\\.([A-Z_]+)\\s*,");
     private static final Pattern KIND_OPERATION=Pattern.compile("\\boperation\\s*\\(\\s*kind\\s*,\\s*page\\s*,\\s*\"([^\"]+)\"");
     private static final Pattern OPERATION_CODE=Pattern.compile("\\bOperation\\s*\\(\\s*\"([^\"]+)\"");
     private record MapperMethod(String owner,MethodTree method,String source) {}
@@ -342,8 +344,11 @@ class AccessBuildGate {
         var kind=unit.getImports().stream().map(i->i.getQualifiedIdentifier().toString())
             .filter(i->i.endsWith(".Kind")).findFirst().orElse("");
         var kinds=kindsByType.getOrDefault(kind,Map.of());
+        var compact=source.replaceAll("\\s+","");
+        boolean creationFactory=compact.contains("TenantMasterDataDeclarations.this.descriptor(kind,zh,en,page)")
+            &&compact.contains("newcom.appnexus.masterdata.adapter.integration.MasterCreationPort(kind,");
         for(var factory:factories){
-            var binding=KIND_DESCRIPTOR.matcher(factory.toString());
+            var binding=(creationFactory?CREATION_PROVIDER:KIND_DESCRIPTOR).matcher(factory.toString());
             while(binding.find()){
                 var object=kinds.get(binding.group(1));
                 if(object==null)continue;

@@ -4,6 +4,10 @@ import java.util.*;
 public interface TaskManagement {
  /** 平台任务的数据权限资源标识，覆盖平台摘要及人工恢复。 */
  String RESOURCE = "platform.task";
+ /** 独立回执投递只接受固定系统操作，不允许浏览器或角色代行。 */
+ String DELIVER_RECEIPT="PlatformTask.deliverReceipt";
+ /** 仅在可信 Outbox 调度和专属连接范围内生效。 */
+ String RECEIPT_AUTHORITY="system.platform.task:deliver_receipt";
  /** 平台事件扫描的固定系统操作。 */
  String PROCESS_EVENTS = "PlatformTask.processEvents";
  /** 仅由进程内平台事件调度入口持有的准入标识。 */
@@ -30,7 +34,13 @@ public interface TaskManagement {
  Optional<EventDetails> event(UUID actor,UUID eventId);
  /** 代码注册的订阅及数据库中的执行开关。业务效果编码描述处理器职责。 */
  record Subscription(String type,String consumer,String producer,String executor,String effect,boolean paused,
-     boolean manageable,Map<String,Object> audit) {}
+     boolean manageable,Map<String,Object> audit,Map<String,Object> connector) {
+    /** 原内部消费者没有出站连接，保留原装配签名。 */
+    public Subscription(String type,String consumer,String producer,String executor,String effect,boolean paused,
+        boolean manageable,Map<String,Object> audit){
+      this(type,consumer,producer,executor,effect,paused,manageable,audit,Map.of());
+    }
+ }
  /** @return 平台管理域当前实际注册的订阅 */
  List<Subscription> subscriptions(UUID actor);
  /** 对已注册的业务订阅设置执行开关，原因去除首尾空白后为 1–200 字符。 */

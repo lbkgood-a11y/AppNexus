@@ -231,4 +231,76 @@ public interface ConfigurationStore {
    * @return 实际影响行数；零表示冲突或已存在，由用例判定
    */
   int appendAudit(String tenant, String actor, String type, String action);
+  /** 按租户读取对象字段及单一目标开关，租户与账号来自认证上下文，写入加入调用事务。 */
+  List<Map<String,Object>> studioFields(String tenant, String type);
+  /** 锁定指定定义以复核修订号，租户与账号来自认证上下文，写入加入调用事务。 */
+  List<Map<String,Object>> lockExtension(String tenant, String type, String key);
+  /** 首次登记不可变字段或协作开关，租户与账号来自认证上下文，写入加入调用事务。 */
+  int addExtension(String tenant, String type, String key, String kind, String label, String actor);
+  /** 按修订号修改协作开关，租户与账号来自认证上下文，写入加入调用事务。 */
+  int changeLink(String label,String tenant, String type, String kind, String actor, long revision);
+  /** 读取最近五十条脱敏结果，租户与账号来自认证上下文，写入加入调用事务。 */
+  List<Map<String,Object>> studioRuns(String tenant, String type);
+  /** 按请求键和结果登记运行结果，租户与账号来自认证上下文，写入加入调用事务。 */
+  int recordRun(String tenant, String type, String request, String operation, long revision, String result, String actor);
+  /** 按已授权主键查询业务补充属性，租户与账号来自认证上下文，写入加入调用事务。 */
+  List<Map<String,Object>> extensionValues(String tenant, String type, String record);
+  /** 写入首次扩展属性，租户与账号来自认证上下文，写入加入调用事务。 */
+  int addValue(String tenant, String type, String record, String key, String value, String actor);
+  /** 按修订号修改独立补充属性，租户与账号来自认证上下文，写入加入调用事务。 */
+  int changeValue(String tenant, String type, String record, String key, String value, String actor, long revision);
+
+  /** 在当前事务中绑定租户、对象及可选原单的读写许可，权限判断来自统一宿主。 */
+  void authorizeStudio(String tenant,String type,String record,boolean write,java.util.function.BooleanSupplier allowed);
+
+  /** 在已授权的原单内锁定字段，返回当前修订号，无值时返回空。 */
+  Long lockValueRevision(String tenant,String type,String record,String key);
+
+  /** 读取最近十条发布快照，lock 仅供发布事务使用。 */
+  List<Map<String,Object>> creationHistory(String tenant,String type,boolean lock);
+  /** 已授权来源创建事务中读取当前版本，不向业务用户开放管理目录。 */
+  List<Map<String,Object>> liveCreation(String tenant,String type,java.util.function.BooleanSupplier allowed);
+  /** 追加不可变快照，JSON 来自校验后的映射。 */
+  int insertCreation(String tenant,String type,String actor,
+      com.appnexus.platform.businessobject.BusinessObjectManagement.CreationRule rule,String json);
+  /** 日志仅保存操作和来源键，不保存字段映射值。 */
+  void appendCreationRun(String tenant,String type,String record,String operation,String actor,long revision,
+      String result,java.util.function.BooleanSupplier allowed);
+
+  /** 入队只记录真实来源、操作者、版本和目标，不持久化受控原文。 */
+  record Job(String actor,String member,String type,String op,String record,long version,long revision,
+             String slot,String target,String action,String trace,String batch,String parent,int stage,boolean undo){}
+  /** 可信投递三元组，必须由平台消费者提供。 */
+  record DeliveryKey(String tenant,String id,String event){}
+  /** 已授权管理人员读取单一触发操作的最新版本。 */
+  Map<String,Object> operationPlan(String tenant,String type,String op);
+  /** 追加不可变配置，修订冲突返回零。 */
+  int appendOperation(String tenant,String type,String op,long revision,String json,String actor);
+  /** 在业务事务中锁定读取执行规则。 */
+  Map<String,Object> livePlan(String tenant,String type,String op,java.util.function.BooleanSupplier allowed);
+  /** 原业务事务内写入一条独立 Outbox 投递和对应分支。 */
+  void enqueueAction(String tenant,Job job);
+  /** 真实消费事务内核验系统操作并锁定分支。 */
+  Map<String,Object> lockAction(DeliveryKey key);
+  /** 最近一次该分支已完成的真实目标记录。 */
+  Map<String,Object> previousAction(DeliveryKey key);
+  /** 目标写入与独立确认共用事务。 */
+  void completeAction(DeliveryKey key,String result,String target,Long version);
+  /** 最近 50 个分支，不含业务原文。 */
+  List<Map<String,Object>> actionRuns(String tenant,String type);
+
+  /** 首次命中时创建汇聚批次，计数仅包含实际入队的分支。 */
+  void startBatch(String tenant,String batch,String trace,String actor,int remaining);
+  /** 任务完成后以批次行锁串行汇聚，只有剩余计数归零的事务可以推进。 */
+  Map<String,Object> arrive(DeliveryKey key,String batch,int stage,boolean failed);
+  /** 仅由最后完成的分支推进级别或结束批次。 */
+  void advance(DeliveryKey key,String batch,int stage,int remaining,String state);
+  /** 授权范围内的历史成功创建，补偿时再次读取目标校验版本。 */
+  List<Map<String,Object>> undoCandidates(DeliveryKey key,String batch);
+  /** 仅在服务端按原成功事件定位补偿目标。 */
+  Map<String,Object> originalAction(DeliveryKey key);
+  /** 全链路节点及消费尝试，不含字段原值。 */
+  List<Map<String,Object>> traceRows(String tenant,String type,String trace);
+  /** 从提供方已授权聚合键定位可靠事件实际回执，不允许按任意外部标识检索。 */
+  List<Map<String,Object>> deliveryReceipts(String tenant,String type,String trace,String source,String eventType,String subject,java.util.function.BooleanSupplier allowed);
 }

@@ -14,8 +14,14 @@ public interface InboundTaskRegistrationStore {
     record Existing(UUID noticeId, UUID templateId, String identity, String identifier, InboundArrivalTask task) {}
     /** 在统一许可及可信租户下执行事务。 */
     <T> T transaction(AccessPlan plan, Supplier<T> work);
+    /** 只接受当前事务中已授权的仓储作业，按租户和作业锁定映射投影。 */
+    java.util.Map<String,String> facts(UUID tenant,UUID task);
+    /** 在当前作业和租户范围写入唯一待办，不推进作业版本。 */
+    void prepare(UUID tenant,UUID task,UUID job,String kind,String reference,UUID actor);
     /** 先锁来源通知，避免并发首单绑定不同模板。 */
     Notice notice(UUID tenant, UUID id, boolean lock);
+    /** 仅在车次许可事务内读取来源通知键，禁止反向跨租户定位。 */
+    UUID sourceNotice(UUID tenant,UUID task);
     /** 历史已登记的模板，最多两项用于识别混合绑定。 */
     List<UUID> previousTemplates(UUID tenant, UUID notice);
     /** 发布列表或已有固定模板查询。 */

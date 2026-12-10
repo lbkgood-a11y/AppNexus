@@ -71,4 +71,15 @@ public final class BusinessPartnerDeclaration implements BusinessObjects.Provide
         case "chineseName"->"中文名称";case "englishName"->"英文名称";case "shortName"->"简称";case "customerLevel"->"客户等级";case "controller"->"实际控制人";
         case "establishedOn"->"成立日期";case "registeredCurrency"->"注册币种";case "registeredCapital"->"注册资本";case "taxNumber"->"税号";case "organizationCode"->"组织机构代码";
         case "productsServices"->"产品与服务";case "staffSize"->"人员规模";case "fax"->"传真";case "accountAlias"->"账户别名";case "cnaps"->"联行号";case "swiftCode"->"SWIFT代码";default->throw new IllegalStateException("客商字段缺少中文名称："+key);};}
+
+    private com.appnexus.contracts.businessobject.BusinessObjects.CreationPort creation;
+    /** 延迟接入本对象的创建事件与目标用例；独立未装配实例不开放。 */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void connectCreation(org.springframework.beans.factory.ObjectProvider<com.appnexus.masterdata.api.masterdata.MasterDataManagement> records,
+        org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants){
+        creation=new com.appnexus.masterdata.adapter.integration.MasterCreationPort(
+            com.appnexus.masterdata.api.masterdata.MasterData.Kind.PARTNER,records::getObject,tenants::getObject);
+    }
+    /** {@inheritDoc} */
+    @Override public com.appnexus.contracts.businessobject.BusinessObjects.CreationPort creationPort(){return creation;}
 }

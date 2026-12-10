@@ -125,9 +125,10 @@ public final class ScheduledTaskService implements ScheduledTaskManagement {
                     repository.scanTransaction(key.tenantId(), () -> {
                         var current = repository.tryLockPlanForScan(key.tenantId(), key.planId()).orElse(null);
                         if (current != null && current.enabled() && current.revision() == denied.revision
-                                && current.nextTriggerAt() != null && !current.nextTriggerAt().isAfter(denied.tick)) {
+                                && denied.cursor.equals(current.nextTriggerAt())) {
+                            recordMissedBefore(key.tenantId(), current, denied.tick);
                             repository.recordExecution(key.tenantId(), current, null, null, denied.tick,
-                                current.nextTriggerAt(), "TARGET_ACCESS_DENIED", null);
+                                denied.tick, "TARGET_ACCESS_DENIED", null);
                             repository.advance(key.tenantId(), key.planId(), nextTrigger(current.definition(), denied.tick));
                         }
                         return null;
@@ -162,15 +163,21 @@ public final class ScheduledTaskService implements ScheduledTaskManagement {
             } else if (!latest.isAfter(now.minusSeconds(60))) {
                 repository.recordExecution(key.tenantId(), plan, null, null, latest, skippedFrom, "MISSED_WINDOW", null);
             } else {
-                if (skippedFrom.isBefore(latest)) {
-                    var previous = latest(definition, latest.minusNanos(1));
-                    repository.recordExecution(key.tenantId(), plan, null, null, previous, skippedFrom, "MISSED_WINDOW", null);
-                }
+                recordMissedBefore(key.tenantId(), plan, latest);
                 execute(key.tenantId(), plan, null, null, latest);
             }
             repository.advance(key.tenantId(), key.planId(), nextTrigger(definition, now));
             return null;
         });
+    }
+
+    /** 只合并实际尝试时刻之前的漏跑，避免把本次尝试的结果归给历史时段。 */
+    private void recordMissedBefore(UUID tenantId, Plan plan, Instant tick) {
+        var cursor = plan.nextTriggerAt();
+        if (cursor.isBefore(tick)) {
+            var previous = latest(plan.definition(), tick.minusNanos(1));
+            repository.recordExecution(tenantId, plan, null, null, previous, cursor, "MISSED_WINDOW", null);
+        }
     }
 
     private Plan locked(UUID tenantId, UUID id, long revision) {
@@ -235,10 +242,10 @@ public final class ScheduledTaskService implements ScheduledTaskManagement {
                     ZoneId.of(definition.timeZone()), manual);
             } catch (SecurityException denied) {
                 if (manual != null) throw denied;
-                throw new TargetDenied(plan.revision(), scheduledAt, denied);
+                throw new TargetDenied(plan.revision(), plan.nextTriggerAt(), scheduledAt, denied);
             } catch (ProtocolRejection denied) {
                 if (manual != null || denied.status() != 403) throw denied;
-                throw new TargetDenied(plan.revision(), scheduledAt, denied);
+                throw new TargetDenied(plan.revision(), plan.nextTriggerAt(), scheduledAt, denied);
             }
         }
         return repository.recordExecution(tenantId, plan, manual == null ? null : manual.accountId(),
@@ -247,11 +254,13 @@ public final class ScheduledTaskService implements ScheduledTaskManagement {
 
     private static final class TargetDenied extends RuntimeException {
         private final long revision;
+        private final Instant cursor;
         private final Instant tick;
 
-        private TargetDenied(long revision, Instant tick, RuntimeException cause) {
+        private TargetDenied(long revision, Instant cursor, Instant tick, RuntimeException cause) {
             super(cause);
             this.revision = revision;
+            this.cursor = cursor;
             this.tick = tick;
         }
     }

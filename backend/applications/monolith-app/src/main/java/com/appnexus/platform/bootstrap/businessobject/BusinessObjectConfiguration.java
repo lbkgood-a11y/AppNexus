@@ -51,8 +51,9 @@ public class BusinessObjectConfiguration {
   /** 工作流目录延迟取得，不通过实现依赖形成服务循环。 */
   @Bean public BusinessObjectManagement businessObjectService(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper,PlatformTransactionManager manager,
       BusinessObjectPlatform platform,ObjectProvider<WorkflowDefinitionCatalog> workflows,List<BusinessObjects.Provider> providers,
-      ObjectProvider<com.appnexus.contracts.printing.BusinessPrinting> printing) {
-    return com.appnexus.platform.persistence.businessobject.BusinessObjectPersistence.create(mapper,manager,platform,workflows::getIfAvailable,providers,printing::getIfAvailable);
+      ObjectProvider<com.appnexus.contracts.printing.BusinessPrinting> printing, com.appnexus.platform.authorization.ScopedWriteGate gate,
+      ObjectProvider<com.appnexus.contracts.data.TransactionalBusinessEvents> events,BusinessObjects.ScheduledOperations scheduled) {
+    return com.appnexus.platform.persistence.businessobject.BusinessObjectPersistence.create(mapper,manager,platform,workflows::getIfAvailable,providers,printing::getIfAvailable,gate,events::getObject,scheduled);
   }
   /** 打印目录只投影统一交互声明；业务不再独立注册第二份字段契约，样本为空且不含真实数据。 */
   @Bean public com.appnexus.contracts.printing.PrintDataContractProvider interactionPrintContracts(List<BusinessObjects.Provider> providers) {
@@ -77,5 +78,46 @@ public class BusinessObjectConfiguration {
     };
   }
   /** 管理接口沿用宿主安全、会话与 CSRF 链。 */
-  @Bean public BusinessObjectController businessObjectController(BusinessObjectManagement service){return new BusinessObjectController(service);}
+  @Bean public BusinessObjectController businessObjectController(BusinessObjectManagement service,
+      com.appnexus.platform.businessobject.CapabilityRegistry registry){return new BusinessObjectController(service,registry);}
+
+  /** 只探测实际专业端口，不以枚举存在或对象引用数量代替实现装配。 */
+  @Bean public com.appnexus.platform.businessobject.CapabilityRegistry capabilityRegistry(BusinessObjectManagement service,
+      List<BusinessObjects.Provider> providers,ObjectProvider<WorkflowDefinitionCatalog> workflow,
+      ObjectProvider<com.appnexus.contracts.workflow.WorkflowStarter> starter,
+      ObjectProvider<com.appnexus.contracts.printing.BusinessPrinting> print,ObjectProvider<CodingManagement> coding,
+      ObjectProvider<com.appnexus.contracts.data.TransactionalBusinessEvents> events,
+      List<com.appnexus.platform.businessobject.CapabilityRegistry.Definition> extensions){
+    var definitions=new java.util.ArrayList<>(extensions);
+    definitions.add(new com.appnexus.platform.businessobject.CapabilityRegistry.Definition("WORKFLOW",1,"workflow-service",
+        "审批流程","Workflow",()->workflow.getIfAvailable()!=null&&starter.getIfAvailable()!=null,false));
+    definitions.add(new com.appnexus.platform.businessobject.CapabilityRegistry.Definition("PRINT",1,"print-service",
+        "业务打印","Printing",()->print.getIfAvailable()!=null,false));
+    definitions.add(new com.appnexus.platform.businessobject.CapabilityRegistry.Definition("CODING",1,"platform-business-object",
+        "自动编码","Coding",()->coding.getIfAvailable()!=null,false));
+    definitions.add(new com.appnexus.platform.businessobject.CapabilityRegistry.Definition("RELIABLE_EVENTS",1,"platform-eventing",
+        "可靠事件","Reliable events",()->events.getIfAvailable()!=null,false));
+    return new com.appnexus.platform.businessobject.CapabilityRegistry(service,providers,definitions);
+  }
+
+  /** 固定投递消费入口。事件 ID、租户和分支键均由可靠投递租约校验，不接受 HTTP 输入。 */
+  @Bean public com.appnexus.contracts.data.TransactionalBusinessEvents.Consumer operationConsumer(ObjectProvider<BusinessObjectManagement> service){
+    return new ObjectActionConsumer(service);
+  }
+  /** 装配层只负责协议转交，不访问数据库。 */
+  private record ObjectActionConsumer(ObjectProvider<BusinessObjectManagement> service)
+      implements com.appnexus.contracts.data.TransactionalBusinessEvents.Consumer{
+    @Override public java.util.Set<com.appnexus.contracts.data.TransactionalBusinessEvents.Type> types(){
+      return java.util.Set.of(com.appnexus.contracts.data.TransactionalBusinessEvents.Type.OBJECT_ACTION);
+    }
+    @Override public String consumerId(){return "object-action";}
+    @Override public void exhausted(com.appnexus.contracts.data.TransactionalBusinessEvents.Delivery delivery){
+      if(!types().contains(delivery.type()))throw new SecurityException();
+      service.getObject().abandonOperation(delivery.tenant(),delivery.subjectId(),delivery.id());
+    }
+    @Override public void consume(com.appnexus.contracts.data.TransactionalBusinessEvents.Delivery delivery){
+      if(!types().contains(delivery.type()))throw new SecurityException();
+      service.getObject().deliverOperation(delivery.tenant(),delivery.subjectId(),delivery.id());
+    }
+  }
 }

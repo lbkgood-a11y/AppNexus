@@ -25,4 +25,20 @@ public interface BusinessObjectPlatform {
   }
   /** 平台授权对象必须是实际存在的租户，不能保存悬空 UUID。 */
   boolean tenantExists(String tenant);
+
+  /** 统一授权模型产生的字段限制快照。只在当前请求内使用，不缓存跨请求结果。 */
+  interface ExtensionProtection {
+    /** @return 受限字段及其模式，任何受限字段不可修改 */
+    java.util.Map<String,String> modes();
+    /** @return 授权后的值；隐藏字段返回空 */
+    String display(String key,String value);
+  }
+
+  /** 未接通统一字段模型时拒绝补充属性读写。 */
+  default ExtensionProtection extensionProtection(BusinessObjects.Context context,String type){
+    throw new BusinessObjects.Rejection(403,"BUSINESS_OBJECT_ACCESS_DENIED");
+  }
+
+  /** 异步投递重新解析成员资格，防止已退出或重新加入的账号沿用旧成员权限。 */
+  default String memberKey(BusinessObjects.Context c){throw new SecurityException();}
 }

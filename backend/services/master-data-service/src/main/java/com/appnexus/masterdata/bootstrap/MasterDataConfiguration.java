@@ -52,8 +52,11 @@ public class MasterDataConfiguration {
   /**
    * @return 复用宿主事务、可信租户和公开授权端口的主数据执行器 */
   @Bean public MasterDataService masterDataService(com.appnexus.masterdata.adapter.persistence.MasterRecordMapper records,MasterReadMapper reads,GeographyMapper geography,StorageHierarchyMapper storage,PartnerDetailMapper details,AccessAuthorization access,PlatformTransactionManager manager,com.appnexus.platform.configuration.BusinessValueCatalog dictionaries,PartnerDataAccess partner,FieldProtection fields,DataAccessCatalog catalog,com.appnexus.platform.authorization.AccessPlanning planning,com.appnexus.platform.authorization.RowAccessControl rowAccess,com.appnexus.platform.authorization.DataAccessReferences references,
-      com.appnexus.platform.authorization.ScopedWriteGate writes, com.appnexus.masterdata.adapter.persistence.MasterStatusHistoryMapper statusHistory){
-    return create(records,reads,geography,storage,details,access,manager,dictionaries,partner,fields,catalog,planning,rowAccess,references,writes,statusHistory);
+      com.appnexus.platform.authorization.ScopedWriteGate writes, com.appnexus.masterdata.adapter.persistence.MasterStatusHistoryMapper statusHistory,
+      org.springframework.beans.factory.ObjectProvider<com.appnexus.contracts.businessobject.BusinessObjectBindings> bindings){
+    var service=create(records,reads,geography,storage,details,access,manager,dictionaries,partner,fields,catalog,planning,rowAccess,references,writes,statusHistory);
+    service.connectCreation(bindings::getObject);
+    return service;
   }
   /**
    * 组合主数据输入用例与技术输出，独立数据库测试沿用相同装配。

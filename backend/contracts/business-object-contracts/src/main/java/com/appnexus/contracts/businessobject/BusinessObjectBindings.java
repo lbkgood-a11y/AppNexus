@@ -43,4 +43,31 @@ public interface BusinessObjectBindings {
   /** 启动审批前核对当前行为的用途及业务入口，防止跨行为复用同一解析引用。 */
   Resolution verifyApproval(Context context,String resolutionId,String objectType,String objectId,
       long basisVersion,Map<String,String> facts,String purpose,String entry);
+
+  /**
+   * 在原单同一事务内交付创建事实。未装配平台时不执行扩展，不提供 HTTP 事件入口。
+   * @param context 已授权的创建主体
+   * @param type 来源对象编码
+   * @param id 服务端创建的记录 UUID
+   * @param facts 只有存在已发布规则时才经原读取用例重读
+   */
+  default void afterCreate(Context context,String type,String id,java.util.function.Supplier<Map<String,String>> facts){}
+
+  /**
+   * 仅由真实业务新增事务调用，按当前租户已发布分支派发，禁止从客户端传入主体。
+   * @param context 可信办理主体
+   * @param type 来源对象编码
+   * @param task 新增关联记录标识
+   */
+  default void dispatchPreparation(Context context,String type,java.util.UUID task){
+    throw new UnsupportedOperationException("OBJECT_PREPARATION_UNAVAILABLE");
+  }
+
+  /** 保留原到场调用方的兼容入口，统一委托给已注册的事件端口。 */
+  default void dispatchArrival(Context context,String type,java.util.UUID task){
+    dispatchPreparation(context,type,task);
+  }
+
+  /** 原业务写事务完成后、提交前投递事件。记录键和版本必须来自真实写入用例。 */
+  default void afterOperation(Context context,String type,String operation,String id,long version){}
 }

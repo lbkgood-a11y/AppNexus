@@ -29,6 +29,7 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
             "Account","AuditEvent","AuthorizationTemplate","BusinessDictionary","BusinessObject","BusinessPartner",
             "CodingEncoder","CodingRule","CountryRegion","DictionaryItemReference","IntegrationClient",
             "NavigationMenu","OrganizationRelation","OrganizationType","OrganizationUnit",
+            "PlatformDictionary","ScheduledTaskCatalog","ScheduledTaskExecution","ScheduledTaskPlan",
             "PermissionCatalog","Person","PersonDirectory","PlatformRole","PlatformTask","Position","PositionAssignment",
             "PrintDataContract","PrintDevice","PrintDocument","PrintJob","PrintOutput","PrintScene","PrintTemplate",
             "Product","ProductApproval","ProductAttribute","ProductCategory","ProductTemplate","ProductUnit",

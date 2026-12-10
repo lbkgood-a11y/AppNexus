@@ -14,7 +14,8 @@ public interface PrintFlowMapper extends com.appnexus.contracts.businessobject.B
  List<Map<String,Object>> scenes(@Param("p0") Object p0);
 
  /** 固定业务语句2；准入、参数规则、聚合锁及事务由原用例负责，所有值绑定。 */
- @Select("SELECT code FROM print_scene WHERE tenant_id=UUID_TO_BIN(#{p0}) AND id=UUID_TO_BIN(#{p1}) FOR UPDATE")
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="p0",serviceOperation="print.template:publish",serviceKeys={"p1"},serviceRead=true)
+ @Select("SELECT code,data_contract,BIN_TO_UUID(template_id) AS bound_template FROM print_scene WHERE tenant_id=UUID_TO_BIN(#{p0}) AND id=UUID_TO_BIN(#{p1}) FOR UPDATE")
  List<Map<String,Object>> lockScene(@Param("p0") Object p0,@Param("p1") Object p1);
 
  /** 固定业务语句3；准入、参数规则、聚合锁及事务由原用例负责，所有值绑定。 */

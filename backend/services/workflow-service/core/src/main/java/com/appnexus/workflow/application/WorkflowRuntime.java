@@ -306,6 +306,8 @@ public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAcces
         c,
         "DISABLE:" + id + ":" + revision + ":" + reason,
         () -> {
+          required(statements.lockDefinition(c.tenantId(),id));
+          if(platform.definitionReferenced(c,id))throw fail("WORKFLOW_DEFINITION_IN_USE",409);
           if (statements.disableDefinition(c.tenantId(),id,revision)
               != 1) throw fail("VERSION_CONFLICT", 409);
           audit(c, null, "DISABLED", id, reason);

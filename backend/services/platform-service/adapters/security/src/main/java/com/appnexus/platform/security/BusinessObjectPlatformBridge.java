@@ -86,4 +86,31 @@ public final class BusinessObjectPlatformBridge implements BusinessObjectPlatfor
     return tenants.available(UUID.fromString(c.actorId())).stream().anyMatch(m->m.tenantId().toString().equals(c.tenantId()));
   }
   @Override public boolean tenantAdministrator(BusinessObjects.Context c){return tenants.available(UUID.fromString(c.actorId())).stream().filter(m->m.tenantId().toString().equals(c.tenantId())).anyMatch(m->access.hasPermission(AccessAuthorization.Subject.tenant(UUID.fromString(c.actorId()),m.tenantId(),m.memberId()),"business.object.configuration:manage"));}
+
+  /** {@inheritDoc} */
+  @Override public ExtensionProtection extensionProtection(BusinessObjects.Context c,String type){
+    var actor=UUID.fromString(c.actorId());
+    var tenant=UUID.fromString(c.tenantId());
+    var member=tenants.available(actor).stream().filter(m->tenant.equals(m.tenantId())).findFirst()
+        .orElseThrow(SecurityException::new);
+    var subject=new AccessAuthorization.Subject(actor,tenant,member.memberId(),
+        c.personId()==null?null:UUID.fromString(c.personId()),c.organizationId()==null?null:UUID.fromString(c.organizationId()));
+    var policies=fields.restrictions(subject,"extension."+type);
+    return new ExtensionProtection(){
+      @Override public Map<String,String> modes(){
+        return policies.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+            Map.Entry::getKey,e->e.getValue().name()));
+      }
+      @Override public String display(String key,String value){
+        return FieldSecurity.display(FieldSecurity.Kind.TEXT,value,policies.get(key));
+      }
+    };
+  }
+
+  /** {@inheritDoc} */
+  @Override public String memberKey(BusinessObjects.Context c){
+    var tenant=UUID.fromString(c.tenantId());
+    return tenants.available(UUID.fromString(c.actorId())).stream().filter(m->tenant.equals(m.tenantId()))
+        .map(m->m.memberId().toString()).findFirst().orElseThrow(SecurityException::new);
+  }
 }

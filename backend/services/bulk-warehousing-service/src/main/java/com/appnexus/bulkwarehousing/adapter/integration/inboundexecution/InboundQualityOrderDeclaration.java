@@ -16,6 +16,12 @@ import java.util.Set;
 public final class InboundQualityOrderDeclaration implements Provider {
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
+        // 到场事件只允许生成待办，不提供页面入口或现场凭证写入权。
+        var preparation = new Operation("prepare","生成待质检任务","Prepare quality task",
+                "warehousing.inboundquality:prepare","BulkInboundQualityOrder.prepare",null,List.of(),
+                new com.appnexus.contracts.businessobject.InteractionContract("BulkInboundQualityOrder.prepare",1,
+                        "BulkInboundQualityOrder","prepare","生成待质检任务","Prepare quality task",
+                        com.appnexus.contracts.businessobject.InteractionContract.Trigger.BUSINESS_EVENT,List.of()));
         var operation = DedicatedOperations.operation("BulkInboundQualityOrder", "register_sample",
                 "入库采样登记", "Register inbound sample", RegisterInboundSampleUseCase.PERMISSION,
                 InboundWorkbenchPageOperations.entry("POST","/api/bulk-inbound-quality-orders:register-sample"),
@@ -40,10 +46,10 @@ public final class InboundQualityOrderDeclaration implements Provider {
                 1, Category.TRANSACTION,
                 List.of(new Field("qualityNo", "质检单编码", "Quality order number", "TEXT", "", false),
                         new Field("steelQualityNo","钢铁核验单编码","Steel inspection number","TEXT","",false)),
-                List.of(operation, decide, inspect, card, applyBatchQuality(),list,read),
+                List.of(preparation,operation, decide, inspect, card, applyBatchQuality(),list,read),
                 new DataAccess("TENANT", List.of(new DataResource(RegisterInboundSampleUseCase.RESOURCE, "",
                         "入库质检单", "Inbound quality order", List.of())),
-                        Map.of("register_sample", Set.of("ALL"), "decide_quality", Set.of("ALL"), "inspect_steel",Set.of("ALL"),
+                        Map.of("prepare",Set.of("ALL"),"register_sample", Set.of("ALL"), "decide_quality", Set.of("ALL"), "inspect_steel",Set.of("ALL"),
                                 "read_workbench_quality",Set.of("ALL"),"list_documents",Set.of("ALL"),"read_document",Set.of("ALL"))),
                 List.of(new CodingField("qualityNo", "register_sample", 64),new CodingField("steelQualityNo","inspect_steel",64)));
     }

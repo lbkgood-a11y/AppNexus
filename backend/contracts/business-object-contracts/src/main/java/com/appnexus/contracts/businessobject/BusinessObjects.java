@@ -214,8 +214,42 @@ public final class BusinessObjects {
   public record CodingField(String field,String operationCode,int maxLength) {
     public CodingField {if(field==null||!field.matches("[a-zA-Z][a-zA-Z0-9]*")||maxLength<1||maxLength>128)throw new IllegalArgumentException("CODING_FIELD_INVALID");}
   }
+  /** 关联仅是建模契约，不能授予目标访问权或产生级联写入。 */
+  public enum RelationKind { REFERENCE, DERIVED, CONTAINS }
+  /** 聚合内关系与独立派生记录的基数。 */
+  public enum Cardinality { ONE, ZERO_OR_ONE, MANY }
+  /** 撤销必须经过原业务用例，禁止随来源记录隐式删除。 */
+  public enum Withdrawal { RESTRICT, KEEP_HISTORY, EXPLICIT_REVERSAL }
+  /**
+   * 来源为声明所属 Provider，版本由当前两端唯一描述符投影。
+   * @param target 目标对象编码
+   * @param kind 关系种类
+   * @param cardinality 单个来源对应的目标数量
+   * @param required 来源是否必须具备目标
+   * @param keySource 受信关联键来源字段
+   * @param targetOperation 目标端独立授权的操作编码
+   * @param withdrawal 解除关联的处理方式
+   */
+  public record ObjectRelation(String target,RelationKind kind,Cardinality cardinality,boolean required,
+      String keySource,String targetOperation,Withdrawal withdrawal){
+    /** 拒绝自由表达式、无责任操作和自相矛盾的基数。 */
+    public ObjectRelation{
+      Objects.requireNonNull(kind);Objects.requireNonNull(cardinality);Objects.requireNonNull(withdrawal);
+      if(target==null||target.isBlank()||targetOperation==null||targetOperation.isBlank()||keySource==null
+          ||!keySource.matches("[A-Za-z][A-Za-z0-9_]{0,63}")||required&&cardinality==Cardinality.ZERO_OR_ONE
+          ||!required&&cardinality==Cardinality.ONE)throw new IllegalArgumentException("INVALID_OBJECT_RELATION");
+    }
+  }
+
   /** 业务代码提供声明；平台激活和租户授权独立维护。 */
   public interface Provider {
+    /** @return 真实跨对象关系；缺省不推断关系或授权。 */
+    default List<ObjectRelation> relations(){return List.of();}
+    /** @return 显式允许的手工跨对象协作；缺省无可执行目标 */
+    default RecordLink recordLink(){return null;}
+    /** @return 可视化创建编排的明确开放端口，默认不允许接入 */
+    default CreationPort creationPort(){return null;}
+
     Descriptor descriptor();
     /**
      * @return 审批工作台可复用的已登记只读详情操作标识，缺省沿用节点能力原入口。
@@ -271,5 +305,125 @@ public final class BusinessObjects {
      * @param code 不含业务数据的稳定公开码
      */
     public Rejection(int status, String code) { super(code, status); }
+  }
+
+  /** 手动协作需要来自原业务的真实输入，严禁把回执当作到场事实。 */
+  public record LinkInput(java.util.UUID requestId,java.util.UUID templateId,String identity,String identifier) {
+    /** 避免日志包含车辆身份。 */
+    @Override public String toString(){return "LinkInput[redacted]";}
+  }
+  /** 由原 Provider 提供的固定目标适配，原始数据访问与写入仍逐次通过原业务授权。 */
+  public interface RecordLink {
+    /** 校验本业务命令必填项；自动触发可有更严格要求，平台另行检查请求标识和版本。 */
+    boolean accepts(LinkInput input,boolean automatic);
+    /** @return 可映射的目标字段，顺序对应存量快照槽位，不得擅自重排；默认禁止映射 */
+    default List<String> mappingKeys(){return List.of();}
+    /** @return 已接入的来源查询操作标识，空串表示仅按记录键读取，查询仍须独立授权 */
+    default String lookupOperation(){return "";}
+    /** @return 可进入关联办理的来源操作与回执编码；只供建模解释，执行端仍复核业务状态 */
+    default Map<String,String> prerequisiteOutcomes(){return Map.of();}
+    /**
+     * 由业务端口校验已授权的映射值，未提供映射实现时拒绝调用。
+     * @param input 原始请求，禁止更换请求标识
+     * @param mapped 仅包含已锁定且允许传递的指定字段值
+     * @param options 当前主体对原记录可选的业务选项
+     * @return 已完成业务校验的命令
+     */
+    default LinkInput mapInput(LinkInput input,Map<String,String> mapped,Map<String,Object> options){
+      throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
+    }
+    /** @return 稳定目标操作标识，不能由客户端指定 */
+    String target();
+    /** 校验来源与目标权限并返回已授权的业务选项。 */
+    Map<String,Object> options(Context context,java.util.UUID record);
+    /** 在同一事务中复核批准状态并委托目标用例，返回目标主键。 */
+    java.util.UUID execute(Context context,java.util.UUID record,LinkInput input,java.util.function.Consumer<java.util.UUID> onCreated);
+  }
+
+  /**
+   * 待办引用的映射约束，平台只允许将声明的同类型来源值传至指定输入。
+   * @param input 目标输入键
+   * @param kind 输入语义类型
+   * @param defaultSource 编辑器首次添加分支时预选的来源字段
+   */
+  public record PreparationInput(String input,String kind,String defaultSource){
+    /** 声明不完整时拒绝装配，不能退回任意字段映射。 */
+    public PreparationInput{
+      if(input==null||!input.matches("[a-z][a-zA-Z0-9_]{0,59}")||kind==null||kind.isBlank()
+          ||defaultSource==null||defaultSource.isBlank())throw new IllegalArgumentException("OBJECT_EVENT_INPUT_INVALID");
+    }
+  }
+
+  /**
+   * 仅供原记录授权后在同一事务内关联专业回执，禁止整体序列化给浏览器。
+   * @param workflowState 当前申请人可见的审批回执状态，缺失时为空
+   * @param printSource 已授权的打印来源标识，缺失时不可查询
+   * @param eventType 由提供方固定的受信事件类型
+   * @param eventSubject 已授权的事件聚合标识，禁止从 HTTP 输入取得
+   */
+  public record Evidence(String workflowState,String printSource,
+      com.appnexus.contracts.data.TransactionalBusinessEvents.Type eventType,java.util.UUID eventSubject){}
+
+  /** 可选事件执行端口。普通关联命令无需实现待办，发现资格必须来自真实执行器。 */
+  public interface PreparationLink extends RecordLink {
+    /** @return 提供方定义的稳定事件编码，已发布快照按该编码解析 */
+    String eventCode();
+    /** @return 只读引用映射，禁止用该输入构造真实业务凭证 */
+    PreparationInput preparationInput();
+    /** 仅按已授权的链路真实来源键重读。未接入的提供方不返回任何业务回执。 */
+    default Set<String> evidencePermissions(){return Set.of();}
+    /** 只返回已通过原业务范围和字段检查的专业回执引用。 */
+    default Evidence evidence(Context context,java.util.UUID source,Set<String> visible){return null;}
+    /** 目标对象到对应业务准入操作。仅提供待办，不执行该操作的实际业务登记。 */
+    Map<String,String> preparationTargets();
+    /** 允许进入条件和映射的非敏感字段及其类型。 */
+    Map<String,String> preparationFields();
+    /** 重新授权读取到场作业，禁止从客户端或异步消息复制业务值。 */
+    Map<String,String> preparationFacts(Context context,java.util.UUID task);
+    /** 创建唯一待办，任务标识由服务端可靠投递生成。 */
+    void prepare(Context context,java.util.UUID task,java.util.UUID job,String target,String reference);
+  }
+
+  /**
+   * 创建事件与目标操作的受控契约。层级严格递增以禁止循环，来源字段仅限授权重读投影。
+   * @param level 拓扑级别 1–8，值越大越靠近末端
+   * @param outputs 允许发布的字段与语义类型，空集合表示不触发
+   * @param inputs 目标允许写入的字段及类型，空集合表示不能作为目标
+   * @param required 每个必须映射的目标字段
+   * @param parent 限定父对象类型，空串表示无层级依赖
+   * @param distinctCode 与上级是否共享编码空间，共享时必须给目标编码追加后缀
+   */
+  public record CreationSchema(int level,Map<String,String> outputs,Map<String,String> inputs,
+                               Set<String> required,String parent,boolean distinctCode){
+    public CreationSchema{
+      outputs=Map.copyOf(outputs);inputs=Map.copyOf(inputs);required=Set.copyOf(required);
+      if(level<1||level>8||parent==null||!inputs.keySet().containsAll(required))
+        throw new IllegalArgumentException("BUSINESS_OBJECT_INPUT_INVALID");
+    }
+  }
+
+  /** 唯一对象声明提供的类型化创建执行端口，禁止动态指定实现类、地址或 SQL。 */
+  public interface CreationPort {
+    /** @return 稳定的字段和事件契约，变更需升级对象版本 */
+    CreationSchema schema();
+    /** @return 已接通提交回调的来源操作，按展示顺序声明，缺省不开放事件 */
+    default List<String> sourceOperations(){return List.of();}
+    /** @return 本对象允许作为并行目标的操作；默认禁止 */
+    default Set<String> targetOperations(){return Set.of();}
+    /** @return 可更新字段与语义类型，缺省不允许更新；不得包含身份、主键或审计字段 */
+    default Map<String,String> updateInputs(){return Map.of();}
+    /** 通过原受控详情读取来源事实，不允许客户端注入。 */
+    default OperationFacts inspect(Context context,String id){throw new SecurityException();}
+    /** 只对同一分支先前创建的真实目标执行，禁止接收用户指定的任意目标主键。 */
+    default long apply(Context context,String operation,String id,long version,Map<String,String> values){
+      throw new SecurityException();
+    }
+    /** 按原对象操作执行并返回真实目标主键，必须参与来源事务。 */
+    String create(Context context,Map<String,String> values);
+  }
+
+  /** 来源或目标的授权读取快照，业务版本用于拒绝过期投递。 */
+  public record OperationFacts(long version,Map<String,String> fields){
+    public OperationFacts{fields=Map.copyOf(fields);}
   }
 }

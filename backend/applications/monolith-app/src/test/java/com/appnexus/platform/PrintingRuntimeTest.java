@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 class PrintingRuntimeTest extends DatabaseTestSupport {
   @Autowired com.appnexus.platform.authorization.ScopedWriteGate writes;
   @Autowired JdbcTemplate jdbc;
+  @Autowired com.appnexus.platform.persistence.capability.CapabilityDirectoryMapper capabilityDirectory;
   private final JsonMapper mapper=JsonMapper.builder().build();
   private PrintRuntimeService runtime;
   @Autowired com.appnexus.printing.adapter.persistence.PrintRuntimeMapper runtimeMapper;
@@ -207,7 +208,19 @@ class PrintingRuntimeTest extends DatabaseTestSupport {
     assertThat(outputs.status(external,outputId).get("deliveryState")).isNotNull();
     var silent=outputs.external(new PrintContext(tenant,"partner-output-test",UUID.randomUUID().toString()),new com.appnexus.printing.api.PrintData.ExternalOutputRequest("outbound","OUT-SILENT",input.data(),"SILENT",deviceId,1,"warehouse.outbound.v1"));
     assertThat(silent.get("mode")).isEqualTo("SILENT");
-    flow.saveScene(design,sceneId,new com.appnexus.printing.api.PrintData.SceneRequest("outbound","出仓单","warehouse.outbound.v1",templateId,1,false,0));
+    // 在用模板不可静默替换。撤销当前租户引用后，其他租户同名场景不阻断校验。
+    var replacement=new com.appnexus.printing.api.PrintData.SceneRequest("outbound","出仓单","warehouse.outbound.v1",
+        UUID.randomUUID().toString(),1,true,0);
+    var disable=new com.appnexus.printing.api.PrintData.SceneRequest("outbound","出仓单","warehouse.outbound.v1",templateId,1,false,0);
+    for(var scope:List.of(tenant,UUID.randomUUID().toString())){
+      jdbc.update("INSERT INTO business_object_configuration(tenant_id,object_type,draft) VALUES(?,'HiddenConsumer',JSON_ARRAY(JSON_OBJECT('service','PRINT','sceneCode','outbound')))",scope);
+    }
+    assertThatThrownBy(()->flow.saveScene(design,sceneId,replacement)).hasMessage("PRINT_SCENE_IN_USE");
+    jdbc.update("UPDATE business_object_configuration SET published=draft,draft=JSON_ARRAY() WHERE tenant_id=? AND object_type='HiddenConsumer'",tenant);
+    assertThatThrownBy(()->flow.saveScene(design,sceneId,replacement)).hasMessage("PRINT_SCENE_IN_USE");
+    jdbc.update("UPDATE business_object_configuration SET published=NULL WHERE tenant_id=? AND object_type='HiddenConsumer'",tenant);
+    assertThatThrownBy(()->flow.saveScene(design,sceneId,replacement)).hasMessage("PRINT_SCENE_TEMPLATE_INVALID");
+    flow.saveScene(design,sceneId,disable);
     assertThatThrownBy(()->flow.print(new PrintContext(tenant,actor,UUID.randomUUID().toString()),documentId,options)).hasMessage("PRINT_SCENE_UNAVAILABLE");
   }
   @Test void typedContractRejectsInvalidDataAndFreezesSchema(){
@@ -260,6 +273,16 @@ class PrintingRuntimeTest extends DatabaseTestSupport {
   /** 测试用例复用生产事务许可，授权判断沿用已隔离的授权桩。 */
   private com.appnexus.contracts.printing.PrintPlatform fixturePrintPlatform(){
     return new com.appnexus.contracts.printing.PrintPlatform(){
+      @Override public void authorizeSceneLock(PrintContext context,String id){
+        writes.authorizeServiceRead(UUID.fromString(context.tenantId()),"print.template:publish",List.of(id),
+            ()->allowed(context,"print.template:publish"));
+      }
+      /** 授权主体来自测试夹具，引用检查使用与实际桥接相同的受控 SQL。 */
+      @Override public boolean sceneReferenced(PrintContext context,String code){
+        writes.authorizeServiceRead(UUID.fromString(context.tenantId()),"print.template:publish",List.of(code),
+            ()->allowed(context,"print.template:publish"));
+        return capabilityDirectory.printReference(context.tenantId(),code)!=null;
+      }
       @Override public boolean allowed(PrintContext context,String permission){return true;}
       @Override public void authorizeRecordWrite(PrintContext context,String permission,String... targets){
         writes.authorizeServiceOperation(UUID.fromString(context.tenantId()),permission,

@@ -25,6 +25,16 @@ public interface CreateInboundTaskUseCase {
     /** @return 来源通知与当前可选模板的受控快照 */
     InboundArrivalContext context(VerifiedTenantContext subject, UUID noticeId);
 
+    /** 仅真实新增时在原事务内通知编排。幂等重试不重复派发。 */
+    InboundArrivalTask create(VerifiedTenantContext subject, UUID noticeId, InboundArrivalCommand command,
+                              java.util.function.Consumer<UUID> onCreated);
+    /** 重读有效到场作业，返回不含车辆、货主或人员的分支输入。 */
+    java.util.Map<String,String> facts(VerifiedTenantContext subject,UUID task);
+    /** 按真实车次重新授权返回原通知主键，仅供内部回执关联，不加载身份或车辆明细。 */
+    UUID sourceNotice(VerifiedTenantContext subject,UUID task);
+    /** 仅写入现场待办，不写入实际采样、计量或审核结果。 */
+    void prepare(VerifiedTenantContext subject,UUID task,UUID job,String kind,String reference);
+
     /** @return 已登记的可追溯车次，重试相同请求返回原车次 */
     InboundArrivalTask create(VerifiedTenantContext subject, UUID noticeId, InboundArrivalCommand command);
 }

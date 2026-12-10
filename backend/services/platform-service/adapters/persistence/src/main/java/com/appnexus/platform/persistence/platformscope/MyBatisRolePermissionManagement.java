@@ -20,11 +20,12 @@ public class MyBatisRolePermissionManagement implements RolePermissionManagement
     private static final String PLATFORM_OWNER="00000000-0000-0000-0000-000000000000";
     private final RolePermissionMapper mapper;
     private final FieldCatalog fieldCatalog;
+    private final FieldCatalog.Extensions extensions;
     private final com.appnexus.platform.configuration.BusinessValueCatalog businessValues;
     private final DataAccessCatalog dataAccess;
     private final com.appnexus.platform.authorization.ScopedWriteGate sqlGate;
     private final com.appnexus.platform.authorization.AuthorityEvents events;
-    public MyBatisRolePermissionManagement(RolePermissionMapper mapper,FieldCatalog fieldCatalog,com.appnexus.platform.authorization.AuthorityEvents events,DataAccessCatalog dataAccess,com.appnexus.platform.configuration.BusinessValueCatalog businessValues,com.appnexus.platform.authorization.ScopedWriteGate sqlGate){this.sqlGate=sqlGate;this.businessValues=businessValues;this.dataAccess=dataAccess;this.mapper=mapper;this.fieldCatalog=fieldCatalog;this.events=events;}
+    public MyBatisRolePermissionManagement(RolePermissionMapper mapper,FieldCatalog fieldCatalog,com.appnexus.platform.authorization.AuthorityEvents events,DataAccessCatalog dataAccess,com.appnexus.platform.configuration.BusinessValueCatalog businessValues,com.appnexus.platform.authorization.ScopedWriteGate sqlGate,FieldCatalog.Extensions extensions){this.extensions=extensions;this.sqlGate=sqlGate;this.businessValues=businessValues;this.dataAccess=dataAccess;this.mapper=mapper;this.fieldCatalog=fieldCatalog;this.events=events;}
 
     @Override @Transactional public Assignment get(RoleManagement.Context context,UUID roleId){
         var c=context(context);requireAuthority(c);var role=role(c,roleId);return assignment(roleId,version(role));
@@ -110,7 +111,7 @@ public class MyBatisRolePermissionManagement implements RolePermissionManagement
     /** 未接通字段不能保存限制，防止页面显示已配置但业务仍返回原文。 */
     private Set<FieldSecurity.Policy> validateFields(RoleManagement.Context c,Set<FieldSecurity.Policy> fields){
         if(fields.size()>100)throw new IllegalArgumentException("字段限制数量超过上限");
-        var catalog=fieldCatalog.list(c.tenantId()==null?PermissionCatalog.ScopeType.PLATFORM:PermissionCatalog.ScopeType.TENANT);
+        var catalog=fieldMetadata(c);
         var seen=new HashSet<String>();
         for(var field:fields){Objects.requireNonNull(field);if(!seen.add(field.resource()+":"+field.field())||catalog.stream().noneMatch(item->item.resource().equals(field.resource())&&item.field().equals(field.field())&&item.modes().contains(field.mode())))throw new IllegalArgumentException("字段或展示模式尚未接通");}
         return Set.copyOf(fields);
@@ -183,4 +184,18 @@ public class MyBatisRolePermissionManagement implements RolePermissionManagement
     private String authorizationJson(Collection<UUID> ids,Collection<DataPolicy> policies,Collection<FieldSecurity.Policy> fields,Map<String,ObjectScope> defaults){return "{\"objectScopes\":"+DataGrantPolicySupport.encodeObjectScopes(defaults)+",\"permissionIds\":"+json(ids)+",\"dataPolicies\":["+policies.stream().map(p->"{\"permissionId\":\""+p.permissionId()+"\",\"scopeType\":\""+p.scopeType()+"\",\"resourceType\":\""+p.resourceType()+"\",\"organizationIds\":"+json(p.organizationIds())+",\"rules\":"+DataGrantPolicySupport.encode(p.rules())+"}").collect(java.util.stream.Collectors.joining(","))+"],\"fieldPolicies\":["+fields.stream().map(f->"{\"resource\":\""+f.resource()+"\",\"field\":\""+f.field()+"\",\"mode\":\""+f.mode()+"\"}").collect(java.util.stream.Collectors.joining(","))+"]}";}
     private void conflict(){throw error("ROLE_VERSION_CONFLICT","角色已被其他管理员修改");}
     private RoleManagementException error(String code,String message){return new RoleManagementException(code,message);}
+
+    /** {@inheritDoc} */
+    @Override @Transactional public List<FieldSecurity.Descriptor> fieldMetadata(RoleManagement.Context context){
+        var c=context(context);
+        requireAuthority(c);
+        if(c.tenantId()==null)return fieldCatalog.list(PermissionCatalog.ScopeType.PLATFORM);
+        sqlGate.authorizeServiceRead(c.tenantId(),"organization.permission:grant",List.of(c.tenantId().toString()),()->{
+            requireAuthority(c);
+            return true;
+        });
+        var fields=new ArrayList<>(fieldCatalog.list(PermissionCatalog.ScopeType.TENANT));
+        fields.addAll(extensions.fields(c.tenantId()));
+        return List.copyOf(fields);
+    }
 }

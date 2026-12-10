@@ -303,12 +303,14 @@ public class BulkWarehousingConfiguration {
   }
   /** @return 入库作业及队列操作的唯一声明 */
   @Bean CreateInboundTaskUseCase createInboundTask(AccessPlanning access, InboundTaskRegistrationMapper mapper,
+      com.appnexus.bulkwarehousing.adapter.persistence.inboundexecution.InboundPreparationMapper preparations,
       com.appnexus.platform.authorization.FieldProtection fields,ScopedWriteGate gate,PlatformTransactionManager manager) {
-    return new CreateInboundTaskService(access,fields,new MyBatisInboundTaskRegistrationStore(mapper,gate,manager));
+    return new CreateInboundTaskService(access,fields,new MyBatisInboundTaskRegistrationStore(mapper,preparations,gate,manager));
   }
 
-  @Bean InboundTaskRegistrationController inboundTaskRegistrationController(CreateInboundTaskUseCase useCase) {
-    return new InboundTaskRegistrationController(useCase);
+  @Bean InboundTaskRegistrationController inboundTaskRegistrationController(CreateInboundTaskUseCase useCase,
+      org.springframework.beans.factory.ObjectProvider<com.appnexus.contracts.businessobject.BusinessObjectBindings> bindings) {
+    return new InboundTaskRegistrationController(useCase,bindings::getObject);
   }
 
   @Bean CommodityTemplateService commodityTemplates(AccessPlanning access,CommodityTemplateMapper mapper,
@@ -391,9 +393,11 @@ public class BulkWarehousingConfiguration {
    */
   @Bean public BusinessObjects.Provider inboundReceivingDeclaration(org.springframework.beans.factory.ObjectProvider<InboundReceivingService> receiving,
       org.springframework.beans.factory.ObjectProvider<WarehouseBalances> balances,
-      org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants) {
+      org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants,
+      org.springframework.beans.factory.ObjectProvider<CreateInboundTaskUseCase> arrivals,
+      org.springframework.beans.factory.ObjectProvider<ReadInboundWorkbenchDetailUseCase> details) {
     return new InboundReceivingDeclaration(InboundOperations.OBJECT,"入仓通知单","Inbound notice",
-        receiving::getObject,balances::getObject,tenants::getObject);
+        receiving::getObject,balances::getObject,tenants::getObject,arrivals::getObject,details::getObject);
   }
 
   /**

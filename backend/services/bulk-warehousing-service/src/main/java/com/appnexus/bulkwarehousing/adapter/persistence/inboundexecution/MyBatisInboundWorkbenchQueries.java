@@ -60,7 +60,10 @@ public final class MyBatisInboundWorkbenchQueries implements InboundWorkbenchQue
             var query = mapper.queue(tenantBytes, stage == null ? null : stage.name(),
                     afterId == null ? null : afterId.toString(), limit + 1, unopened);
             var rows = query.stream().limit(limit).map(row -> new QueueItem(UUID.fromString(row.taskId()),row.taskNo(),
-                    Stage.valueOf(row.stage()), row.stageStartedAt() == null ? null : row.stageStartedAt().toInstant()))
+                    Stage.valueOf(row.stage()), row.stageStartedAt() == null ? null : row.stageStartedAt().toInstant(),row.qualityPending(),row.meterPending(),row.receiptPending(),
+                    row.qct()==null?null:new TaskAudit(row.qc(),row.qct().toInstant(),row.qu(),row.qut().toInstant()),
+                    row.mct()==null?null:new TaskAudit(row.mc(),row.mct().toInstant(),row.mu(),row.mut().toInstant()),
+                    row.pct()==null?null:new TaskAudit(row.pc(),row.pct().toInstant(),row.pu(),row.put().toInstant())))
                     .toList();
             return new QueuePage(rows, Map.copyOf(counts), query.size() > limit ? rows.getLast().taskId() : null);
         });

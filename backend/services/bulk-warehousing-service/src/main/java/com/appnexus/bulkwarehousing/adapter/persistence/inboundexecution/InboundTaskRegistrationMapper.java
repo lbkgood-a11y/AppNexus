@@ -10,13 +10,18 @@ import org.apache.ibatis.annotations.*;
 /** 只通过统一登记许可访问可信租户内的通知、模板和车次。 */
 @Mapper
 @TenantAggregateScoped(requireTenantMatch=true, tables={"bw_inbound_task","bw_inbound_notice","bw_inbound_notice_line","bw_commodity_template"},
-        statements={"notice","lockNotice","previousTemplates","templates","template","matchingTemplates","tasks","existing","bindTemplate","insert"})
+        statements={"sourceNotice","notice","lockNotice","previousTemplates","templates","template","matchingTemplates","tasks","existing","bindTemplate","insert"})
 public interface InboundTaskRegistrationMapper {
     record NoticeRow(String status, String templateId) {}
     record TemplateRow(String id, String code, int version, String qualityStrategy) {}
     record TaskRow(String id, String number, String status, String stage) {}
     record ExistingRow(String id, String number, String status, String stage, String noticeId,
                        String templateId, String identity, String identifier) {}
+
+    /** 诊断只返回同租户已关联的通知主键，不读取历史车辆身份。 */
+    @GuardedScope(tenant="__verifiedTenant",operationPermissions=PERMISSION)
+    @Select("SELECT BIN_TO_UUID(notice_id) FROM bw_inbound_task WHERE tenant_id=#{__verifiedTenant} AND id=UUID_TO_BIN(#{task})")
+    String sourceNotice(@Param("__verifiedTenant") byte[] tenant,@Param("task") String task);
 
     String NOTICE = """
             SELECT status,BIN_TO_UUID(execution_template_id) templateId
@@ -75,11 +80,12 @@ public interface InboundTaskRegistrationMapper {
             """)
     List<TaskRow> tasks(@Param("__verifiedTenant") byte[] tenant,@Param("id") String notice);
 
+    /** 通知锁之后必须当前读，避免等待期间已提交的同键作业被事务早期的授权查询快照遮蔽。 */
     @GuardedScope(tenant="__verifiedTenant",operationPermissions=PERMISSION)
     @Select(TASK + """
             ,BIN_TO_UUID(notice_id) noticeId,BIN_TO_UUID(template_id) templateId,vehicle_identity_type identity,
              COALESCE(vehicle_plate,temporary_vehicle_no) identifier
-            FROM bw_inbound_task WHERE tenant_id=#{__verifiedTenant} AND id=UUID_TO_BIN(#{id})
+            FROM bw_inbound_task WHERE tenant_id=#{__verifiedTenant} AND id=UUID_TO_BIN(#{id}) FOR UPDATE
             """)
     ExistingRow existing(@Param("__verifiedTenant") byte[] tenant,@Param("id") String id);
 

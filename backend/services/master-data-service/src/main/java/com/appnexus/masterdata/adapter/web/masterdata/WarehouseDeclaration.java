@@ -51,4 +51,15 @@ public final class WarehouseDeclaration implements Provider {
     private DataField field(String code, String nameZh, String nameEn, String kind) {
         return new DataField(code, nameZh, nameEn, kind, Set.of("READ_ONLY", "MASKED", "HIDDEN"));
     }
+
+    private com.appnexus.contracts.businessobject.BusinessObjects.CreationPort creation;
+    /** 延迟接入本对象的创建事件与目标用例；独立未装配实例不开放。 */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void connectCreation(org.springframework.beans.factory.ObjectProvider<com.appnexus.masterdata.api.masterdata.MasterDataManagement> records,
+        org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants){
+        creation=new com.appnexus.masterdata.adapter.integration.MasterCreationPort(
+            com.appnexus.masterdata.api.masterdata.MasterData.Kind.WAREHOUSE,records::getObject,tenants::getObject);
+    }
+    /** {@inheritDoc} */
+    @Override public com.appnexus.contracts.businessobject.BusinessObjects.CreationPort creationPort(){return creation;}
 }

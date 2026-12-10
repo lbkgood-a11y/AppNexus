@@ -1,1 +1,5 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><parent><groupId>com.appnexus</groupId><artifactId>platform-adapters</artifactId><version>0.1.0-SNAPSHOT</version></parent><artifactId>platform-eventing-adapter</artifactId></project>
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><parent><groupId>com.appnexus</groupId><artifactId>platform-adapters</artifactId><version>0.1.0-SNAPSHOT</version></parent><artifactId>platform-eventing-adapter</artifactId><dependencies>
+  <!-- 仅依赖可信事件引用，不读取业务模块内部实体。 -->
+  <dependency><groupId>com.appnexus</groupId><artifactId>data-contracts</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+  <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+</dependencies></project>

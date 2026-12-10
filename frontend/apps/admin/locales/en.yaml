@@ -1930,6 +1930,482 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  journey:
+    BulkInboundQualityOrder: "Inspection task"
+    BulkWarehouseReceiptOrder: "Receipt preparation task"
+    BulkInboundMeteringOrder: "Measurement task"
+    sample_taskNo: "Task number"
+    sample_templateCode: "Template code"
+    sample_qualityStrategy: "Quality policy"
+    prepare: "Prepare task"
+    mapHelp: "Map text fields containing template UUID or identity code. Leave empty for on-site selection."
+    onSiteInput: "Select on site"
+    fixedNotice: "Source notice is fixed"
+    mapArrival: "Task mapping"
+    area: "Workbench view"
+    scenarios: "Scenarios"
+    definition: "Definition"
+    review: "Review and publish"
+    tracking: "Execution history"
+    scene: "Choose scenario"
+    canvas: "Configure links"
+    simulate: "Simulate"
+    check: "Review"
+    business: "Business links"
+    resources: "Data relationships"
+    downstream: "Downstream"
+    reset: "Reset"
+    expand: "Expand"
+    restore: "Show settings"
+    actionLine: "Action"
+    refLine: "Reference"
+    drag: "Select a node to configure it. Drag its handle to move it."
+    tap: "Select a node to configure it"
+    fields: "Declared fields"
+    main: "Header"
+    lines: "Notice lines"
+    driver: "Driver details"
+    coding: "Numbering"
+    access: "Access"
+    policy: "Actions, records and fields"
+    workflow: "Approval"
+    binding: "Operation bindings"
+    unbound: "Complete the operation bindings first"
+    bindings: "{count} bindings"
+    submit: "Submit"
+    issued: "Issue notice"
+    frozen: "Frozen data applies"
+    cancelled: "Cancel notice"
+    end: "Stop"
+    approved: "Approve"
+    rejected: "Reject"
+    arrival: "Arrival"
+    onsite: "Arrival confirmed"
+    task: "Inbound task"
+    sourceId: "Source notice"
+    OFF: "Disabled"
+    ON: "Manual"
+    AUTO: "Create on date entry"
+    create: "Create"
+    update: "Update"
+    setStatus: "Change status"
+    branch: "Configure branches"
+    startBranch: "Add the first target"
+    level: "Stage"
+    join: "Join successful branches"
+    creation: "Synchronous creation"
+    parallel: "Conditional branches"
+    sync: "Atomic"
+    async: "After commit"
+    branches: "Branches"
+    chooseTarget: "Select a target and complete the mapping"
+    operations: "Operations"
+    changeScene: "Change scenario"
+    back: "Back to canvas"
+    nextSimulation: "Next · Simulate"
+    nextCheck: "Next · Review"
+    addNode: "Add node"
+    connectNode: "Connect"
+    cancelNode: "Remove"
+    wireHelp: "Drag the source to the target or click Connect. Draft only. Arrival defaults to manual."
+    releaseAll: "Publish changes"
+    releaseStopped: "Request or reload failed. Verify versions before retrying."
+    doneJob: "Applied"
+    fixDraft: "Check conditions and mappings for all triggers."
+    openBoard: "Open canvas"
+    reviewHint: "All changes for this object commit in one transaction or roll back together. Runtime access is checked separately."
+    locate: "Resolve"
+    unpublished: "Unpublished changes"
+    simulationOnly: "Local simulation only. It never starts a workflow or writes records. Use non-personal samples. Actual permissions, versions and business checks apply at runtime."
+    denied: "Access denied in simulation"
+    needValues: "Complete the sample values"
+    noMatch: "No matches. Execution ends."
+    fault: "Simulated retries exhausted"
+    stopped: "Later stages stopped"
+    undo: "Attempt to disable created targets"
+    multiple: "Multiple bindings matched. Review conditions."
+    outcomes: "Workflow outcome"
+    waiting: "No arrival task triggered"
+    missingDate: "Select the actual arrival date field"
+    subjectToChecks: "Requires identity, template and access checks"
+    invalidNumber: "Check numbers and field types"
+    sample_code: "Sample code"
+    sample_name: "Sample name"
+    sample_enabled: "Enabled"
+    sample_capacity: "Sample capacity (tonnes)"
+    example: "Enter a sample"
+    failBranch: "Simulate failure of"
+    normal: "No failure"
+    simulateDeny: "Simulate denied access"
+    run: "Run simulation"
+    try: "Choose conditions and run a simulation"
+    noSimulation: "No operation available for simulation"
+  guide:
+    capabilitySearch: Search operations, services or references
+    noMatchingCapabilities: No matching capabilities. Try another search.
+    capabilityServices:
+      WORKFLOW: Workflow
+      PRINT: Printing
+      CODING: Numbering
+    modelFieldName: Field name
+    modelSearch: Search by name, key, type or unit
+    noMatchingFields: No matching fields. Try another search.
+    readinessTitle: Readiness checks
+    noReadiness: No readiness results available
+    proposalTitle: Development proposal
+    reviewOnly: Review only
+    extensionPlaceholder: Enter a proposed field key
+    targetAction: Target operation
+    proposalPreview: Proposal preview
+    copyProposal: Copy proposal
+    proposalCopied: Proposal copied
+    proposalCopyFailed: Select the preview text and copy it manually.
+    lifecycleOutcomes: Outcomes and final states
+    lifecycleSearch: Search operations, references, outcomes or states
+    stateMissing: Not declared
+    noOutcomes: No outcomes declared for this object
+    noMatchingOutcomes: No matching outcomes. Try another search.
+    contractSearch: Search operations, contracts, permissions or capabilities
+    noContractCapabilities: No capabilities declared for this operation
+    resourceCode: Resource code
+    noScopeFields: Data scope condition fields not declared
+    entrySearch: Search by name, path or API
+    entryEndpoint: Page path / API endpoint
+    declaredOnly: Declared only
+    entryDetails: Details
+    entryTitle: Page entry details
+    grantTenant: Authorize tenant
+    grantHint: Authorized tenants can configure this business object.
+    noGrantCandidates: No tenants available for authorization
+    cancelGrant: Cancel
+    objectInfo: Object information
+    grantsSummary: Manage tenant configuration rights
+    entriesSummary: Review pages and APIs and control availability
+    accessSummary: Review operation scopes and field protection
+    definitionSummary: Review triggers, inputs and outcomes
+    grantsTitle: Tenant grants
+    entriesTitle: Page entries
+    accessTitle: Permission declarations
+    definitionTitle: Operation contracts
+    overview: Overview
+    section0: Management
+    section1: Object definition
+    section2: Permissions and development
+    statistics: Object statistics
+    count_model: Fact fields
+    count_operations: Operation contracts
+    count_governance: Authorized tenants
+    count_pages: Enabled entries
+    open: "Open workbench"
+    advanced: "More definitions"
+    metadata: "View identifiers, version and declaration counts"
+    review: "Developer proposals (review only)"
+    technical: "View endpoint and permission details"
+    saveDraft: "Save binding draft"
+    publishBinding: "Save and publish bindings"
+    workflow: "Connect an approval workflow"
+    workflowAction: "Set up approval"
+    firstWorkflow: "Add a binding and select a published workflow version to use on submission."
+    binding: "Configure actions, approval or printing"
+    bindingAction: "Edit bindings"
+    firstBinding: "Choose an operation and link one of its supported services."
+    bound: "{count} bindings. Published version {version}. Saving a draft does not change live behavior."
+    workflowSteps: "1. Add or select a binding. 2. Choose a published workflow version. 3. Save and publish. Manage approvers in the workflow center."
+    bindingSteps: "1. Add a binding. 2. Select the operation and service. 3. Choose the version or scene and publish."
+    arrival: "Register an arrival"
+    arrivalAction: "Configure arrivals"
+    arrivalHint: "Choose manual registration or create a task when the arrival date is saved. Inbound task access is required."
+    arrivalSteps: "1. Apply a trigger. 2. Find the approved notice by number. 3. Load the notice and confirm arrival."
+    parallel: "Run conditional actions"
+    parallelAction: "Design actions"
+    parallelHint: "For conditional branches, stages or compensation. Targets run independently after the source commits."
+    parallelSteps: "1. Choose a trigger. 2. Add branches and map fields. 3. Publish. Use synchronous creation for atomic changes."
+    creation: "Create a related record"
+    creationAction: "Set up creation"
+    creationHint: "Create one related record. If any step fails, all changes roll back."
+    creationSteps: "1. Choose the destination. 2. Check mappings and suffixes. 3. Publish. Avoid duplicate parallel rules."
+    needsTarget: "No target available. Ask the platform administrator to enable and grant a compatible object."
+    coding: "Set up numbering"
+    codingAction: "Link numbering"
+    codingHint: "Choose a field, link a numbering rule and save it separately."
+    fields: "Review or extend fields"
+    fieldsAction: "Manage fields"
+    fieldsHint: "Standard fields are read-only. Register a key, type and name to add a supplemental field."
+    access: "Review access"
+    accessAction: "View access"
+    accessHint: "Inspect protected data. Assign roles and restrictions in access management."
+    diagnose: "Diagnose configuration"
+    diagnoseAction: "Check configuration"
+    diagnoseHint: "Check activation, entry availability and publication."
+    history: "Review executions"
+    historyAction: "View runs"
+    historyHint: "Inspect published versions, branch outcomes and traces."
+    grants: "Manage tenant grants"
+    grantsHint: "Choose which tenants can configure this object."
+    grantsAction: "Manage grants"
+    entries: "Manage page entries"
+    entriesHint: "Review registered pages and manage their availability."
+    entriesAction: "View entries"
+    definition: "Inspect operations"
+    definitionHint: "See triggers, inputs and outcomes."
+    definitionAction: "View operations"
+    noActions: "No executable configuration is available. Review fields and access declarations."
+  parallel:
+    taskNo: "Task number"
+    templateCode: "Template code"
+    qualityStrategy: "Quality policy"
+    prepare: "Prepare task"
+    arrival: "After arrival registration"
+    reference: "Task reference"
+    executionAccess: "Publishing requires configuration access to the source and targets. The arrival operator needs vehicle registration access and {operation} for this matching branch. Delivery rechecks the delegating user’s access and data scope. Sampling and metering require separate grants."
+    duplicateTask: "One task per target"
+    prepareHint: "Matching tasks run in parallel after registration. Sampling and measurement still require on-site confirmation."
+    attemptHistory: "Delivery attempts and audit"
+    stage: "Stage"
+    gap: "Start at stage 1 and do not skip stages."
+    join: "Wait for every matched branch in the preceding stage"
+    compensation: "Compensation"
+    undo: "Disable the newly created record on failure"
+    undoHint: "On terminal failure, disable opted-in records created in this batch. Conflicts or denied access require review. Records are never deleted."
+    trace: "Trace"
+    parent: "Parent"
+    batch: "Batch"
+    pending: "Pending in current stage"
+    noTrace: "No visible trace nodes"
+    title: "Operation orchestration"
+    dirty: "Unpublished changes"
+    boundary: "Matching branches run in parallel. All must succeed to advance. No match stops the chain. Synchronous creation rules remain independent."
+    create: "Create"
+    update: "Update"
+    setStatus: "Change status"
+    active: "Active"
+    inactive: "Inactive"
+    fanout: "Run all matching branches"
+    add: "Add branch"
+    remove: "Remove branch"
+    slot: "Link key shared across operations"
+    test: "Condition or branch type"
+    ALWAYS: "Always"
+    ELSE: "Otherwise"
+    operator: "Operator"
+    expected: "Compare with"
+    EQ: "Equals"
+    NE: "Not equal"
+    GE: "At least"
+    GT: "Greater than"
+    LE: "At most"
+    LT: "Less than"
+    STARTS_WITH: "Starts with"
+    target: "Target object"
+    action: "Target operation"
+    linked: "Only a record created for this source, link key and target can be changed. Missing links or modified records are skipped."
+    from: "Source or boolean constant"
+    to: "Target field"
+    stop: "Disable current rule"
+    publish: "Publish current rule"
+    confirm: "Publish this revision and cancel pending tasks from older revisions?"
+    stopHint: "Disable the rule? Completed targets remain unchanged."
+    saved: "Operation rule updated"
+    discard: "Discard unpublished changes for all operations?"
+    selectTarget: "Select an available target and version."
+    invalidSlot: "Link keys must be unique. Start with a lowercase letter and use up to 32 lowercase letters, digits or underscores."
+    invalidElse: "Only one fallback branch is allowed per stage."
+    invalidCondition: "Check the condition and value type."
+    invalidCode: "Create branches for one target require distinct valid code suffixes."
+    invalidMapping: "Complete required mappings and select at least one field."
+    sourceOp: "Source operation"
+    branchKey: "Link key"
+    targetType: "Target"
+    targetOp: "Action"
+    resultCode: "Result"
+    attempts: "Attempts"
+    eventId: "Event ID"
+    revision: "Revision"
+  creation:
+    title: "Creation event rules"
+    enabled: "Active"
+    disabled: "Inactive"
+    draft: "Unpublished changes"
+    event: "Source created"
+    mapping: "Field mapping"
+    target: "Create target"
+    source: "Source field"
+    destination: "Target field"
+    boundary: "Runs on creation under the acting user's permissions. A failure rolls back the chain. Only the latest published version applies."
+    choose: "Select a target creation operation"
+    noTargets: "No compatible enabled target is granted to this tenant."
+    codeSuffix: "Code suffix"
+    nameSuffix: "Name suffix"
+    invalid: "Check required mappings and suffix. Use up to 16 letters, digits, dots, hyphens or underscores."
+    publish: "Publish creation rule"
+    stop: "Disable creation rule"
+    confirm: "New source records will automatically create targets. Existing records are not replayed."
+    stopHint: "Stop future triggers and retain historical records."
+    published: "Creation rule published"
+    stopped: "Creation rule disabled"
+    discard: "Reload and discard unpublished mappings?"
+  runtime:
+    recordTask: "Find and process a notice"
+    number: "Notice number"
+    numberHint: "Enter a full or partial number"
+    chooseNotice: "Select a notice (up to 20 matches)"
+    noNotice: "No accessible notice found. Check the number and permissions."
+    advancedId: "Enter an internal ID instead"
+    approved: "Approved inbound notice"
+    confirmArrival: "Confirm actual arrival"
+    task: "Create inbound task"
+    triggerMode: "Trigger"
+    OFF: "Disabled"
+    ON: "Manual"
+    AUTO: "Automatic on save"
+    active: "Active"
+    event: "First save of the actual arrival date"
+    dateHint: "Select a registered date field"
+    autoHint: "The first save requires a confirmed arrival, template and identity. The notice ID is passed to the task. Failure rolls back the date."
+    apply: "Apply orchestration"
+    applyHint: "Changes apply immediately to future actions in this tenant. Existing dates are not replayed."
+    autoSave: "Save arrival date and create task"
+    HIDDEN: "Hidden"
+    MASKED: "Masked and locked"
+    READ_ONLY: "Read only"
+    fields: "Registered supplemental fields"
+    link: "Cross-object orchestration"
+    policy: "Configure supplemental fields by role in the authorization center. The strictest restriction applies. Hidden, masked and read-only fields cannot be edited."
+    logs: "Latest 50 execution results"
+    key: "Key (ext_ prefix)"
+    add: "Register field"
+    boundary: "Definitions are immutable. Use non-sensitive values only. The original document is unchanged. Numbers allow 18 integer and 6 decimal digits. Dates use YYYY-MM-DD."
+    unsupported: "No executable link is declared."
+    on: "Enable manual link"
+    off: "Disable manual link"
+    source: "Source notice UUID"
+    read: "Open notice"
+    searchNotice: "Find notice"
+    value: "Non-sensitive supplemental value"
+    saveValue: "Save supplemental value"
+    template: "Arrival template"
+    identity: "Arrival identity"
+    identifier: "Vehicle or temporary identifier"
+    PLATED: "Registered vehicle"
+    UNPLATED: "Unregistered vehicle"
+    OTHER: "Non-vehicle arrival"
+    execute: "Register arrival and create task"
+    confirm: "Confirm actual arrival. This creates a real inbound task for notice"
+    created: "Task registered"
+    createdAt: "Executed at"
+    requestId: "Request ID"
+    targetOperation: "Target operation"
+    revision: "Link revision"
+    resultCode: "Result"
+  studio:
+    title: "Object workbench"
+    group0: "Common tasks"
+    group1: "Access and checks"
+    group2: "Governance"
+    declaration: "Start here"
+    model: "Data model"
+    relations: "Relationships"
+    operations: "Operations"
+    lifecycle: "Lifecycle"
+    dataAccess: "Access declaration"
+    capabilities: "Capabilities"
+    configuration: "Orchestration"
+    pages: "Pages and APIs"
+    checks: "Development checks"
+    governance: "Release governance"
+    back: "Back to catalog"
+    unsaved: "Unsaved bindings"
+    extension: "Proposed field key"
+    proposal: "Temporary proposals are for human and AI review. Copy them from Development checks. They are never saved, published or executed."
+    scope: "Domain"
+    resource: "Resource"
+    parentResource: "Parent resource"
+    target: "Select related object"
+    mapping: "Design outcome mapping"
+    operation: "Source operation"
+    reference: "Capability reference"
+    result: "Outcome"
+    state: "Final state"
+    lifecycleHint: "Only declared outcomes are shown. Undeclared transitions are not inferred."
+    operationId: "Operation ID"
+    pagePath: "Page path"
+    method: "HTTP method"
+    apiPath: "API path"
+    revision: "Binding revision"
+    publishHint: "Save and publish apply only to business bindings. Encoders are saved separately. Workflows are managed in the workflow center."
+    source: "Source field"
+    destination: "Target field"
+    discard: "Discard unsaved bindings or temporary proposals?"
+    duplicate: "The field key is already declared."
+    review: "Review the data contract and field protection for the proposed field."
+    incomplete: "Select an outcome, a target operation and both fields."
+    mismatch: "The declared field types do not match."
+    unverified: "Catalog visibility does not grant execution rights. Target inputs, authorization and runtime integration are unverified."
+  impact:
+    title: "Saved dependencies and version impact"
+    hint: "Matches trigger, plan revision, branch and target within the latest 50 visible runs. Matching versions do not imply authorization or success."
+    trigger: "Trigger"
+    revision: "Plan revision"
+    slot: "Branch"
+    stage: "Stage"
+    target: "Target operation"
+    targetVersion: "Referenced version"
+    currentVersion: "Current version"
+    disabled: "Disabled plan"
+    unavailable: "Unavailable target"
+    versionChanged: "Version changed"
+    actionChanged: "Unavailable action"
+    compatible: "Matching declaration"
+    latest: "Latest result"
+  registry:
+    matched: "Matching instance"
+    renderer: "Renderer"
+    title: "Capability directory"
+    hint: "Registered ports and visible consumers. Registration does not establish access or instance health."
+    state: "Implementation"
+    INSTALLED: "Installed"
+    UNAVAILABLE: "Unavailable"
+    UNKNOWN: "Unknown"
+    RETIRED: "Retired"
+    unbound: "No visible references"
+  relation:
+    links: Object links
+    resources: Resource hierarchy
+    searchLinks: Search objects, links or operations
+    searchResources: Search resources, IDs or scopes
+    emptyLinks: No visible links for this object
+    emptyResources: No visible resources for this object
+    source: Source
+    target: Target
+    TENANT: Tenant
+    PLATFORM: Platform
+    edge: "Source → target and versions"
+    kind: "Relationship and cardinality"
+    key: "Key source"
+    operation: "Authorized operation"
+    owner: "Write owner"
+    withdrawal: "Withdrawal"
+    REFERENCE: "Reference"
+    DERIVED: "Derived"
+    CONTAINS: "Contains"
+    ONE: "One"
+    ZERO_OR_ONE: "Zero or one"
+    MANY: "Many"
+    required: "Required"
+    optional: "Optional"
+    RESTRICT: "Restricted"
+    KEEP_HISTORY: "Keep history"
+    EXPLICIT_REVERSAL: "Explicit reversal"
+    traceId: "Enter a complete trace UUID to find older runs"
+    receipts: "Authorized service receipts"
+    WORKFLOW: "Workflow"
+    PRINT: "Print job"
+    EVENT: "Event delivery"
+  directorySearch: "Search operations, contracts, consumers or instances"
+  directoryConsumers: "Visible operations and object versions"
+  directoryInstances: "Current references including drafts"
+  directoryMissing: "No matching option"
+  directoryDisabled: "Disabled"
   capabilityOverview: Shared capabilities
   capabilityOverviewHint: View capabilities that can be linked to workflows, print scenes, or coding rules. Expand an interaction contract to see direct business capabilities.
   noConfigurableCapabilities: This object has no configurable shared capabilities
@@ -2969,6 +3445,13 @@ eventWorkbench:
   tenantScope: Tenant event
   unknownEvent: Unnamed event type
   unknownConsumer: Unnamed subscription
+  connectorTitle: "Outbound connector"
+  protocol: "Signature protocol and version"
+  timeoutMillis: "Connection or read timeout (ms)"
+  writeAttempts: "Maximum writes per delivery"
+  reconciliation: "Instance reconciliation"
+  needsCheck: "Unconfirmed result"
+  noPending: "No unresolved requests"
   unknownExecutor: Unnamed executor
   unknownFailure: Execution failed. See technical details.
   typeCode: Event type code
@@ -2979,12 +3462,15 @@ eventWorkbench:
   eventNames:
     INBOUND_RECEIPT_POSTED: Inbound receipt posted
     INBOUND_QUALITY_DECIDED: Inbound quality decision recorded
+    OBJECT_ACTION: Business operation branch
     AUTHORITY_INVALIDATED: Authority change applied
     INTEGRATION_AUTHORITY_CHANGED: Integration client authority changed
   consumerNames:
+    isolated-receipt-v1: "Isolated receipt"
     inbound-batch-quality: Inbound batch quality
     authority-invalidation: Authority change receipt
   executorNames:
+    isolated-receipt-v1: "Signed loopback delivery"
     inbound-batch-quality: Batch quality updater
     authority-invalidation: Authority event handler
   failureNames:
@@ -3007,6 +3493,7 @@ eventWorkbench:
   eventGroups:
     INBOUND_RECEIPT_POSTED: Warehouse management
     INBOUND_QUALITY_DECIDED: Warehouse management
+    OBJECT_ACTION: Business objects
     AUTHORITY_INVALIDATED: Permission management
     INTEGRATION_AUTHORITY_CHANGED: Permission management
   refreshTopology: Refresh subscriptions
@@ -3025,6 +3512,7 @@ eventWorkbench:
   filterDelivery: Filter timeline by consumer
   postReceipt: Post inbound receipt
   decideQuality: Decide inbound quality
+  objectAction: Business operation committed
   batchQualityProjection: Update inbound batch quality projection
   authorityChanges: Change authority configuration
   integrationChanges: Change integration client authority

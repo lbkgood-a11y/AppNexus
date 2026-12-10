@@ -62,15 +62,21 @@ public class ReliableEvents implements TransactionalBusinessEvents {
         }
         subscriptions.forEach((type,handlers)->handlers.forEach((consumer,handler)->{
             String producer=switch(type) {
+                case OBJECT_ACTION -> "objectAction";
                 case INBOUND_RECEIPT_POSTED -> "postReceipt";
                 case INBOUND_QUALITY_DECIDED -> "decideQuality";
             };
             String effect=consumer.equals("inbound-batch-quality")?"batchQualityProjection":"";
             var state=new HashMap<>(states.getOrDefault(subscriptionId(type.name(),consumer).toString(),Map.of()));
             boolean paused=state.remove("paused") instanceof Number value && value.intValue()==1;
+            // 管理端只看到实际订阅的协议和限额，不能从此处读取连接地址或凭据。
+            var connector=handler.connector();
+            Map<String,Object> metadata=connector==null?Map.of():Map.of("protocol",connector.protocol(),
+                "timeoutMillis",connector.timeoutMillis(),"attempts",connector.attempts(),
+                "reconciliationRequired",connector.reconciliationRequired());
             rows.add(new TaskManagement.Subscription(type.name(),consumer,producer,
                 org.springframework.util.ClassUtils.getUserClass(handler).getSimpleName(),effect,
-                paused,true,state));
+                paused,true,state,metadata));
         }));
         return List.copyOf(rows);
     }
@@ -110,7 +116,9 @@ public class ReliableEvents implements TransactionalBusinessEvents {
     public UUID publish(UUID tenant,Type type,UUID subjectId) {
         if(tenant==null || PLATFORM.equals(tenant) || type==null || subjectId==null)
             throw new IllegalArgumentException("业务事件必须绑定实际租户和记录");
-        var consumers=subscriptions.getOrDefault(type,Map.of()).keySet();
+        var consumers=subscriptions.getOrDefault(type,Map.of()).values().stream()
+                .filter(handler->handler.acceptsTenant(tenant)).map(Consumer::consumerId)
+                .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
         if(consumers.isEmpty()) throw new IllegalStateException("业务事件缺少订阅 "+type);
         return append(tenant,type.name(),subjectId.toString(),consumers);
     }
@@ -126,10 +134,15 @@ public class ReliableEvents implements TransactionalBusinessEvents {
 
     /** @return 单条投递及 30 秒租约，领取与尝试历史同事务提交 */
     @Transactional
-    public Optional<Event> claim() {
+    public Optional<Event> claim() {return claim(false);}
+
+    /** 独立并发通道只处理已声明的跨对象投递，不改变其他业务订阅的消费顺序。 */
+    @Transactional public Optional<Event> claimAction(){return claim(true);}
+
+    private Optional<Event> claim(boolean actionsOnly){
         authorizeWorker(PLATFORM,"queue");
         for(int skipped=0;skipped<20;skipped++) {
-            var rows=mapper.claimable(WORKER_SCOPE,"queue");
+            var rows=mapper.claimable(WORKER_SCOPE,"queue",actionsOnly);
             if(rows.isEmpty()) return Optional.empty();
             var row=rows.getFirst();
             var delivery=(String)row.get("delivery");
@@ -139,6 +152,9 @@ public class ReliableEvents implements TransactionalBusinessEvents {
             if("PROCESSING".equals(row.get("status"))) mapper.finishAttempt(WORKER_SCOPE,delivery,sequence,"LEASE_EXPIRED","LEASE_EXPIRED");
             if(attempts>=5) {
                 requireOne(mapper.exhaust(WORKER_SCOPE,delivery));
+                if("OBJECT_ACTION".equals(row.get("event_type")))terminal((String)row.get("consumer_id"),
+                    UUID.fromString((String)row.get("tenant")),UUID.fromString((String)row.get("id")),
+                    UUID.fromString((String)row.get("aggregate_id")));
                 continue;
             }
             String lease=UUID.randomUUID().toString();
@@ -186,6 +202,8 @@ public class ReliableEvents implements TransactionalBusinessEvents {
         String state=permanent || event.attempts()>=5?"MANUAL":"PENDING";
         if(mapper.finish(WORKER_SCOPE,delivery,event.sequence(),event.lease(),state,code,event.attempts()*10)!=1) return false;
         requireOne(mapper.finishAttempt(WORKER_SCOPE,delivery,event.sequence(),"FAILED",code));
+        if("MANUAL".equals(state)&&"OBJECT_ACTION".equals(event.type()))
+            terminal(event.consumer(),event.tenant(),event.id(),UUID.fromString(event.aggregate()));
         return true;
     }
 
@@ -241,5 +259,12 @@ public class ReliableEvents implements TransactionalBusinessEvents {
 
     private static void requireOne(int affected) {
         if(affected!=1) throw new IllegalStateException("事件存储状态不一致");
+    }
+
+    /** 仅将已终止的投递交给注册消费者，消费者还会核验事件、任务与租户的三元组。 */
+    private void terminal(String consumer,UUID tenant,UUID event,UUID subject){
+        var handler=subscriptions.getOrDefault(Type.OBJECT_ACTION,Map.of()).get(consumer);
+        if(handler==null||PLATFORM.equals(tenant))throw new SecurityException("Unknown action consumer");
+        handler.exhausted(new Delivery(event,tenant,Type.OBJECT_ACTION,subject));
     }
 }

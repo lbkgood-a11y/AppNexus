@@ -7,6 +7,8 @@ import type {BusinessObjectApi,Descriptor,EncoderInput,EncoderRow,CodingRuleRow}
 /** 对象字段绑定只引用明确规则版本；格式编辑在独立规则入口，流水仍按对象内编码器隔离。 */
 const props=defineProps<{descriptor:Descriptor;api:BusinessObjectApi;errorText:(e:unknown)=>string}>();
 const {t}=useI18n();
+/** 复用已授权的专业配置读取结果，失败时清空父级引用。 */
+const emit=defineEmits<{loaded:[type:string,rows:EncoderRow[],rules:CodingRuleRow[]]}>();
 /** 绑定列表只展示服务端当前租户配置，固定规则版本不随新版本自动升级。 */
 const columns=computed<ManagementColumn[]>(()=>[
  {key:'enabled',label:t('businessObject.state'),width:100},{key:'encoderKey',prop:'encoderKey',label:t('coding.key'),minWidth:140},
@@ -18,7 +20,7 @@ const ruleId=computed({get:()=>draft.ruleKey?`${draft.ruleKey}:${draft.ruleVersi
 const chosen=computed(()=>rules.value.find(r=>r.ruleKey===draft.ruleKey&&r.ruleVersion===draft.ruleVersion));
 /** 固定示例日期预览，不调用发号接口、不消耗号码。 */
 const preview=computed(()=>chosen.value?.rule.segments.map(s=>s.kind==='TEXT'?s.value:s.kind==='DATE'?({yyyy:'2026',yyyyMM:'202611',yyyyMMdd:'20261109'}[s.value]??''):"1".padStart(s.width,'0')).join('')??'—');
-async function load(){loading.value=true;error.value="";try{[rows.value,rules.value]=await Promise.all([props.api.encoders(props.descriptor.objectType),props.api.codingRuleOptions(props.descriptor.objectType)]);}catch(e){await setErrorFeedback(error,props.errorText(e));}finally{loading.value=false;}}
+async function load(){emit('loaded',props.descriptor.objectType,[],[]);loading.value=true;error.value="";try{[rows.value,rules.value]=await Promise.all([props.api.encoders(props.descriptor.objectType),props.api.codingRuleOptions(props.descriptor.objectType)]);emit('loaded',props.descriptor.objectType,rows.value,rules.value);}catch(e){await setErrorFeedback(error,props.errorText(e));}finally{loading.value=false;}}
 function select(row?:EncoderRow){existing.value=row;key.value=row?.encoderKey??"";Object.assign(draft,row?{revision:row.revision,field:row.field,name:row.name,enabled:row.enabled,ruleKey:row.ruleKey,ruleVersion:row.ruleVersion}:{revision:-1,field:props.descriptor.codingFields?.[0]?.field??"",name:"",enabled:true,ruleKey:"",ruleVersion:0});form.value?.clearValidate();}
 async function save(){if(!await form.value?.validate().catch(()=>false))return;
  if(!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key.value)){await setErrorFeedback(error,t('coding.keyRule'));return;}

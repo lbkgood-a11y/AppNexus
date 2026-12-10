@@ -4,6 +4,8 @@ import java.util.*;
 
 /** 平台公开能力桥接；每次调用复核有效成员，不以流程分配替代身份与强制权限。 */
 public interface WorkflowPlatform {
+  /** 在原停用事务中检查全部同租户草稿和已生效绑定；未装配时拒绝退役。 */
+  default boolean definitionReferenced(WorkflowContext context,String definition){throw new SecurityException("WORKFLOW_REFERENCE_CHECK_UNAVAILABLE");}
   /** 配置目录选项只包含当前租户非敏感名称及标识，不包含联系方式、凭据或业务原文。 */
   record Option(String id, String name) {}
 

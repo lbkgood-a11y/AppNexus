@@ -173,6 +173,7 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
     var definition = new com.appnexus.platform.configuration.ScheduledTaskManagement.Definition(
         "库存日快照", null, 0, catalogId, UUID.fromString(warehouse), zone.getId(), dailyTime);
     com.appnexus.platform.configuration.ScheduledTaskManagement.Plan plan;
+    com.appnexus.platform.configuration.ScheduledTaskManagement.Plan revokedPlan;
     com.appnexus.platform.configuration.ScheduledTaskManagement.Run run;
     org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
         new org.springframework.web.context.request.ServletRequestAttributes(request));
@@ -183,6 +184,8 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
       plan = schedule.create(authorized, definition);
       assertThat(plan.targetKey()).isEqualTo("inventory.daily-snapshot");
       plan = schedule.enable(authorized, plan.id(), plan.revision(), true);
+      revokedPlan = schedule.create(authorized, definition);
+      revokedPlan = schedule.enable(authorized, revokedPlan.id(), revokedPlan.revision(), true);
       run = schedule.run(authorized, plan.id(), UUID.randomUUID());
       assertThat(run.status()).isEqualTo("SUCCEEDED");
       assertThat(run.snapshotId()).isNotNull();
@@ -213,6 +216,25 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
     var automatic = schedule.runs(authorized, plan.id(), 0).getFirst();
     assertThat(automatic.triggerSource()).isEqualTo("SCHEDULE");
     assertThat(automatic.snapshotId()).isEqualTo(run.snapshotId());
+
+    // 模拟计划委托已失效，保留昨天漏跑的游标，同时令今天的触发进入真实后台授权。
+    jdbc.update("""
+        UPDATE scheduled_task_plan SET run_account_id=UUID_TO_BIN(?),
+          daily_time=DATE_FORMAT(CONVERT_TZ(CURRENT_TIMESTAMP(6),'+00:00','+08:00'),'%H:%i'),
+          next_trigger_at=DATE_FORMAT(CURRENT_TIMESTAMP(6) - INTERVAL 1 DAY,'%Y-%m-%d %H:%i:00')
+        WHERE id=UUID_TO_BIN(?)
+        """, UUID.randomUUID().toString(), revokedPlan.id().toString());
+    schedule.scan();
+    schedule.scan();
+    assertThat(jdbc.queryForList("""
+        SELECT failure_code FROM scheduled_task_execution
+        WHERE plan_id=UUID_TO_BIN(?) ORDER BY scheduled_at
+        """, String.class, revokedPlan.id().toString()))
+        .containsExactly("MISSED_WINDOW", "TARGET_ACCESS_DENIED");
+    assertThat(jdbc.queryForObject("""
+        SELECT COUNT(*) FROM scheduled_task_execution
+        WHERE plan_id=UUID_TO_BIN(?) AND scheduled_at=skipped_from AND status='SKIPPED'
+        """, Integer.class, revokedPlan.id().toString())).isEqualTo(2);
   }
 
   /** 大批量名称仍按类型与批次查询，权限检查次数与不同记录数无关。 */

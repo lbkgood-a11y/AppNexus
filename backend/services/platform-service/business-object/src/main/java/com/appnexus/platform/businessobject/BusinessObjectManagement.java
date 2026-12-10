@@ -182,4 +182,56 @@ public interface BusinessObjectManagement extends BusinessObjectBindings, Intera
    * @throws Rejection 主体、权限、版本、对象归属或业务条件不满足时拒绝
    */
   Resolution verifyApproval(Context c,String id,String type,String object,long basis,Map<String,String> facts,String purpose,String entry);
+
+  /** 租户扩展定义和开关；首次 revision 为 -1，后续为当前修订号。 */
+  record Extension(String fieldKey,String fieldType,String label,long revision,Map<String,String> mapping){}
+  /** 同一对象的原子发布命令。缺省分区保持原状，触发器不可重复，各自携带乐观版本。 */
+  record Release(long revision,List<Binding> bindings,CreationRule creation,List<OperationPlan> operations,Extension link){}
+  /** 在一个事务内校验并发布全部分区，任一失败撤销整个批次。 */
+  void release(Context c,String type,Release input);
+  /** 原单独立补充属性，不修改冻结单据和审批输入。 */
+  record Attribute(String fieldKey,String value,long revision,Long linkRevision,LinkInput arrival){
+    /** 普通属性写入不附带协作命令。 */
+    public Attribute(String fieldKey,String value,long revision){this(fieldKey,value,revision,null,null);}
+    @Override public String toString(){return "Attribute[redacted]";}
+  }
+  /** 读取授权租户的设计与最近运行摘要。 */
+  Map<String,Object> studio(Context c,String type);
+  /** 新增字段或调整明确开放的关联。 */
+  void configureStudio(Context c,String type,Extension input);
+  /** 按真实来源记录授权返回补充属性与可用参数。 */
+  Map<String,Object> recordOptions(Context c,String type,UUID record);
+  /** 校验字段定义及修订号后保存补充属性。 */
+  UUID saveAttribute(Context c,String type,UUID record,Attribute input);
+  /** 按指定配置修订号执行已开放的业务操作，返回目标记录键。 */
+  UUID runLink(Context c,String type,UUID record,long revision,LinkInput input);
+
+  /** 映射键为目标字段，值为来源字段；修订号 -1 表示首次发布，规则替换不改历史。 */
+  record CreationRule(long revision,boolean enabled,String target,int sourceVersion,int targetVersion,
+                      Map<String,String> mapping,String codeSuffix,String nameSuffix){}
+  /** @return 本租户可用的来源、目标、已保存配置和版本 */
+  Map<String,Object> creationPlan(Context c,String type);
+  /** 校验双方契约并按乐观版本发布；停用时保留上一个映射。 */
+  void publishCreation(Context c,String type,CreationRule rule);
+
+  /** 条件及目标。slot 为跨事件关联键，不能用于选择任意历史业务记录。 */
+  record Branch(String slot,String field,String operator,String expected,String target,String action,
+                int targetVersion,Map<String,String> mapping,String codeSuffix,String nameSuffix,
+                Integer stage,Boolean compensate){
+    /** V5 快照缺省为第一级且不补偿。 */
+    public Branch{if(stage==null)stage=1;if(compensate==null)compensate=false;}
+  }
+  /** 每个来源操作独立维护修订号，首次 -1，发布后从 0 开始。 */
+  record OperationPlan(String trigger,long revision,boolean enabled,int sourceVersion,List<Branch> branches){}
+  /** 读取本租户允许的编排契约、当前方案及分支结果。 */
+  Map<String,Object> operationPlans(Context c,String type);
+  /** 验证并追加操作规则版本，停用只影响未执行的任务及以后事件。 */
+  void publishOperations(Context c,String type,OperationPlan plan);
+  /** 仅限真实 Outbox 消费事务调用，不开放浏览器事件入口。 */
+  void deliverOperation(UUID tenant,UUID job,UUID event);
+
+  /** 可靠事件在最终失败事务中通知，普通重试不得提前触发补偿。 */
+  void abandonOperation(UUID tenant,UUID job,UUID event);
+  /** 按可信租户和可管理对象读取同一链路的脱敏执行视图。 */
+  List<Map<String,Object>> traceOperations(Context c,String type,UUID trace);
 }

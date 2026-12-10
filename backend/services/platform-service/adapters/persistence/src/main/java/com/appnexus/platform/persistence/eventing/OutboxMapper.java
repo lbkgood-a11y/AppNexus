@@ -36,12 +36,13 @@ public interface OutboxMapper {
                o.event_type,o.aggregate_id,d.consumer_id,d.attempts,d.total_attempts,d.status
         FROM platform_event_delivery d STRAIGHT_JOIN platform_outbox o ON o.id=d.event_id AND o.tenant_id=d.tenant_id
         WHERE UUID_TO_BIN(#{scope})=0x00000000000000000000000000000000 AND #{key}='queue'
+          AND (#{actionsOnly}=FALSE OR o.event_type='OBJECT_ACTION')
           AND d.claim_at<=CURRENT_TIMESTAMP(6)
           AND NOT EXISTS (SELECT 1 FROM platform_event_subscription_state s
               WHERE s.event_type=o.event_type AND s.consumer_id=d.consumer_id AND s.paused=TRUE)
         ORDER BY d.claim_at,d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED
         """)
-    List<Map<String,Object>> claimable(@Param("scope") String scope,@Param("key") String key);
+    List<Map<String,Object>> claimable(@Param("scope") String scope,@Param("key") String key,@Param("actionsOnly") boolean actionsOnly);
 
     /** 平台管理读模型，仅返回状态和数据库审计元数据。 */
     @GuardedScope(tenant="scope",serviceOperation="platform.task:read",serviceKeys={"actor"},serviceRead=true)

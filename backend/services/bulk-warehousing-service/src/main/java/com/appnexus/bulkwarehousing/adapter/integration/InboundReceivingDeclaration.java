@@ -5,6 +5,8 @@ import com.appnexus.bulkwarehousing.api.WarehouseBalances;
 import com.appnexus.platform.tenant.TenantAccess;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import java.util.LinkedHashMap;
+import com.appnexus.bulkwarehousing.api.inboundexecution.ReadInboundWorkbenchDetailUseCase;
+import com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase.*;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -21,8 +23,10 @@ public final class InboundReceivingDeclaration implements Provider {
   private final String nameZh;
   private final String nameEn;
 
+  private final Supplier<ReadInboundWorkbenchDetailUseCase> details;
   private final Supplier<WarehouseBalances> balances;
   private final Supplier<TenantAccess> tenants;
+  private final Supplier<com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase> arrivals;
 
   /**
    * @param object 本模块唯一对象编码
@@ -30,11 +34,16 @@ public final class InboundReceivingDeclaration implements Provider {
    * @param nameEn 英文名
    * @param runtime 受控审批运行端口，延迟装配避免循环
    * @param balances 原单授权读取用例
+   * @param details 工作台独立授权卡片，只供专业回执摘要关联
+   * @param arrivals 到场登记独立授权用例，延迟装配
    * @param tenants 当前有效成员目录
    */
   public InboundReceivingDeclaration(String object, String nameZh, String nameEn,
       java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectRuntime> runtime,
-      Supplier<WarehouseBalances> balances, Supplier<TenantAccess> tenants) {
+      Supplier<WarehouseBalances> balances, Supplier<TenantAccess> tenants, Supplier<com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase> arrivals,
+      Supplier<ReadInboundWorkbenchDetailUseCase> details) {
+    this.details=details;
+    this.arrivals=arrivals;
     this.balances = balances;
     this.tenants = tenants;
     this.runtime=runtime;
@@ -132,7 +141,8 @@ public final class InboundReceivingDeclaration implements Provider {
     var workflow=new com.appnexus.contracts.businessobject.InteractionContract.Capability(
         com.appnexus.contracts.businessobject.InteractionContract.Service.WORKFLOW,
         com.appnexus.contracts.businessobject.InteractionContract.Completion.CALLBACK,
-        "inboundNoticeApproval","approval",List.of(noticeNumber),Set.of("APPROVED","REJECTED"),"inbound.notice.approval",1,true);
+        "inboundNoticeApproval","approval",List.of(noticeNumber),Set.of("APPROVED","REJECTED"),"inbound.notice.approval",1,true,
+        Map.of("APPROVED","ISSUED","REJECTED","CANCELLED"));
     var operation=new Operation("issue",issue.nameZh(),issue.nameEn(),issue.permission(),"BulkInboundReceipt.issue",
         new PageOperation("warehousing/inbound-notices","/warehousing/inbound-notices",
             issue.nameZh(),issue.nameEn(),"POST","/api/bulk-inbound-receipts:issue"),List.of(),
@@ -157,5 +167,108 @@ public final class InboundReceivingDeclaration implements Provider {
               new DataField("driverPhone","联系电话","Driver phone","PHONE",Set.of("READ_ONLY","MASKED","HIDDEN")),
               new DataField("driverIdNumber","证件号","Driver identification number","IDENTIFIER",Set.of("READ_ONLY","MASKED","HIDDEN"))))),Map.of(issue.code(),Set.of("ALL"),"update",Set.of("ALL"))),
         List.of(new CodingField("noticeNo",issue.code(),64)));
+  }
+
+  /** 由真实成员目录重建主体，禁止使用客户端提供的组织或成员键。 */
+  private VerifiedTenantContext arrivalSubject(Context c){
+    var actor=UUID.fromString(c.actorId());
+    var tenant=UUID.fromString(c.tenantId());
+    var member=tenants.get().available(actor).stream().filter(m->tenant.equals(m.tenantId())).findFirst()
+        .orElseThrow(()->new Rejection(403,"BUSINESS_OBJECT_ACCESS_DENIED"));
+    return new VerifiedTenantContext(actor,tenant,member.memberId(),1,optionalId(c.personId()),optionalId(c.organizationId()));
+  }
+
+  /** 只开放原作业登记命令，来源通知主键直接传入目标，不接受客户端更换关联主键。 */
+  @Override public List<ObjectRelation> relations(){
+    return List.of(new ObjectRelation("BulkInboundTask",RelationKind.DERIVED,Cardinality.MANY,false,
+        "noticeId","create_from_notice",Withdrawal.KEEP_HISTORY));
+  }
+  /** {@inheritDoc} */
+  @Override public RecordLink recordLink(){
+    return new PreparationLink(){
+      /** {@inheritDoc} */
+      public String eventCode(){return "arrival";}
+      /** {@inheritDoc} */
+      public PreparationInput preparationInput(){return new PreparationInput("reference","TEXT","taskNo");}
+      /** {@inheritDoc} */
+      public boolean accepts(LinkInput input,boolean automatic){
+        return input.identity()!=null&&(!automatic||input.templateId()!=null);
+      }
+      /** {@inheritDoc} */
+      public List<String> mappingKeys(){return List.of("templateId","identity");}
+      /** {@inheritDoc} */
+      public String lookupOperation(){return "BulkWarehouseStockBalance.list_inbound_notices";}
+      /** {@inheritDoc} */
+      public Map<String,String> prerequisiteOutcomes(){return Map.of(object+".issue","APPROVED");}
+      /** {@inheritDoc} */
+      public LinkInput mapInput(LinkInput input,Map<String,String> mapped,Map<String,Object> options){
+        var identity=mapped.getOrDefault("identity",input.identity());
+        var template=input.templateId();
+        if(mapped.containsKey("templateId")){
+          var value=mapped.get("templateId");
+          if(!value.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))
+            throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
+          template=UUID.fromString(value);
+        }
+        if(identity==null||!(options.get("identities") instanceof java.util.Collection<?> ids)
+            ||ids.stream().noneMatch(v->identity.equals(String.valueOf(v))))
+          throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
+        return new LinkInput(input.requestId(),template,identity,input.identifier());
+      }
+      public String target(){return "BulkInboundTask.create_from_notice";}
+      public Map<String,Object> options(Context c,UUID record){
+        var options=arrivals.get().context(arrivalSubject(c),record);
+        return Map.of("templates",options.template()==null?options.templates():List.of(options.template()),
+            "identities",options.identities(),"creatable",options.creatable());
+      }
+      /** 调度详情必须同时获准读取来源库存、车次与现场详情。 */
+      @Override public Set<String> evidencePermissions(){
+        return Set.of(WarehouseBalances.READ_PERMISSION,
+            com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase.PERMISSION,ReadInboundWorkbenchDetailUseCase.DETAIL);
+      }
+      /** 原申请人才可见审批结果；回执引用必须来自当前租户真实车次及授权卡片。 */
+      @Override public Evidence evidence(Context c,UUID task,Set<String> visible){
+        if(!visible.contains("BulkInboundTask"))return null;
+        var subject=arrivalSubject(c);
+        var source=arrivals.get().sourceNotice(subject,task);
+        if(source==null)return null;
+        var approved=runtime().approvalRecord(c,source.toString(),false);
+        String state=approved!=null&&c.actorId().equals(approved.applicantId())?approved.state():null;
+        var detail=details.get().detail(subject,task);
+        Object receipt=visible.contains("BulkWarehouseReceiptOrder")?detail.receipt().get("id"):null;
+        return new Evidence(state,task.toString(),com.appnexus.contracts.data.TransactionalBusinessEvents.Type.INBOUND_RECEIPT_POSTED,
+            receipt==null?null:UUID.fromString(receipt.toString()));
+      }
+      public Map<String,String> preparationTargets(){
+        return Map.of("BulkInboundQualityOrder","prepare","BulkInboundMeteringOrder","prepare",
+            "BulkWarehouseReceiptOrder","prepare");
+      }
+      public Map<String,String> preparationFields(){
+        return Map.of("taskNo","TEXT","templateCode","TEXT","qualityStrategy","TEXT");
+      }
+      public Map<String,String> preparationFacts(Context c,UUID task){
+        return arrivals.get().facts(arrivalSubject(c),task);
+      }
+      public void prepare(Context c,UUID task,UUID job,String target,String reference){
+        String kind=switch(target){
+          case "BulkInboundQualityOrder" -> "QUALITY";
+          case "BulkInboundMeteringOrder" -> "METER";
+          case "BulkWarehouseReceiptOrder" -> "RECEIPT";
+          default -> throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
+        };
+        arrivals.get().prepare(arrivalSubject(c),task,job,kind,reference);
+      }
+      public UUID execute(Context c,UUID record,LinkInput input,java.util.function.Consumer<UUID> onCreated){
+        var subject=arrivalSubject(c);
+        var tasks=arrivals.get();
+        tasks.context(subject,record);
+        // 原用例已复核租户和来源行权限，锁定批准回执后才能登记，拒绝历史无审批单据。
+        var approved=runtime().approvalRecord(c,record.toString(),true);
+        if(!"APPROVED".equals(approved.state())||approved.deliveryId()==null)
+          throw new Rejection(409,"INBOUND_STATE_CONFLICT");
+        return tasks.create(subject,record,new InboundArrivalCommand(input.requestId(),input.templateId(),
+            VehicleIdentity.valueOf(input.identity()),input.identifier()),onCreated).id();
+      }
+    };
   }
 }

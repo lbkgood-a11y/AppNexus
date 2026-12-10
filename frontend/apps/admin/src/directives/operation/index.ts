@@ -21,6 +21,10 @@ export function setOperationRefreshSeconds(seconds: unknown): void {
   clearInterval(timer); timer = undefined;
   if (consumers > 0 && refreshSeconds > 0) timer = setInterval(() => { void refresh(); }, refreshSeconds * 1000);
 }
+/** 统一发布依赖沿用当前租户快照，缺少授权或跨上下文一律阻断。 */
+export function canPublishOperation(code:string){
+  return snapshot.value?.context===context() && snapshot.value.operations.has(code);
+}
 const cleanup = new WeakMap<HTMLElement, () => void>();
 const values = new WeakMap<HTMLElement, string>();
 /** 当前展示域只用于选择受权能力查询，不作为服务端租户来源。 */

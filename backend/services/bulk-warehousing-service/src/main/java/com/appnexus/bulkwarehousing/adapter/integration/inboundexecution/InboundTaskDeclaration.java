@@ -20,6 +20,12 @@ public final class InboundTaskDeclaration implements Provider {
 
     /** @param printing 原现场授权下的公共作业票快照运行端口 */
     public InboundTaskDeclaration(InboundTaskPrintRuntime printing){this.printing=java.util.Objects.requireNonNull(printing);}
+    /** 派生关系针对有效待办；复检历史与过账冲红仍归原业务聚合管理。 */
+    @Override public List<ObjectRelation> relations(){
+        return List.of("BulkInboundQualityOrder","BulkInboundMeteringOrder","BulkWarehouseReceiptOrder").stream()
+            .map(target->new ObjectRelation(target,RelationKind.DERIVED,Cardinality.ZERO_OR_ONE,false,
+                "taskId","prepare",Withdrawal.KEEP_HISTORY)).toList();
+    }
     @Override public BusinessObjectRuntime runtime(){return printing;}
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {

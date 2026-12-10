@@ -1821,6 +1821,482 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  journey:
+    BulkInboundQualityOrder: "待质检任务"
+    BulkWarehouseReceiptOrder: "收货准备待办"
+    BulkInboundMeteringOrder: "待计量任务"
+    sample_taskNo: "作业号"
+    sample_templateCode: "模板编码"
+    sample_qualityStrategy: "质量策略"
+    prepare: "生成待办"
+    mapHelp: "选用文本扩展字段。模板填写 UUID，身份填写业务代码。留空时现场选择，来源主键不能覆盖。"
+    onSiteInput: "现场选择"
+    fixedNotice: "来源通知单由系统关联"
+    mapArrival: "入库作业字段映射"
+    area: "工作台视图"
+    scenarios: "场景配置"
+    definition: "对象定义"
+    review: "检查与发布"
+    tracking: "运行追踪"
+    scene: "选择场景"
+    canvas: "配置关系"
+    simulate: "模拟运行"
+    check: "检查发布"
+    business: "业务协作"
+    resources: "数据关系"
+    downstream: "下游编排"
+    reset: "复位"
+    expand: "展开"
+    restore: "显示配置"
+    actionLine: "业务动作"
+    refLine: "关联引用"
+    drag: "点击节点配置，拖动手柄调整位置"
+    tap: "点击节点查看配置"
+    fields: "声明字段"
+    main: "主单"
+    lines: "通知明细"
+    driver: "司机信息"
+    coding: "单号规则"
+    access: "统一权限"
+    policy: "功能、数据与字段"
+    workflow: "审批流程"
+    binding: "操作绑定"
+    unbound: "请先补全操作绑定"
+    bindings: "{count} 条绑定"
+    submit: "提交"
+    issued: "自动签发"
+    frozen: "冻结内容生效"
+    cancelled: "取消通知"
+    end: "停止后续操作"
+    approved: "批准"
+    rejected: "驳回"
+    arrival: "现场到场"
+    onsite: "确认到场"
+    task: "入库作业单"
+    sourceId: "引用来源通知"
+    OFF: "未启用"
+    ON: "手动登记"
+    AUTO: "保存日期后建单"
+    create: "新增"
+    update: "修改"
+    setStatus: "启停"
+    branch: "配置分支"
+    startBranch: "添加第一个目标"
+    level: "级别"
+    join: "全部成功后汇聚"
+    creation: "同步创建"
+    parallel: "条件与并行"
+    sync: "同一事务"
+    async: "提交后"
+    branches: "当前分支"
+    chooseTarget: "请选择目标并完成映射"
+    operations: "业务操作"
+    changeScene: "更换场景"
+    back: "返回画布"
+    nextSimulation: "下一步 · 模拟运行"
+    nextCheck: "下一步 · 检查发布"
+    addNode: "＋ 添加节点"
+    connectNode: "连接"
+    cancelNode: "移除"
+    wireHelp: "从蓝色来源拖到目标，或点击连接。仅修改草稿，到场默认手动执行。"
+    releaseAll: "统一发布"
+    releaseStopped: "请求或回读异常，请刷新核对版本，勿重复提交。"
+    doneJob: "已生效"
+    fixDraft: "请检查全部触发器的条件和映射。"
+    openBoard: "打开关系画布"
+    reviewHint: "同一对象所有触发器和配置一次提交，任何一项失败均由服务端回滚。业务执行仍需独立授权。"
+    locate: "去处理"
+    unpublished: "存在未发布的规则"
+    simulationOnly: "仅在本页推演当前配置，不创建单据、不触发流程。示例请勿输入个人信息。授权、版本与业务约束以服务端实际执行为准。"
+    denied: "模拟无权，停止执行"
+    needValues: "请补全示例字段"
+    noMatch: "本级没有命中分支，链路结束"
+    fault: "模拟重试耗尽"
+    stopped: "后续级别停止"
+    undo: "尝试停用新建目标"
+    multiple: "命中多条绑定，请检查条件"
+    outcomes: "流程回执"
+    waiting: "未触发到场建单"
+    missingDate: "请选择实际到场日期字段"
+    subjectToChecks: "实际登记需校验身份、模板和权限"
+    invalidNumber: "请核对数字格式和字段类型"
+    sample_code: "示例编码"
+    sample_name: "示例名称"
+    sample_enabled: "启用状态"
+    sample_capacity: "示例库容（吨）"
+    example: "输入测试值"
+    failBranch: "模拟此分支失败"
+    normal: "正常办理"
+    simulateDeny: "模拟权限拒绝"
+    run: "开始预演"
+    try: "选择测试条件，查看执行路径"
+    noSimulation: "本对象未声明可预演操作"
+  guide:
+    capabilitySearch: 搜索操作、服务、契约或引用
+    noMatchingCapabilities: 没有匹配的能力，请调整搜索条件
+    capabilityServices:
+      WORKFLOW: 审批流程
+      PRINT: 打印输出
+      CODING: 编码规则
+    modelFieldName: 字段名称
+    modelSearch: 搜索字段名称、标识、类型或单位
+    noMatchingFields: 没有匹配的字段，请调整搜索条件
+    readinessTitle: 接入检查
+    noReadiness: 暂无接入检查结果
+    proposalTitle: 开发提案
+    reviewOnly: 仅供评审
+    extensionPlaceholder: 输入拟新增的字段键
+    targetAction: 目标操作
+    proposalPreview: 提案预览
+    copyProposal: 复制提案
+    proposalCopied: 已复制提案
+    proposalCopyFailed: 无法复制，请选中预览内容手动复制。
+    lifecycleOutcomes: 回执与业务终态
+    lifecycleSearch: 搜索操作、能力引用、回执或终态
+    stateMissing: 未声明
+    noOutcomes: 当前对象未声明回执结果
+    noMatchingOutcomes: 没有匹配的回执，请调整搜索条件
+    contractSearch: 搜索操作、契约、权限或能力
+    noContractCapabilities: 此操作未声明关联能力
+    resourceCode: 资源编码
+    noScopeFields: 数据范围条件字段：未声明
+    entrySearch: 搜索名称、路径或接口
+    entryEndpoint: 页面路径 / 业务处理接口
+    declaredOnly: 仅声明
+    entryDetails: 详情
+    entryTitle: 页面入口详情
+    grantTenant: 授权租户
+    grantHint: 授权后，指定租户可配置此业务对象。
+    noGrantCandidates: 暂无可授权的租户
+    cancelGrant: 取消
+    objectInfo: 对象信息
+    grantsSummary: 管理租户的对象配置权
+    entriesSummary: 核对页面与接口，按需启停
+    accessSummary: 查看操作范围与字段保护
+    definitionSummary: 查看触发来源、输入与回执
+    grantsTitle: 租户授权
+    entriesTitle: 页面入口
+    accessTitle: 权限声明
+    definitionTitle: 操作契约
+    overview: 概览
+    section0: 常用管理
+    section1: 对象定义
+    section2: 权限与开发
+    statistics: 对象统计
+    count_model: 事实字段
+    count_operations: 操作契约
+    count_governance: 已授权租户
+    count_pages: 已启用入口
+    open: "进入工作台"
+    advanced: "更多对象定义"
+    metadata: "查看编码、版本和声明统计"
+    review: "开发提案（仅供评审，不会生效）"
+    technical: "查看接口和权限标识"
+    saveDraft: "保存绑定草稿"
+    publishBinding: "保存并发布绑定"
+    workflow: "关联审批流程"
+    workflowAction: "配置审批"
+    firstWorkflow: "先添加绑定，再选流程中心已发布的版本。提交单据时按此绑定发起审批。"
+    binding: "设置操作、审批或打印"
+    bindingAction: "配置绑定"
+    firstBinding: "选择一个业务操作，再关联它支持的服务。"
+    bound: "当前有 {count} 条绑定，已发布版本为 {version}。保存草稿不会改变线上行为。"
+    workflowSteps: "① 添加或选择绑定　② 选择已发布的流程版本　③ 保存并发布绑定。审批人和流转条件在流程中心维护。"
+    bindingSteps: "① 添加绑定　② 选择操作和服务　③ 选定具体版本或场景，保存并发布。"
+    arrival: "从通知单登记到场"
+    arrivalAction: "设置到场登记"
+    arrivalHint: "选择手动登记或保存到场日期后自动建单。需要入库作业授权。"
+    arrivalSteps: "① 选触发方式并应用　② 按单号查找已批准的通知　③ 读取原单，确认实际到场后登记。"
+    parallel: "按条件执行多个操作"
+    parallelAction: "编排操作"
+    parallelHint: "适合需要分支、分级执行或失败补偿的场景。来源先提交，各目标独立处理。"
+    parallelSteps: "① 选择触发操作　② 添加分支并映射字段　③ 发布当前操作规则。需要一起回滚时请用同步创建。"
+    creation: "新增时同步创建另一条记录"
+    creationAction: "设置同步创建"
+    creationHint: "适合新增时联动一个目标。任一步失败，来源和目标一起回滚。"
+    creationSteps: "① 选择目标　② 核对字段和编码后缀　③ 发布创建规则。不要在并行规则中重复创建同一目标。"
+    needsTarget: "暂无可用目标。请平台管理员先启用兼容对象，并授权给当前租户。"
+    coding: "设置单号生成规则"
+    codingAction: "关联编码规则"
+    codingHint: "选择需要自动编号的字段，关联编码规则并保存。编码配置单独生效。"
+    fields: "查看字段或添加补充信息"
+    fieldsAction: "管理字段"
+    fieldsHint: "标准字段只读。需要补充信息时，登记字段名称、类型和唯一键。"
+    access: "核对数据和字段权限"
+    accessAction: "查看权限"
+    accessHint: "查看哪些数据受控。分配角色及设置隐藏、脱敏规则请前往权限管理。"
+    diagnose: "检查为什么没有生效"
+    diagnoseAction: "检查配置"
+    diagnoseHint: "查看对象启用、页面入口和绑定发布状态。"
+    history: "查看执行结果"
+    historyAction: "查看运行记录"
+    historyHint: "查看发布版本、分支执行结果和链路追踪。"
+    grants: "管理租户授权"
+    grantsHint: "决定哪些租户可以配置这个对象。"
+    grantsAction: "管理授权"
+    entries: "管理页面入口"
+    entriesHint: "核对已登记的页面与接口，按需启用或停用。"
+    entriesAction: "查看入口"
+    definition: "查看操作契约"
+    definitionHint: "查看操作的触发方式、输入和返回结果。"
+    definitionAction: "查看契约"
+    noActions: "此对象暂未开放可执行配置。可在字段管理和权限声明中查看现有能力。"
+  parallel:
+    taskNo: "作业号"
+    templateCode: "模板编码"
+    qualityStrategy: "质量策略"
+    prepare: "生成待办"
+    arrival: "到场作业创建后"
+    reference: "待办引用"
+    executionAccess: "发布需具备来源和目标的配置管理权。到场办理人需要车次登记权及命中分支的 {operation} 权限。投递时重新检查委托人权限和数据范围。采样和计量登记另行授权。"
+    duplicateTask: "同一作业每类只允许一个待办"
+    prepareHint: "到场建单后并行生成命中的待办。仅映射待办引用，采样与计量仍须现场登记。"
+    attemptHistory: "投递明细与审计"
+    stage: "执行级别"
+    gap: "从第一级开始连续编排，不能跳级。"
+    join: "上一等级命中分支全部成功后执行"
+    compensation: "异常补偿"
+    undo: "失败时停用本次新建的记录"
+    undoHint: "任一级失败并结束重试后，尝试停用本批次勾选的新增记录。版本冲突或权限不足时转人工，不会删除记录。"
+    trace: "链路追踪"
+    parent: "父事件"
+    batch: "批次"
+    pending: "当前级待完成"
+    noTrace: "没有可查看的链路节点"
+    title: "操作编排 · 并行分支"
+    dirty: "未发布修改"
+    boundary: "同级命中分支并行，全部成功后进入下一级。未命中时停止。同步创建规则仍独立生效，避免重复配置。"
+    create: "新增"
+    update: "修改"
+    setStatus: "启停"
+    active: "已启用"
+    inactive: "未启用"
+    fanout: "并行执行命中分支"
+    add: "添加分支"
+    remove: "移除此分支"
+    slot: "关联键（跨操作使用同一键）"
+    test: "条件字段或分支类型"
+    ALWAYS: "无条件"
+    ELSE: "其他均不满足时"
+    operator: "运算符"
+    expected: "比较值"
+    EQ: "等于"
+    NE: "不等于"
+    GE: "大于等于"
+    GT: "大于"
+    LE: "小于等于"
+    LT: "小于"
+    STARTS_WITH: "开头为"
+    target: "目标对象"
+    action: "目标操作"
+    linked: "仅操作该来源记录、关联键和目标对象此前创建的记录。缺少关联或目标已被独立修改时跳过。"
+    from: "来源字段或固定布尔值"
+    to: "目标字段"
+    stop: "停用当前操作规则"
+    publish: "发布当前操作规则"
+    confirm: "新规则将接收后续操作，旧版本排队任务会取消。确认发布？"
+    stopHint: "确认停用？已提交的目标记录不会撤销。"
+    saved: "操作规则已更新"
+    discard: "刷新会丢弃各操作未发布的分支，是否继续？"
+    selectTarget: "请重新选择可用的目标操作及版本。"
+    invalidSlot: "关联键必须唯一，以小写字母开头，限 32 位小写字母、数字或下划线。"
+    invalidElse: "每一级只能有一个默认分支。"
+    invalidCondition: "请完整填写条件，并核对比较值的类型。"
+    invalidCode: "同一目标的创建分支必须使用不同的合法编码后缀。"
+    invalidMapping: "请完成必填映射，至少选择一个目标字段。"
+    sourceOp: "来源操作"
+    branchKey: "关联键"
+    targetType: "目标对象"
+    targetOp: "目标操作"
+    resultCode: "执行结果"
+    attempts: "投递次数"
+    eventId: "事件标识"
+    revision: "规则版本"
+  creation:
+    title: "创建事件编排"
+    enabled: "生效中"
+    disabled: "未启用"
+    draft: "未发布修改"
+    event: "来源创建成功"
+    mapping: "字段映射"
+    target: "自动创建目标"
+    source: "来源字段"
+    destination: "目标字段"
+    boundary: "仅在新增时触发。按实际操作者授权执行，目标失败时整条创建链回滚。每个来源只使用最新发布版本。"
+    choose: "选择目标对象和创建操作"
+    noTargets: "没有符合契约且已启用并授权的目标对象。"
+    codeSuffix: "目标编码后缀"
+    nameSuffix: "目标名称后缀"
+    invalid: "检查必填映射与编码后缀。后缀限 16 位字母、数字、点、短横线或下划线。"
+    publish: "发布创建规则"
+    stop: "停用创建规则"
+    confirm: "发布后，新建来源记录将自动创建目标。不会重放历史数据。"
+    stopHint: "停用后不再触发后续创建，历史记录保留。"
+    published: "创建规则已发布"
+    stopped: "创建规则已停用"
+    discard: "重新读取将放弃未发布的映射修改，是否继续？"
+  runtime:
+    recordTask: "查找通知单并办理"
+    number: "入仓通知单号"
+    numberHint: "输入单号或部分单号后查询"
+    chooseNotice: "选择通知单（最多显示 20 条）"
+    noNotice: "未找到可访问的通知单，请检查单号和权限。"
+    advancedId: "已有内部 ID？直接输入"
+    approved: "已批准的入仓通知"
+    confirmArrival: "现场确认到场信息"
+    task: "创建入库作业"
+    triggerMode: "触发方式"
+    OFF: "停用"
+    ON: "手动执行"
+    AUTO: "保存后自动执行"
+    active: "当前生效"
+    event: "首次保存实际到场日期"
+    dateHint: "请选择已登记的日期字段"
+    autoHint: "选择日期字段后，首次保存时必须确认真实到场、模板和身份。来源通知 ID 固定传入目标。创建失败时日期一并回滚。"
+    apply: "应用编排"
+    applyHint: "变更将立即作用于此租户后续操作。已保存的日期不会追溯执行。"
+    autoSave: "保存到场日期并自动建单"
+    HIDDEN: "字段已隐藏"
+    MASKED: "字段已脱敏，禁止修改"
+    READ_ONLY: "字段只读"
+    fields: "已登记的补充字段"
+    link: "跨对象执行编排"
+    policy: "扩展字段在权限中心按角色配置。多个角色取最严格限制，隐藏、脱敏和只读均禁止修改。"
+    logs: "最近 50 条协作运行结果"
+    key: "字段键（ext_ 开头）"
+    add: "登记字段"
+    boundary: "字段定义登记后不可覆盖。仅支持非敏感补充属性，不改写原单。数值最多 18 位整数和 6 位小数，日期为 YYYY-MM-DD。"
+    unsupported: "此对象没有已开放的协作目标"
+    on: "启用手动关联"
+    off: "停用手动关联"
+    source: "来源通知单 UUID"
+    read: "查看通知单并办理"
+    searchNotice: "查询单号"
+    value: "非敏感补充值"
+    saveValue: "保存补充属性"
+    template: "到场作业模板"
+    identity: "到场身份"
+    identifier: "车辆或临时标识"
+    PLATED: "有牌车辆"
+    UNPLATED: "无牌车辆"
+    OTHER: "非车辆到场"
+    execute: "登记到场并创建入库作业"
+    confirm: "请确认已实际到场。本次将真实创建入库作业，来源通知单为"
+    created: "已登记作业，标识为"
+    createdAt: "执行时间"
+    requestId: "请求标识"
+    targetOperation: "目标操作"
+    revision: "关联版本"
+    resultCode: "结果"
+  studio:
+    title: "对象定义工作台"
+    group0: "常用任务"
+    group1: "权限与检查"
+    group2: "开发治理"
+    declaration: "从这里开始"
+    model: "数据模型"
+    relations: "对象关系"
+    operations: "功能与操作"
+    lifecycle: "生命周期"
+    dataAccess: "权限声明"
+    capabilities: "能力关联"
+    configuration: "业务编排"
+    pages: "页面与交互"
+    checks: "开发与检查"
+    governance: "发布与治理"
+    back: "返回目录"
+    unsaved: "业务绑定未保存"
+    extension: "扩展字段键提案"
+    proposal: "临时提案仅供人工与 AI 评审，可在开发与检查中复制。不会保存、发布或调用目标操作。"
+    scope: "管理域"
+    resource: "资源标识"
+    parentResource: "父资源"
+    target: "选择关联对象"
+    mapping: "设计结果映射"
+    operation: "来源操作"
+    reference: "能力引用"
+    result: "回执结果"
+    state: "业务终态"
+    lifecycleHint: "仅展示已声明的结果，未提供终态的操作不推断状态转换。"
+    operationId: "操作标识"
+    pagePath: "页面路径"
+    method: "请求方法"
+    apiPath: "接口路径"
+    revision: "绑定修订号"
+    publishHint: "保存和发布仅作用于下方业务绑定。编码单独保存，流程由工作流中心维护。"
+    source: "来源字段"
+    destination: "目标字段"
+    discard: "离开将丢弃未保存的绑定或临时提案，是否继续？"
+    duplicate: "扩展字段与已声明的字段重名"
+    review: "扩展字段需要评估数据契约和字段保护"
+    incomplete: "请完整选择回执、目标操作及映射字段"
+    mismatch: "来源与目标字段的声明类型不一致"
+    unverified: "目录不代表调用授权。目标命令输入、授权及运行接入尚未验证。"
+  impact:
+    title: "已保存的编排依赖与版本影响"
+    hint: "按触发器、方案版本、分支和目标匹配最近 50 条可见运行记录。版本一致不代表已授权或执行成功。"
+    trigger: "触发器"
+    revision: "方案版本"
+    slot: "分支"
+    stage: "阶段"
+    target: "目标操作"
+    targetVersion: "引用版本"
+    currentVersion: "当前版本"
+    disabled: "方案已停用"
+    unavailable: "目标不可用"
+    versionChanged: "对象版本变化"
+    actionChanged: "操作不可用"
+    compatible: "声明匹配"
+    latest: "最近结果"
+  registry:
+    matched: "实例版本匹配"
+    renderer: "渲染服务"
+    title: "能力目录"
+    hint: "展示当前服务端实际装配和可见引用。装配状态不代表租户授权或专业实例可用性。"
+    state: "实现装配"
+    INSTALLED: "已装配"
+    UNAVAILABLE: "未装配"
+    UNKNOWN: "状态未知"
+    RETIRED: "已退役"
+    unbound: "无可见引用"
+  relation:
+    links: 跨对象关系
+    resources: 资源层级
+    searchLinks: 搜索对象、关系或授权操作
+    searchResources: 搜索资源名称、标识或管理域
+    emptyLinks: 当前对象暂无可见的跨对象关系
+    emptyResources: 当前对象暂无可见的资源声明
+    source: 来源
+    target: 目标
+    TENANT: 租户
+    PLATFORM: 平台
+    edge: "来源 → 目标及版本"
+    kind: "关系、基数与必选性"
+    key: "关联键来源"
+    operation: "授权操作"
+    owner: "写入责任"
+    withdrawal: "撤销策略"
+    REFERENCE: "引用"
+    DERIVED: "派生"
+    CONTAINS: "包含"
+    ONE: "一个"
+    ZERO_OR_ONE: "零或一个"
+    MANY: "多个"
+    required: "必选"
+    optional: "可选"
+    RESTRICT: "阻止解除"
+    KEEP_HISTORY: "保留历史"
+    EXPLICIT_REVERSAL: "显式冲销"
+    traceId: "输入完整链路 UUID 查询历史记录"
+    receipts: "已授权的专业回执"
+    WORKFLOW: "审批回执"
+    PRINT: "打印作业"
+    EVENT: "事件投递"
+  directorySearch: "按操作、契约、使用方或实例搜索"
+  directoryConsumers: "可见引用操作及对象版本"
+  directoryInstances: "当前配置引用（含草稿）"
+  directoryMissing: "未匹配可用版本"
+  directoryDisabled: "已停用"
   capabilityOverview: 通用能力
   capabilityOverviewHint: 查看可关联流程、打印场景或编码规则的能力。直接执行业务的能力可在交互契约展开行查看。
   noConfigurableCapabilities: 此对象未声明可配置的通用能力
@@ -2860,6 +3336,13 @@ eventWorkbench:
   tenantScope: 租户级事件
   unknownEvent: 未登记显示名称的事件
   unknownConsumer: 未登记显示名称的订阅
+  connectorTitle: "出站连接协议"
+  protocol: "签名协议与版本"
+  timeoutMillis: "连接或读取超时（毫秒）"
+  writeAttempts: "每次消费最多写请求数"
+  reconciliation: "当前实例对账"
+  needsCheck: "结果未知，需对账"
+  noPending: "无待核验请求"
   unknownExecutor: 未登记显示名称的执行器
   unknownFailure: 执行异常，详情见技术信息
   typeCode: 事件类型编码
@@ -2870,12 +3353,15 @@ eventWorkbench:
   eventNames:
     INBOUND_RECEIPT_POSTED: 入库收货已过账
     INBOUND_QUALITY_DECIDED: 入库质检已判定
+    OBJECT_ACTION: 业务操作分支
     AUTHORITY_INVALIDATED: 权限变更已生效
     INTEGRATION_AUTHORITY_CHANGED: 接口客户端权限已变更
   consumerNames:
+    isolated-receipt-v1: "隔离收货回执"
     inbound-batch-quality: 入库批次质检
     authority-invalidation: 权限变更回执
   executorNames:
+    isolated-receipt-v1: "回环签名投递"
     inbound-batch-quality: 批次质检更新
     authority-invalidation: 权限事件处理
   failureNames:
@@ -2897,6 +3383,7 @@ eventWorkbench:
   eventGroups:
     INBOUND_RECEIPT_POSTED: 仓储管理
     INBOUND_QUALITY_DECIDED: 仓储管理
+    OBJECT_ACTION: 业务对象
     AUTHORITY_INVALIDATED: 权限管理
     INTEGRATION_AUTHORITY_CHANGED: 权限管理
   readMessages: 查看该类型消息
@@ -2916,6 +3403,7 @@ eventWorkbench:
   filterDelivery: 按消费者筛选时间线
   postReceipt: 入库收货过账
   decideQuality: 确认入库质检判定
+  objectAction: 业务操作提交
   batchQualityProjection: 更新入库批次质检投影
   authorityChanges: 权限配置变更
   integrationChanges: 接口客户端权限变更

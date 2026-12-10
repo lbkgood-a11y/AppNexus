@@ -53,12 +53,19 @@ public record InteractionContract(
    * @param dataContract 数据契约稳定编码，不是执行处理器标识
    * @param dataVersion 数据契约正整数版本，必须显式提供
    * @param outcomes 业务认可的结果事件编码；审批不能省略
+   * @param outcomeStates 结果到业务状态的只读说明，未声明的结果不推断状态，不驱动写入
    * @param accountOnlyApproval 是否无组织并仅按租户账号审批，默认否，仅 WORKFLOW 支持
    */
   public record Capability(
       Service service, Completion completion, String reference, String purpose,
       List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion,
-      boolean accountOnlyApproval) {
+      boolean accountOnlyApproval,java.util.Map<String,String> outcomeStates) {
+    /** 保留既有声明的构造方式，缺省不推断业务终态。 */
+    public Capability(Service service, Completion completion, String reference, String purpose,
+        List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion,
+        boolean accountOnlyApproval){
+      this(service,completion,reference,purpose,fields,outcomes,dataContract,dataVersion,accountOnlyApproval,java.util.Map.of());
+    }
     /** 既有专业能力继续使用原选人与组织约束。 */
     public Capability(Service service, Completion completion, String reference, String purpose,
         List<BusinessObjects.Field> fields, Set<String> outcomes, String dataContract, int dataVersion) {
@@ -85,6 +92,9 @@ public record InteractionContract(
       }
       fields = List.copyOf(fields);
       outcomes = Set.copyOf(outcomes);
+      outcomeStates=outcomeStates==null?java.util.Map.of():java.util.Map.copyOf(outcomeStates);
+      if(!outcomes.containsAll(outcomeStates.keySet())||outcomeStates.values().stream().anyMatch(String::isBlank))
+        throw new IllegalArgumentException("INTERACTION_OUTCOME_STATE_INVALID");
       var keys = new HashSet<String>();
       for (var field : fields) {
         if (field.key() == null || field.key().isBlank() || !keys.add(field.key())
