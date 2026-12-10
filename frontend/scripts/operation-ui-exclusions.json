@@ -83,10 +83,10 @@
     "key": "[\"frontend/infra/ui/src/PageHeader.vue\",\"el-button\",\"emit('back')\",null,null,\"\"]",
     "reason": "详情页返回图标仅委托调用页处理导航及未保存提示，不提交业务操作。"
   },
-{
-  "key": "[\"frontend/apps/admin/src/views/warehousing/documents.vue\",\"el-button\",\"backToList\",null,null,\"{{ t(\\\"partner.back\\\") }}\"]",
-  "reason": "返回通知列表只改变本地路由，列表读取继续由原统一操作授权。"
-},
+  {
+    "key": "[\"frontend/apps/admin/src/views/warehousing/documents.vue\",\"el-button\",\"backToList\",null,null,\"{{ t(\\\"partner.back\\\") }}\"]",
+    "reason": "返回通知列表只改变本地路由，列表读取继续由原统一操作授权。"
+  },
   {
     "key": "[\"frontend/modules/master-data/src/product/ProductEditor.vue\",\"el-button\",\"skuTemplateDialog=false\",null,null,\"{{t('masterData.cancel')}}\"]",
     "reason": "关闭商品 SKU 属性模板编辑弹窗，未提交业务数据。"
@@ -1238,5 +1238,45 @@
   {
     "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"pending=''\",null,null,\"{{tr('cancelNode')}}\"]",
     "reason": "仅移除未连接节点。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"registryOpen=false;registryRows=[];registrySearch=''\",null,null,\"{{t('businessObject.studio.back')}}\"]",
+    "reason": "返回对象目录，仅清空本地能力列表和筛选条件。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"objectInfoOpen=true\",null,null,\"{{guide('objectInfo')}}\"]",
+    "reason": "打开已加载对象的只读信息弹窗。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"detailTab=item\",null,null,\"{{platform || item==='declaration' ? catalogLabel(item) : t('businessObject.studio.'+item)}}\"]",
+    "reason": "切换详情导航，子视图按原授权读取接口加载。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"changeSurface('review')\",null,null,\"{{tr('review')}}\"]",
+    "reason": "切换到发布检查工作区，实际发布由独立授权按钮执行。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"openConfiguration(row)\",null,null,\"{{statusText('view')}}\"]",
+    "reason": "切换到选定配置区和编辑模式，实际保存由独立授权按钮执行。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"openOverviewDetail(item.key)\",null,null,\"{{item.count}} {{item.label}}\"]",
+    "reason": "从统计项跳转至相应详情区，读取沿用各区原授权入口。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"entryDetail=row\",null,null,\"{{guide('entryDetails')}}\"]",
+    "reason": "显示已加载的页面入口详情。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"copyProposal\",null,null,\"{{guide('copyProposal')}}\"]",
+    "reason": "将用户主动选择的当前只读提案复制至本地剪贴板，不提交或执行提案。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"grantDialog=false\",null,null,\"{{guide('cancelGrant')}}\"]",
+    "reason": "关闭授权确认界面，不提交授权。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/OperationPlanEditor.vue\",\"el-button\",\"addBranch()\",null,null,\"=(data.maxBranches??8)||!available.length\\\" @click=\\\"addBranch()\\\">＋ {{tr('add')}}\"]",
+    "reason": "添加未保存的本地分支草稿，实际持久化由原授权保存入口执行。"
   }
 ]

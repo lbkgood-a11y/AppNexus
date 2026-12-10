@@ -138,7 +138,9 @@ onMounted(()=>run(reload));
 /** 不向画布投影通知标识、车辆身份或业务字段值。 */
 const changed=computed(()=>!!data.value?.target&&(mode.value!==(link.value?.fieldType??'OFF')||mode.value!=='OFF'&&mappedKeys.value.some(k=>mapping.value[k]!==savedMapping.value[k])||(mode.value==='AUTO'&&trigger.value!==activeTrigger.value)));
 /** 连接只建立手动草稿，自动执行必须显式选择日期字段。 */
-defineExpose({mode,trigger,changed,busy,prerequisites:computed(()=>data.value?.prerequisiteOutcomes??{}),connect(){if(data.value?.target&&mode.value==='OFF')mode.value='ON';},
+/** 概览只读取已登记字段名称和已保存的联动模式，不外传运行明细。 */
+const overview=computed(()=>data.value?{fields:fields.value.map(f=>f.label),target:data.value.target,mode:link.value?.fieldType??'OFF'}:undefined);
+defineExpose({overview,error,mode,trigger,changed,busy,prerequisites:computed(()=>data.value?.prerequisiteOutcomes??{}),connect(){if(data.value?.target&&mode.value==='OFF')mode.value='ON';},
  buildLink,refresh:async()=>{clearRecord();await reload();}});
 </script>
 <template>

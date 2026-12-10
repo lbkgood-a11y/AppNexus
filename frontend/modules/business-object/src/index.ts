@@ -63,7 +63,7 @@ export interface BusinessObjectApi {
   codingRuleOptions:(type:string)=>Promise<CodingRuleRow[]>;
   encoders:(type:string)=>Promise<EncoderRow[]>;
   saveEncoder:(type:string,key:string,input:EncoderInput)=>Promise<unknown>;
-  readiness:(type:string)=>Promise<{operationCode:string;category:string;code:string;ready:boolean;target:string}[]>;
+  readiness:(type:string)=>Promise<import('./readiness').ReadinessCheck[]>;
   pageRelationships:(type:string)=>Promise<PageRelationshipEditor>;
   controlPage:(type:string,revision:number,operationId:string,enabled:boolean,reason:string)=>Promise<PageRelationshipEditor>;
   catalog: () => Promise<{ descriptor: Descriptor; enabled: boolean; revision: number;relations?:ObjectRelation[] }[]>;

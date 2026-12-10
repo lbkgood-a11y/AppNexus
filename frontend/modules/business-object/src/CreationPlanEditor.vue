@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { FloatingError, RecordAuditDetails, VxeColumn, VxeTable, setErrorFeedback } from '@appnexus/ui';
 import type { BusinessObjectApi, CreationPlan, CreationRule, Descriptor } from './index';
-const props=defineProps<{api:BusinessObjectApi;object:Descriptor;tab:string;errorText:(e:unknown)=>string}>();
+const props=defineProps<{api:BusinessObjectApi;object:Descriptor;tab:string;summaryVisible?:boolean;errorText:(e:unknown)=>string}>();
 const emit=defineEmits<{dirty:[value:boolean]}>();
 const {t,locale}=useI18n();
 const tr=(key:string)=>t('businessObject.creation.'+key);
@@ -76,9 +76,12 @@ async function publish(enabled:boolean){
     await read();
   });
 }
-watch(visible,value=>{if(value&&!plan.value)void perform(read);},{immediate:true});
+/** 概览与编辑共用一次读取，已有方案和编辑中的映射不得被覆盖。 */
+watch(()=>visible.value||props.summaryVisible,value=>{if(value&&!plan.value)void perform(read);},{immediate:true});
 /** 统一确认后复用原创建规则发布，回读成功才继续。 */
-defineExpose({loading,buildRule,refresh:read,type,mapping,codeSuffix,nameSuffix,valid});
+/** 只向父级提供已保存规则的目标和启停状态。 */
+const overview=computed(()=>plan.value?{target:active.value?.target,enabled:active.value?.enabled}:undefined);
+defineExpose({overview,error,loading,buildRule,refresh:read,type,mapping,codeSuffix,nameSuffix,valid});
 </script>
 <template>
   <el-empty v-if="tab==='configuration' && plan && !Object.keys(plan.outputs).length && !plan.history.length && !object.operations.some(op=>op.interaction.capabilities.length)" :description="t('businessObject.runtime.unsupported')"/>

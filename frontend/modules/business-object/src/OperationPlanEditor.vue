@@ -183,7 +183,9 @@ const nodeNames=computed(()=>Object.fromEntries((data.value?.targets??[]).map(it
   preparation.value&&te('businessObject.journey.'+item.type)?t('businessObject.journey.'+item.type):
   locale.value.startsWith('zh')?item.nameZh:item.nameEn])));
 const impact=computed(()=>operationImpact(props.object.version,data.value));
-defineExpose({pending,busy,impact,inspect,targets:available,nodeNames,preparation,
+/** 仅投影服务端方案摘要，未发布分支由 pending 单独展示。 */
+const overview=computed(()=>data.value?.plans?.map(({snapshot})=>({trigger:snapshot.trigger,enabled:snapshot.enabled,count:snapshot.branches.length})));
+defineExpose({overview,supported:computed(()=>data.value?.supported),error,pending,busy,impact,inspect,targets:available,nodeNames,preparation,
   connect(type:string){if(!busy.value&&data.value?.targets.some(x=>x.type===type))addBranch(type);},
   allValid:computed(()=>pending.value.every(k=>drafts.value[k]?.length&&!validate(drafts.value[k]))),
   buildPlans:()=>pending.value.map(k=>({trigger:k,revision:data.value?.plans.find(p=>p.snapshot.trigger===k)?.snapshot.revision??-1,

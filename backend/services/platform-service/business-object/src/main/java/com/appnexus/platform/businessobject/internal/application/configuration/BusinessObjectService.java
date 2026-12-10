@@ -42,6 +42,8 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
   private final BusinessObjectPlatform platform;
   private final Supplier<WorkflowDefinitionCatalog> workflows;
   private final Map<String, Descriptor> types;
+  /** 复用执行服务的原 Provider，不按名称、权限码或页面是否可见推测执行方式。 */
+  private final Map<String, Provider> executionProviders;
   private final Map<String,List<ObjectRelation>> relations=new TreeMap<>();
   private final ConfigurationCodec codec;
 
@@ -51,14 +53,40 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
     var d = descriptor(type);
     var result = new ArrayList<Check>();
     boolean enabled = Boolean.TRUE.equals(store.typeEnabled(type));
-    var rows = store.publishedConfiguration(c.tenantId(), type);
-    var bindings = rows.isEmpty() ? List.<Binding>of() : connected(type, bindings(rows.getFirst().get("published")));
+    var owner = executionProviders.get(type);
+    var commands = owner.commandOperations();
+    var entries = relationships(type);
+    // 专用 API 和类型化命令均不走绑定解析。只在存在通用用户操作时查询当前租户的发布快照。
+    boolean needsBindings = d.operations().stream().anyMatch(a -> requiresBinding(a, commands));
+    var rows = needsBindings ? store.publishedConfigurationState(c.tenantId(), type) : List.<Map<String,Object>>of();
+    boolean stale = !rows.isEmpty() && !Objects.equals(d.version(),
+        store.descriptorVersion(c.tenantId(), type, rows.getFirst().get("published_version")));
+    var bindings = rows.isEmpty() || stale ? List.<Binding>of()
+        : connected(type, bindings(rows.getFirst().get("published")));
     for (var a : d.operations()) {
-      result.add(new Check(a.operationCode(), "STATIC", "TYPE_ENABLED", enabled, type));
-      result.add(new Check(a.operationCode(), "STATIC", "PAGE_RELATION",
-          relationships(type).stream().anyMatch(r -> r.operationCode().equals(a.operationCode())), a.operationId()));
-      var selected = bindings.stream().filter(b -> b.operationCode().equals(a.operationCode())).toList();
-      result.add(new Check(a.operationCode(), "STATIC", "PUBLISHED_BINDING", !selected.isEmpty(), type));
+      String code = a.operationCode();
+      result.add(new Check(code, "STATIC", "TYPE_ENABLED", enabled, type));
+      // 必须使用未经过禁用过滤的原声明。主入口或别名任一可用即满足行为级检查。
+      boolean declared = a.pageOperation() != null || !a.aliases().isEmpty();
+      boolean connected = entries.stream().anyMatch(entry -> entry.operationCode().equals(code));
+      result.add(new Check(code, "STATIC", "PAGE_RELATION", !declared ? CheckStatus.NOT_APPLICABLE
+          : connected ? CheckStatus.PASSED : CheckStatus.FAILED, a.operationId()));
+      if (commands.contains(code)) {
+        var runtime = owner.commandRuntime();
+        if (runtime == null || runtime.inputTypes().get(code) == null)
+          result.add(new Check(code, "STATIC", "COMMAND_UNAVAILABLE", false, a.operationId()));
+      }
+      if (!requiresBinding(a, commands)) {
+        result.add(new Check(code, "STATIC", "PUBLISHED_BINDING", CheckStatus.NOT_APPLICABLE, type));
+        continue;
+      }
+      var selected = bindings.stream().filter(b -> b.operationCode().equals(code)).toList();
+      // 与运行解析保持版本和服务边界一致；静态诊断不模拟具体记录的条件命中。
+      boolean incompatible = stale || selected.stream().anyMatch(b -> !a.supportedServices().contains(b.service()));
+      var status = incompatible ? CheckStatus.FAILED : selected.isEmpty()
+          ? CheckStatus.PENDING_CONFIGURATION : CheckStatus.PASSED;
+      result.add(new Check(code, "STATIC", "PUBLISHED_BINDING", status, type));
+      if (status != CheckStatus.PASSED) continue;
       for (var b : selected) {
         if (b.service().equals("WORKFLOW"))
           result.add(new Check(a.operationCode(), "STATIC", "WORKFLOW_VERSION",
@@ -70,7 +98,9 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
               scenes(c, type, a.operationCode()).stream().anyMatch(s -> s.code().equals(b.sceneCode())),
               b.sceneCode()));
           var port = printing.get();
-          if (port != null)
+          if (port == null)
+            result.add(new Check(code, "LIVE", "RENDERER_ONLINE", CheckStatus.UNCHECKED, b.sceneCode()));
+          else
             result.add(new Check(a.operationCode(), "LIVE", "RENDERER_ONLINE",
                 port.rendererOnline(
                     new com.appnexus.contracts.printing.PrintContext(c.tenantId(), c.actorId(), c.requestId())),
@@ -79,6 +109,18 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
       }
     }
     return List.copyOf(result);
+  }
+
+  /**
+   * 类型化命令优先于公共执行，空能力明确表示专用接口；非用户触发不接受页面绑定。
+   * @param operation 唯一 Provider 中的原始操作
+   * @param commands 与执行分派共用的类型化命令集合
+   * @return 是否必须检查租户发布绑定，包含显式 BUSINESS 服务
+   */
+  private static boolean requiresBinding(Operation operation, Set<String> commands) {
+    return !commands.contains(operation.operationCode())
+        && operation.interaction().trigger() == InteractionContract.Trigger.USER_ACTION
+        && !operation.supportedServices().isEmpty();
   }
 
   /**
@@ -100,6 +142,7 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
     this.platform = platform;
     this.workflows = workflows;
     var map = new TreeMap<String, Descriptor>();
+    var owners = new HashMap<String, Provider>();
     var contractCodes = new HashSet<String>();
     var dataSchemas = new HashMap<String, com.appnexus.contracts.data.DataContract>();
     for (var p : providers) {
@@ -107,6 +150,7 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
       if (d.objectType() == null || !d.objectType().matches("[A-Za-z][A-Za-z0-9_]{0,63}") || d.version() < 1
           || map.put(d.objectType(), d) != null)
         throw new IllegalArgumentException("BUSINESS_OBJECT_DESCRIPTOR_INVALID");
+      owners.put(d.objectType(), p);
       var keys = new HashSet<String>();
       for (var f : d.fields())
         if (!keys.add(f.key()) || !Set.of("TEXT", "NUMBER", "BOOLEAN").contains(f.type()))
@@ -151,6 +195,7 @@ public final class BusinessObjectService implements com.appnexus.platform.busine
         }
     }
     types = Map.copyOf(map);
+    executionProviders = Map.copyOf(owners);
     for(var p:providers){
       var owner=p.descriptor().objectType();
       var declared=new ArrayList<>(p.relations());

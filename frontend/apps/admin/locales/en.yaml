@@ -1930,6 +1930,42 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  configSummary:
+    PASSED: "Passed"
+    FAILED: "Failed"
+    PENDING_CONFIGURATION: "Configuration required"
+    NOT_APPLICABLE: "Not applicable"
+    UNCHECKED: "Unchecked"
+    noApplicable: "No applicable checks"
+    excluded: "{count} not applicable, excluded from total"
+    more: "{items} ({count} operations in total)"
+    bindingVersion: "Published binding version"
+    platform: "Platform status"
+    title: "Configuration status"
+    details: "Configuration details"
+    fields: "Additional fields"
+    coding: "Numbering rules"
+    bindings: "Operation bindings (current draft)"
+    arrival: "Arrival link"
+    parallel: "Conditional and parallel actions"
+    creation: "Synchronized creation"
+    loading: "Loading"
+    failed: "Read failed"
+    unknown: "Not verified"
+    configured: "Configured"
+    empty: "Not configured"
+    enabled: "Enabled"
+    disabled: "Disabled"
+    partial: "Partially enabled"
+    modified: "Unsaved"
+    unnamed: "Unnamed"
+    none: "No saved draft"
+    unpublished: "Unpublished"
+    pending: "Pending changes"
+    failedItems: "Operations with failed checks"
+    view: "View details"
+    result: "{passed} of {total} checks passed"
+    branches: "Branches: {count}"
   journey:
     BulkInboundQualityOrder: "Inspection task"
     BulkWarehouseReceiptOrder: "Receipt preparation task"
@@ -1944,7 +1980,7 @@ businessObject:
     mapArrival: "Task mapping"
     area: "Workbench view"
     scenarios: "Scenarios"
-    definition: "Definition"
+    definition: "Business configuration"
     review: "Review and publish"
     tracking: "Execution history"
     scene: "Choose scenario"
@@ -2000,7 +2036,7 @@ businessObject:
     branches: "Branches"
     chooseTarget: "Select a target and complete the mapping"
     operations: "Operations"
-    changeScene: "Change scenario"
+    changeScene: "Back to configuration"
     back: "Back to canvas"
     nextSimulation: "Next · Simulate"
     nextCheck: "Next · Review"
@@ -2522,6 +2558,7 @@ businessObject:
   checks:
     TYPE_ENABLED: Type Enabled
     PAGE_RELATION: Page Relation
+    COMMAND_UNAVAILABLE: "Typed command handler unavailable"
     PUBLISHED_BINDING: Published Binding
     WORKFLOW_VERSION: Workflow Version
     PRINT_SCENE: Print Scene

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {checkStatus, groupStatus, summarizeChecks, type CheckStatus} from './readiness';
 import {capabilityDirectory,instanceReferences} from './capabilityDirectory';
 import type {EncoderRow} from './index';
 import RelationCanvas from './RelationCanvas.vue';
@@ -109,14 +110,32 @@ const checks=ref<Awaited<ReturnType<BusinessObjectApi['readiness']>>>([]);
 const readinessRows=computed(()=>[...new Set(checks.value.map(check=>check.operationCode))].map(operationCode=>{
  const operation=selected.value?.operations.find(item=>item.operationCode===operationCode);
  const items=checks.value.filter(item=>item.operationCode===operationCode);
- const state=(code:string)=>{const matches=items.filter(item=>item.code===code);return matches.length?matches.every(item=>item.ready):undefined;};
+ const state=(code:string)=>groupStatus(items.filter(item=>item.code===code));
  return {operationCode,name:selected.value?.objectType==='BusinessPartner'&&['list','create','update','setStatus'].includes(operationCode)?t('businessObject.partnerOperations.'+operationCode):operation?(locale.value.startsWith('zh')?operation.nameZh:operation.nameEn):operationCode,
   enabled:state('TYPE_ENABLED'),connected:state('PAGE_RELATION'),published:state('PUBLISHED_BINDING')};
 }));
 /** 流程、打印及实时依赖保留在补充检查中，避免汇总时丢失失败信息。 */
 const dependencyChecks=computed(()=>checks.value.filter(item=>!['TYPE_ENABLED','PAGE_RELATION','PUBLISHED_BINDING'].includes(item.code)));
 const readinessText=(value:boolean|undefined)=>t(value===undefined?'businessObject.unchecked':value?'businessObject.checkYes':'businessObject.checkNo');
-async function inspectReadiness(){if(!selected.value)return;await run(async()=>{checks.value=await props.api.readiness(selected.value!.objectType);});}
+async function inspectReadiness(){if(!selected.value)return;await run(()=>readChecks(selected.value!.objectType));}
+/** 只接受当前对象最后一次检查，失败时不沿用上次成功结果。 */
+async function readChecks(type:string){
+  const request=++checkRequest;
+  checkState.value='loading';checks.value=[];
+  try{
+    const result=await props.api.readiness(type);
+    if(request===checkRequest){checks.value=result;checkState.value='loaded';}
+  }catch(e){if(request===checkRequest){checkState.value='failed';throw e;}}
+}
+/** 仅查询声明编码字段的租户对象，不发号、不加载规则候选。 */
+async function readCoding(type:string){
+  const request=++codingRequest;
+  codingState.value='loading';
+  try{
+    const result=await props.api.encoders(type);
+    if(request===codingRequest){encoderRows.value=result;codingState.value='loaded';}
+  }catch{if(request===codingRequest)codingState.value='failed';}
+}
 /** 页签只管理展示，切换使用既有实例保留草稿；保存/发布仅作用于业务绑定。 */
 const detailTab=ref('declaration');
 const savedFeedback=ref('');
@@ -185,8 +204,13 @@ async function controlEntry(operation:string){
 const directory=computed(()=>capabilityDirectory(rows.value.map(r=>r.descriptor)));
 const encoderRows=ref<EncoderRow[]>([]);
 const ruleVersions=ref<Awaited<ReturnType<BusinessObjectApi['codingRuleOptions']>>>([]);
-function acceptEncoders(type:string,items:EncoderRow[],rules:typeof ruleVersions.value){
-  if(type===selected.value?.objectType){encoderRows.value=items;ruleVersions.value=rules;}
+type ReadState='loading'|'loaded'|'failed'|'unknown';
+const codingState=ref<ReadState>('unknown'),checkState=ref<ReadState>('unknown');
+let codingRequest=0,checkRequest=0;
+/** 进入能力编辑器后以其最新回读为准，丢弃较早的概览响应。 */
+function acceptEncoders(type:string,items:EncoderRow[],rules:typeof ruleVersions.value,state:ReadState){
+  if(type!==selected.value?.objectType)return;
+  codingRequest++;codingState.value=state;encoderRows.value=items;ruleVersions.value=rules;
 }
 const capabilityQuery=ref('');
 /** 仅从当前对象声明回填操作名称，缺少名称时保留原操作标识。 */
@@ -205,7 +229,7 @@ const capabilityRows = computed(() => directory.value
     consumers:directory.value.filter(other => other.key === item.key)
       .map(other => other.operation + ' @' + other.ownerVersion),
     instances:props.platform ? [] : instanceReferences(item, bindings.value, encoderRows.value,
-      workflows.value[item.code] ?? [], printScenes.value[item.code] ?? [], ruleVersions.value, checks.value)
+      workflows.value[item.code] ?? [], printScenes.value[item.code] ?? [], ruleVersions.value, checks.value.filter(check=>['PASSED','FAILED'].includes(checkStatus(check))))
   })));
 const visibleCapabilities = computed(() => {
   const query = capabilityQuery.value.trim().toLowerCase();
@@ -266,9 +290,10 @@ async function open(d:Descriptor){
     try{await ElMessageBox.confirm(t('businessObject.studio.discard'),t('businessObject.reload'),{type:'warning'});}catch{return;}
   }
   if(!dialog.value){
-    surface.value=props.platform?'definition':'scenarios';step.value=0;scene.value='';activeNode.value='';expanded.value=false;
-    receipt.value=[];detailTab.value='declaration';task.value='';runtimeTarget.value='';planAvailable.value=false;targetCount.value=0;groupsOpen.value=[];
+    surface.value='definition';step.value=0;scene.value='';activeNode.value='';expanded.value=false;
+    receipt.value=[];detailTab.value='declaration';task.value='';runtimeTarget.value='';planAvailable.value=false;targetCount.value=0;
   }
+  codingRequest++;checkRequest++;codingState.value='unknown';checkState.value='unknown';
   encoderRows.value=[];ruleVersions.value=[];capabilityQuery.value='';
   resetProposal();checks.value=[];savedFeedback.value="";selected.value=d;lifecycleQuery.value='';relationQuery.value='';resourceQuery.value='';contractQuery.value='';entryDetail.value=undefined;entryQuery.value='';entryPage.value=1;await run(async()=>{
   if(props.platform){[tenants.value,grants.value,pageEditor.value]=await Promise.all([props.api.tenants(),props.api.grants(d.objectType),props.api.pageRelationships(d.objectType)]);tenant.value='';}
@@ -276,7 +301,10 @@ async function open(d:Descriptor){
   if(!props.platform)printScenes.value=Object.fromEntries(await Promise.all(d.operations.filter(a=>a.interaction.capabilities.map(c=>c.service).includes('PRINT')).map(async a=>[a.operationCode,await props.api.scenes(d.objectType,a.operationCode)] as const)));
   dialog.value=true;
   // 默认展示当前对象真实检查结果；检查失败不阻止配置弹窗打开，也不伪装为已就绪。
-  if(!props.platform){try{checks.value=await props.api.readiness(d.objectType);}catch(e){await setErrorFeedback(error,props.errorText(e));}}
+  if(!props.platform){
+    // 与能力页共用服务端授权的只读接口，发布权限不能表示读取权限。
+    if(d.codingFields?.length)void readCoding(d.objectType);
+    try{await readChecks(d.objectType);}catch(e){await setErrorFeedback(error,props.errorText(e));}}
 });}
 async function activate(row:(typeof rows.value)[number]){
   try{await ElMessageBox.confirm(t(row.enabled?'businessObject.disableConfirm':'businessObject.enableConfirm'),t(row.enabled?'businessObject.disable':'businessObject.enable')+' · '+name(row.descriptor),{type:'warning'});}catch{return;}
@@ -325,7 +353,7 @@ async function save(publish=false){if(!selected.value)return;
   await run(async()=>{const type=selected.value!.objectType;await props.api.save(type,revision.value,bindings.value);
     let config=await props.api.configuration(type);revision.value=config.revision;
     if(publish){await props.api.publish(type,revision.value);config=await props.api.configuration(type);revision.value=config.revision;published.value=config.publishedVersion;}
-    baseline.value=JSON.stringify(bindings.value);checks.value=[];savedFeedback.value=t(publish?'businessObject.published':'businessObject.saved');ElMessage.success(savedFeedback.value);
+    baseline.value=JSON.stringify(bindings.value);checks.value=[];checkState.value='unknown';checkRequest++;savedFeedback.value=t(publish?'businessObject.published':'businessObject.saved');ElMessage.success(savedFeedback.value);
   });}
 /** 下拉展开时刷新兼容发布版本，保留绑定草稿，避免流程发布后仍显示旧的空候选。 */
 async function refreshWorkflowOptions(operationCode:string){
@@ -357,7 +385,7 @@ const task=ref(''),runtimeTarget=ref(''),planAvailable=ref(false),targetCount=re
 const bindable=computed(()=>selected.value?pageOperations(selected.value):[]);
 const onlyWorkflow=computed(()=>bindable.value.length>0&&bindable.value.every(op=>
   op.interaction.capabilities.length===1&&op.interaction.capabilities[0].service==='WORKFLOW'));
-/** 平台集中展示全部入口，租户工作台保留原分组。 */
+/** 平台与租户各自保留分组语义，所有分组直接可见。 */
 const catalogGroups = [
   ['declaration','governance','pages'],
   ['model','capabilities','operations','relations','lifecycle'],
@@ -371,10 +399,10 @@ function catalogLabel(key:string) {
   };
   return labels[key] ? guide(labels[key]) : t('businessObject.studio.'+key);
 }
+/** 租户定义区仅保留对象结构与直接编辑，检查和运行记录由各自工作区承载。 */
 const groups=computed(()=>[
-  ['declaration',...(!props.platform?['configuration']:[]),'model','capabilities','governance'],
-  ['dataAccess','checks'],
-  ['relations','operations','lifecycle','pages']
+  ['declaration','model','capabilities',...(modes.value.length?['configuration']:[])],
+  ['dataAccess','relations','operations','lifecycle','pages']
 ]);
 /** 从实际装配契约生成任务，不能从对象名称推断执行权限。 */
 const modes=computed(()=>[
@@ -384,17 +412,34 @@ const modes=computed(()=>[
 ]);
 const currentMode=computed(()=>modes.value.includes(task.value)?task.value:modes.value[0]);
 const isBinding=computed(()=>['binding','workflow'].includes(currentMode.value));
-const tasks=computed(()=>props.platform?['grants','entries','access','definition']:[
-  ...modes.value,...(selected.value?.codingFields?.length?['coding']:[]),'fields','access','diagnose','history'
-]);
-const groupsOpen=ref<string[]>([]);
+const tasks=['grants','entries','access','definition'];
+/** 两个管理域共用统计导航，租户只展示当前对象可见的数据，不读取平台授权记录。 */
+const overviewCounts = computed(() => {
+  const object = selected.value;
+  if (!object) return [];
+  const common = [
+    { key: 'model', count: object.fields.length },
+    { key: 'operations', count: object.operations.length }
+  ];
+  const extra = props.platform
+    ? [
+        { key: 'governance', count: activeGrants.value.length },
+        { key: 'pages', count: pageEditor.value.candidates.filter(entry => entryEnabled(entry.operationId)).length }
+      ]
+    : [{ key: 'capabilities', count: capabilityRows.value.length }];
+  return [...common, ...extra].map(item => ({
+    ...item,
+    label: props.platform ? guide('count_' + item.key) : t('businessObject.studio.' + item.key)
+  }));
+});
+
 function showPlans(supported:boolean,count:number){planAvailable.value=supported;targetCount.value=count;}
 /** 在同一个详情内切换，避免重新加载或误提交其他编辑区。 */
 function navigate(key:string){
   if(!props.platform){
     if(key==='history'){changeSurface('tracking');return;}
     if(key==='diagnose'){goStep(3);return;}
-    surface.value='scenarios';step.value=1;expanded.value=false;scene.value=key;
+    surface.value='definition';step.value=1;expanded.value=false;scene.value=key;
     activeNode.value=({fields:'root',access:'security',coding:'code',workflow:'flow',binding:'flow',arrival:'arrival',creation:'creation',parallel:'parallel',lifecycle:'outcome0',operations:'ops'} as Record<string,string>)[key]??'root';
     canvas.value?.selectLayer(key==='parallel'?'downstream':key==='fields'?'resources':'business');
   }
@@ -402,7 +447,7 @@ function navigate(key:string){
     fields:'model',coding:'capabilities',diagnose:'checks',history:'governance'};
   if(modes.value.includes(key)){task.value=key;detailTab.value='configuration';}
   else detailTab.value=pages[key]??key;
-  if(groups.value[2].includes(detailTab.value))groupsOpen.value=['advanced'];
+
 }
 function taskHint(key:string){
   if(key==='workflow'||key==='binding'){
@@ -416,18 +461,18 @@ function editorTab(key:string){
   return detailTab.value==='configuration'&&key!==currentMode.value?'idle':detailTab.value;
 }
 
-const surface=ref('scenarios'),step=ref(0),scene=ref(''),activeNode=ref(''),expanded=ref(false);
+const surface=ref('definition'),step=ref(0),scene=ref(''),activeNode=ref(''),expanded=ref(false);
 const canvas=ref<InstanceType<typeof RelationCanvas>>();
 const actionEditor=ref<InstanceType<typeof OperationPlanEditor>>();
 const syncEditor=ref<InstanceType<typeof CreationPlanEditor>>();
 const runtimeEditor=ref<InstanceType<typeof StudioRuntime>>();
 const tr=(key:string)=>t('businessObject.journey.'+key);
-const icons:Record<string,PlatformIconName>={workflow:'workflow',binding:'link',arrival:'briefcase',coding:'edit',
+const icons:Record<string,PlatformIconName>={configuration:'edit',workflow:'workflow',binding:'link',arrival:'briefcase',coding:'edit',
   grants:'user',entries:'monitor',definition:'branch',declaration:'layers',governance:'organization',
   pages:'monitor',model:'layers',capabilities:'link',operations:'branch',relations:'organization',
   lifecycle:'history',dataAccess:'shield',checks:'search',fields:'layers',access:'shield',diagnose:'search',history:'history',parallel:'branch',creation:'organization'};
-const canvasOpen=computed(()=>surface.value==='scenarios'&&step.value===1);
-const previewOpen=computed(()=>surface.value==='scenarios'&&step.value===2);
+const canvasOpen=computed(()=>surface.value==='definition'&&step.value===1);
+const previewOpen=computed(()=>surface.value==='definition'&&step.value===2);
 const journey=computed<Journey|undefined>(()=>{
   const d=selected.value;
   if(!d)return;
@@ -442,20 +487,42 @@ const journey=computed<Journey|undefined>(()=>{
     synchronous:syncEditor.value?.type??'',creationValid:syncEditor.value?.valid??false,
     creationMapping:syncEditor.value?.mapping??{},codeSuffix:syncEditor.value?.codeSuffix??'',nameSuffix:syncEditor.value?.nameSuffix??''};
 });
-/** 视图切换保留同一组编辑器，预演不提交任何请求。 */
+// 平台目录和租户配置共用侧栏，画布与预演使用完整内容宽度。
+const showMenu=computed(()=>surface.value==='definition' && step.value===0);
+
+/** 切换工作区只改变展示状态，共用的编辑器和待发布草稿始终保留。 */
 function changeSurface(value:string){
-  surface.value=value;expanded.value=false;
-  if(value==='scenarios'){step.value=0;detailTab.value='declaration';}
-  else if(value==='definition')detailTab.value='declaration';
-  else if(value==='review'){step.value=3;detailTab.value='checks';}
-  else detailTab.value='governance';
+  surface.value=value;
+  expanded.value=false;
+  step.value=0;
+  detailTab.value=value==='definition'?'declaration':value==='review'?'checks':'governance';
 }
+
+/** 在统一配置区内直接切换详情，避免统计入口与菜单选择不一致。 */
+function openOverviewDetail(key:string){
+  detailTab.value=key;
+}
+
+/** 从当前编辑项进入画布，预演返回时沿用画布选择，不提交业务变更。 */
 function goStep(i:number){
   if(i===3){changeSurface('review');return;}
-  if(i===0){changeSurface('scenarios');return;}
-  if(i===1){navigate(scene.value||modes.value[0]||'fields');return;}
-  if(!scene.value)navigate(modes.value[0]||'fields');
-  surface.value='scenarios';step.value=2;
+  if(i===0){
+    if(surface.value!=='definition')changeSurface('definition');
+    else {step.value=0;expanded.value=false;}
+    return;
+  }
+  if(i===1){
+    if(previewOpen.value){step.value=1;return;}
+    const current:Record<string,string>={
+      model:'fields',dataAccess:'access',configuration:currentMode.value,
+      capabilities:selected.value?.codingFields?.length?'coding':'fields',
+      lifecycle:'lifecycle',operations:'operations'
+    };
+    const target=showMenu.value?current[detailTab.value]:scene.value;
+    navigate(target||modes.value[0]||'fields');
+    return;
+  }
+  surface.value='definition';step.value=2;
 }
 /** 画布选择不创建业务事实，分支索引只用于打开已有表单。 */
 function pickNode(node:RelationNode){
@@ -507,7 +574,7 @@ async function releaseAll(){
   if(body.creation)await syncEditor.value?.refresh();
   if(body.operations.length)await actionEditor.value?.refresh();
   if(body.link)await runtimeEditor.value?.refresh();
-  checks.value=await props.api.readiness(object.objectType);
+  await readChecks(object.objectType);
  }catch(e){if(e!=='cancel'&&e!=='close'){receipt.value.push(tr('releaseStopped'));ElMessage.error(props.errorText(e));}}
  finally{releasing.value=false;}
 }
@@ -522,6 +589,66 @@ const reviewItems=computed(()=>{
   if(bindingChanged.value)items.push({key:onlyWorkflow.value?'workflow':'binding',label:t('businessObject.studio.unsaved')});
   return items;
 });
+const statusText=(key:string)=>t('businessObject.configSummary.'+key);
+/** 只汇总已返回的检查，不把缺项、加载失败或草稿当作已生效。 */
+const checkSummary=computed(()=>summarizeChecks(checks.value));
+const failedChecks=computed(()=>checkSummary.value.outstanding);
+/** 配置未完成和未检查保留独立提示，不能将不适用涂成失败。 */
+function checkTone(status:CheckStatus){
+  if(status==='PASSED')return 'success';
+  if(status==='FAILED')return 'danger';
+  return status==='PENDING_CONFIGURATION'?'warning':'info';
+}
+const failedOperations=computed(()=>readinessRows.value
+  .filter(row=>failedChecks.value.some(check=>check.operationCode===row.operationCode))
+  .map(row=>row.name));
+/** 概览限制长名单，全部检查仍可在检查与发布逐项查看。 */
+const failureSummary=computed(()=>{
+  const names=failedOperations.value;
+  const items=names.slice(0,3).join(' / ');
+  return names.length>3?t('businessObject.configSummary.more',{items,count:names.length}):items;
+});
+const checkLabel=computed(()=>checkState.value!=='loaded'?statusText(checkState.value):
+  !checks.value.length?statusText('unknown'):!checkSummary.value.total?statusText('noApplicable'):
+  t('businessObject.configSummary.result',{passed:checkSummary.value.passed,total:checkSummary.value.total}));
+/** 使用各编辑器的服务端快照，与当前会话待发布任务分开展示。 */
+const configurationRows=computed(()=>{
+  const rows:{key:string;label:string;state:string;detail:string;tab:string;mode?:string}[]=[];
+  const add=(key:string,state:string,detail:string,tab:string,mode?:string)=>{
+    rows.push({key,label:statusText(key),state,detail,tab,mode});
+  };
+  const result=(loaded:boolean,failed:unknown,busy:boolean)=>busy?'loading':failed?'failed':loaded?'loaded':'unknown';
+  const runtime=runtimeEditor.value,info=runtime?.overview;
+  const runtimeState=result(!!info,runtime?.error,!!runtime?.busy);
+  add('fields',runtimeState==='loaded'?(info?.fields.length?'configured':'empty'):runtimeState,info?.fields.join('、')??'','model');
+  if(selected.value?.codingFields?.length){
+    const list=encoderRows.value;
+    add('coding',codingState.value!=='loaded'?codingState.value:!list.length?'empty':list.every(r=>r.enabled)?'enabled':list.some(r=>r.enabled)?'partial':'disabled',
+      list.map(r=>r.name+' · '+r.field+' → '+r.ruleKey+' v'+r.ruleVersion+' ('+statusText(r.enabled?'enabled':'disabled')+')').join(' / '),'capabilities');
+  }
+  if(bindable.value.length||bindings.value.length){
+    add('bindings',bindingChanged.value?'modified':!bindings.value.length?'empty':'configured',
+      bindings.value.map(b=>[b.name||statusText('unnamed'),t('businessObject.services.'+b.service),b.operationId||b.operationCode,b.sceneCode].filter(Boolean).join(' · ')).join(' / '),
+      bindable.value.length?'configuration':'governance',onlyWorkflow.value?'workflow':'binding');
+  }
+  if(info?.target)add('arrival',runtimeState!=='loaded'?runtimeState:info.mode==='OFF'?'disabled':'enabled',info.target+' · '+tr(info.mode),'configuration','arrival');
+  const editor=actionEditor.value,plans=editor?.overview;
+  const planState=result(!!plans,editor?.error,!!editor?.busy);
+  if(editor?.supported!==false && (planAvailable.value||planState!=='loaded'))add('parallel',planState!=='loaded'?planState:!plans?.length?'empty':plans.every(p=>p.enabled)?'enabled':plans.some(p=>p.enabled)?'partial':'disabled',
+    plans?.map(p=>p.trigger+' · '+statusText(p.enabled?'enabled':'disabled')+' · '+t('businessObject.configSummary.branches',{count:p.count})).join(' / ')??'','configuration','parallel');
+  if(modes.value.includes('creation')){
+    const editor=syncEditor.value,rule=editor?.overview;
+    const state=result(!!rule,editor?.error,!!editor?.loading);
+    add('creation',state!=='loaded'?state:!rule?.target?'empty':rule.enabled?'enabled':'disabled',rule?.target??'','configuration','creation');
+  }
+  return rows;
+});
+/** 复用左侧导航与模式选择，避免打开第二份配置表单。 */
+function openConfiguration(row:typeof configurationRows.value[number]){
+  if(row.tab==='governance'){changeSurface('tracking');return;}
+  if(row.mode)task.value=row.mode;
+  detailTab.value=row.tab;
+}
 const baseline=ref('[]');
 const fieldFilter=ref('');
 const extension=ref('');
@@ -705,7 +832,7 @@ async function closeDetail(){
       <template #pagination><AppPagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" layout="total, sizes, prev, pager, next" @size-change="page=1" /></template>
     </ManagementTable></template>
   </BusinessWorkspace>
-  <TabbedDetailTemplate v-else master-data system-last :class="{'catalog-detail':platform}">
+  <TabbedDetailTemplate v-else master-data system-last :class="{'catalog-detail':showMenu}">
     <template #header>
       <PageHeader :title="name(selected)" always-show-title :back-disabled="busy" :back-label="t('businessObject.studio.back')" @back="closeDetail">
         <template v-if="platform" #actions>
@@ -715,7 +842,7 @@ async function closeDetail(){
         </template>
         <template #meta>
           <el-tag effect="plain" class="catalog-object-code">{{selected.objectType}}</el-tag>
-          <el-tag v-if="platform && selectedCatalogRow" class="app-status-tag" :type="selectedCatalogRow.enabled ? 'success' : 'info'">
+          <el-tag v-if="selectedCatalogRow" class="app-status-tag" :type="selectedCatalogRow.enabled ? 'success' : 'info'">
             {{t(selectedCatalogRow.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}
           </el-tag>
           <el-tag type="info" :title="t('businessObject.contractVersion')">v{{selected.version}}</el-tag>
@@ -740,41 +867,47 @@ async function closeDetail(){
       </ManagedDialog>
       <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" />
       <el-alert v-if="savedFeedback" :title="savedFeedback" type="success" :closable="false" />
+      <el-card v-if="!platform && showMenu" shadow="never" class="detail-section detail-profile-form">
+        <template #header>
+          <div class="detail-section-heading"><h2>{{guide('objectInfo')}}</h2></div>
+        </template>
+        <dl class="detail-field-grid m-0">
+          <div class="detail-readonly-field"><dt>{{t('businessObject.code')}}</dt><dd>{{selected.objectType}}</dd></div>
+          <div class="detail-readonly-field">
+            <dt>{{t('businessObject.state')}}</dt>
+            <dd>
+              <el-tag v-if="selectedCatalogRow" class="app-status-tag" :type="selectedCatalogRow.enabled ? 'success' : 'info'">
+                {{t(selectedCatalogRow.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}
+              </el-tag>
+              <span v-else>{{statusText('unknown')}}</span>
+            </dd>
+          </div>
+          <div class="detail-readonly-field"><dt>{{t('businessObject.name')}}</dt><dd>{{name(selected)}}</dd></div>
+          <div class="detail-readonly-field"><dt>{{t('businessObject.module')}}</dt><dd>{{selected.module}}</dd></div>
+          <div class="detail-readonly-field"><dt>{{t('businessObject.category')}}</dt><dd>{{t('businessObject.categories.'+selected.category)}}</dd></div>
+          <div class="detail-readonly-field"><dt>{{t('businessObject.contractVersion')}}</dt><dd>{{selected.version}}</dd></div>
+        </dl>
+      </el-card>
       <div class="journey-shell" :inert="releasing" v-loading="releasing">
       <div v-if="!platform" class="journey-top">
-        <el-button v-if="surface==='scenarios'&&step===0" type="primary" @click="goStep(1)">{{tr('openBoard')}}</el-button>
         <el-radio-group :model-value="surface"  :aria-label="tr('area')" @change="changeSurface(String($event))" class="journey-areas">
-          <el-radio-button v-for="key in ['scenarios','definition','review','tracking']" :key="key" :value="key">{{tr(key)}}</el-radio-button>
+          <el-radio-button v-for="key in ['definition','review','tracking']" :key="key" :value="key">{{tr(key)}}</el-radio-button>
         </el-radio-group>
+        <el-button v-if="showMenu" @click="goStep(1)">{{tr('openBoard')}}</el-button>
         <el-tag v-if="creationDirty||operationsDirty" type="warning">{{tr('unpublished')}}</el-tag>
       </div>
-      <div v-if="surface==='scenarios'||surface==='review'" class="wizard-steps">
-        <template v-for="(key,i) in ['scene','canvas','simulate','check']" :key="key">
-          <span v-if="i" class="wizard-line"/>
-          <el-button text :type="step===i?'primary':'default'" :aria-current="step===i?'step':undefined" @click="goStep(i)">
-            <span class="wizard-number">{{i+1}}</span>{{tr(key)}}
-          </el-button>
-        </template>
-      </div>
-      <div class="object-studio" :class="{standalone:surface!=='definition'&&!canvasOpen,'with-canvas':canvasOpen,'canvas-wide':canvasOpen&&expanded}">
-        <nav v-if="surface==='definition'" class="studio-menu" :aria-label="t('businessObject.studio.title')">
-          <template v-for="(items,i) in (platform ? catalogGroups : groups.slice(0,2))" :key="i">
-            <strong>{{platform ? guide('section'+i) : t('businessObject.studio.group'+i)}}</strong>
-            <el-button v-for="item in items" :key="item" text :bg="detailTab===item" :type="detailTab===item?'primary':'default'" :aria-current="detailTab===item?'page':undefined" @click="detailTab=item"><AppIcon v-if="platform" :name="icons[item]" :size="16"/>{{platform ? catalogLabel(item) : t('businessObject.studio.'+item)}}</el-button>
+      <div class="object-studio" :class="{standalone:!showMenu&&!canvasOpen,'with-canvas':canvasOpen,'canvas-wide':canvasOpen&&expanded}">
+        <nav v-if="showMenu" class="studio-menu" :aria-label="t('businessObject.studio.title')">
+          <template v-for="(items,i) in (platform ? catalogGroups : groups)" :key="i">
+            <strong>{{guide('section'+(platform ? i : i+1))}}</strong>
+            <el-button v-for="item in items" :key="item" text :bg="detailTab===item" :type="detailTab===item?'primary':'default'" :aria-current="detailTab===item?'page':undefined" @click="detailTab=item"><AppIcon :name="icons[item]" :size="16"/>{{platform || item==='declaration' ? catalogLabel(item) : t('businessObject.studio.'+item)}}</el-button>
           </template>
-          <el-collapse v-if="!platform" v-model="groupsOpen">
-            <el-collapse-item name="advanced" :title="guide('advanced')">
-              <div class="advanced-menu">
-                <el-button v-for="item in groups[2]" :key="item" text :bg="detailTab===item" :type="detailTab===item?'primary':'default'" @click="detailTab=item">{{t('businessObject.studio.'+item)}}</el-button>
-              </div>
-            </el-collapse-item>
-          </el-collapse>
         </nav>
         <RelationCanvas v-if="!platform&&journey" v-show="canvasOpen" ref="canvas" :targets="actionEditor?.targets??[]" @connect="connectNode" :journey="journey" :active="activeNode"
           :expanded="expanded" @pick="pickNode" @expand="expanded=!expanded"/>
         <ScenarioPreview v-if="!platform&&journey" v-show="previewOpen" :journey="journey" :scene="scene"/>
         <div v-show="!previewOpen&&!(canvasOpen&&expanded)" class="object-contract-sections" :aria-label="platform ? catalogLabel(detailTab) : undefined">
-          <h3 v-if="!platform">{{canvasOpen&&scene&&scene in icons?guide(scene):surface==='review'?tr('review'):surface==='tracking'?tr('tracking'):t('businessObject.studio.'+detailTab)}}</h3>
+          <h2 v-if="!platform && detailTab!=='declaration'" class="detail-section-title">{{canvasOpen&&scene&&scene in icons?guide(scene):surface==='review'?tr('review'):surface==='tracking'?tr('tracking'):t('businessObject.studio.'+detailTab)}}</h2>
           <template v-if="surface==='review'">
             <el-alert :closable="false" type="info" :title="tr('reviewHint')"/>
             <div v-for="job in queue" :key="job.codes[0]" class="task-row">
@@ -788,53 +921,62 @@ async function closeDetail(){
               <div>{{guide(item.key)}} · {{item.label}}</div>
               <el-button link type="primary" @click="navigate(item.key)">{{tr('locate')}}</el-button>
             </div>
-            <div class="object-config-toolbar">
-              <el-button v-for="key in modes" :key="key" @click="navigate(key)">{{guide(key+'Action')}}<AppIcon v-if="platform" name="arrowRight" :size="17"/></el-button>
-            </div>
+
           </template>
           <template v-if="detailTab==='configuration'&&!platform">
             <el-radio-group v-if="modes.length>1&&!canvasOpen" :model-value="currentMode" @change="task=String($event)" class="task-switch">
               <el-radio-button v-for="key in modes" :key="key" :value="key">{{guide(key)}}</el-radio-button>
             </el-radio-group>
             <el-empty v-if="!modes.length" :description="guide('noActions')"/>
-            <p v-else class="task-hint">{{guide(currentMode+'Steps')}}</p>
+            <p v-else class="task-hint">{{taskHint(currentMode)}} {{guide(currentMode+'Steps')}}</p>
           </template>
           <OperationPlanEditor ref="actionEditor" v-if="!platform" :key="'operations-'+selected.objectType" :object="selected" :tab="editorTab('parallel')" :api="api" :error-text="errorText" @available="showPlans" @dirty="operationsDirty=$event"/>
-          <CreationPlanEditor ref="syncEditor" v-if="!platform" :key="'creation-'+selected.objectType" :object="selected" :tab="editorTab('creation')" :api="api" :error-text="errorText" @dirty="creationDirty=$event"/>
+          <CreationPlanEditor :summary-visible="detailTab==='declaration' && modes.includes('creation')" ref="syncEditor" v-if="!platform" :key="'creation-'+selected.objectType" :object="selected" :tab="editorTab('creation')" :api="api" :error-text="errorText" @dirty="creationDirty=$event"/>
           <StudioRuntime ref="runtimeEditor" v-if="!platform" :key="selected.objectType" :type="selected.objectType" :tab="editorTab('arrival')" :api="api" :error-text="errorText" @available="runtimeTarget=$event"/>
           <template v-if="detailTab==='declaration'">
-            <div class="task-list" :class="{'scene-grid':platform || surface==='scenarios','catalog-grid':platform}">
+            <div v-if="platform" class="task-list scene-grid catalog-grid">
               <div v-for="key in tasks" :key="key" class="task-row">
-                <span v-if="platform" class="catalog-symbol"><AppIcon :name="icons[key]" :size="20"/></span>
-                <div><b><AppIcon v-if="!platform && icons[key]" :name="icons[key]" :size="18"/> {{platform ? guide(key+'Title') : guide(key)}}</b><p>{{platform ? guide(key+'Summary') : taskHint(key)}}</p></div>
-                <el-button :link="platform && key!==tasks[0]" :type="platform || key===tasks[0]?'primary':'default'" @click="navigate(key)">{{guide(key+'Action')}}<AppIcon v-if="platform" name="arrowRight" :size="17"/></el-button>
+                <span class="catalog-symbol"><AppIcon :name="icons[key]" :size="20"/></span>
+                <div><b>{{guide(key+'Title')}}</b><p>{{guide(key+'Summary')}}</p></div>
+                <el-button :link="key!==tasks[0]" type="primary" @click="navigate(key)">{{guide(key+'Action')}}<AppIcon name="arrowRight" :size="17"/></el-button>
               </div>
             </div>
-            <el-card v-if="platform" shadow="never" class="catalog-stats">
+            <template v-if="!platform">
+              <el-card shadow="never" class="detail-section catalog-panel">
+                <template #header>
+                  <div class="detail-section-heading catalog-heading">
+                    <h2>{{statusText('title')}}</h2>
+                    <el-button @click="changeSurface('review')">{{tr('review')}}</el-button>
+                  </div>
+                </template>
+                <div class="detail-field-grid">
+                  <div class="detail-readonly-field"><span>{{t('businessObject.studio.revision')}}</span><b>{{revision<0?statusText('none'):revision}}</b></div>
+                  <div class="detail-readonly-field"><span>{{statusText('bindingVersion')}}</span><b>{{published>0?'v'+published:statusText('unpublished')}}</b></div>
+                  <div class="detail-readonly-field"><span>{{guide('readinessTitle')}}</span>
+                    <el-tag class="app-status-tag" :type="failedChecks.length||checkState==='failed'?'warning':checkSummary.total?'success':'info'">{{checkLabel}}</el-tag>
+                    <span v-if="checkSummary.excluded">{{t('businessObject.configSummary.excluded',{count:checkSummary.excluded})}}</span>
+                  </div>
+                </div>
+                <el-alert v-if="queue.length" :closable="false" type="warning" :title="statusText('pending')+' · '+queue.map(job=>job.label).join(' / ')"/>
+                <el-alert v-if="failedChecks.length" :closable="false" type="warning" :title="statusText('failedItems')+' · '+failureSummary"/>
+              </el-card>
+              <el-card shadow="never" class="detail-section catalog-panel">
+                <template #header><div class="detail-section-heading"><h2>{{statusText('details')}}</h2></div></template>
+                <div v-for="row in configurationRows" :key="row.key" class="task-row">
+                  <div><b>{{row.label}}</b><p v-if="row.detail && !['failed','loading'].includes(row.state)">{{row.detail}}</p></div>
+                  <el-tag class="app-status-tag" :type="['enabled','configured'].includes(row.state)?'success':['failed','modified','partial'].includes(row.state)?'warning':'info'">{{statusText(row.state)}}</el-tag>
+                  <el-button v-if="row.tab!=='configuration'||(row.mode && modes.includes(row.mode))" link type="primary" @click="openConfiguration(row)">{{statusText('view')}}<AppIcon name="arrowRight" :size="16"/></el-button>
+                </div>
+              </el-card>
+            </template>
+            <el-card shadow="never" class="catalog-stats">
               <template #header><h2 class="detail-section-title">{{guide('statistics')}}</h2></template>
-              <div class="catalog-counts">
-                <el-button v-for="(count,key) in {
-                  model:selected.fields.length,
-                  operations:selected.operations.length,
-                  governance:activeGrants.length,
-                  pages:pageEditor.candidates.filter(entry => entryEnabled(entry.operationId)).length
-                }" :key="key" text bg @click="detailTab=key">
-                  <span><b>{{count}}</b>{{guide('count_'+key)}}</span><AppIcon name="arrowRight" :size="16"/>
+              <div class="catalog-counts" :class="{'tenant-counts':!platform}">
+                <el-button v-for="item in overviewCounts" :key="item.key" text bg @click="openOverviewDetail(item.key)">
+                  <span><b>{{item.count}}</b>{{item.label}}</span><AppIcon name="arrowRight" :size="16"/>
                 </el-button>
               </div>
             </el-card>
-            <el-collapse v-if="!platform"><el-collapse-item :title="guide('metadata')" name="metadata">
-            <dl class="detail-field-grid">
-              <div v-for="(value,key) in {code:selected.objectType,module:selected.module,category:t('businessObject.categories.'+selected.category),contractVersion:selected.version}" :key="key" class="detail-readonly-field">
-                <dt>{{t('businessObject.'+key)}}</dt><dd>{{value}}</dd>
-              </div>
-            </dl>
-            <el-descriptions :column="1" border>
-              <el-descriptions-item v-for="key in ['model','operations','capabilities']" :key="key" :label="t('businessObject.studio.'+key)">
-                <el-button link type="primary" @click="detailTab=key">{{ key==='model'?selected.fields.length:key==='operations'?selected.operations.length:capabilityRows.length }}</el-button>
-              </el-descriptions-item>
-            </el-descriptions>
-            </el-collapse-item></el-collapse>
           </template>
           <template v-if="detailTab==='model'">
             <el-card shadow="never" class="catalog-panel model-panel">
@@ -1257,7 +1399,8 @@ async function closeDetail(){
             <template v-if="!platform">
               <el-card shadow="never" class="catalog-panel check-panel">
                 <div class="detail-section-heading catalog-heading">
-                  <h2 class="detail-section-title">{{guide('readinessTitle')}} <el-tag type="info">{{t('businessObject.publishedVersion')}} · {{published}}</el-tag></h2>
+                  <h2 class="detail-section-title">{{guide('readinessTitle')}} <el-tag class="app-status-tag" type="info">{{checkLabel}}</el-tag>
+                    <el-tag v-if="checkSummary.excluded" class="app-status-tag" type="info">{{t('businessObject.configSummary.excluded',{count:checkSummary.excluded})}}</el-tag></h2>
                   <el-button v-operation="'BusinessObject.readiness'" type="primary" :loading="busy" @click="inspectReadiness">
                     <AppIcon name="refresh" :size="16"/>{{t('businessObject.checkReadiness')}}
                   </el-button>
@@ -1267,7 +1410,7 @@ async function closeDetail(){
                   <VxeColumn field="name" :title="t('businessObject.businessOperation')" min-width="180"/>
                   <VxeColumn v-for="column in [{key:'enabled',label:'platformEnabled'},{key:'connected',label:'pageConnected'},{key:'published',label:'executionPublished'}]" :key="column.key" :title="t('businessObject.'+column.label)" min-width="140">
                     <template #default="{row}">
-                      <el-tag class="app-status-tag" :type="row[column.key]===undefined?'info':row[column.key]?'success':'warning'">{{readinessText(row[column.key])}}</el-tag>
+                      <el-tag class="app-status-tag" :type="checkTone(row[column.key])">{{statusText(row[column.key])}}</el-tag>
                     </template>
                   </VxeColumn>
                 </VxeTable>
@@ -1284,7 +1427,7 @@ async function closeDetail(){
                   </VxeColumn>
                   <VxeColumn :title="t('businessObject.state')" min-width="150">
                     <template #default="{row}">
-                      <el-tag class="app-status-tag" :type="row.ready===undefined?'info':row.ready?'success':'warning'">{{readinessText(row.ready)}}</el-tag>
+                      <el-tag class="app-status-tag" :type="checkTone(checkStatus(row))">{{statusText(checkStatus(row))}}</el-tag>
                       <div v-if="row.category==='LIVE'" class="relation-note">{{t('businessObject.liveHint')}}</div>
                     </template>
                   </VxeColumn>
@@ -1430,9 +1573,9 @@ async function closeDetail(){
           </div>
         </div>
       </div>
-      <div v-if="!platform&&surface!=='definition'" class="wizard-footer">
-        <el-button v-if="canvasOpen||surface==='review'||previewOpen" @click="goStep(0)">{{tr('changeScene')}}</el-button>
-        <el-button v-if="previewOpen||surface==='review'||surface==='tracking'" @click="goStep(1)">{{tr('back')}}</el-button>
+      <div v-if="!platform && (canvasOpen || previewOpen)" class="wizard-footer">
+        <el-button @click="goStep(0)">{{tr('changeScene')}}</el-button>
+        <el-button v-if="previewOpen" @click="goStep(1)">{{tr('back')}}</el-button>
         <el-button v-if="canvasOpen" type="primary" @click="goStep(2)">{{tr('nextSimulation')}}</el-button>
         <el-button v-if="previewOpen" type="primary" @click="goStep(3)">{{tr('nextCheck')}}</el-button>
       </div>
@@ -1503,11 +1646,12 @@ async function closeDetail(){
 .catalog-detail .studio-menu strong:not(:first-child){border-top:1px solid var(--el-border-color-lighter)}
 .catalog-detail .studio-menu .el-button{min-height:36px}
 .catalog-grid.scene-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--app-section-gap)}
-.catalog-grid.scene-grid .task-row{padding:var(--app-content-padding);gap:12px;background:var(--el-bg-color);border-radius:var(--app-card-radius);border-color:var(--el-border-color-lighter)}
+.catalog-grid.scene-grid .task-row{padding:var(--app-content-padding);gap:8px;background:var(--el-bg-color);border-radius:var(--app-card-radius);border-color:var(--el-border-color-lighter)}
 .catalog-grid .task-row>div{flex-basis:150px}
-.catalog-grid .task-row p{margin-top:6px;font-size:var(--el-font-size-base);color:var(--el-text-color-regular)}
+.catalog-grid .task-row p{margin-top:var(--app-section-gap);font-size:var(--el-font-size-base);color:var(--el-text-color-regular)}
 .catalog-stats :deep(.el-card__header){padding:var(--app-content-padding)}
 .catalog-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--app-section-gap)}
+.tenant-counts{grid-template-columns:repeat(3,minmax(0,1fr))}
 .catalog-counts .el-button{height:auto;margin:0;padding:var(--app-content-padding);text-align:start;white-space:normal}
 .catalog-counts .el-button :deep(>span){width:100%;justify-content:space-between}
 .catalog-counts b{display:block;font-size:var(--el-font-size-extra-large);color:var(--el-color-primary);margin-bottom:4px}
@@ -1520,15 +1664,20 @@ async function closeDetail(){
 
 @container(max-width:900px){
   .catalog-grid.scene-grid{grid-template-columns:1fr}
-  .catalog-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .catalog-counts:not(.tenant-counts){grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.journey-shell{container-type:inline-size;min-width:0;background:var(--el-bg-color);border-radius:var(--el-border-radius-base)}
-.journey-top,.wizard-footer,.wizard-steps{display:flex;align-items:center;gap:var(--app-section-gap);padding:var(--app-content-padding);flex-wrap:wrap;border-bottom:1px solid var(--el-border-color-lighter)}
-.journey-top{justify-content:space-between}
+@container(max-width:520px){
+  .catalog-counts,.catalog-counts:not(.tenant-counts){grid-template-columns:minmax(0,1fr)}
+}
+.journey-shell{container-type:inline-size;min-width:0;background:var(--el-bg-color);border-radius:var(--app-card-radius)}
+.journey-top,.wizard-footer{display:flex;align-items:center;gap:var(--app-section-gap);padding:var(--app-content-padding);flex-wrap:wrap;border-bottom:1px solid var(--el-border-color-lighter)}
+.journey-top{justify-content:space-between;gap:8px}
+.journey-areas{order:-1}
+.wizard-footer{gap:8px}
+.catalog-counts .el-button :deep(>span){gap:8px;overflow-wrap:anywhere}
+.catalog-grid .el-button{margin:0;white-space:normal;height:auto;min-height:var(--el-component-size)}
 .wizard-footer{justify-content:flex-end;border-bottom:0;border-top:1px solid var(--el-border-color-lighter)}
-.wizard-line{height:1px;flex:1;background:var(--el-border-color)}
-.wizard-number{border-radius:50%;border:1px solid currentColor;width:1.65em;height:1.65em;display:inline-grid;place-items:center;margin-inline-end:6px}
-.wizard-steps .el-button,.wizard-footer .el-button{margin:0}
+.wizard-footer .el-button{margin:0}
 .object-studio.standalone,.object-studio.canvas-wide{grid-template-columns:minmax(0,1fr)}
 .object-studio.with-canvas:not(.canvas-wide){grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);align-items:start}
 .scene-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:var(--app-section-gap)}
@@ -1537,19 +1686,17 @@ async function closeDetail(){
 .scene-grid .task-row b svg{color:var(--el-color-primary)}
 .scene-grid .task-row p{margin-block-start:var(--app-section-gap)}
 @container(max-width:900px){.object-studio.with-canvas:not(.canvas-wide){grid-template-columns:minmax(0,1fr)}}
-@container(max-width:620px){.wizard-line{display:none}.wizard-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.wizard-number{display:none}.journey-areas{gap:var(--app-section-gap)}}
+@container(max-width:620px){.journey-areas{gap:var(--app-section-gap)}}
 
 .task-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--app-section-gap);padding:var(--app-content-padding);border-block-end:1px solid var(--el-border-color-lighter)}
 .task-row>div{flex:1 1 260px;min-width:0}
 .task-row p,.task-hint{margin:0;color:var(--el-text-color-secondary);font-size:var(--el-font-size-small);overflow-wrap:anywhere}
 .task-hint{padding:var(--app-content-padding);background:var(--el-fill-color-light)}
-.advanced-menu{display:flex;flex-direction:column;gap:var(--app-section-gap)}
 .binding-entry{grid-column:1/-1}
 .business-object-binding.simple-workflow{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
 .task-switch{gap:var(--app-section-gap)}
-@media(max-width:760px){.studio-menu .el-collapse{width:100%}.advanced-menu{flex-direction:row;flex-wrap:wrap}}
 
-.object-studio{display:grid;grid-template-columns:minmax(150px,20%) minmax(0,1fr);gap:var(--app-section-gap);padding:var(--app-content-padding);background:var(--el-bg-color);border-radius:var(--el-border-radius-base)}
+.object-studio{display:grid;grid-template-columns:minmax(150px,20%) minmax(0,1fr);gap:var(--app-section-gap);padding:var(--app-content-padding);background:var(--el-bg-color);border-radius:var(--app-card-radius)}
 .studio-menu{display:flex;flex-direction:column;gap:var(--app-section-gap);border-inline-end:1px solid var(--el-border-color-lighter);padding-inline-end:var(--app-content-padding)}
 .studio-menu .el-button{margin:0;justify-content:flex-start;height:auto;white-space:normal;text-align:start}
 .studio-menu strong{color:var(--el-text-color-secondary);font-size:var(--el-font-size-small)}

@@ -1821,6 +1821,42 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  configSummary:
+    PASSED: "通过"
+    FAILED: "未通过"
+    PENDING_CONFIGURATION: "待配置"
+    NOT_APPLICABLE: "不适用"
+    UNCHECKED: "未检查"
+    noApplicable: "无适用检查项"
+    excluded: "{count} 项不适用，不计入通过率"
+    more: "{items} 等 {count} 个操作"
+    bindingVersion: "绑定发布版本"
+    platform: "平台状态"
+    title: "配置状态"
+    details: "配置明细"
+    fields: "补充字段"
+    coding: "编码规则绑定"
+    bindings: "操作绑定（当前草稿）"
+    arrival: "到场联动"
+    parallel: "条件与并行"
+    creation: "同步创建"
+    loading: "读取中"
+    failed: "读取失败"
+    unknown: "尚未核实"
+    configured: "已配置"
+    empty: "未配置"
+    enabled: "已启用"
+    disabled: "已停用"
+    partial: "部分启用"
+    modified: "未保存"
+    unnamed: "未命名"
+    none: "未保存草稿"
+    unpublished: "未发布"
+    pending: "待发布变更"
+    failedItems: "检查未通过的操作"
+    view: "查看详情"
+    result: "已通过 {passed} / {total} 项"
+    branches: "{count} 个分支"
   journey:
     BulkInboundQualityOrder: "待质检任务"
     BulkWarehouseReceiptOrder: "收货准备待办"
@@ -1835,7 +1871,7 @@ businessObject:
     mapArrival: "入库作业字段映射"
     area: "工作台视图"
     scenarios: "场景配置"
-    definition: "对象定义"
+    definition: "业务配置"
     review: "检查与发布"
     tracking: "运行追踪"
     scene: "选择场景"
@@ -1891,7 +1927,7 @@ businessObject:
     branches: "当前分支"
     chooseTarget: "请选择目标并完成映射"
     operations: "业务操作"
-    changeScene: "更换场景"
+    changeScene: "返回配置"
     back: "返回画布"
     nextSimulation: "下一步 · 模拟运行"
     nextCheck: "下一步 · 检查发布"
@@ -2413,6 +2449,7 @@ businessObject:
   checks:
     TYPE_ENABLED: 平台类型启用
     PAGE_RELATION: 页面操作关联
+    COMMAND_UNAVAILABLE: "类型化命令执行器未接通"
     PUBLISHED_BINDING: 已发布行为策略
     WORKFLOW_VERSION: 兼容流程版本
     PRINT_SCENE: 兼容打印场景

@@ -42,8 +42,32 @@ public final class BusinessObjects {
   public record PageRelationship(String operationCode,String operationId) {}
   /** 可关联候选项，包含真实页面及接口，compatibleOperationCode 为业务允许关联的动作。 */
   public record PageCandidate(String operationId,String compatibleOperationCode,String permissionCode,PageOperation pageOperation) {}
-  /** 通用就绪检查；STATIC 表示配置事实，LIVE 表示瞬时依赖，不构成业务执行授权。 */
-  public record Check(String operationCode,String category,String code,boolean ready,String target) {}
+  /** 仅 NOT_APPLICABLE 排除出分母，缺少配置、未核实和失败均不得计为通过。 */
+  public enum CheckStatus { PASSED, FAILED, PENDING_CONFIGURATION, NOT_APPLICABLE, UNCHECKED }
+
+  /**
+   * 接入诊断不构成业务执行授权，适用性由服务端按原始声明确定。
+   * @param operationCode 对象内操作编码
+   * @param category STATIC 为配置事实，LIVE 为瞬时依赖
+   * @param code 稳定检查项编码
+   * @param ready 兼容原客户端，仅 PASSED 为真
+   * @param target 允许管理端查看的检查目标
+   * @param status 检查结论，不适用不能伪装成通过
+   */
+  public record Check(String operationCode,String category,String code,boolean ready,String target,CheckStatus status) {
+    public Check {
+      Objects.requireNonNull(status);
+      if (ready != (status == CheckStatus.PASSED)) throw new IllegalArgumentException("CHECK_STATUS_INVALID");
+    }
+    /** 已实际执行的二值检查沿用旧调用约定。 */
+    public Check(String operationCode,String category,String code,boolean ready,String target) {
+      this(operationCode,category,code,ready,target,ready?CheckStatus.PASSED:CheckStatus.FAILED);
+    }
+    /** 从唯一结论生成兼容字段，避免状态与布尔值漂移。 */
+    public Check(String operationCode,String category,String code,CheckStatus status,String target) {
+      this(operationCode,category,code,status==CheckStatus.PASSED,target,status);
+    }
+  }
   /** 业务端可执行性解释，reasonCode 是安全稳定码，不能暴露无权对象的存在性。 */
   public record Availability(String operationCode,String operationId,boolean allowed,String reasonCode) {}
   /** 打印投影契约编码，例如 sales.order.v1；实际数据由业务服务授权提供。 */
