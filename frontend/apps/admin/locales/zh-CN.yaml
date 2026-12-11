@@ -1821,6 +1821,43 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  boundary:
+    scopeView: "对象范围"
+    bucketBusiness: "业务对象"
+    bucketSystem: "系统与引擎资源"
+    bucketAll: "全部"
+    tier: "治理层级"
+    tiers:
+      CONFIGURABLE_BUSINESS_OBJECT: "可配置业务对象"
+      BASIC_BUSINESS_OBJECT: "基础业务对象"
+      SYSTEM_RESOURCE: "系统与引擎资源"
+    grantBlocked:
+      SYSTEM_RESOURCE: "系统与专业引擎资源仅用于平台契约台账、权限声明与入口管控，禁止开放给租户业务配置；如有历史遗留授权可在此收回。"
+      BASIC_BUSINESS_OBJECT: "该对象尚未声明审批、打印、编码或编排等租户可配置能力，无需开放至租户业务配置；如有历史授权可在此收回。"
+    workbenchHint: "仅展示平台已向当前租户开放且具备审批、打印、编码或编排能力的业务对象。"
+    contractReference: "契约参考"
+    configNav: "配置与装配"
+    releaseQueue: "待发布变更队列"
+    draftDiff: "草稿与生效版差异"
+    diffChange: "变更类型"
+    diffStatus:
+      added: "新增"
+      modified: "修改"
+      removed: "移除"
+      unchanged: "未变"
+    publishedSnapshot: "当前生效版本"
+    draftSnapshot: "当前草稿"
+    historyTitle: "历史发布版本"
+    historyHint: "历史发布快照不可覆写。将兼容版本载入草稿后，需复核差异并执行保存与发布生成新版本。"
+    noHistory: "尚无已发布的历史版本"
+    compatible: "兼容当前契约"
+    incompatible: "契约已升级（不兼容）"
+    bindingCount: "绑定数"
+    publishedAt: "发布时间"
+    restoreDraft: "载入为草稿"
+    restoreConfirm: "将历史发布版本 v{version} 的绑定载入当前编辑草稿？不会覆盖已发布版本，保存并发布后才会生成新版本。"
+    restoredHint: "已将 v{version} 载入草稿，请核对差异后再保存或发布。"
+    conflictHint: "配置已被其他管理员更新（并发版本冲突）。是否立即重新加载最新配置？当前未保存修改将被丢弃。"
   configSummary:
     PASSED: "通过"
     FAILED: "未通过"
@@ -2337,6 +2374,14 @@ businessObject:
   capabilityOverviewHint: 查看可关联流程、打印场景或编码规则的能力。直接执行业务的能力可在交互契约展开行查看。
   noConfigurableCapabilities: 此对象未声明可配置的通用能力
   contractReference: 契约引用
+  capabilityBindingState:
+    published: 已发布
+    effective: 已生效
+    draft: 草稿
+    disabled: 已停用
+    unavailable: 关联不可用
+    unknown: 状态未知
+    unbound: 未关联
   configureCapability: 维护关联配置
   partnerOperations:
     list: "查询客商"

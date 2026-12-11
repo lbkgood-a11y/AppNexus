@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/bff/platform")
 public class IntegrationClientController {
     private final IntegrationClients clients;
-    public IntegrationClientController(IntegrationClients clients){this.clients=clients;}
+    private final tools.jackson.databind.json.JsonMapper json;
+    /** @param clients 可信平台客户端管理用例 @param json 应用请求映射器 */
+    public IntegrationClientController(IntegrationClients clients,tools.jackson.databind.json.JsonMapper json){this.clients=clients;this.json=json;}
     /** 非空 scopes 仅允许已发布外部操作；名称最长 100 字符。 */
     public record Creation(String name,Set<String> scopes){}
     /** version 为读取的非负版本，状态和权限同时完整覆盖。 */
@@ -24,20 +26,36 @@ public class IntegrationClientController {
  @com.appnexus.contracts.operation.OperationBinding(id="IntegrationClient.list",reference=true, enforceDeclaredPermission=true)
   @com.appnexus.contracts.operation.RecordAuditSource(table="integration_client",binaryKey=false,managedTenant="tenant")
  @GetMapping("/tenants/{tenant}/clients")
-    ResponseEntity<List<IntegrationClients.View>> list(Authentication auth,@PathVariable UUID tenant){return ok(clients.list(UUID.fromString(auth.getName()),tenant));}
+    ResponseEntity<List<Map<String,Object>>> list(Authentication auth,@PathVariable UUID tenant){return ok(clients.list(UUID.fromString(auth.getName()),tenant).stream().map(client->view("list",client)).toList());}
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="IntegrationClient.create",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/tenants/{tenant}/clients")
-    ResponseEntity<IntegrationClients.Created> create(Authentication auth,@PathVariable UUID tenant,@RequestBody Creation input){
-        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(clients.create(UUID.fromString(auth.getName()),tenant,input.name(),input.scopes()));
+    ResponseEntity<SensitiveResponse> create(Authentication auth,@PathVariable UUID tenant,@RequestBody Map<String,Object> raw){
+        var input=bind("create",raw,Creation.class);
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(receipt("create",clients.create(UUID.fromString(auth.getName()),tenant,input.name(),input.scopes())));
     }
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="IntegrationClient.update",reference=true, enforceDeclaredPermission=true)
   @PutMapping("/clients/{id}")
-    ResponseEntity<IntegrationClients.View> update(Authentication auth,@PathVariable String id,@RequestBody Change input){return ok(clients.update(UUID.fromString(auth.getName()),id,input.version(),input.enabled(),input.scopes()));}
+    ResponseEntity<Map<String,Object>> update(Authentication auth,@PathVariable String id,@RequestBody Map<String,Object> raw){var input=bind("update",raw,Change.class);return ok(view("update",clients.update(UUID.fromString(auth.getName()),id,input.version(),input.enabled(),input.scopes())));}
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="IntegrationClient.rotate",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/clients/{id}/secret-rotation")
-    ResponseEntity<IntegrationClients.Created> rotate(Authentication auth,@PathVariable String id,@RequestBody Rotation input){return ok(clients.rotate(UUID.fromString(auth.getName()),id,input.version()));}
+    ResponseEntity<SensitiveResponse> rotate(Authentication auth,@PathVariable String id,@RequestBody Map<String,Object> raw){var input=bind("rotate",raw,Rotation.class);return ok(receipt("rotate",clients.rotate(UUID.fromString(auth.getName()),id,input.version())));}
+    private <T> T bind(String operation,Map<String,Object> body,Class<T> type){
+        if(!IntegrationClientDeclaration.access(operation).accepts(body,""))throw invalid();
+        try{return json.convertValue(body,type);}catch(IllegalArgumentException|tools.jackson.core.JacksonException failure){throw invalid();}
+    }
+    private static org.springframework.web.ErrorResponseException invalid(){
+        return AccountSettingsController.problem(HttpStatus.BAD_REQUEST,"INVALID_INTEGRATION_INPUT","集成客户端字段无效");
+    }
+    private Map<String,Object> view(String operation,IntegrationClients.View value){
+        return IntegrationClientDeclaration.access(operation).project(json.convertValue(value,Map.class),"");
+    }
+    private SensitiveResponse receipt(String operation,IntegrationClients.Created created){
+        Map<String,Object> out=new LinkedHashMap<>();out.put("client",view(operation,created.client()));
+        if(IntegrationClientDeclaration.access(operation).readable().contains("secret"))out.put("secret",created.secret());
+        return new SensitiveResponse(out);
+    }
     private <T> ResponseEntity<T> ok(T value){return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(value);}
 }

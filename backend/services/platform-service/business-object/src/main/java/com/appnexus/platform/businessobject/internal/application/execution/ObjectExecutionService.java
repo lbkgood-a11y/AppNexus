@@ -94,10 +94,14 @@ public final class ObjectExecutionService implements BusinessObjectExecution {
         verifyEntry(context, request, descriptor, operation, provider.commandPermissions(operation));
       // 原用例拥有业务事务和附加授权；查询与新建不伪造记录、审批事实或流程关联。
       Class<?> inputType = runtime.inputTypes().get(request.operationCode());
+      var fieldRoute=provider instanceof ObjectFieldRoutes.Provider owner
+              ? Objects.requireNonNull(owner.fieldRoutes().routes().get("command:"+operation.operationCode()),"缺少公共命令字段约束") : null;
+      if(fieldRoute!=null&&!fieldRoute.accepts(request.command()))throw new Rejection(400,"BUSINESS_OBJECT_COMMAND_INVALID");
       Object input = commandDecoder.decode(request.command(), inputType);
       if (!inputType.isInstance(input))
         throw new Rejection(400, "BUSINESS_OBJECT_COMMAND_INVALID");
-      return new Result(null, runtime.execute(context, request, input));
+      var response=runtime.execute(context,request,input);
+      return new Result(null,fieldRoute==null?response:platform.commandProjection(context,platformEntry,fieldRoute,response));
     }
     return transaction.call(() -> executeLocked(context, request));
   }

@@ -4,7 +4,7 @@ import {operationImpact} from './operationImpact';
 import { computed, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { FloatingError, RecordAuditDetails, VxeTable, VxeColumn, setErrorFeedback } from '@appnexus/ui';
+import { FloatingError, InfoHint, RecordAuditDetails, VxeTable, VxeColumn, setErrorFeedback } from '@appnexus/ui';
 import type { ActionBranch, BusinessObjectApi, Descriptor, OperationPlans, OperationTrace } from './index';
 const props=defineProps<{object:Descriptor;api:BusinessObjectApi;tab:string;errorText:(error:unknown)=>string}>();
 const emit=defineEmits<{dirty:[value:boolean];available:[supported:boolean,targets:number]}>();
@@ -195,156 +195,161 @@ defineExpose({overview,supported:computed(()=>data.value?.supported),error,pendi
 }});
 </script>
 <template>
-  <section v-if="visible&&(data?.supported||error||busy)" v-loading="busy" class="operation-plan">
-    <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
-    <div class="operation-tools">
-      <strong>{{tr('title')}}</strong>
-      <el-tag v-if="dirty" type="warning">{{tr('dirty')}}</el-tag>
-      <el-button v-operation="'BusinessObject.operationPlans'" :disabled="busy" @click="reload">{{t('businessObject.refresh')}}</el-button>
-    </div>
-    <template v-if="data?.supported && tab==='configuration'">
-      <el-alert :title="tr(preparation?'prepareHint':'boundary')" type="info" :closable="false"/>
-      <div class="operation-tools">
-        <el-radio-group v-model="trigger" :disabled="busy" @change="selected=0">
-          <el-radio-button v-for="op in triggers" :key="op" :value="op">{{tr(op)}}</el-radio-button>
-        </el-radio-group>
-        <el-tag :type="published?.snapshot.enabled?'success':'info'">{{published?.snapshot.enabled?tr('active'):tr('inactive')}} {{published?'r'+published.snapshot.revision:''}}</el-tag>
+  <el-card shadow="never" v-if="visible&&(data?.supported||error||busy)" v-loading="busy" class="detail-section detail-profile-form operation-plan">
+    <template #header>
+      <div class="detail-section-heading operation-tools">
+        <h2>{{tr('title')}} <InfoHint v-if="data?.supported && tab==='configuration'" :content="tr(preparation?'prepareHint':'boundary')" /></h2>
+        <el-tag v-if="dirty" type="warning">{{tr('dirty')}}</el-tag>
+        <el-button v-operation="'BusinessObject.operationPlans'" :disabled="busy" @click="reload">{{t('businessObject.refresh')}}</el-button>
       </div>
-      <div class="operation-root">{{object.objectType}}.{{trigger}}　↓　{{tr('fanout')}}</div>
-      <template v-for="stage in stages" :key="stage">
+    </template>
+    <div class="detail-profile-form">
+      <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
+      <template v-if="data?.supported && tab==='configuration'">
+
         <div class="operation-tools">
-          <el-tag>{{tr('stage')}} {{stage}}</el-tag>
-          <small v-if="stage>1">{{tr('join')}}</small>
+          <el-radio-group v-model="trigger" :disabled="busy" @change="selected=0">
+            <el-radio-button v-for="op in triggers" :key="op" :value="op">{{tr(op)}}</el-radio-button>
+          </el-radio-group>
+          <el-tag :type="published?.snapshot.enabled?'success':'info'">{{published?.snapshot.enabled?tr('active'):tr('inactive')}} {{published?'r'+published.snapshot.revision:''}}</el-tag>
         </div>
-        <div class="operation-branches">
-        <template v-for="(b,i) in branches" :key="i">
-        <el-button v-if="b.stage===stage" :type="selected===i?'primary':'default'" plain @click="selected=i">
-          <span>{{b.slot}} · {{condition(b)}}<br/>↓ {{b.target}}.{{b.action}}</span>
-        </el-button>
-        </template>
-        </div>
-      </template>
-      <div class="operation-branches">
-        <el-button :disabled="branches.length>=(data.maxBranches??8)||!available.length" @click="addBranch()">＋ {{tr('add')}}</el-button>
-      </div>
-      <el-alert v-if="!data.targets.length" type="warning" :closable="false" :title="t('businessObject.creation.noTargets')"/>
-      <el-form v-if="branch" :key="trigger+selected" label-position="top" :disabled="busy">
-        <div class="detail-field-grid">
-          <el-form-item v-if="!preparation" :label="tr('stage')">
-            <el-radio-group v-model="branch.stage" class="stage-picker">
-              <el-radio-button v-for="level in (data.maxStages??4)" :key="level" :value="level">{{level}}</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item v-if="branch.action==='create'&&target?.actions.includes('setStatus')" :label="tr('compensation')">
-            <el-switch v-model="branch.compensate" :active-text="tr('undo')" />
-          </el-form-item>
-        </div>
-        <el-alert v-if="branch.compensate" type="warning" :closable="false" :title="tr('undoHint')"/>
-        <div class="detail-field-grid">
-          <el-form-item :label="tr('slot')"><el-input v-model="branch.slot" maxlength="32"/></el-form-item>
-          <el-form-item :label="tr('test')">
-            <el-select :model-value="branch.operator==='ELSE'?'__else':branch.field||'__always'" @change="chooseCondition">
-              <el-option value="__always" :label="tr('ALWAYS')"/><el-option value="__else" :label="tr('ELSE')"/>
-              <el-option v-for="(kind,key) in output" :key="key" :value="key" :label="(preparation?tr(String(key)):key)+' · '+kind"/>
-            </el-select>
-          </el-form-item>
-          <template v-if="branch.field">
-            <el-form-item :label="tr('operator')"><el-select v-model="branch.operator"><el-option v-for="op in operators(branch.field)" :key="op" :label="tr(op)" :value="op"/></el-select></el-form-item>
-            <el-form-item :label="tr('expected')">
-              <el-select v-if="branch.field==='enabled'" v-model="branch.expected"><el-option value="true"/><el-option value="false"/></el-select>
-              <el-input v-else v-model="branch.expected" maxlength="100"/>
-            </el-form-item>
-          </template>
-          <el-form-item :label="tr('target')">
-            <el-select v-model="branch.target" @change="selectTarget(branch)">
-              <el-option v-for="item in data.targets" :key="item.type" :disabled="preparation&&branches.some(b=>b!==branch&&b.target===item.type)" :value="item.type" :label="locale.startsWith('zh')?item.nameZh:item.nameEn"/>
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="tr('action')">
-            <el-select v-model="branch.action" @change="resetInputs(branch)"><el-option v-for="op in target?.actions" :key="op" :value="op" :label="operationLabel(op)"/></el-select>
-          </el-form-item>
-        </div>
-        <el-alert v-if="preparation && target?.runtimeOperation" type="info" :closable="false"
-          :title="t('businessObject.parallel.executionAccess',{operation:target.runtimeOperation})"/>
-        <el-alert v-if="!preparation&&branch.action!=='create'" :closable="false" :title="tr('linked')" type="warning"/>
-        <VxeTable :data="options(branch)" border="inner" size="small">
-          <VxeColumn :title="tr('from')" min-width="165"><template #default="{row}">
-            <el-select v-model="branch.mapping[row.key]" :aria-label="row.key" :disabled="row.kind==='PARENT'" :clearable="!row.required">
-              <el-option v-for="f in row.choices" :key="f" :value="f" :label="preparation?tr(f):f"/>
-            </el-select>
-          </template></VxeColumn>
-          <VxeColumn :title="tr('to')" min-width="150"><template #default="{row}">→ {{preparation?tr(row.key):row.key}}{{row.required?' *':''}}</template></VxeColumn>
-          <VxeColumn field="kind" :title="t('businessObject.fieldType')" min-width="110"/>
-        </VxeTable>
-        <div v-if="branch.action==='create'" class="detail-field-grid">
-          <el-form-item :label="t('businessObject.creation.codeSuffix')"><el-input v-model="branch.codeSuffix" maxlength="16"/></el-form-item>
-          <el-form-item :label="t('businessObject.creation.nameSuffix')"><el-input v-model="branch.nameSuffix" maxlength="40"/></el-form-item>
-        </div>
-        <el-button type="danger" link @click="removeBranch">{{tr('remove')}}</el-button>
-      </el-form>
-      <el-alert v-if="invalid" type="warning" :closable="false" :title="invalid"/>
-      <div class="operation-tools">
-        <el-button v-if="published?.snapshot.enabled" v-operation="'BusinessObject.publishOperations'" :disabled="busy" @click="publish(false)">{{tr('stop')}}</el-button>
-        <el-button v-operation="'BusinessObject.publishOperations'" :disabled="busy||!!invalid||!branches.length" type="primary" @click="publish(true)">{{tr('publish')}}</el-button>
-      </div>
-      <RecordAuditDetails v-if="published" :audit="published"/>
-    </template>
-    <div v-if="data?.supported && tab==='governance'" class="operation-tools">
-      <el-input v-model.trim="lookupTrace" maxlength="36" clearable :placeholder="t('businessObject.relation.traceId')"/>
-      <el-button v-operation="'BusinessObject.traceOperations'" :disabled="busy||!validTrace" @click="inspect(lookupTrace)">
-        {{tr('trace')}}
-      </el-button>
-    </div>
-    <VxeTable v-if="data?.supported && tab==='governance'" :data="data.runs" size="small" border="inner">
-      <VxeColumn type="expand"><template #content="{row}"><RecordAuditDetails :audit="row"/></template></VxeColumn>
-      <VxeColumn :title="tr('trace')" min-width="135">
-        <template #default="{row}">
-          <el-button v-if="row.traceId" link type="primary" v-operation="'BusinessObject.traceOperations'" @click="inspect(row.traceId)">{{tr('trace')}}</el-button>
-          <span v-else>—</span>
-        </template>
-      </VxeColumn>
-      <VxeColumn v-for="k in ['sourceOp','branchKey','targetType','targetOp','resultCode','attempts','eventId','revision']" :key="k" :field="k" :title="tr(k)" min-width="135"/>
-    </VxeTable>
-    <template v-if="tab==='governance'&&trace">
-      <div class="operation-tools">
-        <strong>{{tr('trace')}} · {{trace}}</strong>
-        <el-button v-operation="'BusinessObject.traceOperations'" @click="inspect(trace)">{{t('businessObject.refresh')}}</el-button>
-      </div>
-      <el-empty v-if="!nodes.length&&!busy" :description="tr('noTrace')"/>
-      <el-timeline>
-        <el-timeline-item v-for="(node,i) in nodes" :key="node.eventId" :timestamp="node.createdAt"
-          :type="['SUCCESS','COMPENSATED'].includes(node.resultCode)?'success':'warning'">
-          <strong>#{{i+1}} · {{node.sourceType}}.{{node.sourceOp}} → {{node.targetType}}.{{node.targetOp}}</strong>
+        <div class="operation-root">{{object.objectType}}.{{trigger}}　↓　{{tr('fanout')}}</div>
+        <template v-for="stage in stages" :key="stage">
           <div class="operation-tools">
-            <el-tag>{{node.stageNo?tr('stage')+' '+node.stageNo:tr('compensation')}}</el-tag>
-            <span>{{node.branchKey}} · {{node.resultCode}} · r{{node.revision}}</span>
-            <span v-if="node.parentEvent">{{tr('parent')}} #{{lineage.get(node.parentEvent)??'—'}}</span>
+            <el-tag>{{tr('stage')}} {{stage}}</el-tag>
+            <small v-if="stage>1">{{tr('join')}}</small>
           </div>
-          <p>{{tr('batch')}} {{node.batchId}} · {{node.batchState}} · {{tr('pending')}} {{node.remaining}}</p>
-          <p>{{tr('eventId')}} {{node.eventId}} · {{tr('attempts')}} {{node.attempts}} · {{node.failureCode||'—'}}</p>
-          <el-descriptions v-if="node.receipts?.length" :column="1" border :title="t('businessObject.relation.receipts')">
-            <el-descriptions-item v-for="(receipt,index) in node.receipts" :key="index"
-              :label="t('businessObject.relation.'+receipt.service)">
-              {{receipt.consumer??''}} {{receipt.state}}
-              <span v-if="receipt.attempts!==undefined"> · {{tr('attempts')}} {{receipt.attempts}}</span>
-            </el-descriptions-item>
-          </el-descriptions>
-          <el-collapse v-if="node.history.length">
-            <el-collapse-item :title="tr('attemptHistory')" :name="node.eventId">
-              <p v-for="attempt in node.history" :key="attempt.attemptNo">
-                #{{attempt.attemptNo}} · {{attempt.startedAt}} → {{attempt.outcome==='PROCESSING'?'…':attempt.finishedAt}}
-                · {{attempt.outcome}} {{attempt.failureCode}}
-              </p>
-              <RecordAuditDetails :audit="node"/>
-            </el-collapse-item>
-          </el-collapse>
-        </el-timeline-item>
-      </el-timeline>
-    </template>
-  </section>
+          <div class="operation-branches">
+          <template v-for="(b,i) in branches" :key="i">
+          <el-button v-if="b.stage===stage" :type="selected===i?'primary':'default'" plain @click="selected=i">
+            <span>{{b.slot}} · {{condition(b)}}<br/>↓ {{b.target}}.{{b.action}}</span>
+          </el-button>
+          </template>
+          </div>
+        </template>
+        <div class="operation-branches">
+          <el-button :disabled="branches.length>=(data.maxBranches??8)||!available.length" @click="addBranch()">＋ {{tr('add')}}</el-button>
+        </div>
+        <el-alert v-if="!data.targets.length" type="warning" :closable="false" :title="t('businessObject.creation.noTargets')"/>
+        <el-form v-if="branch" :key="trigger+selected" class="business-border-label-form" label-position="top" :disabled="busy">
+          <div class="detail-field-grid">
+            <el-form-item v-if="!preparation" :label="tr('stage')">
+              <el-radio-group v-model="branch.stage" class="stage-picker">
+                <el-radio-button v-for="level in (data.maxStages??4)" :key="level" :value="level">{{level}}</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item v-if="branch.action==='create'&&target?.actions.includes('setStatus')" :label="tr('compensation')">
+              <el-switch v-model="branch.compensate" :active-text="tr('undo')" />
+            </el-form-item>
+          </div>
+          <el-alert v-if="branch.compensate" type="warning" :closable="false" :title="tr('undoHint')"/>
+          <div class="detail-field-grid">
+            <el-form-item :label="tr('slot')"><el-input v-model="branch.slot" maxlength="32"/></el-form-item>
+            <el-form-item :label="tr('test')">
+              <el-select :model-value="branch.operator==='ELSE'?'__else':branch.field||'__always'" @change="chooseCondition">
+                <el-option value="__always" :label="tr('ALWAYS')"/><el-option value="__else" :label="tr('ELSE')"/>
+                <el-option v-for="(kind,key) in output" :key="key" :value="key" :label="(preparation?tr(String(key)):key)+' · '+kind"/>
+              </el-select>
+            </el-form-item>
+            <template v-if="branch.field">
+              <el-form-item :label="tr('operator')"><el-select v-model="branch.operator"><el-option v-for="op in operators(branch.field)" :key="op" :label="tr(op)" :value="op"/></el-select></el-form-item>
+              <el-form-item :label="tr('expected')">
+                <el-select v-if="branch.field==='enabled'" v-model="branch.expected"><el-option value="true"/><el-option value="false"/></el-select>
+                <el-input v-else v-model="branch.expected" maxlength="100"/>
+              </el-form-item>
+            </template>
+            <el-form-item :label="tr('target')">
+              <el-select v-model="branch.target" @change="selectTarget(branch)">
+                <el-option v-for="item in data.targets" :key="item.type" :disabled="preparation&&branches.some(b=>b!==branch&&b.target===item.type)" :value="item.type" :label="locale.startsWith('zh')?item.nameZh:item.nameEn"/>
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="tr('action')">
+              <template #label>
+                {{tr('action')}}
+                <InfoHint v-if="preparation && target?.runtimeOperation" :content="t('businessObject.parallel.executionAccess',{operation:target.runtimeOperation})" />
+                <InfoHint v-else-if="!preparation && branch.action!=='create'" :content="tr('linked')" />
+              </template>
+              <el-select v-model="branch.action" @change="resetInputs(branch)"><el-option v-for="op in target?.actions" :key="op" :value="op" :label="operationLabel(op)"/></el-select>
+            </el-form-item>
+          </div>
+          <VxeTable :data="options(branch)" border="inner" size="small">
+            <VxeColumn :title="tr('from')" min-width="165"><template #default="{row}">
+              <el-select v-model="branch.mapping[row.key]" :aria-label="row.key" :disabled="row.kind==='PARENT'" :clearable="!row.required">
+                <el-option v-for="f in row.choices" :key="f" :value="f" :label="preparation?tr(f):f"/>
+              </el-select>
+            </template></VxeColumn>
+            <VxeColumn :title="tr('to')" min-width="150"><template #default="{row}">→ {{preparation?tr(row.key):row.key}}{{row.required?' *':''}}</template></VxeColumn>
+            <VxeColumn field="kind" :title="t('businessObject.fieldType')" min-width="110"/>
+          </VxeTable>
+          <div v-if="branch.action==='create'" class="detail-field-grid">
+            <el-form-item :label="t('businessObject.creation.codeSuffix')"><el-input v-model="branch.codeSuffix" maxlength="16"/></el-form-item>
+            <el-form-item :label="t('businessObject.creation.nameSuffix')"><el-input v-model="branch.nameSuffix" maxlength="40"/></el-form-item>
+          </div>
+          <el-button type="danger" link @click="removeBranch">{{tr('remove')}}</el-button>
+        </el-form>
+        <el-alert v-if="invalid" type="warning" :closable="false" :title="invalid"/>
+        <div class="operation-tools">
+          <el-button v-if="published?.snapshot.enabled" v-operation="'BusinessObject.publishOperations'" :disabled="busy" @click="publish(false)">{{tr('stop')}}</el-button>
+          <el-button v-operation="'BusinessObject.publishOperations'" :disabled="busy||!!invalid||!branches.length" type="primary" @click="publish(true)">{{tr('publish')}}</el-button>
+        </div>
+        <RecordAuditDetails v-if="published" :audit="published"/>
+      </template>
+      <div v-if="data?.supported && tab==='governance'" class="operation-tools">
+        <el-input v-model.trim="lookupTrace" maxlength="36" clearable :placeholder="t('businessObject.relation.traceId')"/>
+        <el-button v-operation="'BusinessObject.traceOperations'" :disabled="busy||!validTrace" @click="inspect(lookupTrace)">
+          {{tr('trace')}}
+        </el-button>
+      </div>
+      <VxeTable v-if="data?.supported && tab==='governance'" :data="data.runs" size="small" border="inner">
+        <VxeColumn type="expand"><template #content="{row}"><RecordAuditDetails :audit="row"/></template></VxeColumn>
+        <VxeColumn :title="tr('trace')" min-width="135">
+          <template #default="{row}">
+            <el-button v-if="row.traceId" link type="primary" v-operation="'BusinessObject.traceOperations'" @click="inspect(row.traceId)">{{tr('trace')}}</el-button>
+            <span v-else>—</span>
+          </template>
+        </VxeColumn>
+        <VxeColumn v-for="k in ['sourceOp','branchKey','targetType','targetOp','resultCode','attempts','eventId','revision']" :key="k" :field="k" :title="tr(k)" min-width="135"/>
+      </VxeTable>
+      <template v-if="tab==='governance'&&trace">
+        <div class="operation-tools">
+          <strong>{{tr('trace')}} · {{trace}}</strong>
+          <el-button v-operation="'BusinessObject.traceOperations'" @click="inspect(trace)">{{t('businessObject.refresh')}}</el-button>
+        </div>
+        <el-empty v-if="!nodes.length&&!busy" :description="tr('noTrace')"/>
+        <el-timeline>
+          <el-timeline-item v-for="(node,i) in nodes" :key="node.eventId" :timestamp="node.createdAt"
+            :type="['SUCCESS','COMPENSATED'].includes(node.resultCode)?'success':'warning'">
+            <strong>#{{i+1}} · {{node.sourceType}}.{{node.sourceOp}} → {{node.targetType}}.{{node.targetOp}}</strong>
+            <div class="operation-tools">
+              <el-tag>{{node.stageNo?tr('stage')+' '+node.stageNo:tr('compensation')}}</el-tag>
+              <span>{{node.branchKey}} · {{node.resultCode}} · r{{node.revision}}</span>
+              <span v-if="node.parentEvent">{{tr('parent')}} #{{lineage.get(node.parentEvent)??'—'}}</span>
+            </div>
+            <p>{{tr('batch')}} {{node.batchId}} · {{node.batchState}} · {{tr('pending')}} {{node.remaining}}</p>
+            <p>{{tr('eventId')}} {{node.eventId}} · {{tr('attempts')}} {{node.attempts}} · {{node.failureCode||'—'}}</p>
+            <el-descriptions v-if="node.receipts?.length" :column="1" border :title="t('businessObject.relation.receipts')">
+              <el-descriptions-item v-for="(receipt,index) in node.receipts" :key="index"
+                :label="t('businessObject.relation.'+receipt.service)">
+                {{receipt.consumer??''}} {{receipt.state}}
+                <span v-if="receipt.attempts!==undefined"> · {{tr('attempts')}} {{receipt.attempts}}</span>
+              </el-descriptions-item>
+            </el-descriptions>
+            <el-collapse v-if="node.history.length">
+              <el-collapse-item :title="tr('attemptHistory')" :name="node.eventId">
+                <p v-for="attempt in node.history" :key="attempt.attemptNo">
+                  #{{attempt.attemptNo}} · {{attempt.startedAt}} → {{attempt.outcome==='PROCESSING'?'…':attempt.finishedAt}}
+                  · {{attempt.outcome}} {{attempt.failureCode}}
+                </p>
+                <RecordAuditDetails :audit="node"/>
+              </el-collapse-item>
+            </el-collapse>
+          </el-timeline-item>
+        </el-timeline>
+      </template>
+    </div>
+  </el-card>
 </template>
 <style scoped>
-.operation-plan{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap);border-bottom:1px solid var(--el-border-color-lighter);padding-block-end:var(--app-content-padding)}
 .operation-tools{display:flex;flex-wrap:wrap;gap:var(--app-section-gap);align-items:center}
 .operation-root{text-align:center;background:var(--el-fill-color-light);padding:var(--app-content-padding);overflow-wrap:anywhere}
 .operation-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--app-section-gap)}

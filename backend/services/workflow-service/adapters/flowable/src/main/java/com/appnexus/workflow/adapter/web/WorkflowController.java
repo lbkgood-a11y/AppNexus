@@ -221,8 +221,8 @@ public final class WorkflowController {
 
  @com.appnexus.contracts.operation.OperationBinding(id="WorkflowJob.retry", reference=true)
   @PostMapping("/jobs/{id}/retry")
-  public Object retry(HttpServletRequest r, @PathVariable String id, @RequestBody Recovery a) {
-    return reply(() -> runtime.retry(context(r), id, a.reason()));
+  public Object retry(HttpServletRequest r, @PathVariable String id, @RequestBody Map<String,Object> input) {
+    return reply(() -> WorkflowJobDeclaration.receipt(runtime.retry(context(r), id, WorkflowJobDeclaration.reason(input))));
   }
 
   private WorkflowContext context(HttpServletRequest r) {

@@ -13,7 +13,12 @@ import java.util.Map;
 import java.util.Set;
 
 /** 入库单的唯一声明，开放外部计量散货草稿及已合格过账。 */
-public final class InboundReceiptOrderDeclaration implements Provider {
+public final class InboundReceiptOrderDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundReceiptOrderDeclaration.class,"BulkWarehouseReceiptOrder");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
         // 收货准备仅供受信到场事件调用，不关联现场 HTTP 操作。

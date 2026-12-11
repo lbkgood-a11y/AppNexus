@@ -1,5 +1,7 @@
 package com.appnexus.masterdata.adapter.integration.partner;
 
+import com.appnexus.masterdata.api.masterdata.MasterProfileFields;
+import com.appnexus.contracts.businessobject.ObjectFieldModel;
 import com.appnexus.contracts.businessobject.BusinessObjectCommandRuntime;
 import com.appnexus.contracts.businessobject.BusinessObjectExecution.Request;
 import com.appnexus.contracts.businessobject.BusinessObjects.Context;
@@ -25,10 +27,12 @@ public final class BusinessPartnerCommandRuntime implements BusinessObjectComman
     private final MasterDataManagement records;
     private final StatusHistoryQuery history;
     private final TenantAccess tenants;
+    private final ObjectFieldModel fields;
+    private final tools.jackson.databind.json.JsonMapper json;
 
     /** @param records 原客商用例 @param history 原启停历史用例 @param tenants 当前成员权威目录 */
-    public BusinessPartnerCommandRuntime(MasterDataManagement records,StatusHistoryQuery history,TenantAccess tenants){
-        this.records=records;this.history=history;this.tenants=tenants;
+    public BusinessPartnerCommandRuntime(MasterDataManagement records,StatusHistoryQuery history,TenantAccess tenants,@org.springframework.beans.factory.annotation.Qualifier("businessPartnerDeclaration") com.appnexus.contracts.businessobject.BusinessObjects.Provider provider,tools.jackson.databind.json.JsonMapper json){
+        this.records=records;this.history=history;this.tenants=tenants;this.fields=provider.fieldModel().orElseThrow();this.json=json;
     }
 
     /** 客商查询类型。RECORDS 为默认，其余与原 API 字典、地理及数据权限视图对应。 */
@@ -53,12 +57,14 @@ public final class BusinessPartnerCommandRuntime implements BusinessObjectComman
         if(!"BusinessPartner".equals(request.objectType())||!INPUTS.containsKey(request.operationCode()))
             throw new Rejection(403,"BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
         var trusted=member(context);
+        var access=fields.operations().get(request.operationCode());
+        if(!access.writable().isEmpty() && !access.accepts(request.command()==null?Map.of():request.command(),""))throw invalid();
         try{
             return switch(request.operationCode()){
                 case "list" -> Map.of("result",list(trusted,request,(ListInput)payload));
                 case "create" -> {
                     if(request.objectId()!=null||request.basisVersion()!=0)throw invalid();
-                    yield Map.of("result",records.create(trusted,PARTNER,(MasterData.Input)payload));
+                    yield Map.of("result",access.project(records.create(trusted,PARTNER,(MasterData.Input)payload),""));
                 }
                 case "update" -> {
                     var input=(MasterData.Input)payload;
@@ -74,8 +80,8 @@ public final class BusinessPartnerCommandRuntime implements BusinessObjectComman
                 }
                 case "readStatusHistory" -> {
                     var input=(HistoryInput)payload;
-                    yield Map.of("result",history.list(trusted,StatusHistory.Subject.PARTNER,id(request),
-                        page(input.page()),size(input.size())));
+                    yield Map.of("result",MasterProfileFields.view(fields,MasterProfileFields.View.HISTORY,json.convertValue(history.list(trusted,StatusHistory.Subject.PARTNER,id(request),
+                        page(input.page()),size(input.size())),Object.class)));
                 }
                 default -> throw new Rejection(403,"BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
             };
@@ -85,13 +91,14 @@ public final class BusinessPartnerCommandRuntime implements BusinessObjectComman
     private Object list(VerifiedTenantContext trusted,Request request,ListInput input){
         var view=input.view()==null?View.RECORDS:input.view();
         if(view!=View.RECORDS&&request.objectId()!=null)throw invalid();
-        return switch(view){
+        Object authorized=switch(view){
             case RECORDS -> records.list(trusted,PARTNER,input.keyword()==null?"":input.keyword(),input.enabled(),
                 page(input.page()),size(input.size()),request.objectId()==null?null:id(request));
             case OPTIONS -> records.dictionaryOptions(trusted,PARTNER);
             case GEOGRAPHY -> records.geographyCatalog(trusted,PARTNER);
             case DATA_ACCESS -> records.partnerAccess(trusted,input.organizationAction()==null?"read":input.organizationAction());
         };
+        return MasterProfileFields.view(fields,MasterProfileFields.View.valueOf(view.name()),json.convertValue(authorized,Object.class));
     }
 
     private VerifiedTenantContext member(Context context){

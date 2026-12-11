@@ -102,6 +102,10 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
     return mapper.sharePublishedConfiguration(tenant, type);
   }
   /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> configurationVersions(String tenant, String type) {
+    return mapper.configurationVersions(tenant, type);
+  }
+  /** {@inheritDoc} */
   @Override public Integer descriptorVersion(String tenant, String type, Object version) {
     return mapper.descriptorVersion(tenant, type, version);
   }

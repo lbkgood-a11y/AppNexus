@@ -1,0 +1,300 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="PermissionCatalog">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="permission.id" type="UUID" source="access_permission.id，服务端记录标识" />
+  <field key="permission.scopeType" type="TEXT" source="access_permission.scope_type，由所属仓储端口维护" />
+  <field key="permission.code" type="TEXT" source="access_permission.code，由所属仓储端口维护" />
+  <field key="permission.resource" type="TEXT" source="access_permission.resource，由所属仓储端口维护" />
+  <field key="permission.action" type="TEXT" source="access_permission.action，由所属仓储端口维护" />
+  <field key="permission.nameZh" type="TEXT" source="access_permission.name_zh，由所属仓储端口维护" />
+  <field key="permission.nameEn" type="TEXT" source="access_permission.name_en，由所属仓储端口维护" />
+  <field key="permission.description" type="TEXT" source="access_permission.description，由所属仓储端口维护" />
+  <field key="permission.enabled" type="BOOLEAN" source="access_permission.enabled，由所属仓储端口维护" />
+  <field key="permission.systemManaged" type="BOOLEAN" source="access_permission.system_managed，由所属仓储端口维护" />
+  <field key="permission.version" type="LONG" source="access_permission.version，由所属仓储端口维护" />
+  <field key="permission.createdAt" type="TIMESTAMP" source="access_permission.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="permission.updatedAt" type="TIMESTAMP" source="access_permission.updated_at，记录最后修改时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="permission.createdBy" type="UUID" source="access_permission.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="permission.updatedBy" type="UUID" source="access_permission.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="scope.permissionId" type="UUID" source="access_permission_scope_type.permission_id，已登记的权限引用" />
+  <field key="scope.scopeType" type="TEXT" source="access_permission_scope_type.scope_type，由所属仓储端口维护" />
+  <field key="scope.resourceType" type="TEXT" source="access_permission_scope_type.resource_type，由所属仓储端口维护" />
+  <field key="scope.createdBy" type="UUID" source="access_permission_scope_type.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="scope.createdAt" type="TIMESTAMP" source="access_permission_scope_type.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="scope.updatedBy" type="UUID" source="access_permission_scope_type.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="scope.updatedAt" type="TIMESTAMP" source="access_permission_scope_type.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="scope.id" type="LONG" source="access_permission_scope_type.id，数据库生成的记录主键" />
+  <field key="resultPlatformDecisions.$" type="TEXT_LIST" source="由授权用例 OperationDecisionController.platform 生成的 ResponseEntity&lt;List&lt;String&gt;&gt; 投影；$" />
+  <field key="resultTenantDecisions.$" type="TEXT_LIST" source="由授权用例 OperationDecisionController.tenant 生成的 ResponseEntity&lt;List&lt;String&gt;&gt; 投影；$" />
+  <field key="resultNavigationTenant.id" type="UUID" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；id" />
+  <field key="resultNavigationTenant.parentId" type="UUID" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；parentId" />
+  <field key="resultNavigationTenant.titleZh" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；titleZh" />
+  <field key="resultNavigationTenant.titleEn" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；titleEn" />
+  <field key="resultNavigationTenant.sortOrder" type="INTEGER" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；sortOrder" />
+  <field key="resultNavigationTenant.resources" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；resources" />
+  <field key="resultNavigationTenant.permission" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；permission" />
+  <field key="resultNavigationTenant.operations" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.tenantNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；operations" />
+  <field key="resultFieldsTenant.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；resource" />
+  <field key="resultFieldsTenant.field" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；field" />
+  <field key="resultFieldsTenant.nameZh" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；nameZh" />
+  <field key="resultFieldsTenant.nameEn" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；nameEn" />
+  <field key="resultFieldsTenant.kind" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；kind" />
+  <field key="resultFieldsTenant.modes" type="ENUM_LIST" source="由授权用例 AuthorizationManagementController.tenantFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；modes" />
+  <field key="resultNavigationPlatform.id" type="UUID" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；id" />
+  <field key="resultNavigationPlatform.parentId" type="UUID" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；parentId" />
+  <field key="resultNavigationPlatform.titleZh" type="TEXT" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；titleZh" />
+  <field key="resultNavigationPlatform.titleEn" type="TEXT" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；titleEn" />
+  <field key="resultNavigationPlatform.sortOrder" type="INTEGER" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；sortOrder" />
+  <field key="resultNavigationPlatform.resources" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；resources" />
+  <field key="resultNavigationPlatform.permission" type="TEXT" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；permission" />
+  <field key="resultNavigationPlatform.operations" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.platformNavigation 生成的 ResponseEntity&lt;List&lt;NavigationQuery.AuthorizationNode&gt;&gt; 投影；operations" />
+  <field key="resultReconcile.items.tenantId" type="UUID" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；items.tenantId" />
+  <field key="resultReconcile.items.memberId" type="UUID" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；items.memberId" />
+  <field key="resultReconcile.items.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；items.permissionCode" />
+  <field key="resultReconcile.items.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；items.expiresAt" />
+  <field key="resultReconcile.items.coveredByUnified" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；items.coveredByUnified" />
+  <field key="resultReconcile.total" type="LONG" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；total" />
+  <field key="resultReconcile.uncovered" type="LONG" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；uncovered" />
+  <field key="resultReconcile.page" type="INTEGER" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；page" />
+  <field key="resultReconcile.size" type="INTEGER" source="由授权用例 AuthorizationManagementController.reconciliation 生成的 ResponseEntity&lt;LegacyAuthorizationReconciliation.Report&gt; 投影；size" />
+  <field key="resultFieldsPlatform.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；resource" />
+  <field key="resultFieldsPlatform.field" type="TEXT" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；field" />
+  <field key="resultFieldsPlatform.nameZh" type="TEXT" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；nameZh" />
+  <field key="resultFieldsPlatform.nameEn" type="TEXT" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；nameEn" />
+  <field key="resultFieldsPlatform.kind" type="ENUM" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；kind" />
+  <field key="resultFieldsPlatform.modes" type="ENUM_LIST" source="由授权用例 AuthorizationManagementController.platformFields 生成的 ResponseEntity&lt;List&lt;FieldSecurity.Descriptor&gt;&gt; 投影；modes" />
+  <field key="resultScopesPlatform.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.platformDataPolicyMetadata 生成的 ResponseEntity&lt;List&lt;DataPolicyMetadataCatalog.ScopeSupport&gt;&gt; 投影；permissionId" />
+  <field key="resultScopesPlatform.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.platformDataPolicyMetadata 生成的 ResponseEntity&lt;List&lt;DataPolicyMetadataCatalog.ScopeSupport&gt;&gt; 投影；permissionCode" />
+  <field key="resultScopesPlatform.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformDataPolicyMetadata 生成的 ResponseEntity&lt;List&lt;DataPolicyMetadataCatalog.ScopeSupport&gt;&gt; 投影；scopeType" />
+  <field key="resultScopesPlatform.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.platformDataPolicyMetadata 生成的 ResponseEntity&lt;List&lt;DataPolicyMetadataCatalog.ScopeSupport&gt;&gt; 投影；resourceType" />
+  <field key="resultScopesTenant.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；permissionId" />
+  <field key="resultScopesTenant.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；permissionCode" />
+  <field key="resultScopesTenant.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；scopeType" />
+  <field key="resultScopesTenant.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resourceType" />
+  <field key="resultScopesTenant.objectType" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；objectType" />
+  <field key="resultScopesTenant.version" type="INTEGER" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；version" />
+  <field key="resultScopesTenant.scope" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；scope" />
+  <field key="resultScopesTenant.resources.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.resource" />
+  <field key="resultScopesTenant.resources.parentResource" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.parentResource" />
+  <field key="resultScopesTenant.resources.nameZh" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.nameZh" />
+  <field key="resultScopesTenant.resources.nameEn" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.nameEn" />
+  <field key="resultScopesTenant.resources.fields.field" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.fields.field" />
+  <field key="resultScopesTenant.resources.fields.nameZh" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.fields.nameZh" />
+  <field key="resultScopesTenant.resources.fields.nameEn" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.fields.nameEn" />
+  <field key="resultScopesTenant.resources.fields.kind" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.fields.kind" />
+  <field key="resultScopesTenant.resources.fields.modes" type="ENUM_LIST" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.fields.modes" />
+  <field key="resultScopesTenant.resources.responseType" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；resources.responseType" />
+  <field key="resultScopesTenant.operations.operationId" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；operations.operationId" />
+  <field key="resultScopesTenant.operations.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；operations.permissionCode" />
+  <field key="resultScopesTenant.operations.scopes" type="ENUM_LIST" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；operations.scopes" />
+  <field key="resultScopesTenant.dimensions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.field" />
+  <field key="resultScopesTenant.dimensions.nameZh" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.nameZh" />
+  <field key="resultScopesTenant.dimensions.nameEn" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.nameEn" />
+  <field key="resultScopesTenant.dimensions.valueType" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.valueType" />
+  <field key="resultScopesTenant.dimensions.operators" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.operators" />
+  <field key="resultScopesTenant.dimensions.source" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.source" />
+  <field key="resultScopesTenant.dimensions.dictionary" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.dictionary" />
+  <field key="resultScopesTenant.dimensions.operationCodes" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.operationCodes" />
+  <field key="resultScopesTenant.dimensions.parameters" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；dimensions.parameters" />
+  <field key="resultScopesTenant.id" type="UUID" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；id" />
+  <field key="resultScopesTenant.name" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；name" />
+  <field key="resultScopesTenant.*.value" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；*.value" />
+  <field key="resultScopesTenant.*.name" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；*.name" />
+  <field key="resultScopesTenant.*.enabled" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；*.enabled" />
+  <field key="resultScopesTenant.recordReferences.id" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；recordReferences.id" />
+  <field key="resultScopesTenant.recordReferences.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；recordReferences.resource" />
+  <field key="resultScopesTenant.recordReferences.name" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantDataPolicyMetadata 生成的 ResponseEntity&lt;?&gt; 投影；recordReferences.name" />
+  <field key="resultOperations.id" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；id" />
+  <field key="resultOperations.objectType" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；objectType" />
+  <field key="resultOperations.operationCode" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；operationCode" />
+  <field key="resultOperations.pages" type="TEXT_LIST" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；pages" />
+  <field key="resultOperations.nameZh" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；nameZh" />
+  <field key="resultOperations.nameEn" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；nameEn" />
+  <field key="resultOperations.permissions" type="TEXT_LIST" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；permissions" />
+  <field key="resultOperations.policy" type="TEXT" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；policy" />
+  <field key="resultOperations.endpoints" type="TEXT_LIST" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；endpoints" />
+  <field key="resultOperations.eligibility" type="ENUM" source="由授权用例 OperationCatalogController.list 生成的 ResponseEntity&lt;List&lt;OperationRegistry.Definition&gt;&gt; 投影；eligibility" />
+  <field key="resultObjects.code" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；code" />
+  <field key="resultObjects.nameZh" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；nameZh" />
+  <field key="resultObjects.nameEn" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；nameEn" />
+  <field key="resultObjects.category" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；category" />
+  <field key="resultObjects.module" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；module" />
+  <field key="resultObjects.configurable" type="BOOLEAN" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；configurable" />
+  <field key="resultObjects.operations.id" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.id" />
+  <field key="resultObjects.operations.objectType" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.objectType" />
+  <field key="resultObjects.operations.operationCode" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.operationCode" />
+  <field key="resultObjects.operations.pages" type="TEXT_LIST" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.pages" />
+  <field key="resultObjects.operations.nameZh" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.nameZh" />
+  <field key="resultObjects.operations.nameEn" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.nameEn" />
+  <field key="resultObjects.operations.permissions" type="TEXT_LIST" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.permissions" />
+  <field key="resultObjects.operations.policy" type="TEXT" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.policy" />
+  <field key="resultObjects.operations.endpoints" type="TEXT_LIST" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.endpoints" />
+  <field key="resultObjects.operations.eligibility" type="ENUM" source="由授权用例 OperationCatalogController.objects 生成的 ResponseEntity&lt;List&lt;OperationRegistry.ObjectDefinition&gt;&gt; 投影；operations.eligibility" />
+  <view name="resultPlatformDecisions">
+    <bind path="$" field="resultPlatformDecisions.$" />
+  </view>
+  <view name="resultTenantDecisions">
+    <bind path="$" field="resultTenantDecisions.$" />
+  </view>
+  <view name="resultNavigationTenant">
+    <bind path="id" field="resultNavigationTenant.id" />
+    <bind path="parentId" field="resultNavigationTenant.parentId" />
+    <bind path="titleZh" field="resultNavigationTenant.titleZh" />
+    <bind path="titleEn" field="resultNavigationTenant.titleEn" />
+    <bind path="sortOrder" field="resultNavigationTenant.sortOrder" />
+    <bind path="resources" field="resultNavigationTenant.resources" />
+    <bind path="permission" field="resultNavigationTenant.permission" />
+    <bind path="operations" field="resultNavigationTenant.operations" />
+  </view>
+  <view name="resultFieldsTenant">
+    <bind path="resource" field="resultFieldsTenant.resource" />
+    <bind path="field" field="resultFieldsTenant.field" />
+    <bind path="nameZh" field="resultFieldsTenant.nameZh" />
+    <bind path="nameEn" field="resultFieldsTenant.nameEn" />
+    <bind path="kind" field="resultFieldsTenant.kind" />
+    <bind path="modes" field="resultFieldsTenant.modes" />
+  </view>
+  <view name="resultNavigationPlatform">
+    <bind path="id" field="resultNavigationPlatform.id" />
+    <bind path="parentId" field="resultNavigationPlatform.parentId" />
+    <bind path="titleZh" field="resultNavigationPlatform.titleZh" />
+    <bind path="titleEn" field="resultNavigationPlatform.titleEn" />
+    <bind path="sortOrder" field="resultNavigationPlatform.sortOrder" />
+    <bind path="resources" field="resultNavigationPlatform.resources" />
+    <bind path="permission" field="resultNavigationPlatform.permission" />
+    <bind path="operations" field="resultNavigationPlatform.operations" />
+  </view>
+  <view name="resultReconcile">
+    <bind path="items.tenantId" field="resultReconcile.items.tenantId" />
+    <bind path="items.memberId" field="resultReconcile.items.memberId" />
+    <bind path="items.permissionCode" field="resultReconcile.items.permissionCode" />
+    <bind path="items.expiresAt" field="resultReconcile.items.expiresAt" />
+    <bind path="items.coveredByUnified" field="resultReconcile.items.coveredByUnified" />
+    <bind path="total" field="resultReconcile.total" />
+    <bind path="uncovered" field="resultReconcile.uncovered" />
+    <bind path="page" field="resultReconcile.page" />
+    <bind path="size" field="resultReconcile.size" />
+  </view>
+  <view name="resultFieldsPlatform">
+    <bind path="resource" field="resultFieldsPlatform.resource" />
+    <bind path="field" field="resultFieldsPlatform.field" />
+    <bind path="nameZh" field="resultFieldsPlatform.nameZh" />
+    <bind path="nameEn" field="resultFieldsPlatform.nameEn" />
+    <bind path="kind" field="resultFieldsPlatform.kind" />
+    <bind path="modes" field="resultFieldsPlatform.modes" />
+  </view>
+  <view name="resultListTenant">
+    <bind path="id" field="permission.id" />
+    <bind path="scopeType" field="permission.scopeType" />
+    <bind path="code" field="permission.code" />
+    <bind path="resource" field="permission.resource" />
+    <bind path="action" field="permission.action" />
+    <bind path="nameZh" field="permission.nameZh" />
+    <bind path="nameEn" field="permission.nameEn" />
+    <bind path="description" field="permission.description" />
+    <bind path="enabled" field="permission.enabled" />
+    <bind path="systemManaged" field="permission.systemManaged" />
+    <bind path="version" field="permission.version" />
+  </view>
+  <view name="resultListPlatform">
+    <bind path="id" field="permission.id" />
+    <bind path="scopeType" field="permission.scopeType" />
+    <bind path="code" field="permission.code" />
+    <bind path="resource" field="permission.resource" />
+    <bind path="action" field="permission.action" />
+    <bind path="nameZh" field="permission.nameZh" />
+    <bind path="nameEn" field="permission.nameEn" />
+    <bind path="description" field="permission.description" />
+    <bind path="enabled" field="permission.enabled" />
+    <bind path="systemManaged" field="permission.systemManaged" />
+    <bind path="version" field="permission.version" />
+  </view>
+  <view name="resultScopesPlatform">
+    <bind path="permissionId" field="resultScopesPlatform.permissionId" />
+    <bind path="permissionCode" field="resultScopesPlatform.permissionCode" />
+    <bind path="scopeType" field="resultScopesPlatform.scopeType" />
+    <bind path="resourceType" field="resultScopesPlatform.resourceType" />
+  </view>
+  <view name="resultScopesTenant">
+    <bind path="permissionId" field="resultScopesTenant.permissionId" />
+    <bind path="permissionCode" field="resultScopesTenant.permissionCode" />
+    <bind path="scopeType" field="resultScopesTenant.scopeType" />
+    <bind path="resourceType" field="resultScopesTenant.resourceType" />
+    <bind path="objectType" field="resultScopesTenant.objectType" />
+    <bind path="version" field="resultScopesTenant.version" />
+    <bind path="scope" field="resultScopesTenant.scope" />
+    <bind path="resources.resource" field="resultScopesTenant.resources.resource" />
+    <bind path="resources.parentResource" field="resultScopesTenant.resources.parentResource" />
+    <bind path="resources.nameZh" field="resultScopesTenant.resources.nameZh" />
+    <bind path="resources.nameEn" field="resultScopesTenant.resources.nameEn" />
+    <bind path="resources.fields.field" field="resultScopesTenant.resources.fields.field" />
+    <bind path="resources.fields.nameZh" field="resultScopesTenant.resources.fields.nameZh" />
+    <bind path="resources.fields.nameEn" field="resultScopesTenant.resources.fields.nameEn" />
+    <bind path="resources.fields.kind" field="resultScopesTenant.resources.fields.kind" />
+    <bind path="resources.fields.modes" field="resultScopesTenant.resources.fields.modes" />
+    <bind path="resources.responseType" field="resultScopesTenant.resources.responseType" />
+    <bind path="operations.operationId" field="resultScopesTenant.operations.operationId" />
+    <bind path="operations.permissionCode" field="resultScopesTenant.operations.permissionCode" />
+    <bind path="operations.scopes" field="resultScopesTenant.operations.scopes" />
+    <bind path="dimensions.field" field="resultScopesTenant.dimensions.field" />
+    <bind path="dimensions.nameZh" field="resultScopesTenant.dimensions.nameZh" />
+    <bind path="dimensions.nameEn" field="resultScopesTenant.dimensions.nameEn" />
+    <bind path="dimensions.valueType" field="resultScopesTenant.dimensions.valueType" />
+    <bind path="dimensions.operators" field="resultScopesTenant.dimensions.operators" />
+    <bind path="dimensions.source" field="resultScopesTenant.dimensions.source" />
+    <bind path="dimensions.dictionary" field="resultScopesTenant.dimensions.dictionary" />
+    <bind path="dimensions.operationCodes" field="resultScopesTenant.dimensions.operationCodes" />
+    <bind path="dimensions.parameters" field="resultScopesTenant.dimensions.parameters" />
+    <bind path="id" field="resultScopesTenant.id" />
+    <bind path="name" field="resultScopesTenant.name" />
+    <bind path="*.value" field="resultScopesTenant.*.value" />
+    <bind path="*.name" field="resultScopesTenant.*.name" />
+    <bind path="*.enabled" field="resultScopesTenant.*.enabled" />
+    <bind path="recordReferences.id" field="resultScopesTenant.recordReferences.id" />
+    <bind path="recordReferences.resource" field="resultScopesTenant.recordReferences.resource" />
+    <bind path="recordReferences.name" field="resultScopesTenant.recordReferences.name" />
+  </view>
+  <view name="resultOperations">
+    <bind path="id" field="resultOperations.id" />
+    <bind path="objectType" field="resultOperations.objectType" />
+    <bind path="operationCode" field="resultOperations.operationCode" />
+    <bind path="pages" field="resultOperations.pages" />
+    <bind path="nameZh" field="resultOperations.nameZh" />
+    <bind path="nameEn" field="resultOperations.nameEn" />
+    <bind path="permissions" field="resultOperations.permissions" />
+    <bind path="policy" field="resultOperations.policy" />
+    <bind path="endpoints" field="resultOperations.endpoints" />
+    <bind path="eligibility" field="resultOperations.eligibility" />
+  </view>
+  <view name="resultObjects">
+    <bind path="code" field="resultObjects.code" />
+    <bind path="nameZh" field="resultObjects.nameZh" />
+    <bind path="nameEn" field="resultObjects.nameEn" />
+    <bind path="category" field="resultObjects.category" />
+    <bind path="module" field="resultObjects.module" />
+    <bind path="configurable" field="resultObjects.configurable" />
+    <bind path="operations.id" field="resultObjects.operations.id" />
+    <bind path="operations.objectType" field="resultObjects.operations.objectType" />
+    <bind path="operations.operationCode" field="resultObjects.operations.operationCode" />
+    <bind path="operations.pages" field="resultObjects.operations.pages" />
+    <bind path="operations.nameZh" field="resultObjects.operations.nameZh" />
+    <bind path="operations.nameEn" field="resultObjects.operations.nameEn" />
+    <bind path="operations.permissions" field="resultObjects.operations.permissions" />
+    <bind path="operations.policy" field="resultObjects.operations.policy" />
+    <bind path="operations.endpoints" field="resultObjects.operations.endpoints" />
+    <bind path="operations.eligibility" field="resultObjects.operations.eligibility" />
+  </view>
+  <route operation="platformDecisions" handler="com.appnexus.platform.appapi.operation.OperationDecisionController#platform" output="resultPlatformDecisions" />
+  <route operation="tenantDecisions" handler="com.appnexus.platform.appapi.operation.OperationDecisionController#tenant" output="resultTenantDecisions" />
+  <route operation="navigationTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantNavigation" output="resultNavigationTenant" />
+  <route operation="fieldsTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantFields" output="resultFieldsTenant" />
+  <route operation="navigationPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformNavigation" output="resultNavigationPlatform" />
+  <route operation="reconcile" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#reconciliation" output="resultReconcile" />
+  <route operation="fieldsPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformFields" output="resultFieldsPlatform" />
+  <route operation="listTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantPermissionCatalog" output="resultListTenant" />
+  <route operation="listPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformPermissionCatalog" output="resultListPlatform" />
+  <route operation="scopesPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformDataPolicyMetadata" output="resultScopesPlatform" />
+  <route operation="scopesTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantDataPolicyMetadata" output="resultScopesTenant" />
+  <route operation="operations" handler="com.appnexus.platform.managementapi.operation.OperationCatalogController#list" output="resultOperations" />
+  <route operation="objects" handler="com.appnexus.platform.managementapi.operation.OperationCatalogController#objects" output="resultObjects" />
+</object>

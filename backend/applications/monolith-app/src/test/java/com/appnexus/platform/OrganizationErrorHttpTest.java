@@ -24,6 +24,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** 验证真实 MVC 异常转换和对象声明的功能准入，数据库事务由独立集成测试覆盖。 */
 class OrganizationErrorHttpTest {
+    /** 验证实际 HTTP 映射先拒绝写入，再按声明与可信主体投影目录。 */
+    @Test void directoryRejectsWritesAndProjectsOnlyReadableFields() throws Exception {
+        var domain = mock(OrganizationStructure.class);
+        var protection = mock(com.appnexus.platform.authorization.FieldProtection.class);
+        var tenant = new VerifiedTenantContext(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 1);
+        var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain, protection,tools.jackson.databind.json.JsonMapper.builder().build()))
+                .setControllerAdvice(new OrganizationDomainErrors()).build();
+        var tenantKey = VerifiedTenantContext.class.getName();
+        var path = "/api/organization/domain/persons";
+        var id = UUID.randomUUID();
+        mvc.perform(get(path).requestAttr(tenantKey, tenant).contentType("application/json").content("{\"displayName\":\"修改\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(domain, protection);
+        when(domain.persons()).thenReturn(List.of(new OrganizationStructure.Person(id, "姓名")));
+        when(protection.protect(any(),org.mockito.ArgumentMatchers.<List<OrganizationStructure.Person>>any()))
+                .thenReturn(List.of(new OrganizationStructure.Person(id,null)));
+        mvc.perform(get(path).requestAttr(tenantKey, tenant)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(id.toString())).andExpect(jsonPath("$[0].length()").value(1));
+    }
+
     @Test void duplicateKeyReturnsConflictInsteadOfEscapingAdvice() throws Exception {
         verifyError(new DuplicateKeyException("sensitive database detail"), 409, "ORGANIZATION_CODE_CONFLICT");
     }
@@ -44,7 +64,7 @@ class OrganizationErrorHttpTest {
         var authorization = mock(AccessAuthorization.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<OperationRegistry> registryProvider = mock(ObjectProvider.class);
-        var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain))
+        var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain,mock(com.appnexus.platform.authorization.FieldProtection.class),tools.jackson.databind.json.JsonMapper.builder().build()))
             .addInterceptors(new EndpointOperationInterceptor(authorization, registryProvider)).build();
         var mappings = mvc.getDispatcherServlet().getWebApplicationContext().getBean(RequestMappingHandlerMapping.class);
         // 独立 MVC 只装配本对象，其余控制器方法仍需原 Provider 才能注册。
@@ -77,7 +97,7 @@ class OrganizationErrorHttpTest {
     private void verifyError(RuntimeException failure, int status, String code) throws Exception {
         var domain = mock(OrganizationStructure.class);
         when(domain.types()).thenThrow(failure);
-        var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain))
+        var mvc = MockMvcBuilders.standaloneSetup(new OrganizationDomainController(domain,mock(com.appnexus.platform.authorization.FieldProtection.class),tools.jackson.databind.json.JsonMapper.builder().build()))
             .setControllerAdvice(new AppExceptionAdvice(), new OrganizationDomainErrors()).build();
         var response = mvc.perform(get("/api/organization/domain/types"))
             .andExpect(status().is(status)).andExpect(jsonPath("$.status").value(status))

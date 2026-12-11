@@ -57,6 +57,22 @@ class CodingCapabilityTest extends DatabaseTestSupport {
     assertThatThrownBy(()->coding.issue(new Context(other.toString(),otherOwner.toString(),UUID.randomUUID().toString()),"BusinessPartner","purchase")).hasMessage("CODING_UNAVAILABLE");
     var selected=mvc.perform(post("/bff/tenants/current").with(authenticated(owner.toString(),0)).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json").content("{\"tenantId\":\""+tenant+"\"}")).andExpect(status().isOk()).andReturn();
     var ruleCookie=selected.getResponse().getCookie("JSESSIONID");
+    var models=java.util.Map.of("coding_rule_version",com.appnexus.platform.businessobject.CodingFieldModels.RULE,
+            "business_object_encoder",com.appnexus.platform.businessobject.CodingFieldModels.ENCODER,
+            "business_object_code_counter",com.appnexus.platform.businessobject.CodingFieldModels.ENCODER,
+            "business_object_code_issue",com.appnexus.platform.businessobject.CodingFieldModels.ENCODER);
+    for(var item:models.entrySet()){
+      String table=item.getKey();
+      var columns=item.getValue().fields().values().stream().map(field->field.source())
+              .filter(source->source.startsWith(table+".")).map(source->source.substring(table.length()+1,source.indexOf('，')))
+              .collect(java.util.stream.Collectors.toSet());
+      assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+              "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+    }
+    mvc.perform(put("/api/coding-rules/disallowed").cookie(ruleCookie).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+            .contentType("application/json").content("{\"revision\":-1,\"name\":\"测试\",\"rule\":{\"segments\":[{\"kind\":\"LITERAL\",\"actorId\":\"x\"}]}}"))
+            .andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM coding_rule_version WHERE tenant_id=UUID_TO_BIN(?) AND rule_key='disallowed'",Integer.class,tenant.toString())).isZero();
     mvc.perform(get("/api/coding-rules").cookie(ruleCookie)).andExpect(status().isOk()).andExpect(jsonPath("$[0].ruleKey").value("purchaseRule"));
     mvc.perform(put("/api/coding-rules/httpRule").cookie(ruleCookie).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
     var ruleBody=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(new CodingManagement.RuleInput(-1,"HTTP规则",rule));

@@ -46,7 +46,19 @@ class DataAccessDeclarationTest {
         var catalog=DataAccessCatalog.fromObjects(List.of(new com.appnexus.platform.security.AccountDeclaration(),new com.appnexus.platform.security.TenantMemberDeclaration(),new com.appnexus.masterdata.adapter.web.organization.PersonDirectoryDeclaration()));
         assertThat(catalog.fields(PermissionCatalog.ScopeType.PLATFORM)).extracting(f->f.resource()+":"+f.field()).containsExactlyInAnyOrder("identity.account:email","identity.account:phoneNumber","identity.member:displayName");
         assertThat(catalog.fields(PermissionCatalog.ScopeType.TENANT)).extracting(f->f.resource()+":"+f.field()).containsExactly("organization.member:displayName");
-        var executor=new com.appnexus.platform.persistence.platformscope.MyBatisFieldProtection(null,catalog);
+        var mapper=org.mockito.Mockito.mock(com.appnexus.platform.persistence.platformscope.FieldProtectionMapper.class);
+        var executor=new com.appnexus.platform.persistence.platformscope.MyBatisFieldProtection(mapper,catalog);
+        var account=java.util.UUID.randomUUID();
+        var tenant=java.util.UUID.randomUUID();
+        var member=java.util.UUID.randomUUID();
+        org.mockito.Mockito.when(mapper.tenant(account.toString(),tenant.toString(),member.toString(),"organization.member"))
+                .thenReturn(List.of(Map.of("field_code","displayName","display_mode","MASKED")));
+        var people=List.of(new com.appnexus.masterdata.organization.OrganizationStructure.Person(account,"张三"),
+                new com.appnexus.masterdata.organization.OrganizationStructure.Person(member,"李四"));
+        assertThat(executor.protect(AccessAuthorization.Subject.tenant(account,tenant,member),people))
+                .extracting(com.appnexus.masterdata.organization.OrganizationStructure.Person::displayName)
+                .containsExactly("张***","李***");
+        org.mockito.Mockito.verify(mapper).tenant(account.toString(),tenant.toString(),member.toString(),"organization.member");
         assertThat(executor.enforcedResources()).containsExactlyInAnyOrder("identity.account","identity.member","organization.member");
         var field=new DataAccessDeclaration.Field("missing","字段","Field",FieldSecurity.Kind.TEXT,Set.of(FieldSecurity.Mode.HIDDEN));
         var resource=new DataAccessDeclaration.Resource("test.invalid","","测试","Test",List.of(field),com.appnexus.platform.tenant.PlatformAdministration.User.class.getName());

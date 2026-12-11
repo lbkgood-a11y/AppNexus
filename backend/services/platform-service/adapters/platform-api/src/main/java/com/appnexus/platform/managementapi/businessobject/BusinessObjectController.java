@@ -136,16 +136,16 @@ public final class BusinessObjectController {
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.configureStudio",reference=true,enforceDeclaredPermission=true)
   @PutMapping("/api/business-objects/{type}/studio")
   public Object configureStudio(HttpServletRequest r,@PathVariable String type,@RequestBody Extension input){return reply(()->{service.configureStudio(ctx(r),type,input);return Map.of();});}
-  /** 读取原单补充属性，统一配置权限不替代实际记录和目标操作授权。 */
-  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.recordOptions",reference=true,enforceDeclaredPermission=true)
+  /** 读取原单补充属性与字段定义，按目标业务对象记录及下游操作授权执行，不要求配置管理权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.recordOptions",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @GetMapping("/api/business-objects/{type}/studio/{record}")
-  public Object recordOptions(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record){return reply(()->service.recordOptions(ctx(r),type,record));}
-  /** 保存原单补充属性，统一配置权限不替代实际记录和目标操作授权。 */
-  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.saveAttribute",reference=true,enforceDeclaredPermission=true)
+  public Object recordOptions(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestParam(defaultValue="false") boolean supplementalOnly){return reply(()->service.recordOptions(ctx(r),type,record,supplementalOnly));}
+  /** 保存原单补充属性，按目标业务对象记录及字段保护授权执行，不要求配置管理权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.saveAttribute",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @PutMapping("/api/business-objects/{type}/studio/{record}")
-  public Object saveAttribute(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Attribute input){return reply(()->{var task=service.saveAttribute(ctx(r),type,record,input);return task==null?Map.of():Map.of("taskId",task);});}
-  /** 执行跨对象协作，统一配置权限不替代实际记录和目标操作授权。 */
-  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.runLink",reference=true,enforceDeclaredPermission=true)
+  public Object saveAttribute(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Attribute input,@RequestParam(defaultValue="false") boolean supplementalOnly){return reply(()->{var task=service.saveAttribute(ctx(r),type,record,input,supplementalOnly);return task==null?Map.of():Map.of("taskId",task);});}
+  /** 执行跨对象协作，按目标业务操作权限执行，不要求配置管理权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.runLink",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @PostMapping("/api/business-objects/{type}/studio/{record}/runs")
   public Object runLink(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Execution input){return reply(()->service.runLink(ctx(r),type,record,input.revision(),input.command()));}
 

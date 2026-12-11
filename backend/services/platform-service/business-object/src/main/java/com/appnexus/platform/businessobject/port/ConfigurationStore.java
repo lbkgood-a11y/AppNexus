@@ -165,6 +165,15 @@ public interface ConfigurationStore {
    */
   List<Map<String, Object>> sharePublishedConfiguration(String tenant, String type);
   /**
+   * 读取租户最近已发布的不可变版本快照（最多 20 条，按版本倒序），仅供历史追溯与恢复草稿。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @param type 已登记业务对象编码
+   * @return 历史版本记录，默认空列表以兼容未配置历史的测试替身
+   */
+  default List<Map<String, Object>> configurationVersions(String tenant, String type) {
+    return List.of();
+  }
+  /**
    * 读取已发布配置对应代码契约版本。
    * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
    * @param type 已登记业务对象编码

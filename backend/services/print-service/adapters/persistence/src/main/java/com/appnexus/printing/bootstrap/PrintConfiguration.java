@@ -38,7 +38,7 @@ public class PrintConfiguration {
   public PrintRuntimeService printRuntime(org.springframework.transaction.PlatformTransactionManager manager,PrintPlatform platform,PrintReceiptMapper receiptMapper,PrintRuntimeMapper statements){return new PrintRuntimeService(platform,new com.appnexus.printing.adapter.codec.JacksonPrintRuntimeContent(),new com.appnexus.printing.application.PrintReceiptService(new MyBatisPrintReceiptStore(receiptMapper,tools.jackson.databind.json.JsonMapper.builder().build()),platform),new MyBatisPrintRuntimeRepository(statements),new com.appnexus.printing.adapter.transaction.SpringPrintTransaction(manager));}
 
   /** @return 租户打印 HTTP 入口；由现有安全过滤链保护。 */
-  @Bean public PrintController printController(PrintRuntimeService runtime,PrintSceneService flow,PrintOutputService outputs){return new PrintController(runtime,flow,outputs);}
+  @Bean public PrintController printController(PrintRuntimeService runtime,PrintSceneService flow,PrintOutputService outputs,tools.jackson.databind.json.JsonMapper json){return new PrintController(runtime,flow,outputs,json);}
   /** 统一输出编排复用宿主事务和可信身份，外部 API 不建立第二套认证。 */
   @Bean @DependsOnDatabaseInitialization
   public PrintOutputService printOutputs(org.springframework.transaction.PlatformTransactionManager manager,PrintPlatform platform,PrintRuntimeService runtime,PrintSceneService flow,PrintOutputsMapper statements){return new PrintOutputService(platform,runtime,flow,new com.appnexus.printing.adapter.codec.JacksonPrintPayloadContent(),new MyBatisPrintOutputRepository(statements),new com.appnexus.printing.adapter.transaction.SpringPrintTransaction(manager));}

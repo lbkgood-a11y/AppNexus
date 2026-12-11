@@ -15,7 +15,12 @@ import java.util.Map;
 import java.util.Set;
 
 /** 入库作业的唯一对象声明，覆盖队列查询及保管员监卸命令。 */
-public final class InboundTaskDeclaration implements Provider {
+public final class InboundTaskDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundTaskDeclaration.class,"BulkInboundTask");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
     private final InboundTaskPrintRuntime printing;
 
     /** @param printing 原现场授权下的公共作业票快照运行端口 */

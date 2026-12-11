@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class PrintDocumentCommandTest extends DatabaseTestSupport {
+    @Autowired List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired PrintRuntimeService templates;
@@ -433,6 +434,56 @@ class PrintDocumentCommandTest extends DatabaseTestSupport {
         String contract="command_contract_v1",contractList="PrintDataContract.list",contractCreate="PrintDataContract.create";
         String sceneList="PrintScene.list",sceneCreate="PrintScene.create",sceneUpdate="PrintScene.update";
         var definition=contractDefinition(contract,"number");
+        var ownership=Map.of("PrintDevice",List.of("print_device","print_agent_queue"),
+                "PrintDocument",List.of("print_document"),"PrintJob",List.of("print_job","print_job_artifact"),
+                "PrintTemplate",List.of("print_template","print_template_version"),"PrintOutput",List.of("print_output_request"));
+        for(var object:ownership.entrySet()){
+            var provider=providers.stream().filter(p->p.descriptor().objectType().equals(object.getKey())).findFirst().orElseThrow();
+            var model=provider.fieldModel().orElseThrow();
+            assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(provider.descriptor().operations().stream().map(op->op.operationCode()).toList());
+            for(String table:object.getValue()){
+                var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+                        .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+                assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                        "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+            }
+        }
+        for(String route:List.of("templates","devices","documents","jobs/"+id()+"/reprint","documents/"+id()+"/outputs")){
+            mvc.perform(post("/api/printing/"+route).cookie(ownerCookie).with(csrf()).header("Idempotency-Key",id())
+                    .contentType("application/json").content("{\"tenantId\":\"x\"}")).andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/printing/devices").cookie(ownerCookie).with(csrf()).header("Idempotency-Key",id())
+                .contentType("application/json").content("{\"code\":\"field_printer\",\"name\":\"字段打印机\",\"siteCode\":\"HQ\",\"systemName\":\"Test\",\"enabled\":true,\"capabilities\":{\"color\":true}}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.capabilities_json.color").value(true)).andExpect(jsonPath("$.tenant_id").doesNotExist());
+        var fieldModel=new com.appnexus.printing.adapter.web.PrintDataContractDeclaration(null).fieldModel().orElseThrow();
+        var declared=fieldModel.fields().values().stream().map(field->field.source()).filter(source->source.startsWith("print_data_contract."))
+                .map(source->source.substring("print_data_contract.".length()).split("[.，]",2)[0]).collect(java.util.stream.Collectors.toSet());
+        assertThat(declared).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='print_data_contract'",String.class));
+        var sceneModel=new com.appnexus.printing.adapter.web.PrintSceneDeclaration(null).fieldModel().orElseThrow();
+        var sceneColumns=sceneModel.fields().values().stream().map(field->field.source())
+                .map(source->source.substring("print_scene.".length(),source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+        assertThat(sceneColumns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='print_scene'",String.class));
+        Map<String,Object> unknownScene=Map.of("code","rejected","tenantId",foreign.toString());
+        mvc.perform(printCommand(ownerCookie,"PrintScene","create",sceneCreate,null,id(),unknownScene))
+                .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/printing/scenes")
+                .cookie(ownerCookie).header("X-Tenant-Context-Version","1")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .contentType("application/json").content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(unknownScene)))
+                .andExpect(status().isBadRequest());
+        var extra=contractDefinition("extra_field_v1","number");
+        var extraInput=new java.util.LinkedHashMap<>(extra);
+        extraInput.put("fields",List.of(Map.of("key","number","labelZh","编号","labelEn","Number","sample","1","type","SECRET")));
+        mvc.perform(printCommand(ownerCookie,"PrintDataContract","create",contractCreate,null,id(),extraInput))
+                .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/printing/design-contracts")
+                .cookie(ownerCookie).header("X-Tenant-Context-Version","1")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .contentType("application/json").content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(extraInput)))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM print_data_contract WHERE tenant_id=UUID_TO_BIN(?) AND code='extra_field_v1'",Integer.class,tenant.toString())).isZero();
         var unprivileged=select(operator,tenant);
         mvc.perform(printCommand(unprivileged,"PrintDataContract","list",contractList,null,id(),Map.of()))
             .andExpect(status().isForbidden());

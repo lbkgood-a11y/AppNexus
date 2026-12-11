@@ -27,6 +27,7 @@ class MenuManagementTest extends DatabaseTestSupport {
  @Autowired OperationRegistry operationRegistry;
  @Autowired MyBatisMenuManagement menus;
  @Autowired MyBatisPlatformAdministration administration;
+ @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
  @Autowired JdbcTemplate jdbc;
  @Autowired MockMvc mvc;
  @Autowired NavigationQuery navigation;
@@ -91,10 +92,22 @@ class MenuManagementTest extends DatabaseTestSupport {
 
  /** 平台新增经过真实 API，已有与新开通租户均获得可引用的共享项。 */
  @Test void createsSharedDictionariesAndItemsForExistingAndNewTenants() throws Exception {
+  var platformModel=new com.appnexus.platform.managementapi.configuration.PlatformDictionaryDeclaration().fieldModel().orElseThrow();
+  var tenantModel=new com.appnexus.platform.appapi.configuration.BusinessDictionaryDeclaration().fieldModel().orElseThrow();
+  for(var table:java.util.List.of("platform_dictionary","platform_dictionary_item","platform_dictionary_status_history",
+          "tenant_dictionary","tenant_dictionary_item","tenant_dictionary_audit","tenant_dictionary_item_reference")){
+    var fields=table.startsWith("platform")?platformModel.fields():tenantModel.fields();
+    var columns=fields.values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+            .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+    assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+  }
   var json=tools.jackson.databind.json.JsonMapper.builder().build();
   UUID existing=UUID.randomUUID();
   jdbc.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),'共享字典既有租户')",existing.toString());
   String base="/bff/platform/dictionaries";
+  mvc.perform(post(base).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json")
+          .content("{\"code\":\"illegal_field_test\",\"name\":\"非法字段\",\"createdBy\":\"x\"}")).andExpect(status().isBadRequest());
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM platform_dictionary WHERE code='illegal_field_test'",Integer.class)).isZero();
   String payload=json.writeValueAsString(java.util.Map.of("code","shared_delivery_test","name","共享交付测试","sortOrder",20));
   var response=mvc.perform(post(base).with(authenticated(actor.toString(),0)).with(csrf())
       .contentType("application/json").content(payload)).andExpect(status().isOk()).andReturn().getResponse();
@@ -201,7 +214,43 @@ class MenuManagementTest extends DatabaseTestSupport {
 
 
  /** 功能清单向已授权平台主体返回代码快照，未登录请求不得读取。 */
+ /** 租户维护与字典查询投影保持同一字段目录和实际成员授权。 */
+ @Test void tenantDictionaryFieldsAreEnforcedOnManagementAndLookup() throws Exception {
+  var member=UUID.randomUUID();
+  administration.createUser(actor,member,"dictionary-"+member,"字典管理员",encoder.encode("isolated-test-password"));
+  var tenant=administration.createTenant(actor,UUID.randomUUID(),"字典字段验证",member).id();
+  var cookie=mvc.perform(post("/bff/tenants/current").with(authenticated(member.toString(),0)).with(csrf())
+          .contentType("application/json").content("{\"tenantId\":\""+tenant+"\"}")).andExpect(status().isOk())
+          .andReturn().getResponse().getCookie("JSESSIONID");
+  String path="/api/configuration/dictionaries";
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  String payload="{\"code\":\"field_check\",\"name\":\"字段验证\",\"description\":\"测试\",\"sortOrder\":0}";
+  var result=mvc.perform(post(path).cookie(cookie).with(csrf()).contentType("application/json").content(payload))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.tenantId").doesNotExist()).andReturn().getResponse();
+  String id=json.readTree(result.getContentAsString()).get("id").asString(),items=path+"/"+id+"/items";
+  String item="{\"code\":\"one\",\"value\":\"A\",\"name\":\"甲\",\"description\":\"测试\",\"sortOrder\":0}";
+  mvc.perform(post(items).cookie(cookie).with(csrf()).contentType("application/json")
+          .content(item.replace("\"value\":","\"platformItemId\":\"untrusted\",\"value\":"))).andExpect(status().isBadRequest());
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_dictionary_item WHERE dictionary_id=UUID_TO_BIN(?)",Integer.class,id)).isZero();
+  mvc.perform(post(items).cookie(cookie).with(csrf()).contentType("application/json").content(item))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.value").value("A")).andExpect(jsonPath("$.deletedBy").doesNotExist());
+  mvc.perform(get(path+"/lookup/field_check").cookie(cookie)).andExpect(status().isOk())
+          .andExpect(jsonPath("$[0].value").value("A")).andExpect(jsonPath("$[0].platformItemId").doesNotExist());
+ }
  @Test void featureCatalogUsesRegisteredOperationsAndRejectsUnauthenticatedReaders() throws Exception {
+  var model=new com.appnexus.platform.managementapi.configuration.NavigationMenuDeclaration().fieldModel().orElseThrow();
+  for(String table:java.util.List.of("platform_menu","platform_menu_resource","platform_menu_audit")){
+    var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+            .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+    assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+  }
+  int beforeMenuCount=jdbc.queryForObject("SELECT COUNT(*) FROM platform_menu",Integer.class);
+  mvc.perform(post("/bff/platform/menus").with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json")
+          .content("{\"code\":\"FIELD-INVALID\",\"enabled\":true,\"createdBy\":\"invalid\"}")).andExpect(status().isBadRequest());
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM platform_menu",Integer.class)).isEqualTo(beforeMenuCount);
+  mvc.perform(get("/bff/navigation").with(authenticated(actor.toString(),0))).andExpect(status().isOk())
+          .andExpect(jsonPath("$.items").isArray()).andExpect(jsonPath("$.contextVersion").isNumber());
   mvc.perform(get("/bff/platform/menus/features")).andExpect(status().isUnauthorized());
   mvc.perform(get("/bff/platform/operation-catalog")).andExpect(status().isUnauthorized());
   mvc.perform(get("/bff/platform/object-catalog")).andExpect(status().isUnauthorized());

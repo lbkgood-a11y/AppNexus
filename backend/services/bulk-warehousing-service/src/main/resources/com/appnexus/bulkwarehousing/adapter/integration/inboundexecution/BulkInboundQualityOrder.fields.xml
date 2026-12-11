@@ -1,0 +1,198 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkInboundQualityOrder">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="preparation.id" type="UUID" source="bw_inbound_preparation.id，独立待办标识，取自受信分支任务" />
+  <field key="preparation.tenantId" type="UUID" source="bw_inbound_preparation.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="preparation.taskId" type="UUID" source="bw_inbound_preparation.task_id，实际到场作业标识" />
+  <field key="preparation.kind" type="TEXT" source="bw_inbound_preparation.kind，QUALITY 待质检、METER 待计量、RECEIPT 待收货准备" />
+  <field key="preparation.referenceCode" type="TEXT" source="bw_inbound_preparation.reference_code，映射的作业号、模板编码或质量策略，不接收现场凭证" />
+  <field key="preparation.createdBy" type="UUID" source="bw_inbound_preparation.created_by，发起到场的已授权账号" />
+  <field key="preparation.createdAt" type="TIMESTAMP" source="bw_inbound_preparation.created_at，数据库生成的 UTC 创建时间" />
+  <field key="preparation.updatedBy" type="UUID" source="bw_inbound_preparation.updated_by，最后更新账号" />
+  <field key="preparation.updatedAt" type="TIMESTAMP" source="bw_inbound_preparation.updated_at，数据库生成的 UTC 更新时间" />
+  <field key="quality.tenantId" type="UUID" source="bw_quality_order.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="quality.id" type="UUID" source="bw_quality_order.id，入库质检单版本 UUID" />
+  <field key="quality.taskId" type="UUID" source="bw_quality_order.task_id，所属作业单 UUID" />
+  <field key="quality.qualityNo" type="TEXT" source="bw_quality_order.quality_no，质检版本单据编码，复检版本独立发号" />
+  <field key="quality.version" type="INTEGER" source="bw_quality_order.version，作业内质检版本，从 1 递增" />
+  <field key="quality.isActive" type="INTEGER" source="bw_quality_order.is_active，是否现行，1 为现行，0 为历史" />
+  <field key="quality.activeTaskId" type="UUID" source="bw_quality_order.active_task_id，用于约束每作业最多一个现行版本" />
+  <field key="quality.sampleBarcode" type="TEXT" source="bw_quality_order.sample_barcode，租户内盲检样品条码，未采样时为空" />
+  <field key="quality.sampledAt" type="TIMESTAMP" source="bw_quality_order.sampled_at，数据库记录的采样登记 UTC 时间" />
+  <field key="quality.status" type="TEXT" source="bw_quality_order.status，质检处理状态" />
+  <field key="quality.decision" type="TEXT" source="bw_quality_order.decision，质检结论，尚无结论时为空" />
+  <field key="quality.resultSnapshot" type="JSON" source="bw_quality_order.result_snapshot，实际指标、单位、检验标准版本、外观及质保书证据引用，未出结果为空" />
+  <field key="quality.rowVersion" type="LONG" source="bw_quality_order.row_version，乐观锁版本，从 0 开始，每次变更递增" />
+  <field key="quality.createdBy" type="UUID" source="bw_quality_order.created_by，可信创建账号 UUID，系统执行无账号时为空" />
+  <field key="quality.createdAt" type="TIMESTAMP" source="bw_quality_order.created_at，数据库生成的 UTC 创建时间" />
+  <field key="quality.updatedBy" type="UUID" source="bw_quality_order.updated_by，可信最后修改账号 UUID，系统执行无账号时为空" />
+  <field key="quality.updatedAt" type="TIMESTAMP" source="bw_quality_order.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="returnLabMetrics.code" type="TEXT" source="InboundDocumentQueryController.labMetrics 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.LabMetricOption&gt;&gt;；授权结果 code" />
+  <field key="returnLabMetrics.unit" type="TEXT" source="InboundDocumentQueryController.labMetrics 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.LabMetricOption&gt;&gt;；授权结果 unit" />
+  <field key="returnListQuality.rows.active" type="BOOLEAN" source="InboundDocumentMapper.listQuality 的固定同租户单据投影；授权结果 rows.active" />
+  <field key="returnListQuality.rows.taskVersion" type="LONG" source="InboundDocumentMapper.listQuality 的固定同租户单据投影；授权结果 rows.taskVersion" />
+  <field key="returnListQuality.total" type="LONG" source="InboundDocumentMapper.listQuality 的固定同租户单据投影；授权结果 total" />
+  <field key="returnOptionsINSPECT.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsINSPECT 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsINSPECT.noticeId" type="UUID" source="InboundDocumentQueryController.optionsINSPECT 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsINSPECT.taskId" type="UUID" source="InboundDocumentQueryController.optionsINSPECT 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsINSPECT.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsINSPECT 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsINSPECT.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsINSPECT 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="returnReadQuality.active" type="BOOLEAN" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 active" />
+  <field key="returnReadQuality.appearanceVerified" type="TEXT" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 appearanceVerified" />
+  <field key="returnReadQuality.heatNo" type="TEXT" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 heatNo" />
+  <field key="returnReadQuality.labMetrics" type="TEXT" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 labMetrics" />
+  <field key="returnReadQuality.mtcVerified" type="TEXT" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 mtcVerified" />
+  <field key="returnReadQuality.taskVersion" type="LONG" source="InboundDocumentMapper.readQuality 的固定同租户单据投影；授权结果 taskVersion" />
+  <field key="returnOptionsSAMPLE.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsSAMPLE 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsSAMPLE.noticeId" type="UUID" source="InboundDocumentQueryController.optionsSAMPLE 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsSAMPLE.taskId" type="UUID" source="InboundDocumentQueryController.optionsSAMPLE 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsSAMPLE.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsSAMPLE 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsSAMPLE.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsSAMPLE 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.appearanceId" type="UUID" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 appearanceId" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.appearanceVerified" type="BOOLEAN" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 appearanceVerified" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateId" type="UUID" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 certificateId" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateNo" type="TEXT" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 certificateNo" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateVerified" type="BOOLEAN" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 certificateVerified" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.heatNo" type="TEXT" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 heatNo" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.steelQualityNo" type="TEXT" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 steelQualityNo" />
+  <field key="inputInboundQualityOrderControllerInspectInboundSteelRequest.taskVersion" type="LONG" source="来自 InboundQualityOrderController.InspectInboundSteelRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnInspectSteel.qualityId" type="UUID" source="InboundQualityOrderController.inspectSteel 的授权用例返回 ResponseEntity&lt;InspectInboundSteelUseCase.SteelInspection&gt;；授权结果 qualityId" />
+  <field key="returnInspectSteel.taskVersion" type="LONG" source="InboundQualityOrderController.inspectSteel 的授权用例返回 ResponseEntity&lt;InspectInboundSteelUseCase.SteelInspection&gt;；授权结果 taskVersion" />
+  <field key="inputInboundQualityOrderControllerDecideInboundQualityRequest.metrics.*" type="DECIMAL" source="来自 InboundQualityOrderController.DecideInboundQualityRequest，原用例在同一请求内执行领域校验；请求输入 metrics.*" />
+  <field key="inputInboundQualityOrderControllerDecideInboundQualityRequest.qualityRowVersion" type="LONG" source="来自 InboundQualityOrderController.DecideInboundQualityRequest，原用例在同一请求内执行领域校验；请求输入 qualityRowVersion" />
+  <field key="inputInboundQualityOrderControllerDecideInboundQualityRequest.taskVersion" type="LONG" source="来自 InboundQualityOrderController.DecideInboundQualityRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnDecideQuality.qualityId" type="UUID" source="InboundQualityOrderController.decideQuality 的授权用例返回 ResponseEntity&lt;DecideInboundQualityUseCase.Decided&gt;；授权结果 qualityId" />
+  <field key="returnDecideQuality.qualityRowVersion" type="LONG" source="InboundQualityOrderController.decideQuality 的授权用例返回 ResponseEntity&lt;DecideInboundQualityUseCase.Decided&gt;；授权结果 qualityRowVersion" />
+  <field key="returnDecideQuality.taskVersion" type="LONG" source="InboundQualityOrderController.decideQuality 的授权用例返回 ResponseEntity&lt;DecideInboundQualityUseCase.Decided&gt;；授权结果 taskVersion" />
+  <field key="inputInboundQualityOrderControllerRegisterSampleRequest.barcode" type="TEXT" source="来自 InboundQualityOrderController.RegisterSampleRequest，原用例在同一请求内执行领域校验；请求输入 barcode" />
+  <field key="inputInboundQualityOrderControllerRegisterSampleRequest.priorQualityId" type="UUID" source="来自 InboundQualityOrderController.RegisterSampleRequest，原用例在同一请求内执行领域校验；请求输入 priorQualityId" />
+  <field key="inputInboundQualityOrderControllerRegisterSampleRequest.priorRowVersion" type="LONG" source="来自 InboundQualityOrderController.RegisterSampleRequest，原用例在同一请求内执行领域校验；请求输入 priorRowVersion" />
+  <field key="inputInboundQualityOrderControllerRegisterSampleRequest.taskVersion" type="LONG" source="来自 InboundQualityOrderController.RegisterSampleRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnRegisterSample.qualityId" type="UUID" source="InboundQualityOrderController.registerSample 的授权用例返回 ResponseEntity&lt;RegisterInboundSampleUseCase.Registered&gt;；授权结果 qualityId" />
+  <field key="returnRegisterSample.taskVersion" type="LONG" source="InboundQualityOrderController.registerSample 的授权用例返回 ResponseEntity&lt;RegisterInboundSampleUseCase.Registered&gt;；授权结果 taskVersion" />
+  <field key="commandPrepare.jobId" type="UUID" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 jobId" />
+  <field key="commandPrepare.reference" type="TEXT" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 reference" />
+  <field key="commandApply_batch_quality.subjectId" type="UUID" source="ApplyInboundBatchQualityService.consume 的已验证事件标识及类型；请求输入 subjectId" />
+  <field key="commandApply_batch_quality.type" type="TEXT" source="ApplyInboundBatchQualityService.consume 的已验证事件标识及类型；请求输入 type" />
+  <view name="returnLabMetrics">
+    <bind path="code" field="returnLabMetrics.code" />
+    <bind path="unit" field="returnLabMetrics.unit" />
+  </view>
+  <view name="returnListQuality">
+    <bind path="rows.active" field="returnListQuality.rows.active" />
+    <bind path="rows.createdAt" field="quality.createdAt" />
+    <bind path="rows.decision" field="quality.decision" />
+    <bind path="rows.id" field="quality.id" />
+    <bind path="rows.number" field="quality.qualityNo" />
+    <bind path="rows.qualityVersion" field="quality.version" />
+    <bind path="rows.rowVersion" field="quality.rowVersion" />
+    <bind path="rows.sampleBarcode" field="quality.sampleBarcode" />
+    <bind path="rows.sampledAt" field="quality.sampledAt" />
+    <bind path="rows.status" field="quality.status" />
+    <bind path="rows.taskId" field="quality.taskId" />
+    <bind path="rows.taskVersion" field="returnListQuality.rows.taskVersion" />
+    <bind path="total" field="returnListQuality.total" />
+  </view>
+  <view name="returnOptionsINSPECT">
+    <bind path="meteringVersion" field="returnOptionsINSPECT.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsINSPECT.noticeId" />
+    <bind path="taskId" field="returnOptionsINSPECT.taskId" />
+    <bind path="taskNo" field="returnOptionsINSPECT.taskNo" />
+    <bind path="taskVersion" field="returnOptionsINSPECT.taskVersion" />
+  </view>
+  <view name="returnReadQuality">
+    <bind path="active" field="returnReadQuality.active" />
+    <bind path="appearanceVerified" field="returnReadQuality.appearanceVerified" />
+    <bind path="createdAt" field="quality.createdAt" />
+    <bind path="decision" field="quality.decision" />
+    <bind path="heatNo" field="returnReadQuality.heatNo" />
+    <bind path="id" field="quality.id" />
+    <bind path="labMetrics" field="returnReadQuality.labMetrics" />
+    <bind path="mtcVerified" field="returnReadQuality.mtcVerified" />
+    <bind path="number" field="quality.qualityNo" />
+    <bind path="qualityVersion" field="quality.version" />
+    <bind path="rowVersion" field="quality.rowVersion" />
+    <bind path="sampleBarcode" field="quality.sampleBarcode" />
+    <bind path="sampledAt" field="quality.sampledAt" />
+    <bind path="status" field="quality.status" />
+    <bind path="taskId" field="quality.taskId" />
+    <bind path="taskVersion" field="returnReadQuality.taskVersion" />
+  </view>
+  <view name="returnOptionsSAMPLE">
+    <bind path="meteringVersion" field="returnOptionsSAMPLE.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsSAMPLE.noticeId" />
+    <bind path="taskId" field="returnOptionsSAMPLE.taskId" />
+    <bind path="taskNo" field="returnOptionsSAMPLE.taskNo" />
+    <bind path="taskVersion" field="returnOptionsSAMPLE.taskVersion" />
+  </view>
+  <view name="inputInboundQualityOrderControllerInspectInboundSteelRequest">
+    <bind path="appearanceId" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.appearanceId" />
+    <bind path="appearanceVerified" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.appearanceVerified" />
+    <bind path="certificateId" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateId" />
+    <bind path="certificateNo" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateNo" />
+    <bind path="certificateVerified" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.certificateVerified" />
+    <bind path="heatNo" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.heatNo" />
+    <bind path="steelQualityNo" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.steelQualityNo" />
+    <bind path="taskId" field="quality.taskId" />
+    <bind path="taskVersion" field="inputInboundQualityOrderControllerInspectInboundSteelRequest.taskVersion" />
+  </view>
+  <view name="returnInspectSteel">
+    <bind path="decision" field="quality.decision" />
+    <bind path="qualityId" field="returnInspectSteel.qualityId" />
+    <bind path="taskVersion" field="returnInspectSteel.taskVersion" />
+  </view>
+  <view name="inputInboundQualityOrderControllerDecideInboundQualityRequest">
+    <bind path="metrics.*" field="inputInboundQualityOrderControllerDecideInboundQualityRequest.metrics.*" />
+    <bind path="qualityRowVersion" field="inputInboundQualityOrderControllerDecideInboundQualityRequest.qualityRowVersion" />
+    <bind path="taskId" field="quality.taskId" />
+    <bind path="taskVersion" field="inputInboundQualityOrderControllerDecideInboundQualityRequest.taskVersion" />
+  </view>
+  <view name="returnDecideQuality">
+    <bind path="decision" field="quality.decision" />
+    <bind path="qualityId" field="returnDecideQuality.qualityId" />
+    <bind path="qualityRowVersion" field="returnDecideQuality.qualityRowVersion" />
+    <bind path="taskVersion" field="returnDecideQuality.taskVersion" />
+  </view>
+  <view name="inputInboundQualityOrderControllerRegisterSampleRequest">
+    <bind path="barcode" field="inputInboundQualityOrderControllerRegisterSampleRequest.barcode" />
+    <bind path="priorQualityId" field="inputInboundQualityOrderControllerRegisterSampleRequest.priorQualityId" />
+    <bind path="priorRowVersion" field="inputInboundQualityOrderControllerRegisterSampleRequest.priorRowVersion" />
+    <bind path="qualityNo" field="quality.qualityNo" />
+    <bind path="taskId" field="quality.taskId" />
+    <bind path="taskVersion" field="inputInboundQualityOrderControllerRegisterSampleRequest.taskVersion" />
+  </view>
+  <view name="returnRegisterSample">
+    <bind path="qualityId" field="returnRegisterSample.qualityId" />
+    <bind path="qualityVersion" field="quality.version" />
+    <bind path="taskVersion" field="returnRegisterSample.taskVersion" />
+  </view>
+  <view name="returnWorkbenchQuality">
+    <bind path="decision" field="quality.decision" />
+    <bind path="id" field="quality.id" />
+    <bind path="qualityNo" field="quality.qualityNo" />
+    <bind path="qualityVersion" field="quality.version" />
+    <bind path="rowVersion" field="quality.rowVersion" />
+    <bind path="sampleBarcode" field="quality.sampleBarcode" />
+    <bind path="status" field="quality.status" />
+  </view>
+  <view name="commandPrepare">
+    <bind path="jobId" field="commandPrepare.jobId" />
+    <bind path="reference" field="commandPrepare.reference" />
+    <bind path="taskId" field="quality.taskId" />
+  </view>
+  <view name="commandApply_batch_quality">
+    <bind path="subjectId" field="commandApply_batch_quality.subjectId" />
+    <bind path="type" field="commandApply_batch_quality.type" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#labMetrics" operation="decide_quality" output="returnLabMetrics" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#listQuality" operation="list_documents" output="returnListQuality" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsINSPECT" operation="inspect_steel" output="returnOptionsINSPECT" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#readQuality" operation="read_document" output="returnReadQuality" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsSAMPLE" operation="register_sample" output="returnOptionsSAMPLE" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundQualityOrderController#inspectSteel" operation="inspect_steel" input="inputInboundQualityOrderControllerInspectInboundSteelRequest" output="returnInspectSteel" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundQualityOrderController#decideQuality" operation="decide_quality" input="inputInboundQualityOrderControllerDecideInboundQualityRequest" output="returnDecideQuality" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundQualityOrderController#registerSample" operation="register_sample" input="inputInboundQualityOrderControllerRegisterSampleRequest" output="returnRegisterSample" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#workbenchQuality" operation="read_workbench_quality" output="returnWorkbenchQuality" />
+  <route handler="event:prepare" operation="prepare" input="commandPrepare" />
+  <route handler="event:apply_batch_quality" operation="apply_batch_quality" input="commandApply_batch_quality" />
+</object>

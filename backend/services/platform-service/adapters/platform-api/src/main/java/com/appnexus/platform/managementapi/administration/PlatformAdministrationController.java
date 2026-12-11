@@ -19,9 +19,10 @@ public class PlatformAdministrationController {
     private final PasswordEncoder encoder;
     private final com.appnexus.platform.identity.MultiFactorAuthentication mfa;
     private final com.appnexus.platform.identity.PasswordRecovery recovery;
+    private final tools.jackson.databind.json.JsonMapper json;
     public PlatformAdministrationController(PlatformAdministration service,PasswordEncoder encoder,
-            com.appnexus.platform.identity.MultiFactorAuthentication mfa,com.appnexus.platform.identity.PasswordRecovery recovery) {
-        this.service=service;this.encoder=encoder;this.mfa=mfa;this.recovery=recovery;
+            com.appnexus.platform.identity.MultiFactorAuthentication mfa,com.appnexus.platform.identity.PasswordRecovery recovery,tools.jackson.databind.json.JsonMapper json) {
+        this.service=service;this.encoder=encoder;this.mfa=mfa;this.recovery=recovery;this.json=json;
     }
     /** 初始密码仅在请求内处理，响应和审计不包含明文或哈希。 */
     public record NewUser(String username,String displayName,String email,String phoneNumber,String password) {
@@ -78,26 +79,29 @@ public class PlatformAdministrationController {
  @com.appnexus.contracts.operation.OperationBinding(id="Tenant.list",reference=true, enforceDeclaredPermission=true)
   @com.appnexus.contracts.operation.RecordAuditSource(table="platform_tenant",tenant=false,path="items")
  @GetMapping("/tenants")
-    ResponseEntity<PlatformAdministration.Page<PlatformAdministration.Tenant>> tenants(Authentication auth,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query) {
-        return ok(() -> service.tenants(actor(auth),page,size,query));
+    ResponseEntity<Map<String,Object>> tenants(Authentication auth,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String query) {
+        return ok(() -> {
+            var result=service.tenants(actor(auth),page,size,query);
+            return Map.of("total",result.total(),"items",result.items().stream().map(row->tenantResult("list",row)).toList());
+        });
     }
     /** 创建租户、管理员成员、组织权限和审计同事务；不将平台操作者自动加入租户。 */
     @com.appnexus.contracts.operation.OperationBinding(id="Tenant.create",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/tenants")
-    ResponseEntity<PlatformAdministration.Tenant> tenant(Authentication auth,@RequestBody NewTenant input) {
-        return ok(() -> { Objects.requireNonNull(input.requestId());Objects.requireNonNull(input.administratorAccountId());return service.createTenant(actor(auth),input.requestId(),input.name(),input.administratorAccountId()); });
+    ResponseEntity<Map<String,Object>> tenant(Authentication auth,@RequestBody Map<String,Object> body) {
+        return ok(() -> { var input=tenantInput("create",body,NewTenant.class); Objects.requireNonNull(input.requestId());Objects.requireNonNull(input.administratorAccountId());return tenantResult("create",service.createTenant(actor(auth),input.requestId(),input.name(),input.administratorAccountId())); });
     }
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="Tenant.update",reference=true, enforceDeclaredPermission=true)
   @PutMapping("/tenants/{id}")
-    ResponseEntity<PlatformAdministration.Tenant> updateTenant(Authentication auth,@PathVariable UUID id,@RequestBody UpdateTenant input) {
-        return ok(() -> service.updateTenant(actor(auth),id,input.name()));
+    ResponseEntity<Map<String,Object>> updateTenant(Authentication auth,@PathVariable UUID id,@RequestBody Map<String,Object> body) {
+        return ok(() -> tenantResult("update",service.updateTenant(actor(auth),id,tenantInput("update",body,UpdateTenant.class).name())));
     }
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="Tenant.setEnabled",reference=true, enforceDeclaredPermission=true)
   @PutMapping("/tenants/{id}/state")
-    ResponseEntity<Void> tenantState(Authentication auth,@PathVariable UUID id,@RequestBody State state) {
-        return ok(() -> { service.setTenantEnabled(actor(auth),id,enabled(state));return null; });
+    ResponseEntity<Void> tenantState(Authentication auth,@PathVariable UUID id,@RequestBody Map<String,Object> body) {
+        return ok(() -> { service.setTenantEnabled(actor(auth),id,enabled(tenantInput("setEnabled",body,State.class)));return null; });
     }
     /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
     @com.appnexus.contracts.operation.OperationBinding(id="TenantMember.listManaged",reference=true, enforceDeclaredPermission=true)
@@ -127,6 +131,14 @@ public class PlatformAdministrationController {
     private UUID actor(Authentication auth) { return UUID.fromString(auth.getName()); }
     private boolean enabled(State state) { return Objects.requireNonNull(state.enabled()); }
     /** 统一错误码，不向客户端回显 SQL、用户名冲突细节或原始异常。 */
+    private <T> T tenantInput(String operation,Map<String,Object> body,Class<T> type){
+        if(!TenantDeclaration.access(operation).accepts(body,""))throw new IllegalArgumentException("租户字段超出操作声明");
+        try{return json.convertValue(body,type);}
+        catch(tools.jackson.core.JacksonException failure){throw new IllegalArgumentException("租户字段类型不符",failure);}
+    }
+    private Map<String,Object> tenantResult(String operation,PlatformAdministration.Tenant value){
+        return TenantDeclaration.access(operation).project(Map.of("id",value.id(),"name",value.name(),"enabled",value.enabled()),"");
+    }
     private <T> ResponseEntity<T> ok(Supplier<T> action) {
         try { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.get()); }
         catch(SecurityException denied) { throw AccountSettingsController.problem(HttpStatus.FORBIDDEN,"PLATFORM_DENIED","无平台管理权限"); }

@@ -43,8 +43,66 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
     @Autowired JdbcTemplate jdbc;
     @Autowired MyBatisPlatformAdministration administration;
     @Autowired PasswordEncoder encoder;
+    @Autowired java.util.List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers;
+    @Autowired com.appnexus.platform.authorization.RoleManagement testRoles;
+    @Autowired com.appnexus.platform.authorization.RolePermissionManagement testPermissions;
+    @Autowired com.appnexus.platform.authorization.SubjectRoleManagement testSubjects;
     @Autowired ScheduledTaskManagement tasks;
     @Autowired ErrorMessageManagement errorMessages;
+
+    /** 逐对象核对数据库列，验证计划、目录及执行的原始输入拒绝和返回投影。 */
+    @Test void fieldModelsMatchTablesAndHttpOperations() throws Exception {
+        administration.initializeAdministrator("admin-test");
+        var actor=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class));
+        var owner=tenant(actor);
+        var platform=session(actor,null).cookie();
+        var tables=java.util.Map.of(
+                "ScheduledTaskCatalog",java.util.List.of("scheduled_task_catalog","scheduled_task_catalog_tenant"),
+                "ScheduledTaskPlan",java.util.List.of("scheduled_task_plan"),
+                "ScheduledTaskExecution",java.util.List.of("scheduled_task_execution","scheduled_task_attempt"));
+        for(var provider:providers) {
+            var descriptor=provider.descriptor();
+            if(!tables.containsKey(descriptor.objectType()))continue;
+            var model=provider.fieldModel().orElseThrow();
+            assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(descriptor.operations().stream().map(op->op.operationCode()).toList());
+            for(var table:tables.get(descriptor.objectType())){
+                var expected=jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table);
+                assertThat(expected).isNotEmpty();
+                var actual=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+                        .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+                assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+            }
+        }
+        var catalogPath="/bff/platform/scheduled-catalog";
+        String code="field-"+UUID.randomUUID();
+        String draft="{\"code\":\""+code+"\",\"nameZh\":\"检查\",\"nameEn\":\"Check\",\"targetKey\":\"system.database-check\"}";
+        mvc.perform(post(catalogPath).cookie(platform).with(csrf()).contentType("application/json")
+                .content(draft.replace("\"code\":","\"enabled\":true,\"code\":"))).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scheduled_task_catalog WHERE code=?",Integer.class,code)).isZero();
+        String created=mvc.perform(post(catalogPath).cookie(platform).with(csrf()).contentType("application/json").content(draft))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.draft.code").value(code)).andExpect(jsonPath("$.targetVersion").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        var catalog=JsonMapper.builder().build().readTree(created).get("id").asString();
+        mvc.perform(put(catalogPath+"/"+catalog+"/tenants/"+owner.tenant()).cookie(platform).with(csrf()).contentType("application/json")
+                .content("{\"revision\":1,\"open\":true}")).andExpect(status().isOk());
+        mvc.perform(put(catalogPath+"/"+catalog+"/enabled").cookie(platform).with(csrf()).contentType("application/json")
+                .content("{\"revision\":2,\"enabled\":true}")).andExpect(status().isOk());
+        mvc.perform(get(catalogPath+"/"+catalog+"/tenants").cookie(platform)).andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(owner.tenant().toString()));
+        String definition="{\"name\":\"检查\",\"startsAt\":\""+Instant.now().plusSeconds(600).truncatedTo(ChronoUnit.MINUTES)+"\",\"intervalMinutes\":1,\"catalogId\":\""+catalog+"\"}";
+        String plan=mvc.perform(post(PATH).cookie(owner.cookie()).with(csrf()).contentType("application/json").content(definition))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.definition.catalogId").value(catalog)).andExpect(jsonPath("$.tenantId").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        var id=JsonMapper.builder().build().readTree(plan).get("id").asString();
+        mvc.perform(put(PATH+"/"+id).cookie(owner.cookie()).with(csrf()).contentType("application/json")
+                .content("{\"revision\":1,\"definition\":"+definition.replace("\"name\":","\"ownerId\":\"x\",\"name\":")+"}")).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT revision FROM scheduled_task_plan WHERE id=UUID_TO_BIN(?)",Long.class,id)).isEqualTo(1L);
+        var runs=PATH+"/"+id+"/runs";
+        mvc.perform(post(runs).cookie(owner.cookie()).with(csrf()).contentType("application/json").content("{\"status\":\"SUCCEEDED\"}")).andExpect(status().isBadRequest());
+        mvc.perform(get(runs).cookie(owner.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(post(runs).cookie(owner.cookie()).with(csrf()).contentType("application/json").content("{\"requestKey\":\""+UUID.randomUUID()+"\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED")).andExpect(jsonPath("$.requestFingerprint").doesNotExist());
+        mvc.perform(get(runs).cookie(owner.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("SUCCEEDED")).andExpect(jsonPath("$[0].leaseToken").doesNotExist());
+    }
 
     /** 创建、启停、跨租户拒绝和幂等立即执行走真实 HTTP 门禁；用到期游标验证自动执行。 */
     @Test
@@ -104,6 +162,18 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
         mvc.perform(get(PATH + "/" + id + "/runs").cookie(foreign.cookie())).andExpect(status().isNotFound());
 
         var runPath = PATH + "/" + id + "/runs";
+        var executionModel=new com.appnexus.platform.appapi.configuration.ScheduledTaskExecutionDeclaration().fieldModel().orElseThrow();
+        for(String table:java.util.List.of("scheduled_task_execution","scheduled_task_attempt")) {
+            var columns=executionModel.fields().values().stream().map(field->field.source())
+                    .filter(source->source.startsWith(table+".")).map(source->source.substring(table.length()+1,source.indexOf('，')))
+                    .collect(java.util.stream.Collectors.toSet());
+            org.assertj.core.api.Assertions.assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        int executionsBefore=jdbc.queryForObject("SELECT COUNT(*) FROM scheduled_task_execution WHERE plan_id=UUID_TO_BIN(?)",Integer.class,id);
+        mvc.perform(post(runPath).cookie(owner.cookie()).with(csrf()).contentType("application/json")
+                .content("{\"requestKey\":\""+UUID.randomUUID()+"\",\"status\":\"SUCCEEDED\"}")).andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scheduled_task_execution WHERE plan_id=UUID_TO_BIN(?)",Integer.class,id)).isEqualTo(executionsBefore);
         var runRequest = """
             {"requestKey":"%s"}
             """.formatted(UUID.randomUUID());
@@ -196,15 +266,23 @@ class ScheduledTaskHttpTest extends DatabaseTestSupport {
         jdbc.update("UPDATE tenant_member SET enabled=TRUE WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",
             owner.tenant().toString(), ordinaryAccount.toString());
         mvc.perform(get(PATH).cookie(ordinary.cookie())).andExpect(status().isForbidden());
-        jdbc.update("DELETE FROM access_member_authorization_permission WHERE tenant_id=UUID_TO_BIN(?) AND member_id=UUID_TO_BIN(?)",
-            owner.tenant().toString(), jdbc.queryForObject(
-                "SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",
-                String.class, owner.tenant().toString(), owner.account().toString()));
-        jdbc.update("UPDATE tenant_member SET authority_version=authority_version+1 WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",
-            owner.tenant().toString(), owner.account().toString());
-        mvc.perform(get(PATH).cookie(owner.cookie())).andExpect(status().isConflict())
+        // 当前成员无角色，先通过统一授权 API 赋予独立读取角色，再撤销同一来源并复查原会话。
+        var authContext=new com.appnexus.platform.authorization.RoleManagement.Context(actor,owner.tenant(),null);
+        var role=testRoles.create(authContext,new com.appnexus.platform.authorization.RoleManagement.Create(
+                "sched_"+UUID.randomUUID().toString().replace("-",""),"计划读取验证",null,100));
+        var read=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM access_permission WHERE scope_type='TENANT' AND code='configuration.scheduledtask:read'",String.class));
+        testPermissions.replace(authContext,role.id(),role.version(),java.util.Set.of(read),"赋予计划读取权限");
+        var ordinaryMember=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",
+                String.class,owner.tenant().toString(),ordinaryAccount.toString()));
+        var assignment=testSubjects.memberRoles(authContext,ordinaryMember);
+        var assigned=testSubjects.replaceMemberRoles(authContext,ordinaryMember,assignment.authorityVersion(),java.util.Set.of(role.id()),"配置计划只读角色");
+        mvc.perform(get(PATH).cookie(ordinary.cookie())).andExpect(status().isOk());
+        testSubjects.replaceMemberRoles(authContext,ordinaryMember,assigned.authorityVersion(),java.util.Set.of(),"撤销计划只读角色");
+        mvc.perform(get(PATH).cookie(ordinary.cookie())).andExpect(status().isForbidden());
+        // 上下文版本来自租户选择，独立验证陈旧选择版本被拒绝。
+        mvc.perform(get(PATH).cookie(ordinary.cookie()).header("X-Tenant-Context-Version","0")).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("TENANT_CONTEXT_CHANGED"));
-        var refreshedRevoked = session(owner.account(), owner.tenant(), 0L, 2L);
+        var refreshedRevoked = session(ordinaryAccount, owner.tenant(), 0L, 2L);
         mvc.perform(get(PATH).cookie(refreshedRevoked.cookie())).andExpect(status().isForbidden());
     }
 

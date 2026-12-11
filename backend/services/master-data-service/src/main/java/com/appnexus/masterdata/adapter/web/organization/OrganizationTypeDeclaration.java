@@ -9,6 +9,11 @@ import org.springframework.stereotype.Component;
 /** 组织类型专用入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
 public final class OrganizationTypeDeclaration implements Provider {
+    /** @return 与组织专用端点共用的全量字段及读写声明 */
+    @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel() {
+        return java.util.Optional.of(OrganizationFieldModels.TYPE.model);
+    }
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {

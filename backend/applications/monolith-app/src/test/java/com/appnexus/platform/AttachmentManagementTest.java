@@ -99,6 +99,16 @@ class AttachmentManagementTest extends DatabaseTestSupport {
                 unprivilegedMember, first.tenant(), outsider);
         var unprivileged = tenantCookie(new TestOwner(first.tenant(), outsider, unprivilegedMember));
         String rule = "/api/configuration/attachment-policies";
+        var model=new com.appnexus.platform.appapi.configuration.AttachmentPolicyDeclaration().fieldModel().orElseThrow();
+        for(String table:java.util.List.of("tenant_attachment_upload_policy","platform_attachment_upload_policy")){
+            var fields=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            org.assertj.core.api.Assertions.assertThat(fields).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        mvc.perform(put(rule+"/png").cookie(firstCookie).header("X-Tenant-Context-Version","1").with(csrf())
+                .contentType("application/json").content("{\"enabled\":true,\"maxBytes\":10000,\"version\":0,\"tenantId\":\"x\"}"))
+                .andExpect(status().isBadRequest());
         String ledger = "/api/configuration/attachment-ledger";
 
         mvc.perform(get(rule)).andExpect(status().isUnauthorized());
@@ -184,6 +194,16 @@ class AttachmentManagementTest extends DatabaseTestSupport {
         var key = UUID.randomUUID();
         String business = "UPLOAD-" + UUID.randomUUID();
         var cookie = tenantCookie(owner);
+        var attachmentModel=new com.appnexus.platform.appapi.configuration.AttachmentDeclaration().fieldModel().orElseThrow();
+        var columns=attachmentModel.fields().values().stream().map(field->field.source()).filter(source->source.startsWith("platform_attachment."))
+                .map(source->source.substring("platform_attachment.".length(),source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+        org.assertj.core.api.Assertions.assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='platform_attachment'",String.class));
+        mvc.perform(post("/api/configuration/attachments").cookie(cookie).header("X-Tenant-Context-Version","1").with(csrf())
+                .header("X-Attachment-Name","upload.png").header("Idempotency-Key",key).header("X-Attachment-Business-Id",business)
+                .header("X-Attachment-Storage-Path","outside").contentType("application/octet-stream").content(png))
+                .andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM platform_attachment WHERE business_id=?",Integer.class,business)).isZero();
         var request = post("/api/configuration/attachments").cookie(cookie)
                 .header("X-Tenant-Context-Version", "1").with(csrf())
                 .header("X-Attachment-Name", "upload.png").header("Idempotency-Key", key)

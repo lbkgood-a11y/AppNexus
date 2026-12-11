@@ -3,6 +3,7 @@ package com.appnexus.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -20,6 +21,7 @@ import com.appnexus.platform.security.ReliableEvents;
 import jakarta.servlet.http.Cookie;
 import java.util.Set;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,79 @@ class InboundWorkbenchHttpTest extends DatabaseTestSupport {
     @org.springframework.boot.test.web.server.LocalServerPort int httpPort;
 
     /** 在真实授权与数据库路径验证历史作业、租户隔离、精确搜索及撤权。 */
+    /** 对照实际模板表，验证动态指标键和所有草稿、发布入口。 */
+    @Autowired java.util.List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> businessProviders;
+
+    /** 逐对象核对迁移后的实际主表及明细列、已装配的操作和基于操作的原始 JSON 读取器。 */
+    @Test void warehousingFieldModelsMatchSchemaAndRejectUnownedFields() throws Exception {
+        var tables=Map.of("BulkInboundReceipt",List.of("bw_inbound_notice","bw_inbound_notice_line"),
+                "BulkWarehouseStockBalance",List.of("bw_stock_receipt","bw_inventory_daily_snapshot","bw_inventory_daily_snapshot_line"),
+                "BulkInboundTask",List.of("bw_inbound_task"),
+                "BulkInboundQualityOrder",List.of("bw_quality_order","bw_inbound_preparation"),
+                "BulkInboundMeteringOrder",List.of("bw_metering_order","bw_ground_weigh_ticket","bw_inbound_preparation"),
+                "BulkWarehouseReceiptOrder",List.of("bw_receipt_order","bw_receipt_order_line","bw_receipt_execution","bw_inbound_preparation"));
+        for(var object:tables.entrySet()){
+            var provider=businessProviders.stream().filter(p->p.descriptor().objectType().equals(object.getKey())).findFirst().orElseThrow();
+            var model=provider.fieldModel().orElseThrow();
+            assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(provider.descriptor().operations().stream().map(op->op.operationCode()).toList());
+            for(String table:object.getValue()){
+                var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+                        .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+                assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                        "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+            }
+        }
+        administration.initializeAdministrator("admin-test");
+        var admin=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class));
+        var account=account();
+        var tenant=administration.createTenant(admin,UUID.randomUUID(),"单据字段验证",account).id();
+        var cookie=ticketSession(account,tenant);
+        var routes=Map.of(
+                "/api/bulk-inbound-receipts:issue","bw_inbound_notice",
+                "/api/bulk-inbound-metering-orders:register-external","bw_metering_order",
+                "/api/bulk-inbound-quality-orders:register-sample","bw_quality_order",
+                "/api/bulk-inbound-receipt-orders:create-bulk-draft","bw_receipt_order",
+                "/api/bulk-inbound-notices/"+UUID.randomUUID()+"/tasks","bw_inbound_task");
+        for(var route:routes.entrySet()){
+            mvc.perform(post(route.getKey()).cookie(cookie).with(csrf()).contentType("application/json")
+                    .content("{\"createdBy\":\"untrusted\"}")).andExpect(status().isBadRequest());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM "+route.getValue()+" WHERE tenant_id=UUID_TO_BIN(?)",Integer.class,tenant.toString())).isZero();
+        }
+    }
+    @Test void commodityTemplateFieldsControlDraftAndPublication() throws Exception {
+        administration.initializeAdministrator("admin-test");
+        var admin=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class));
+        var owner=account();
+        var tenant=administration.createTenant(admin,UUID.randomUUID(),"品类模型核对",owner).id();
+        var session=ticketSession(owner,tenant);
+        String product=id(),unit=id();
+        jdbc.update("INSERT INTO md_product_unit_group(tenant_id,code,name) VALUES(UUID_TO_BIN(?),'FIELD-MASS','字段验证质量单位组')",tenant.toString());
+        jdbc.update("INSERT INTO md_product_unit(id,tenant_id,code,name,dimension_code,precision_scale) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'FIELD-UNIT','单位','FIELD-MASS',3)",unit,tenant.toString());
+        jdbc.update("INSERT INTO md_product_v1(id,tenant_id,code,name,status,product_form,specification_mode,structure_state,base_unit_id) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'FIELD-ITEM','测试','ENABLED','PHYSICAL','NONE','COMPLETE',UUID_TO_BIN(?))",product,tenant.toString(),unit);
+        var model=new com.appnexus.bulkwarehousing.adapter.integration.inboundexecution.CommodityTemplateDeclaration().fieldModel().orElseThrow();
+        var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith("bw_commodity_template."))
+                .map(source->source.substring("bw_commodity_template.".length(),source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+        assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='bw_commodity_template'",String.class));
+        var path="/api/bulk-commodity-templates";
+        String draft="""
+                {"code":"FIELD-METRIC","version":1,"profile":"SAMPLED_BULK","definition":{"noticeProductIds":["%s"],"qualityMetrics":{"moisture":{"unit":"percent","minimum":0,"maximum":100,"acceptMinimum":0,"acceptMaximum":50}}}}
+                """.formatted(product);
+        mvc.perform(post(path).cookie(session).with(csrf()).contentType("application/json").content(draft.replace("\"unit\":","\"status\":\"x\",\"unit\":")))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM bw_commodity_template WHERE tenant_id=UUID_TO_BIN(?) AND template_code='FIELD-METRIC'",Integer.class,tenant.toString())).isZero();
+        var created=mvc.perform(post(path).cookie(session).with(csrf()).contentType("application/json").content(draft))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.draft.definition.qualityMetrics.moisture.maximum").value(100))
+                .andExpect(jsonPath("$.tenantId").doesNotExist()).andReturn().getResponse().getContentAsString();
+        String template=com.jayway.jsonpath.JsonPath.read(created,"$.id");
+        mvc.perform(put(path+"/"+template).cookie(session).with(csrf()).contentType("application/json").content("{\"rowVersion\":0,\"draft\":"+draft+"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rowVersion").value(1));
+        mvc.perform(post(path+"/"+template+":publish").cookie(session).with(csrf()).contentType("application/json").content("{\"rowVersion\":1,\"status\":\"PUBLISHED\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path+"/"+template+":publish").cookie(session).with(csrf()).contentType("application/json").content("{\"rowVersion\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PUBLISHED"));
+        mvc.perform(get(path).cookie(session)).andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].draft.definition.qualityMetrics.moisture.unit").value("percent"));
+    }
     @Test
     void taskListIncludesHistoryAndRequiresItsOwnTenantGrant() throws Exception {
         String path = "/api/bulk-inbound-tasks";

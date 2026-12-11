@@ -379,6 +379,21 @@ class BusinessPartnerDataAccessTest extends DatabaseTestSupport {
         UUID organization=organization(tenant,"客商归属",null);
         var ownerCookie=commandSession(owner,tenant);
         var firstInput=input("COMMAND-A",organization,Map.of("phone","13800138000"),null,null);
+        var profile=new com.appnexus.masterdata.adapter.integration.partner.BusinessPartnerDeclaration().fieldModel().orElseThrow();
+        for(String table:List.of("md_partner","md_partner_bank_account","md_partner_contact","md_master_status_change")){
+            var cols=profile.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            assertThat(cols).containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        Map<String,Object> forbiddenInput=tools.jackson.databind.json.JsonMapper.builder().build().convertValue(firstInput,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
+        forbiddenInput.put("bankAccounts",List.of(Map.of("values",Map.of("storageToken","invalid"))));
+        runCommand(ownerCookie,"BusinessPartner","create",null,0,forbiddenInput)
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/partner").cookie(ownerCookie)
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .contentType("application/json").content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(forbiddenInput)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM md_partner WHERE tenant_id=UUID_TO_BIN(?) AND code='COMMAND-A'",Integer.class,tenant.toString())).isZero();
         String first=commandId(ownerCookie,firstInput);
         String second=commandId(ownerCookie,input("COMMAND-B",organization,Map.of(),null,null));
         var roleContext=new RoleManagement.Context(admin,tenant,null);
@@ -493,6 +508,8 @@ class BusinessPartnerDataAccessTest extends DatabaseTestSupport {
         runCommand(owner,"OrganizationUnit","delete",root,0,Map.of())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(?) AND id=UUID_TO_BIN(?)",Integer.class,tenant.toString(),root)).isZero();
+        runCommand(owner,"PersonDirectory","list",null,0,Map.of("displayName","不可写"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
         runCommand(owner,"PersonDirectory","list",null,0,Map.of())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         runCommand(reader,"PersonDirectory","list",null,0,Map.of())

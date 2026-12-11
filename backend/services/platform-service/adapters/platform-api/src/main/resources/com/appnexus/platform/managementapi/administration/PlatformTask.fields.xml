@@ -1,0 +1,233 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="PlatformTask">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="consumption.tenantId" type="UUID" source="platform_event_consumption.tenant_id，由所属仓储端口维护" />
+  <field key="consumption.eventId" type="UUID" source="platform_event_consumption.event_id，由所属仓储端口维护" />
+  <field key="consumption.consumer" type="TEXT" source="platform_event_consumption.consumer，由所属仓储端口维护" />
+  <field key="consumption.consumedAt" type="TIMESTAMP" source="platform_event_consumption.consumed_at，由所属仓储端口维护" />
+  <field key="consumption.createdBy" type="UUID" source="platform_event_consumption.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="consumption.createdAt" type="TIMESTAMP" source="platform_event_consumption.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="consumption.updatedBy" type="UUID" source="platform_event_consumption.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="consumption.updatedAt" type="TIMESTAMP" source="platform_event_consumption.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="consumption.id" type="LONG" source="platform_event_consumption.id，数据库生成的记录主键" />
+  <field key="delivery.id" type="UUID" source="platform_event_delivery.id，投递 UUID，人工重试使用此标识" />
+  <field key="delivery.tenantId" type="UUID" source="platform_event_delivery.tenant_id，可信租户 UUID，平台事件使用零 UUID" />
+  <field key="delivery.eventId" type="UUID" source="platform_event_delivery.event_id，对应不可变 Outbox 事件" />
+  <field key="delivery.consumerId" type="TEXT" source="platform_event_delivery.consumer_id，代码声明的稳定消费者标识" />
+  <field key="delivery.status" type="TEXT" source="platform_event_delivery.status，待处理、处理中、已完成或待人工" />
+  <field key="delivery.attempts" type="INTEGER" source="platform_event_delivery.attempts，本轮已领取次数，包含崩溃恢复" />
+  <field key="delivery.totalAttempts" type="INTEGER" source="platform_event_delivery.total_attempts，累计已知领取次数，人工重试不清零" />
+  <field key="delivery.availableAt" type="TIMESTAMP" source="platform_event_delivery.available_at，可领取 UTC 时间" />
+  <field key="delivery.leaseToken" type="TEXT" source="platform_event_delivery.lease_token，当前领取的随机令牌，禁止通过管理接口返回" />
+  <field key="delivery.leaseUntil" type="TIMESTAMP" source="platform_event_delivery.lease_until，租约截止 UTC 时间" />
+  <field key="delivery.claimAt" type="TIMESTAMP" source="platform_event_delivery.claim_at，领取索引时间，已完成和待人工为空" />
+  <field key="delivery.failureCode" type="TEXT" source="platform_event_delivery.failure_code，受控失败码，不存业务正文或异常原文" />
+  <field key="delivery.createdBy" type="UUID" source="platform_event_delivery.created_by，可信创建账号，系统执行或历史未知为空" />
+  <field key="delivery.createdAt" type="TIMESTAMP" source="platform_event_delivery.created_at，创建 UTC 时间，历史未知为空" />
+  <field key="delivery.updatedBy" type="UUID" source="platform_event_delivery.updated_by，可信修改账号，系统执行或历史未知为空" />
+  <field key="delivery.updatedAt" type="TIMESTAMP" source="platform_event_delivery.updated_at，修改 UTC 时间，历史未知为空" />
+  <field key="attempt.deliveryId" type="UUID" source="platform_event_delivery_attempt.delivery_id，所属投递 UUID" />
+  <field key="attempt.attemptNo" type="INTEGER" source="platform_event_delivery_attempt.attempt_no，投递累计领取次数，作为本次执行序号" />
+  <field key="attempt.outcome" type="TEXT" source="platform_event_delivery_attempt.outcome，执行结果或在途状态，历史未知不伪造" />
+  <field key="attempt.failureCode" type="TEXT" source="platform_event_delivery_attempt.failure_code，受控失败码" />
+  <field key="attempt.createdBy" type="UUID" source="platform_event_delivery_attempt.created_by，可信创建账号，系统执行为空" />
+  <field key="attempt.createdAt" type="TIMESTAMP" source="platform_event_delivery_attempt.created_at，领取 UTC 时间" />
+  <field key="attempt.updatedBy" type="UUID" source="platform_event_delivery_attempt.updated_by，可信修改账号，系统执行为空" />
+  <field key="attempt.updatedAt" type="TIMESTAMP" source="platform_event_delivery_attempt.updated_at，结果更新时间，UTC" />
+  <field key="attempt.id" type="LONG" source="platform_event_delivery_attempt.id，数据库生成的记录主键" />
+  <field key="attempt.tenantId" type="UUID" source="platform_event_delivery_attempt.tenant_id，所属投递的租户 UUID，平台投递沿用零 UUID" />
+  <field key="subscription.id" type="UUID" source="platform_event_subscription_state.id，由事件类型和消费者生成的稳定订阅 UUID" />
+  <field key="subscription.eventType" type="TEXT" source="platform_event_subscription_state.event_type，后端登记的事件类型" />
+  <field key="subscription.consumerId" type="TEXT" source="platform_event_subscription_state.consumer_id，后端登记的消费者标识" />
+  <field key="subscription.paused" type="BOOLEAN" source="platform_event_subscription_state.paused，暂停时仍创建投递，禁止新的领取" />
+  <field key="subscription.createdBy" type="UUID" source="platform_event_subscription_state.created_by，首次设置开关的可信账号" />
+  <field key="subscription.createdAt" type="TIMESTAMP" source="platform_event_subscription_state.created_at，首次设置的数据库 UTC 时间" />
+  <field key="subscription.updatedBy" type="UUID" source="platform_event_subscription_state.updated_by，最近设置开关的可信账号" />
+  <field key="subscription.updatedAt" type="TIMESTAMP" source="platform_event_subscription_state.updated_at，最近设置的数据库 UTC 时间" />
+  <field key="event.id" type="UUID" source="platform_outbox.id，服务端记录标识" />
+  <field key="event.tenantId" type="UUID" source="platform_outbox.tenant_id，由所属仓储端口维护" />
+  <field key="event.eventType" type="TEXT" source="platform_outbox.event_type，由所属仓储端口维护" />
+  <field key="event.aggregateId" type="TEXT" source="platform_outbox.aggregate_id，由所属仓储端口维护" />
+  <field key="event.status" type="TEXT" source="platform_outbox.status，由所属仓储端口维护" />
+  <field key="event.attempts" type="INTEGER" source="platform_outbox.attempts，由所属仓储端口维护" />
+  <field key="event.availableAt" type="TIMESTAMP" source="platform_outbox.available_at，由所属仓储端口维护" />
+  <field key="event.leaseToken" type="TEXT" source="platform_outbox.lease_token，由所属仓储端口维护" />
+  <field key="event.leaseUntil" type="TIMESTAMP" source="platform_outbox.lease_until，由所属仓储端口维护" />
+  <field key="event.failureCode" type="TEXT" source="platform_outbox.failure_code，由所属仓储端口维护" />
+  <field key="event.createdAt" type="TIMESTAMP" source="platform_outbox.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="event.createdBy" type="UUID" source="platform_outbox.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="event.updatedBy" type="UUID" source="platform_outbox.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="event.updatedAt" type="TIMESTAMP" source="platform_outbox.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="event.eventRevision" type="INTEGER" source="platform_outbox.event_revision，事件契约版本，0 表示存量旧信封" />
+  <field key="resultListEvents.total" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；total" />
+  <field key="resultListEvents.rows.id" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.id" />
+  <field key="resultListEvents.rows.tenant" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.tenant" />
+  <field key="resultListEvents.rows.type" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.type" />
+  <field key="resultListEvents.rows.subjectReference" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.subjectReference" />
+  <field key="resultListEvents.rows.revision" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.revision" />
+  <field key="resultListEvents.rows.createdAt" type="TIMESTAMP" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.createdAt" />
+  <field key="resultListEvents.rows.createdBy" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.createdBy" />
+  <field key="resultListEvents.rows.updatedAt" type="TIMESTAMP" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.updatedAt" />
+  <field key="resultListEvents.rows.updatedBy" type="TEXT" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.updatedBy" />
+  <field key="resultListEvents.rows.pending" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.pending" />
+  <field key="resultListEvents.rows.processing" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.processing" />
+  <field key="resultListEvents.rows.done" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.done" />
+  <field key="resultListEvents.rows.manual" type="LONG" source="由授权用例 EventWorkbenchController.listPlatformEvents 生成的 ResponseEntity&lt;TaskManagement.EventPage&gt; 投影；rows.manual" />
+  <field key="resultReadEvent.event.id" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.id" />
+  <field key="resultReadEvent.event.tenant" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.tenant" />
+  <field key="resultReadEvent.event.type" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.type" />
+  <field key="resultReadEvent.event.subjectReference" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.subjectReference" />
+  <field key="resultReadEvent.event.revision" type="LONG" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.revision" />
+  <field key="resultReadEvent.event.createdAt" type="TIMESTAMP" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.createdAt" />
+  <field key="resultReadEvent.event.createdBy" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.createdBy" />
+  <field key="resultReadEvent.event.updatedAt" type="TIMESTAMP" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.updatedAt" />
+  <field key="resultReadEvent.event.updatedBy" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.updatedBy" />
+  <field key="resultReadEvent.event.pending" type="LONG" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.pending" />
+  <field key="resultReadEvent.event.processing" type="LONG" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.processing" />
+  <field key="resultReadEvent.event.done" type="LONG" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.done" />
+  <field key="resultReadEvent.event.manual" type="LONG" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；event.manual" />
+  <field key="resultReadEvent.deliveries.id" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.id" />
+  <field key="resultReadEvent.deliveries.consumer" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.consumer" />
+  <field key="resultReadEvent.deliveries.status" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.status" />
+  <field key="resultReadEvent.deliveries.attempts" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.attempts" />
+  <field key="resultReadEvent.deliveries.totalAttempts" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.totalAttempts" />
+  <field key="resultReadEvent.deliveries.availableAt" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.availableAt" />
+  <field key="resultReadEvent.deliveries.leaseUntil" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.leaseUntil" />
+  <field key="resultReadEvent.deliveries.failureCode" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.failureCode" />
+  <field key="resultReadEvent.deliveries.createdBy" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.createdBy" />
+  <field key="resultReadEvent.deliveries.createdAt" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.createdAt" />
+  <field key="resultReadEvent.deliveries.updatedBy" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.updatedBy" />
+  <field key="resultReadEvent.deliveries.updatedAt" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；deliveries.updatedAt" />
+  <field key="resultReadEvent.attempts.deliveryId" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.deliveryId" />
+  <field key="resultReadEvent.attempts.attemptNo" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.attemptNo" />
+  <field key="resultReadEvent.attempts.outcome" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.outcome" />
+  <field key="resultReadEvent.attempts.failureCode" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.failureCode" />
+  <field key="resultReadEvent.attempts.createdAt" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.createdAt" />
+  <field key="resultReadEvent.attempts.updatedAt" type="TEXT" source="由授权用例 EventWorkbenchController.readPlatformEvent 生成的 ResponseEntity&lt;TaskManagement.EventDetails&gt; 投影；attempts.updatedAt" />
+  <field key="resultListSubscriptions.type" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；type" />
+  <field key="resultListSubscriptions.consumer" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；consumer" />
+  <field key="resultListSubscriptions.producer" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；producer" />
+  <field key="resultListSubscriptions.executor" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；executor" />
+  <field key="resultListSubscriptions.effect" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；effect" />
+  <field key="resultListSubscriptions.paused" type="BOOLEAN" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；paused" />
+  <field key="resultListSubscriptions.manageable" type="BOOLEAN" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；manageable" />
+  <field key="resultListSubscriptions.audit.createdBy" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；audit.createdBy" />
+  <field key="resultListSubscriptions.audit.createdAt" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；audit.createdAt" />
+  <field key="resultListSubscriptions.audit.updatedBy" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；audit.updatedBy" />
+  <field key="resultListSubscriptions.audit.updatedAt" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；audit.updatedAt" />
+  <field key="resultListSubscriptions.connector.protocol" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；connector.protocol" />
+  <field key="resultListSubscriptions.connector.timeoutMillis" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；connector.timeoutMillis" />
+  <field key="resultListSubscriptions.connector.attempts" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；connector.attempts" />
+  <field key="resultListSubscriptions.connector.reconciliationRequired" type="TEXT" source="由授权用例 EventWorkbenchController.listSubscriptions 生成的 ResponseEntity&lt;List&lt;TaskManagement.Subscription&gt;&gt; 投影；connector.reconciliationRequired" />
+  <field key="eventWorkbenchControllerRetryRequestInput.reason" type="TEXT" source="原请求契约 EventWorkbenchController.RetryRequest，EventWorkbenchController.retryPlatformEventDelivery 在可信上下文执行；reason" />
+  <field key="eventWorkbenchControllerSubscriptionStateRequestInput.paused" type="BOOLEAN" source="原请求契约 EventWorkbenchController.SubscriptionStateRequest，EventWorkbenchController.setSubscriptionState 在可信上下文执行；paused" />
+  <field key="eventWorkbenchControllerSubscriptionStateRequestInput.reason" type="TEXT" source="原请求契约 EventWorkbenchController.SubscriptionStateRequest，EventWorkbenchController.setSubscriptionState 在可信上下文执行；reason" />
+  <field key="resultList.id" type="UUID" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；id" />
+  <field key="resultList.tenant" type="UUID" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；tenant" />
+  <field key="resultList.type" type="TEXT" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；type" />
+  <field key="resultList.status" type="TEXT" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；status" />
+  <field key="resultList.attempts" type="INTEGER" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；attempts" />
+  <field key="resultList.failureCode" type="TEXT" source="由授权用例 TaskManagementController.list 生成的 ResponseEntity&lt;List&lt;TaskManagement.Task&gt;&gt; 投影；failureCode" />
+  <field key="resultList.audit.createdBy" type="UUID" source="platform_outbox：createdBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedBy" type="UUID" source="platform_outbox：updatedBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdAt" type="TIMESTAMP" source="platform_outbox：createdAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedAt" type="TIMESTAMP" source="platform_outbox：updatedAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdByName" type="TEXT" source="platform_outbox：createdByName，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedByName" type="TEXT" source="platform_outbox：updatedByName，根据已授权业务记录回填" />
+  <view name="resultListEvents">
+    <bind path="total" field="resultListEvents.total" />
+    <bind path="rows.id" field="resultListEvents.rows.id" />
+    <bind path="rows.tenant" field="resultListEvents.rows.tenant" />
+    <bind path="rows.type" field="resultListEvents.rows.type" />
+    <bind path="rows.subjectReference" field="resultListEvents.rows.subjectReference" />
+    <bind path="rows.revision" field="resultListEvents.rows.revision" />
+    <bind path="rows.createdAt" field="resultListEvents.rows.createdAt" />
+    <bind path="rows.createdBy" field="resultListEvents.rows.createdBy" />
+    <bind path="rows.updatedAt" field="resultListEvents.rows.updatedAt" />
+    <bind path="rows.updatedBy" field="resultListEvents.rows.updatedBy" />
+    <bind path="rows.pending" field="resultListEvents.rows.pending" />
+    <bind path="rows.processing" field="resultListEvents.rows.processing" />
+    <bind path="rows.done" field="resultListEvents.rows.done" />
+    <bind path="rows.manual" field="resultListEvents.rows.manual" />
+  </view>
+  <view name="resultReadEvent">
+    <bind path="event.id" field="resultReadEvent.event.id" />
+    <bind path="event.tenant" field="resultReadEvent.event.tenant" />
+    <bind path="event.type" field="resultReadEvent.event.type" />
+    <bind path="event.subjectReference" field="resultReadEvent.event.subjectReference" />
+    <bind path="event.revision" field="resultReadEvent.event.revision" />
+    <bind path="event.createdAt" field="resultReadEvent.event.createdAt" />
+    <bind path="event.createdBy" field="resultReadEvent.event.createdBy" />
+    <bind path="event.updatedAt" field="resultReadEvent.event.updatedAt" />
+    <bind path="event.updatedBy" field="resultReadEvent.event.updatedBy" />
+    <bind path="event.pending" field="resultReadEvent.event.pending" />
+    <bind path="event.processing" field="resultReadEvent.event.processing" />
+    <bind path="event.done" field="resultReadEvent.event.done" />
+    <bind path="event.manual" field="resultReadEvent.event.manual" />
+    <bind path="deliveries.id" field="resultReadEvent.deliveries.id" />
+    <bind path="deliveries.consumer" field="resultReadEvent.deliveries.consumer" />
+    <bind path="deliveries.status" field="resultReadEvent.deliveries.status" />
+    <bind path="deliveries.attempts" field="resultReadEvent.deliveries.attempts" />
+    <bind path="deliveries.totalAttempts" field="resultReadEvent.deliveries.totalAttempts" />
+    <bind path="deliveries.availableAt" field="resultReadEvent.deliveries.availableAt" />
+    <bind path="deliveries.leaseUntil" field="resultReadEvent.deliveries.leaseUntil" />
+    <bind path="deliveries.failureCode" field="resultReadEvent.deliveries.failureCode" />
+    <bind path="deliveries.createdBy" field="resultReadEvent.deliveries.createdBy" />
+    <bind path="deliveries.createdAt" field="resultReadEvent.deliveries.createdAt" />
+    <bind path="deliveries.updatedBy" field="resultReadEvent.deliveries.updatedBy" />
+    <bind path="deliveries.updatedAt" field="resultReadEvent.deliveries.updatedAt" />
+    <bind path="attempts.deliveryId" field="resultReadEvent.attempts.deliveryId" />
+    <bind path="attempts.attemptNo" field="resultReadEvent.attempts.attemptNo" />
+    <bind path="attempts.outcome" field="resultReadEvent.attempts.outcome" />
+    <bind path="attempts.failureCode" field="resultReadEvent.attempts.failureCode" />
+    <bind path="attempts.createdAt" field="resultReadEvent.attempts.createdAt" />
+    <bind path="attempts.updatedAt" field="resultReadEvent.attempts.updatedAt" />
+  </view>
+  <view name="resultListSubscriptions">
+    <bind path="type" field="resultListSubscriptions.type" />
+    <bind path="consumer" field="resultListSubscriptions.consumer" />
+    <bind path="producer" field="resultListSubscriptions.producer" />
+    <bind path="executor" field="resultListSubscriptions.executor" />
+    <bind path="effect" field="resultListSubscriptions.effect" />
+    <bind path="paused" field="resultListSubscriptions.paused" />
+    <bind path="manageable" field="resultListSubscriptions.manageable" />
+    <bind path="audit.createdBy" field="resultListSubscriptions.audit.createdBy" />
+    <bind path="audit.createdAt" field="resultListSubscriptions.audit.createdAt" />
+    <bind path="audit.updatedBy" field="resultListSubscriptions.audit.updatedBy" />
+    <bind path="audit.updatedAt" field="resultListSubscriptions.audit.updatedAt" />
+    <bind path="connector.protocol" field="resultListSubscriptions.connector.protocol" />
+    <bind path="connector.timeoutMillis" field="resultListSubscriptions.connector.timeoutMillis" />
+    <bind path="connector.attempts" field="resultListSubscriptions.connector.attempts" />
+    <bind path="connector.reconciliationRequired" field="resultListSubscriptions.connector.reconciliationRequired" />
+  </view>
+  <view name="eventWorkbenchControllerRetryRequestInput">
+    <bind path="reason" field="eventWorkbenchControllerRetryRequestInput.reason" />
+  </view>
+  <view name="eventWorkbenchControllerSubscriptionStateRequestInput">
+    <bind path="paused" field="eventWorkbenchControllerSubscriptionStateRequestInput.paused" />
+    <bind path="reason" field="eventWorkbenchControllerSubscriptionStateRequestInput.reason" />
+  </view>
+  <view name="resultList">
+    <bind path="id" field="resultList.id" />
+    <bind path="tenant" field="resultList.tenant" />
+    <bind path="type" field="resultList.type" />
+    <bind path="status" field="resultList.status" />
+    <bind path="attempts" field="resultList.attempts" />
+    <bind path="failureCode" field="resultList.failureCode" />
+    <bind path="audit.createdBy" field="resultList.audit.createdBy" />
+    <bind path="audit.updatedBy" field="resultList.audit.updatedBy" />
+    <bind path="audit.createdAt" field="resultList.audit.createdAt" />
+    <bind path="audit.updatedAt" field="resultList.audit.updatedAt" />
+    <bind path="audit.createdByName" field="resultList.audit.createdByName" />
+    <bind path="audit.updatedByName" field="resultList.audit.updatedByName" />
+  </view>
+  <route operation="listEvents" handler="com.appnexus.platform.managementapi.administration.EventWorkbenchController#listPlatformEvents" output="resultListEvents" />
+  <route operation="readEvent" handler="com.appnexus.platform.managementapi.administration.EventWorkbenchController#readPlatformEvent" output="resultReadEvent" />
+  <route operation="listSubscriptions" handler="com.appnexus.platform.managementapi.administration.EventWorkbenchController#listSubscriptions" output="resultListSubscriptions" />
+  <route operation="retryDelivery" handler="com.appnexus.platform.managementapi.administration.EventWorkbenchController#retryPlatformEventDelivery" input="eventWorkbenchControllerRetryRequestInput" />
+  <route operation="setSubscriptionState" handler="com.appnexus.platform.managementapi.administration.EventWorkbenchController#setSubscriptionState" input="eventWorkbenchControllerSubscriptionStateRequestInput" />
+  <route operation="list" handler="com.appnexus.platform.managementapi.administration.TaskManagementController#list" output="resultList" />
+  <route operation="retry" handler="com.appnexus.platform.managementapi.administration.TaskManagementController#retry" />
+  <route operation="deliverReceipt" handler="scheduled:deliverReceipt" />
+  <route operation="processEvents" handler="scheduled:processEvents" />
+</object>

@@ -87,15 +87,9 @@ public final class InboundReceivingService implements InboundReceiving, Business
     if(input==null || input.version()<0)throw invalid();
     var command=normalize(input.notice());
     authorized(plan,()->{
-      writes.authorize(plan,UUID.fromString(command.id()));
-      var original=store.lock(context,command.id());
-      if(original==null)throw denied();
-      source.requireWarehouse(context,original.warehouseId());
-      source.owner(context,original.ownerId());
-      for(var productId:original.productIds())source.requireProduct(context,productId);
+      var original=lockEditableNotice(context,plan,UUID.fromString(command.id()));
       if(original.version()!=input.version())throw new Rejection(409,"INBOUND_VERSION_CONFLICT");
-      if(original.approvalState()!=null||!Set.of("DRAFT","ISSUED","RECEIVING").contains(original.status()))
-        throw new Rejection(409,"INBOUND_STATE_CONFLICT");
+      requireEditableStatus(original);
       source.requireWarehouse(context,command.warehouseId());
       source.owner(context,command.ownerPartnerId());
       validateReferences(context,command);
@@ -103,6 +97,32 @@ public final class InboundReceivingService implements InboundReceiving, Business
       store.update(context,withDriver(command,driver),input.version());
       return null;
     });
+  }
+
+  /**
+   * 补充属性的外层事务内复核通知编辑权限及状态，锁定原单直至属性写入结束。
+   * @param context 可信入仓通知编辑主体
+   * @param record 原单 UUID
+   */
+  public void authorizeSupplementalUpdate(VerifiedTenantContext context, UUID record) {
+    var plan=require(context,InboundOperations.UPDATE);
+    authorized(plan,()->{requireEditableStatus(lockEditableNotice(context,plan,record));return null;});
+  }
+
+  /** 原单编辑与补充字段写入共用来源记录、主数据引用及状态校验。 */
+  private InboundReceivingStore.Existing lockEditableNotice(VerifiedTenantContext context,AccessPlan plan,UUID record) {
+    writes.authorize(plan,record);
+    var original=store.lock(context,record.toString());
+    if(original==null)throw denied();
+    source.requireWarehouse(context,original.warehouseId());
+    source.owner(context,original.ownerId());
+    for(var productId:original.productIds())source.requireProduct(context,productId);
+    return original;
+  }
+
+  private static void requireEditableStatus(InboundReceivingStore.Existing original) {
+    if(original.approvalState()!=null||!Set.of("DRAFT","ISSUED","RECEIVING").contains(original.status()))
+      throw new Rejection(409,"INBOUND_STATE_CONFLICT");
   }
 
   /** 公共执行只接受本租户申请人刚冻结且尚未绑定实例的版本。 */

@@ -1930,6 +1930,43 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  boundary:
+    scopeView: "Object scope"
+    bucketBusiness: "Business objects"
+    bucketSystem: "System & engine resources"
+    bucketAll: "All"
+    tier: "Governance tier"
+    tiers:
+      CONFIGURABLE_BUSINESS_OBJECT: "Configurable business object"
+      BASIC_BUSINESS_OBJECT: "Basic business object"
+      SYSTEM_RESOURCE: "System & engine resource"
+    grantBlocked:
+      SYSTEM_RESOURCE: "System and engine resources are governed at the platform catalog only and cannot be granted to tenant configuration. Any legacy grant can still be revoked below."
+      BASIC_BUSINESS_OBJECT: "This object has not declared tenant-configurable workflow, print, coding, or orchestration capabilities yet. Any legacy grant can still be revoked below."
+    workbenchHint: "Lists only business objects granted to this tenant that declare configurable workflow, print, coding, or orchestration capabilities."
+    contractReference: "Contract reference"
+    configNav: "Configuration"
+    releaseQueue: "Pending release queue"
+    draftDiff: "Draft vs published diff"
+    diffChange: "Change"
+    diffStatus:
+      added: "Added"
+      modified: "Modified"
+      removed: "Removed"
+      unchanged: "Unchanged"
+    publishedSnapshot: "Currently published"
+    draftSnapshot: "Current draft"
+    historyTitle: "Published history"
+    historyHint: "Published snapshots are immutable. Loading a compatible version into the draft requires review, save, and publish to create a new version."
+    noHistory: "No published history yet"
+    compatible: "Compatible"
+    incompatible: "Contract upgraded"
+    bindingCount: "Bindings"
+    publishedAt: "Published at"
+    restoreDraft: "Load into draft"
+    restoreConfirm: "Load published version v{version} into the current draft? The live version stays unchanged until you save and publish."
+    restoredHint: "Loaded v{version} into draft. Review the diff before saving or publishing."
+    conflictHint: "Configuration was updated by another administrator (revision conflict). Reload the latest configuration now? Unsaved edits will be discarded."
   configSummary:
     PASSED: "Passed"
     FAILED: "Failed"
@@ -2446,6 +2483,14 @@ businessObject:
   capabilityOverviewHint: View capabilities that can be linked to workflows, print scenes, or coding rules. Expand an interaction contract to see direct business capabilities.
   noConfigurableCapabilities: This object has no configurable shared capabilities
   contractReference: Contract reference
+  capabilityBindingState:
+    published: Published
+    effective: Effective
+    draft: Draft
+    disabled: Disabled
+    unavailable: Association unavailable
+    unknown: Unknown
+    unbound: Unlinked
   configureCapability: Configure binding
   partnerOperations:
     list: "Query business partners"

@@ -1,0 +1,386 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="PlatformRole">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="authorizationChange.id" type="LONG" source="access_authorization_audit.id，服务端记录标识；管理域为PLATFORM" />
+  <field key="authorizationChange.scopeType" type="TEXT" source="access_authorization_audit.scope_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.tenantId" type="UUID" source="access_authorization_audit.tenant_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.actorAccountId" type="UUID" source="access_authorization_audit.actor_account_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.action" type="TEXT" source="access_authorization_audit.action，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.targetType" type="TEXT" source="access_authorization_audit.target_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.targetId" type="UUID" source="access_authorization_audit.target_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.reason" type="TEXT" source="access_authorization_audit.reason，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.beforeSnapshot" type="JSON" source="access_authorization_audit.before_snapshot，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.afterSnapshot" type="JSON" source="access_authorization_audit.after_snapshot，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.occurredAt" type="TIMESTAMP" source="access_authorization_audit.occurred_at，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="authorizationChange.createdBy" type="UUID" source="access_authorization_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="authorizationChange.createdAt" type="TIMESTAMP" source="access_authorization_audit.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="authorizationChange.updatedBy" type="UUID" source="access_authorization_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="authorizationChange.updatedAt" type="TIMESTAMP" source="access_authorization_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="authorizationChange.traceId" type="TEXT" source="access_authorization_audit.trace_id，HTTP 请求的 OpenTelemetry 追踪编号；管理域为PLATFORM" />
+  <field key="authorizationChange.requestKey" type="UUID" source="access_authorization_audit.request_key，服务端请求键，用于精确关联同一次 HTTP 响应；管理域为PLATFORM" />
+  <field key="authorizationChange.responseTimeMs" type="LONG" source="access_authorization_audit.response_time_ms，服务端 HTTP 请求处理耗时，毫秒；管理域为PLATFORM" />
+  <field key="authorizationChange.responseStatus" type="INTEGER" source="access_authorization_audit.response_status，服务端 HTTP 响应状态码；管理域为PLATFORM" />
+  <field key="role.id" type="UUID" source="access_role.id，服务端记录标识；管理域为PLATFORM" />
+  <field key="role.scopeType" type="TEXT" source="access_role.scope_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.tenantId" type="UUID" source="access_role.tenant_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.roleType" type="TEXT" source="access_role.role_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.systemKey" type="TEXT" source="access_role.system_key，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.code" type="TEXT" source="access_role.code，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.name" type="TEXT" source="access_role.name，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.description" type="TEXT" source="access_role.description，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.status" type="TEXT" source="access_role.status，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.sortOrder" type="INTEGER" source="access_role.sort_order，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.version" type="LONG" source="access_role.version，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.createdBy" type="UUID" source="access_role.created_by，记录创建账号，来源为可信认证上下文，系统执行或历史未知时为空；管理域为PLATFORM" />
+  <field key="role.createdAt" type="TIMESTAMP" source="access_role.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒；管理域为PLATFORM" />
+  <field key="role.updatedBy" type="UUID" source="access_role.updated_by，记录最后修改账号，来源为可信认证上下文，系统执行或历史未知时为空；管理域为PLATFORM" />
+  <field key="role.updatedAt" type="TIMESTAMP" source="access_role.updated_at，记录最后修改时间，由数据库生成，使用 UTC，精确到微秒；管理域为PLATFORM" />
+  <field key="role.deletedBy" type="UUID" source="access_role.deleted_by，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.deletedAt" type="TIMESTAMP" source="access_role.deleted_at，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.deleteReason" type="TEXT" source="access_role.delete_reason，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.scopeOwnerId" type="UUID" source="access_role.scope_owner_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="role.objectScopeDefaults" type="JSON" source="access_role.object_scope_defaults，按业务对象主资源键保存的默认记录范围；NULL 表示没有默认范围；管理域为PLATFORM" />
+  <field key="change.id" type="LONG" source="access_role_audit.id，服务端记录标识；管理域为PLATFORM" />
+  <field key="change.roleId" type="UUID" source="access_role_audit.role_id，已授权的角色引用；管理域为PLATFORM" />
+  <field key="change.scopeType" type="TEXT" source="access_role_audit.scope_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.tenantId" type="UUID" source="access_role_audit.tenant_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.actorAccountId" type="UUID" source="access_role_audit.actor_account_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.action" type="TEXT" source="access_role_audit.action，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.reason" type="TEXT" source="access_role_audit.reason，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.beforeSnapshot" type="JSON" source="access_role_audit.before_snapshot，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.afterSnapshot" type="JSON" source="access_role_audit.after_snapshot，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.requestId" type="TEXT" source="access_role_audit.request_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.occurredAt" type="TIMESTAMP" source="access_role_audit.occurred_at，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="change.createdBy" type="UUID" source="access_role_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="change.createdAt" type="TIMESTAMP" source="access_role_audit.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="change.updatedBy" type="UUID" source="access_role_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="change.updatedAt" type="TIMESTAMP" source="access_role_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="policy.roleId" type="UUID" source="access_role_data_policy.role_id，已授权的角色引用；管理域为PLATFORM" />
+  <field key="policy.permissionId" type="UUID" source="access_role_data_policy.permission_id，已登记的权限引用；管理域为PLATFORM" />
+  <field key="policy.scopeType" type="TEXT" source="access_role_data_policy.scope_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="policy.resourceType" type="TEXT" source="access_role_data_policy.resource_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="policy.configuredBy" type="UUID" source="access_role_data_policy.configured_by，策略配置账号UUID；可信认证账号，历史或系统迁移无账号时NULL；管理域为PLATFORM" />
+  <field key="policy.configuredAt" type="TIMESTAMP" source="access_role_data_policy.configured_at，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="policy.createdBy" type="UUID" source="access_role_data_policy.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="policy.createdAt" type="TIMESTAMP" source="access_role_data_policy.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="policy.updatedBy" type="UUID" source="access_role_data_policy.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="policy.updatedAt" type="TIMESTAMP" source="access_role_data_policy.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="policy.rulesJson" type="JSON" source="access_role_data_policy.rules_json，统一组合授权规则；仅RULES使用，历史NULL不改变原范围；组内记录与条件AND，组间OR；管理域为PLATFORM" />
+  <field key="policy.id" type="LONG" source="access_role_data_policy.id，数据库生成的记录主键；管理域为PLATFORM" />
+  <field key="policy.tenantId" type="UUID" source="access_role_data_policy.tenant_id，所属角色的租户 UUID，平台角色为空；管理域为PLATFORM" />
+  <field key="policy.roleScopeOwnerId" type="UUID" source="access_role_data_policy.role_scope_owner_id，角色归属完整性校验键，平台域以零 UUID 表示；管理域为PLATFORM" />
+  <field key="organization.roleId" type="UUID" source="access_role_data_policy_organization.role_id，已授权的角色引用；管理域为PLATFORM" />
+  <field key="organization.permissionId" type="UUID" source="access_role_data_policy_organization.permission_id，已登记的权限引用；管理域为PLATFORM" />
+  <field key="organization.tenantId" type="UUID" source="access_role_data_policy_organization.tenant_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="organization.organizationId" type="UUID" source="access_role_data_policy_organization.organization_id，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="organization.createdBy" type="UUID" source="access_role_data_policy_organization.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="organization.createdAt" type="TIMESTAMP" source="access_role_data_policy_organization.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="organization.updatedBy" type="UUID" source="access_role_data_policy_organization.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="organization.updatedAt" type="TIMESTAMP" source="access_role_data_policy_organization.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="organization.id" type="LONG" source="access_role_data_policy_organization.id，数据库生成的记录主键；管理域为PLATFORM" />
+  <field key="protectedField.roleId" type="UUID" source="access_role_field_security.role_id，限制所属角色 UUID，必填；停用角色不再提供该限制；管理域为PLATFORM" />
+  <field key="protectedField.resourceType" type="TEXT" source="access_role_field_security.resource_type，已登记且接通执行的资源标识，必填；管理域为PLATFORM" />
+  <field key="protectedField.fieldCode" type="TEXT" source="access_role_field_security.field_code，资源登记字段，必填；不得填写 SQL、属性路径或任意列名；管理域为PLATFORM" />
+  <field key="protectedField.displayMode" type="TEXT" source="access_role_field_security.display_mode，强制字段限制：READ_ONLY原文只读、MASKED脱敏只读、HIDDEN隐藏只读；未配置不额外限制；管理域为PLATFORM" />
+  <field key="protectedField.createdBy" type="UUID" source="access_role_field_security.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="protectedField.createdAt" type="TIMESTAMP" source="access_role_field_security.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="protectedField.updatedBy" type="UUID" source="access_role_field_security.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="protectedField.updatedAt" type="TIMESTAMP" source="access_role_field_security.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="protectedField.id" type="LONG" source="access_role_field_security.id，数据库生成的记录主键；管理域为PLATFORM" />
+  <field key="protectedField.tenantId" type="UUID" source="access_role_field_security.tenant_id，所属角色的租户 UUID，平台角色为空；管理域为PLATFORM" />
+  <field key="protectedField.roleScopeOwnerId" type="UUID" source="access_role_field_security.role_scope_owner_id，角色归属完整性校验键，平台域以零 UUID 表示；管理域为PLATFORM" />
+  <field key="grant.roleId" type="UUID" source="access_role_permission.role_id，已授权的角色引用；管理域为PLATFORM" />
+  <field key="grant.permissionId" type="UUID" source="access_role_permission.permission_id，已登记的权限引用；管理域为PLATFORM" />
+  <field key="grant.scopeType" type="TEXT" source="access_role_permission.scope_type，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="grant.grantedBy" type="UUID" source="access_role_permission.granted_by，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="grant.grantedAt" type="TIMESTAMP" source="access_role_permission.granted_at，由所属仓储端口维护；管理域为PLATFORM" />
+  <field key="grant.createdBy" type="UUID" source="access_role_permission.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="grant.createdAt" type="TIMESTAMP" source="access_role_permission.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入；管理域为PLATFORM" />
+  <field key="grant.updatedBy" type="UUID" source="access_role_permission.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定；管理域为PLATFORM" />
+  <field key="grant.updatedAt" type="TIMESTAMP" source="access_role_permission.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入；管理域为PLATFORM" />
+  <field key="grant.id" type="LONG" source="access_role_permission.id，数据库生成的记录主键；管理域为PLATFORM" />
+  <field key="grant.tenantId" type="UUID" source="access_role_permission.tenant_id，所属角色的租户 UUID，平台角色为空；管理域为PLATFORM" />
+  <field key="grant.roleScopeOwnerId" type="UUID" source="access_role_permission.role_scope_owner_id，角色归属完整性校验键，平台域以零 UUID 表示；管理域为PLATFORM" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.ids" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；ids" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.permissionId" type="UUID" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.permissionId" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.scopeType" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.scopeType" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.resourceType" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.resourceType" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.organizationIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.organizationIds" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.subjectType" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.subjectType" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.subjectIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.subjectIds" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.recordIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.recordIds" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.field" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.conditions.field" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.operator" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.conditions.operator" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.conditions.values" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.parameter" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.conditions.parameter" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.allRecords" type="BOOLEAN" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataPolicies.rules.allRecords" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.version" type="LONG" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；version" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.reason" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；reason" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.resource" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；fieldPolicies.resource" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.field" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；fieldPolicies.field" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.mode" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；fieldPolicies.mode" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.dataAccessVersion" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；dataAccessVersion" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.scopeType" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.scopeType" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.subjectType" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.subjectType" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.subjectIds" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.recordIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.recordIds" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.field" type="TEXT" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.conditions.field" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.operator" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.conditions.operator" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.conditions.values" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.parameter" type="ENUM" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.conditions.parameter" />
+  <field key="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.allRecords" type="BOOLEAN" source="原请求契约 AuthorizationManagementController.AuthorizationReplace，AuthorizationManagementController.replacePlatformPermissions 在可信上下文执行；objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReplacePlatform.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；permissionIds" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.permissionId" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.scopeType" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.resourceType" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.organizationIds" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplacePlatform.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationReplacePlatform.fieldPolicies.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.resource" />
+  <field key="resultAuthorizationReplacePlatform.fieldPolicies.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.field" />
+  <field key="resultAuthorizationReplacePlatform.fieldPolicies.mode" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.mode" />
+  <field key="resultAuthorizationReplacePlatform.inheritingMemberCount" type="LONG" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritingMemberCount" />
+  <field key="resultAuthorizationReplacePlatform.dataAccessVersion" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataAccessVersion" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.scopeType" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplacePlatform.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReplacePlatform.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replacePlatformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritedPermissionIds" />
+  <field key="resultAuthorizationReadPlatform.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；permissionIds" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.permissionId" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.scopeType" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.resourceType" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.organizationIds" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationReadPlatform.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationReadPlatform.fieldPolicies.resource" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.resource" />
+  <field key="resultAuthorizationReadPlatform.fieldPolicies.field" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.field" />
+  <field key="resultAuthorizationReadPlatform.fieldPolicies.mode" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.mode" />
+  <field key="resultAuthorizationReadPlatform.inheritingMemberCount" type="LONG" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritingMemberCount" />
+  <field key="resultAuthorizationReadPlatform.dataAccessVersion" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataAccessVersion" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.scopeType" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationReadPlatform.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReadPlatform.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritedPermissionIds" />
+  <field key="resultList.total" type="LONG" source="由授权用例 RoleManagementController.platformList 生成的 ResponseEntity&lt;RoleManagement.Page&gt; 投影；total" />
+  <field key="resultList.page" type="INTEGER" source="由授权用例 RoleManagementController.platformList 生成的 ResponseEntity&lt;RoleManagement.Page&gt; 投影；page" />
+  <field key="resultList.pageSize" type="INTEGER" source="由授权用例 RoleManagementController.platformList 生成的 ResponseEntity&lt;RoleManagement.Page&gt; 投影；pageSize" />
+  <field key="resultList.items.audit.createdBy" type="UUID" source="access_role：createdBy，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedBy" type="UUID" source="access_role：updatedBy，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.createdAt" type="TIMESTAMP" source="access_role：createdAt，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedAt" type="TIMESTAMP" source="access_role：updatedAt，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.createdByName" type="TEXT" source="access_role：createdByName，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedByName" type="TEXT" source="access_role：updatedByName，根据已授权业务记录回填" />
+  <field key="roleManagementControllerStatusChangeInput.reason" type="TEXT" source="原请求契约 RoleManagementController.StatusChange，RoleManagementController.platformStatus 在可信上下文执行；reason" />
+  <field key="roleManagementControllerDeleteInput.confirmationCode" type="TEXT" source="原请求契约 RoleManagementController.Delete，RoleManagementController.platformDelete 在可信上下文执行；confirmationCode" />
+  <field key="roleManagementControllerDeleteInput.reason" type="TEXT" source="原请求契约 RoleManagementController.Delete，RoleManagementController.platformDelete 在可信上下文执行；reason" />
+  <view name="authorizationManagementControllerAuthorizationReplaceInput">
+    <bind path="ids" field="authorizationManagementControllerAuthorizationReplaceInput.ids" />
+    <bind path="dataPolicies.permissionId" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.permissionId" />
+    <bind path="dataPolicies.scopeType" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.scopeType" />
+    <bind path="dataPolicies.resourceType" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.resourceType" />
+    <bind path="dataPolicies.organizationIds" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.organizationIds" />
+    <bind path="dataPolicies.rules.subjectType" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.subjectType" />
+    <bind path="dataPolicies.rules.subjectIds" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.subjectIds" />
+    <bind path="dataPolicies.rules.recordIds" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.recordIds" />
+    <bind path="dataPolicies.rules.conditions.field" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.field" />
+    <bind path="dataPolicies.rules.conditions.operator" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.operator" />
+    <bind path="dataPolicies.rules.conditions.values" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.values" />
+    <bind path="dataPolicies.rules.conditions.parameter" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.conditions.parameter" />
+    <bind path="dataPolicies.rules.allRecords" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.rules.allRecords" />
+    <bind path="version" field="authorizationManagementControllerAuthorizationReplaceInput.version" />
+    <bind path="reason" field="authorizationManagementControllerAuthorizationReplaceInput.reason" />
+    <bind path="fieldPolicies.resource" field="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.resource" />
+    <bind path="fieldPolicies.field" field="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.field" />
+    <bind path="fieldPolicies.mode" field="authorizationManagementControllerAuthorizationReplaceInput.fieldPolicies.mode" />
+    <bind path="dataAccessVersion" field="authorizationManagementControllerAuthorizationReplaceInput.dataAccessVersion" />
+    <bind path="objectScopes.*.scopeType" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.scopeType" />
+    <bind path="objectScopes.*.rules.subjectType" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.subjectType" />
+    <bind path="objectScopes.*.rules.subjectIds" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.subjectIds" />
+    <bind path="objectScopes.*.rules.recordIds" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.recordIds" />
+    <bind path="objectScopes.*.rules.conditions.field" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.field" />
+    <bind path="objectScopes.*.rules.conditions.operator" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.operator" />
+    <bind path="objectScopes.*.rules.conditions.values" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.values" />
+    <bind path="objectScopes.*.rules.conditions.parameter" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.conditions.parameter" />
+    <bind path="objectScopes.*.rules.allRecords" field="authorizationManagementControllerAuthorizationReplaceInput.objectScopes.*.rules.allRecords" />
+  </view>
+  <view name="resultAuthorizationReplacePlatform">
+    <bind path="permissionIds" field="resultAuthorizationReplacePlatform.permissionIds" />
+    <bind path="dataPolicies.permissionId" field="resultAuthorizationReplacePlatform.dataPolicies.permissionId" />
+    <bind path="dataPolicies.scopeType" field="resultAuthorizationReplacePlatform.dataPolicies.scopeType" />
+    <bind path="dataPolicies.resourceType" field="resultAuthorizationReplacePlatform.dataPolicies.resourceType" />
+    <bind path="dataPolicies.organizationIds" field="resultAuthorizationReplacePlatform.dataPolicies.organizationIds" />
+    <bind path="dataPolicies.rules.subjectType" field="resultAuthorizationReplacePlatform.dataPolicies.rules.subjectType" />
+    <bind path="dataPolicies.rules.subjectIds" field="resultAuthorizationReplacePlatform.dataPolicies.rules.subjectIds" />
+    <bind path="dataPolicies.rules.recordIds" field="resultAuthorizationReplacePlatform.dataPolicies.rules.recordIds" />
+    <bind path="dataPolicies.rules.conditions.field" field="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.field" />
+    <bind path="dataPolicies.rules.conditions.operator" field="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.operator" />
+    <bind path="dataPolicies.rules.conditions.values" field="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.values" />
+    <bind path="dataPolicies.rules.conditions.parameter" field="resultAuthorizationReplacePlatform.dataPolicies.rules.conditions.parameter" />
+    <bind path="dataPolicies.rules.allRecords" field="resultAuthorizationReplacePlatform.dataPolicies.rules.allRecords" />
+    <bind path="roleVersion" field="role.version" />
+    <bind path="fieldPolicies.resource" field="resultAuthorizationReplacePlatform.fieldPolicies.resource" />
+    <bind path="fieldPolicies.field" field="resultAuthorizationReplacePlatform.fieldPolicies.field" />
+    <bind path="fieldPolicies.mode" field="resultAuthorizationReplacePlatform.fieldPolicies.mode" />
+    <bind path="inheritingMemberCount" field="resultAuthorizationReplacePlatform.inheritingMemberCount" />
+    <bind path="dataAccessVersion" field="resultAuthorizationReplacePlatform.dataAccessVersion" />
+    <bind path="objectScopes.*.scopeType" field="resultAuthorizationReplacePlatform.objectScopes.*.scopeType" />
+    <bind path="objectScopes.*.rules.subjectType" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.subjectType" />
+    <bind path="objectScopes.*.rules.subjectIds" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.subjectIds" />
+    <bind path="objectScopes.*.rules.recordIds" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.recordIds" />
+    <bind path="objectScopes.*.rules.conditions.field" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.field" />
+    <bind path="objectScopes.*.rules.conditions.operator" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.operator" />
+    <bind path="objectScopes.*.rules.conditions.values" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.values" />
+    <bind path="objectScopes.*.rules.conditions.parameter" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.conditions.parameter" />
+    <bind path="objectScopes.*.rules.allRecords" field="resultAuthorizationReplacePlatform.objectScopes.*.rules.allRecords" />
+    <bind path="inheritedPermissionIds" field="resultAuthorizationReplacePlatform.inheritedPermissionIds" />
+  </view>
+  <view name="resultAuthorizationReadPlatform">
+    <bind path="permissionIds" field="resultAuthorizationReadPlatform.permissionIds" />
+    <bind path="dataPolicies.permissionId" field="resultAuthorizationReadPlatform.dataPolicies.permissionId" />
+    <bind path="dataPolicies.scopeType" field="resultAuthorizationReadPlatform.dataPolicies.scopeType" />
+    <bind path="dataPolicies.resourceType" field="resultAuthorizationReadPlatform.dataPolicies.resourceType" />
+    <bind path="dataPolicies.organizationIds" field="resultAuthorizationReadPlatform.dataPolicies.organizationIds" />
+    <bind path="dataPolicies.rules.subjectType" field="resultAuthorizationReadPlatform.dataPolicies.rules.subjectType" />
+    <bind path="dataPolicies.rules.subjectIds" field="resultAuthorizationReadPlatform.dataPolicies.rules.subjectIds" />
+    <bind path="dataPolicies.rules.recordIds" field="resultAuthorizationReadPlatform.dataPolicies.rules.recordIds" />
+    <bind path="dataPolicies.rules.conditions.field" field="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.field" />
+    <bind path="dataPolicies.rules.conditions.operator" field="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.operator" />
+    <bind path="dataPolicies.rules.conditions.values" field="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.values" />
+    <bind path="dataPolicies.rules.conditions.parameter" field="resultAuthorizationReadPlatform.dataPolicies.rules.conditions.parameter" />
+    <bind path="dataPolicies.rules.allRecords" field="resultAuthorizationReadPlatform.dataPolicies.rules.allRecords" />
+    <bind path="roleVersion" field="role.version" />
+    <bind path="fieldPolicies.resource" field="resultAuthorizationReadPlatform.fieldPolicies.resource" />
+    <bind path="fieldPolicies.field" field="resultAuthorizationReadPlatform.fieldPolicies.field" />
+    <bind path="fieldPolicies.mode" field="resultAuthorizationReadPlatform.fieldPolicies.mode" />
+    <bind path="inheritingMemberCount" field="resultAuthorizationReadPlatform.inheritingMemberCount" />
+    <bind path="dataAccessVersion" field="resultAuthorizationReadPlatform.dataAccessVersion" />
+    <bind path="objectScopes.*.scopeType" field="resultAuthorizationReadPlatform.objectScopes.*.scopeType" />
+    <bind path="objectScopes.*.rules.subjectType" field="resultAuthorizationReadPlatform.objectScopes.*.rules.subjectType" />
+    <bind path="objectScopes.*.rules.subjectIds" field="resultAuthorizationReadPlatform.objectScopes.*.rules.subjectIds" />
+    <bind path="objectScopes.*.rules.recordIds" field="resultAuthorizationReadPlatform.objectScopes.*.rules.recordIds" />
+    <bind path="objectScopes.*.rules.conditions.field" field="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.field" />
+    <bind path="objectScopes.*.rules.conditions.operator" field="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.operator" />
+    <bind path="objectScopes.*.rules.conditions.values" field="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.values" />
+    <bind path="objectScopes.*.rules.conditions.parameter" field="resultAuthorizationReadPlatform.objectScopes.*.rules.conditions.parameter" />
+    <bind path="objectScopes.*.rules.allRecords" field="resultAuthorizationReadPlatform.objectScopes.*.rules.allRecords" />
+    <bind path="inheritedPermissionIds" field="resultAuthorizationReadPlatform.inheritedPermissionIds" />
+  </view>
+  <view name="resultList">
+    <bind path="items.id" field="role.id" />
+    <bind path="items.scopeType" field="role.scopeType" />
+    <bind path="items.tenantId" field="role.tenantId" />
+    <bind path="items.roleType" field="role.roleType" />
+    <bind path="items.systemKey" field="role.systemKey" />
+    <bind path="items.code" field="role.code" />
+    <bind path="items.name" field="role.name" />
+    <bind path="items.description" field="role.description" />
+    <bind path="items.status" field="role.status" />
+    <bind path="items.sortOrder" field="role.sortOrder" />
+    <bind path="items.version" field="role.version" />
+    <bind path="items.updatedAt" field="role.updatedAt" />
+    <bind path="total" field="resultList.total" />
+    <bind path="page" field="resultList.page" />
+    <bind path="pageSize" field="resultList.pageSize" />
+    <bind path="items.audit.createdBy" field="resultList.items.audit.createdBy" />
+    <bind path="items.audit.updatedBy" field="resultList.items.audit.updatedBy" />
+    <bind path="items.audit.createdAt" field="resultList.items.audit.createdAt" />
+    <bind path="items.audit.updatedAt" field="resultList.items.audit.updatedAt" />
+    <bind path="items.audit.createdByName" field="resultList.items.audit.createdByName" />
+    <bind path="items.audit.updatedByName" field="resultList.items.audit.updatedByName" />
+  </view>
+  <view name="roleManagementControllerStatusChangeInput">
+    <bind path="status" field="role.status" />
+    <bind path="reason" field="roleManagementControllerStatusChangeInput.reason" />
+    <bind path="version" field="role.version" />
+  </view>
+  <view name="resultSetStatus">
+    <bind path="id" field="role.id" />
+    <bind path="scopeType" field="role.scopeType" />
+    <bind path="tenantId" field="role.tenantId" />
+    <bind path="roleType" field="role.roleType" />
+    <bind path="systemKey" field="role.systemKey" />
+    <bind path="code" field="role.code" />
+    <bind path="name" field="role.name" />
+    <bind path="description" field="role.description" />
+    <bind path="status" field="role.status" />
+    <bind path="sortOrder" field="role.sortOrder" />
+    <bind path="version" field="role.version" />
+    <bind path="updatedAt" field="role.updatedAt" />
+  </view>
+  <view name="roleManagementControllerDeleteInput">
+    <bind path="confirmationCode" field="roleManagementControllerDeleteInput.confirmationCode" />
+    <bind path="reason" field="roleManagementControllerDeleteInput.reason" />
+    <bind path="version" field="role.version" />
+  </view>
+  <view name="roleManagementControllerCreateInput">
+    <bind path="code" field="role.code" />
+    <bind path="name" field="role.name" />
+    <bind path="description" field="role.description" />
+    <bind path="sortOrder" field="role.sortOrder" />
+  </view>
+  <view name="resultCreate">
+    <bind path="id" field="role.id" />
+    <bind path="scopeType" field="role.scopeType" />
+    <bind path="tenantId" field="role.tenantId" />
+    <bind path="roleType" field="role.roleType" />
+    <bind path="systemKey" field="role.systemKey" />
+    <bind path="code" field="role.code" />
+    <bind path="name" field="role.name" />
+    <bind path="description" field="role.description" />
+    <bind path="status" field="role.status" />
+    <bind path="sortOrder" field="role.sortOrder" />
+    <bind path="version" field="role.version" />
+    <bind path="updatedAt" field="role.updatedAt" />
+  </view>
+  <view name="roleManagementControllerUpdateInput">
+    <bind path="name" field="role.name" />
+    <bind path="description" field="role.description" />
+    <bind path="sortOrder" field="role.sortOrder" />
+    <bind path="version" field="role.version" />
+  </view>
+  <view name="resultUpdate">
+    <bind path="id" field="role.id" />
+    <bind path="scopeType" field="role.scopeType" />
+    <bind path="tenantId" field="role.tenantId" />
+    <bind path="roleType" field="role.roleType" />
+    <bind path="systemKey" field="role.systemKey" />
+    <bind path="code" field="role.code" />
+    <bind path="name" field="role.name" />
+    <bind path="description" field="role.description" />
+    <bind path="status" field="role.status" />
+    <bind path="sortOrder" field="role.sortOrder" />
+    <bind path="version" field="role.version" />
+    <bind path="updatedAt" field="role.updatedAt" />
+  </view>
+  <route operation="authorizationReplacePlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replacePlatformPermissions" input="authorizationManagementControllerAuthorizationReplaceInput" output="resultAuthorizationReplacePlatform" />
+  <route operation="authorizationReadPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformPermissions" output="resultAuthorizationReadPlatform" />
+  <route operation="list" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformList" output="resultList" />
+  <route operation="setStatus" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformStatus" input="roleManagementControllerStatusChangeInput" output="resultSetStatus" />
+  <route operation="delete" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformDelete" input="roleManagementControllerDeleteInput" />
+  <route operation="create" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformCreate" input="roleManagementControllerCreateInput" output="resultCreate" />
+  <route operation="update" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformUpdate" input="roleManagementControllerUpdateInput" output="resultUpdate" />
+</object>

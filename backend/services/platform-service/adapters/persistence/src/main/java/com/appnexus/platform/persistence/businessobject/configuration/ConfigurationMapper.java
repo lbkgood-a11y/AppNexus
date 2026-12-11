@@ -207,6 +207,16 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
   List<Map<String, Object>> sharePublishedConfiguration(@Param("tenant") String tenant, @Param("type") String type);
 
   /**
+   * configurationVersions 读取最近 20 条不可变发布快照，供历史对比与恢复草稿。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @param type 已登记业务对象类型编码，不是表名
+   * @return 按版本号倒序的历史快照行
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"type"},serviceRead=true)
+  @Select("SELECT version,descriptor_version AS descriptorVersion,bindings,created_at AS createdAt FROM business_object_configuration_version WHERE tenant_id=#{tenant} AND object_type=#{type} ORDER BY version DESC LIMIT 20")
+  List<Map<String, Object>> configurationVersions(@Param("tenant") String tenant, @Param("type") String type);
+
+  /**
    * descriptorVersion 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。
    * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
    * @param type 已登记业务对象类型编码，不是表名

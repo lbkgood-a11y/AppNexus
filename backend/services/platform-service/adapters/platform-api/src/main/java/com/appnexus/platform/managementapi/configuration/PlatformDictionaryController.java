@@ -28,7 +28,9 @@ public final class PlatformDictionaryController {
     private final PlatformDictionaryManagement dictionaries;
 
     /** @param dictionaries 已接入统一平台权限的字典用例 */
-    public PlatformDictionaryController(PlatformDictionaryManagement dictionaries) {
+    private final com.appnexus.platform.security.OperationFieldPayloads fields;
+    public PlatformDictionaryController(PlatformDictionaryManagement dictionaries,PlatformDictionaryDeclaration declaration,tools.jackson.databind.json.JsonMapper json) {
+        this.fields=new com.appnexus.platform.security.OperationFieldPayloads(declaration.fieldModel().orElseThrow(),json);
         this.dictionaries = dictionaries;
     }
 
@@ -36,38 +38,41 @@ public final class PlatformDictionaryController {
     @GetMapping
     @RecordAuditSource(table="platform_dictionary", tenant=false)
     @OperationBinding(id="PlatformDictionary.list", reference=true, enforceDeclaredPermission=true)
-    public List<Dictionary> list(Authentication authentication) {
-        return dictionaries.dictionaries(UUID.fromString(authentication.getName()));
+    public List<java.util.Map<String,Object>> list(Authentication authentication) {
+        return fields.rows("list",dictionaries.dictionaries(UUID.fromString(authentication.getName())),"");
     }
 
     /** @param authentication 可信平台认证主体 @param id 字典 UUID @return 指定字典的基础项 */
     @GetMapping("/{id}/items")
     @RecordAuditSource(table="platform_dictionary_item", tenant=false)
     @OperationBinding(id="PlatformDictionary.items", reference=true, enforceDeclaredPermission=true)
-    public List<Item> items(Authentication authentication, @PathVariable UUID id) {
-        return dictionaries.items(UUID.fromString(authentication.getName()), id);
+    public List<java.util.Map<String,Object>> items(Authentication authentication, @PathVariable UUID id) {
+        return fields.rows("items",dictionaries.items(UUID.fromString(authentication.getName()), id),"item.");
     }
     /** 修改平台默认名称，调用者须具备基础项更新权限；成功后明细可重新读取最新版本。 */
     @PutMapping("/{id}/items/{itemId}/name")
     @OperationBinding(id="PlatformDictionary.renameItem", reference=true, enforceDeclaredPermission=true)
     public ResponseEntity<Void> renameItem(Authentication authentication, @PathVariable UUID id,
-            @PathVariable UUID itemId, @RequestBody PlatformDictionaryManagement.RenameItem input) {
+            @PathVariable UUID itemId, @RequestBody java.util.Map<String,Object> body) {
+        var input=bind("renameItem",body,"item.",PlatformDictionaryManagement.RenameItem.class);
         dictionaries.renameItem(UUID.fromString(authentication.getName()), id, itemId, input);
         return ResponseEntity.noContent().build();
     }
     /** 新建共享字典及同事务租户容器，稳定编码使用统一校验。 */
     @PostMapping
     @OperationBinding(id="PlatformDictionary.create", reference=true, enforceDeclaredPermission=true)
-    public Dictionary create(Authentication authentication, @RequestBody DictionaryManagement.CreateDictionary input) {
-        return dictionaries.createDictionary(UUID.fromString(authentication.getName()), input);
+    public java.util.Map<String,Object> create(Authentication authentication, @RequestBody java.util.Map<String,Object> body) {
+        var input=bind("create",body,"",DictionaryManagement.CreateDictionary.class);
+        return fields.row("create",dictionaries.createDictionary(UUID.fromString(authentication.getName()), input),"");
     }
 
     /** 新建共享基础项或子项，任一适用租户编码或值冲突时撤销整个请求。 */
     @PostMapping("/{id}/items")
     @OperationBinding(id="PlatformDictionary.createItem", reference=true, enforceDeclaredPermission=true)
-    public Item createItem(Authentication authentication, @PathVariable UUID id,
-            @RequestBody DictionaryManagement.CreateItem input) {
-        return dictionaries.createItem(UUID.fromString(authentication.getName()), id, input);
+    public java.util.Map<String,Object> createItem(Authentication authentication, @PathVariable UUID id,
+            @RequestBody java.util.Map<String,Object> body) {
+        var input=bind("createItem",body,"item.",DictionaryManagement.CreateItem.class);
+        return fields.row("createItem",dictionaries.createItem(UUID.fromString(authentication.getName()), id, input),"item.");
     }
     /** 启停共享字典，历史及租户投影由同一事务维护。 */
     @PutMapping("/{id}/status")
@@ -82,7 +87,8 @@ public final class PlatformDictionaryController {
     @PutMapping("/{id}/items/{itemId}/status")
     @OperationBinding(id="PlatformDictionary.setItemStatus", reference=true, enforceDeclaredPermission=true)
     public ResponseEntity<Void> setItemStatus(Authentication authentication,@PathVariable UUID id,@PathVariable UUID itemId,
-            @RequestBody PlatformDictionaryManagement.StatusCommand input) {
+            @RequestBody java.util.Map<String,Object> body) {
+        var input=bind("setItemStatus",body,"item.",PlatformDictionaryManagement.StatusCommand.class);
         dictionaries.setItemStatus(UUID.fromString(authentication.getName()),id,itemId,input);
         return ResponseEntity.noContent().build();
     }
@@ -90,9 +96,13 @@ public final class PlatformDictionaryController {
     /** @param page 页码默认1 @param size 每页默认20，最多100条 @param itemId 空表示查询共享字典历史 */
     @GetMapping("/{id}/status-history")
     @OperationBinding(id="PlatformDictionary.readStatusHistory", reference=true, enforceDeclaredPermission=true)
-    public PlatformDictionaryManagement.StatusHistoryPage statusHistory(Authentication authentication,@PathVariable UUID id,
+    public java.util.Map<String,Object> statusHistory(Authentication authentication,@PathVariable UUID id,
             @RequestParam(required=false) UUID itemId,@RequestParam(defaultValue="1") int page,
             @RequestParam(defaultValue="20") int size) {
-        return dictionaries.statusHistory(UUID.fromString(authentication.getName()),id,itemId,page,size);
+        var result=dictionaries.statusHistory(UUID.fromString(authentication.getName()),id,itemId,page,size);return java.util.Map.of("items",fields.rows("readStatusHistory",result.items(),"history."),"total",result.total());
     }
-}
+    private <T> T bind(String operation,java.util.Map<String,Object> body,String prefix,Class<T> type){
+        try{return fields.bind(operation,body,prefix,type);}
+        catch(IllegalArgumentException failure){throw com.appnexus.platform.security.AccountSettingsController.problem(
+                org.springframework.http.HttpStatus.BAD_REQUEST,"INVALID_DICTIONARY_INPUT","字典字段不符合操作声明");}
+    }}

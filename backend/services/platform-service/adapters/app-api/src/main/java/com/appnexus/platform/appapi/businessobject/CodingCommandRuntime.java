@@ -1,5 +1,6 @@
 package com.appnexus.platform.appapi.businessobject;
 
+import com.appnexus.platform.businessobject.CodingFieldModels;
 import com.appnexus.contracts.businessobject.BusinessObjectCommandRuntime;
 import com.appnexus.contracts.businessobject.BusinessObjectExecution.Request;
 import com.appnexus.contracts.businessobject.BusinessObjects.Context;
@@ -49,19 +50,26 @@ final class CodingCommandRuntime implements BusinessObjectCommandRuntime {
         var coding=service.get();
         try{
             if("CodingRule".equals(objectType)){
-                if(!write)return Map.of("result",coding.rules(context));
+                var access=CodingFieldModels.RULE.operations().get(request.operationCode());
+                if(!access.accepts(request.command()==null?Map.of():request.command(),""))throw invalid();
+                if(!write)return Map.of("result",CodingFieldModels.project(CodingFieldModels.RULE,"list",coding.rules(context)));
                 coding.saveRule(context,request.objectId(),(CodingManagement.RuleInput)payload);
                 return Map.of();
             }
             if(write){
+                var raw=request.command();
+                if(raw==null||!java.util.Set.of("targetObjectType","input").containsAll(raw.keySet())
+                        ||!(raw.get("input") instanceof Map<?,?> fields)
+                        ||!CodingFieldModels.ENCODER.operations().get("save").accepts(fields,""))throw invalid();
                 var save=(EncoderSave)payload;
                 coding.save(context,Objects.requireNonNull(save.targetObjectType()),request.objectId(),
                     Objects.requireNonNull(save.input()));
                 return Map.of();
             }
+            if(request.command()==null||!java.util.Set.of("targetObjectType").containsAll(request.command().keySet()))throw invalid();
             String target=Objects.requireNonNull(((EncoderQuery)payload).targetObjectType());
-            return Map.of("result","list".equals(request.operationCode())
-                ? coding.configurations(context,target) : coding.ruleOptions(context,target));
+            return Map.of("result",CodingFieldModels.project(CodingFieldModels.ENCODER,request.operationCode(),"list".equals(request.operationCode())
+                ? coding.configurations(context,target) : coding.ruleOptions(context,target)));
         }catch(IllegalArgumentException|NullPointerException|java.time.DateTimeException error){
             throw invalid();
         }

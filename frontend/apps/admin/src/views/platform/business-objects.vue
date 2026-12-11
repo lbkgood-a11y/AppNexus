@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import BusinessObjectManagement from '@appnexus/business-object/management';
-import {businessObjectApi} from '@/api/businessObjects';
-import {requestErrorMessage} from '@/utils/http';
-/** 平台目录与租户授权，单据正文不进入此页面。 */
-const api=businessObjectApi(true);
+import BusinessObjectCatalog from '@appnexus/business-object/catalog';
+import { businessObjectApi } from '@/api/businessObjects';
+import { requestErrorMessage } from '@/utils/http';
+/** 平台业务对象目录与治理中心，不读取租户草稿或业务原文。 */
+const api = businessObjectApi(true);
 </script>
-<template><BusinessObjectManagement :api="api" platform :error-text="requestErrorMessage"/></template>
+<template><BusinessObjectCatalog :api="api" :error-text="requestErrorMessage" /></template>

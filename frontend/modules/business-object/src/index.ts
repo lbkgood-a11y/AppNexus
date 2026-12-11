@@ -30,6 +30,28 @@ export interface Binding {
   id: string; name: string; definitionId: string|null; definitionVersion: number;operationCode:string;service:'BUSINESS'|'WORKFLOW'|'PRINT';operationId:string;sceneCode?:string|null;
   conditions: { field: string; operator: string; value: string }[];
 }
+/** 业务对象在平台目录与租户配置中的治理层级。 */
+export type GovernanceTier = 'SYSTEM_RESOURCE' | 'BASIC_BUSINESS_OBJECT' | 'CONFIGURABLE_BUSINESS_OBJECT';
+
+/** 租户不可变历史发布快照，供对比差异与恢复为新草稿（不覆写历史版本）。 */
+export interface PublishedSnapshot {
+  version: number;
+  descriptorVersion: number;
+  compatible: boolean;
+  createdAt: string;
+  bindings: Binding[];
+}
+
+/** 目录列表行投影；governanceTier 与 tenantConfigurable 由服务端依据声明自动推导。 */
+export interface CatalogRow {
+  descriptor: Descriptor;
+  enabled: boolean;
+  revision: number;
+  relations?: ObjectRelation[];
+  governanceTier?: GovernanceTier;
+  tenantConfigurable?: boolean;
+}
+
 /** 管理接口注入约定；写操作只执行一次，冲突由管理人员重载后处理。 */
 export interface BusinessObjectApi {
   /** 只读装配状态，服务端按平台与租户管理域筛选可见引用。 */
@@ -54,8 +76,8 @@ export interface BusinessObjectApi {
     /** 映射槽位按提供方声明排序，查询能力不代表已经获得读取权限。 */
     mappingKeys?:string[];lookupOperation?:string;prerequisiteOutcomes?:Record<string,string>}>;
   configureStudio:(type:string,input:Pick<StudioField,'fieldKey'|'fieldType'|'label'|'revision'>)=>Promise<unknown>;
-  recordOptions:(type:string,record:string)=>Promise<{options:{creatable:boolean;templates:{id:string;code:string;version:number}[];identities:string[]};restrictions:Record<string,string>;values:StudioValue[]}>;
-  saveAttribute:(type:string,record:string,input:{fieldKey:string;value:string;revision:number;linkRevision?:number;arrival?:ArrivalInput})=>Promise<{taskId?:string}>;
+  recordOptions:(type:string,record:string,supplementalOnly?:boolean)=>Promise<{options:{creatable:boolean;templates:{id:string;code:string;version:number}[];identities:string[]};definitions?:StudioField[];autoField?:string;restrictions:Record<string,string>;values:StudioValue[]}>;
+  saveAttribute:(type:string,record:string,input:{fieldKey:string;value:string;revision:number;linkRevision?:number;arrival?:ArrivalInput},supplementalOnly?:boolean)=>Promise<{taskId?:string}>;
   runLink:(type:string,record:string,input:{revision:number;command:ArrivalInput})=>Promise<string>;
   /** 对象内编码器配置，只有已声明编码字段的对象才显示入口。 */
   codingRules:()=>Promise<CodingRuleRow[]>;
@@ -66,12 +88,12 @@ export interface BusinessObjectApi {
   readiness:(type:string)=>Promise<import('./readiness').ReadinessCheck[]>;
   pageRelationships:(type:string)=>Promise<PageRelationshipEditor>;
   controlPage:(type:string,revision:number,operationId:string,enabled:boolean,reason:string)=>Promise<PageRelationshipEditor>;
-  catalog: () => Promise<{ descriptor: Descriptor; enabled: boolean; revision: number;relations?:ObjectRelation[] }[]>;
+  catalog: () => Promise<CatalogRow[]>;
   activate: (type: string, revision: number, enabled: boolean) => Promise<unknown>;
   tenants: () => Promise<{ id: string; name: string }[]>;
   grants: (type: string) => Promise<{ tenant_id: string; enabled: boolean }[]>;
   grant: (type: string, tenant: string, enabled: boolean) => Promise<unknown>;
-  configuration: (type: string) => Promise<{ revision: number; publishedVersion: number; bindings: Binding[] }>;
+  configuration: (type: string) => Promise<{ revision: number; publishedVersion: number; bindings: Binding[]; publishedBindings?: Binding[]; publishedHistory?: PublishedSnapshot[] }>;
   workflows: (type: string,operationCode:string) => Promise<{ id: string; version: number; name: string }[]>;
   scenes:(type:string,operationCode:string)=>Promise<{id:string;code:string;name:string;dataContract:string}[]>;
   save: (type: string, revision: number, bindings: Binding[]) => Promise<unknown>;

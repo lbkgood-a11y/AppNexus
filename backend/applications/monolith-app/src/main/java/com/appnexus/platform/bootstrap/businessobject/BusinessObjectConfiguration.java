@@ -47,7 +47,7 @@ public class BusinessObjectConfiguration {
   /** 发号公开端口同时支持同进程业务接入和 HTTP 协助录入。 */
   @Bean public CodingManagement codingService(com.appnexus.platform.persistence.businessobject.coding.CodingMapper mapper,PlatformTransactionManager manager,BusinessObjectPlatform platform,List<BusinessObjects.Provider> providers,BusinessObjectManagement objects){return com.appnexus.platform.persistence.businessobject.BusinessObjectPersistence.coding(mapper,manager,platform,providers,objects);}
   /** HTTP 写请求继续使用宿主 CSRF 防护。 */
-  @Bean public CodingController codingController(CodingManagement service){return new CodingController(service);}
+  @Bean public CodingController codingController(CodingManagement service,tools.jackson.databind.json.JsonMapper json){return new CodingController(service,json);}
   /** 工作流目录延迟取得，不通过实现依赖形成服务循环。 */
   @Bean public BusinessObjectManagement businessObjectService(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper,PlatformTransactionManager manager,
       BusinessObjectPlatform platform,ObjectProvider<WorkflowDefinitionCatalog> workflows,List<BusinessObjects.Provider> providers,

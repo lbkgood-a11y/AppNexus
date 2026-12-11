@@ -24,17 +24,19 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/configuration/attachment-ledger")
 public final class AttachmentLedgerController {
     private final AttachmentRecords records;
+    private final tools.jackson.databind.json.JsonMapper json;
 
     /** @param records 附件资料用例 */
-    public AttachmentLedgerController(AttachmentRecords records) {
+    public AttachmentLedgerController(AttachmentRecords records,tools.jackson.databind.json.JsonMapper json) {
         this.records = records;
+        this.json = json;
     }
 
     /** @return 当前租户经过筛选的台账分页 */
     @OperationBinding(id = "ManagedAttachment.ledger", reference = true, enforceDeclaredPermission = true)
 
     @GetMapping
-    ResponseEntity<AttachmentRecords.Page> ledger(HttpServletRequest request,
+    ResponseEntity<java.util.Map<String,Object>> ledger(HttpServletRequest request,
             @RequestParam(required = false) String businessId, @RequestParam(required = false) String fileName,
             @RequestParam(required = false) String typeKey, @RequestParam(required = false) UUID createdBy,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
@@ -42,10 +44,10 @@ public final class AttachmentLedgerController {
             @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "20") int limit) {
         try {
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(records.ledger(
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AttachmentDeclaration.page("ledger",records.ledger(
                     AttachmentController.owner(request),
                     new AttachmentRecords.Filter(businessId, fileName, typeKey, createdBy, from, until),
-                    offset, limit));
+                    offset, limit),json));
         } catch (IllegalArgumentException invalid) {
             throw AccountSettingsController.problem(HttpStatus.BAD_REQUEST, "INVALID_ATTACHMENT_FILTER",
                     invalid.getMessage());
@@ -61,6 +63,8 @@ public final class AttachmentLedgerController {
     @OperationBinding(id = "ManagedAttachment.download", reference = true, enforceDeclaredPermission = true)
     @GetMapping("/{id}/download")
     ResponseEntity<InputStreamResource> download(HttpServletRequest request, @PathVariable UUID id) {
+        if(!AttachmentDeclaration.access("download").readable().containsAll(java.util.Set.of("fileName","sizeBytes","content")))
+            throw AccountSettingsController.problem(HttpStatus.FORBIDDEN,"BUSINESS_ACCESS_DENIED","无权读取附件原件");
         AttachmentRecords.Download file;
         try {
             file = records.download(AttachmentController.owner(request), id);

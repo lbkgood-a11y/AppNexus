@@ -33,7 +33,7 @@ class AmapProxyTest {
   assertThat(AmapProxyController.origin("/v4/map/styles")).isEqualTo("https://webapi.amap.com");
  }
  @Test void missingSecretAndForeignKeyNeverCallUpstream(){
-  var request=request();var proxy=new AmapProxyController(parameters,directory.toString(),client);
+  var request=request();var proxy=new AmapProxyController(parameters,directory.toString(),client,new com.appnexus.masterdata.adapter.web.masterdata.WarehouseDeclaration().fieldModel().orElseThrow());
   assertThatThrownBy(()->proxy.proxy(request)).isInstanceOf(org.springframework.web.ErrorResponseException.class).satisfies(e->assertThat(((org.springframework.web.ErrorResponseException)e).getStatusCode().value()).isEqualTo(503));
   request.setParameter("key","3".repeat(32));
   assertThatThrownBy(()->proxy.proxy(request)).isInstanceOf(org.springframework.web.ErrorResponseException.class);
@@ -50,7 +50,7 @@ class AmapProxyTest {
    HttpRequest outbound=invocation.getArgument(0);assertThat(outbound.uri().getHost()).isEqualTo("fmap01.amap.com");
    assertThat(outbound.uri().getQuery()).contains("jscode="+secret).doesNotContain("client-forged");assertThat(outbound.headers().map()).isEmpty();return response;
   });
-  var proxy=new AmapProxyController(parameters,directory.toString(),client);
+  var proxy=new AmapProxyController(parameters,directory.toString(),client,new com.appnexus.masterdata.adapter.web.masterdata.WarehouseDeclaration().fieldModel().orElseThrow());
   assertThat(proxy.proxy(request).getBody()).containsExactly(1,2,3);
   request.addParameter("callback","mapCallback");
   when(response.body()).thenReturn(new ByteArrayInputStream("mapCallback({});".getBytes(java.nio.charset.StandardCharsets.UTF_8)));

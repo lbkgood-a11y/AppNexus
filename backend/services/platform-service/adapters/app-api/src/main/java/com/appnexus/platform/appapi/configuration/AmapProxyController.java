@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class AmapProxyController {
     private static final String PREFIX="/api/maps/_AMapService";
     private final TenantParameters parameters;
+    private final com.appnexus.contracts.businessobject.ObjectFieldModel warehouse;
     private final Path secretDirectory;
     private final HttpClient client;
     // 每进程最多16个在途请求，防止地图并行下载耗尽业务线程；超出直接429，不排队。
@@ -35,23 +36,23 @@ public class AmapProxyController {
      * @param directory 安全密钥文件目录；默认空表示禁用，文件名为公开 Web Key，内容为对应 jscode；只允许服务账号读取
      */
     @org.springframework.beans.factory.annotation.Autowired
-    public AmapProxyController(TenantParameters parameters,@Value("${app.amap.secret-directory:}") String directory){
-        this(parameters,directory,HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build());
+    public AmapProxyController(TenantParameters parameters,@Value("${app.amap.secret-directory:}") String directory,@org.springframework.beans.factory.annotation.Qualifier("warehouseDeclaration") com.appnexus.contracts.businessobject.BusinessObjects.Provider provider){
+        this(parameters,directory,HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build(),provider.fieldModel().orElseThrow());
     }
 
     /** 测试注入受控传输；生产构造器固定 HTTPS 上游且禁止重定向。 */
-    AmapProxyController(TenantParameters parameters,String directory,HttpClient client){this.parameters=parameters;this.secretDirectory=directory.isBlank()?null:Path.of(directory).toAbsolutePath().normalize();this.client=client;}
+    AmapProxyController(TenantParameters parameters,String directory,HttpClient client,com.appnexus.contracts.businessobject.ObjectFieldModel warehouse){this.parameters=parameters;this.warehouse=warehouse;this.secretDirectory=directory.isBlank()?null:Path.of(directory).toAbsolutePath().normalize();this.client=client;}
 
     /** 仅返回当前租户公开配置，提前复核服务端密钥可用性；密钥内容不进入响应。 */
     @com.appnexus.contracts.operation.OperationBinding(id="Warehouse.mapConfiguration", reference=true, enforceDeclaredPermission=true)
     @GetMapping(PREFIX+"/configuration")
 
-    public ResponseEntity<java.util.Map<String,String>> configuration(HttpServletRequest request){
+    public ResponseEntity<java.util.Map<String,Object>> configuration(HttpServletRequest request){
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))throw problem(409,"TENANT_REQUIRED");
         String key=parameters.list(context).stream().filter(p->p.key().equals("map.amap-key")).map(TenantParameters.Parameter::value).findFirst().orElse("");
         if(!key.matches("[a-fA-F0-9]{32}"))throw problem(503,"AMAP_WEB_KEY_NOT_CONFIGURED");
         readSecret(key);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(java.util.Map.of("key",key,"serviceHost","/_AMapService"));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(warehouse.operations().get("mapConfiguration").project(java.util.Map.of("key",key,"serviceHost","/_AMapService"),"map."));
     }
 
     /**
@@ -63,6 +64,7 @@ public class AmapProxyController {
     @GetMapping(PREFIX+"/**")
 
     public ResponseEntity<byte[]> proxy(HttpServletRequest request){
+        if(!warehouse.operations().get("mapProxy").readable().contains("map.content"))throw problem(403,"BUSINESS_ACCESS_DENIED");
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))throw problem(409,"TENANT_REQUIRED");
         String key=parameters.list(context).stream().filter(p->p.key().equals("map.amap-key")).map(TenantParameters.Parameter::value).findFirst().orElse("");
         if(!key.matches("[a-fA-F0-9]{32}")||!key.equals(request.getParameter("key")))throw problem(403,"AMAP_KEY_DENIED");

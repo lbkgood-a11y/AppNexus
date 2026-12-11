@@ -23,6 +23,7 @@ import static com.appnexus.masterdata.api.masterdata.MasterData.*;
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class StorageHierarchyIntegrationTest extends DatabaseTestSupport {
+  @Autowired java.util.List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers;
   @Autowired JdbcTemplate jdbc;
   @Autowired MockMvc mvc;
   @Autowired MasterDataService service;
@@ -34,7 +35,7 @@ class StorageHierarchyIntegrationTest extends DatabaseTestSupport {
   @Autowired com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
 
   /** 新租户管理员具备独立权限，普通成员及撤权成员不能读写库区和库位。 */
-  @Test void storagePermissionsAreRealAndRevocable(){
+  @Test void storagePermissionsAreRealAndRevocable() throws Exception {
     UUID tenant=UUID.randomUUID(),account=UUID.randomUUID(),member=UUID.randomUUID(),ordinaryAccount=UUID.randomUUID(),ordinaryMember=UUID.randomUUID();
     jdbc.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),'库区库位独立测试租户')",tenant.toString());
     DictionaryFixtures.seed(jdbc,tenant,null);
@@ -48,8 +49,50 @@ class StorageHierarchyIntegrationTest extends DatabaseTestSupport {
     service.create(admin,Kind.WAREHOUSE,new Input("W","仓库",Map.of(),0));
     service.create(admin,Kind.STORAGE_AREA,new Input("A","库区",Map.of("parentCode","W"),0));
     service.create(admin,Kind.STORAGE_LOCATION,new Input("L","库位",Map.of("parentCode","A"),0));
+    var session=mvc.perform(post("/bff/tenants/current").with(authenticated(account.toString(),0)).with(csrf())
+            .contentType("application/json").content("{\"tenantId\":\""+tenant+"\"}"))
+            .andExpect(status().isOk()).andReturn().getResponse().getCookie("JSESSIONID");
+    for (var kind : List.of(Kind.STORAGE_AREA,Kind.STORAGE_LOCATION,Kind.COUNTRY_REGION,Kind.SUBDIVISION)) {
+      var provider=providers.stream().filter(p -> p.descriptor().objectType().equals(kind.objectType)).findFirst().orElseThrow();
+      var model=provider.fieldModel().orElseThrow();
+      assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(
+              provider.descriptor().operations().stream().map(op -> op.operationCode()).toList());
+      for (String table : List.of(kind.table(),"md_master_status_change")) {
+        var actual=jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table);
+        var declared=model.fields().values().stream().map(field -> field.source()).filter(source -> source.startsWith(table+"."))
+                .map(source -> source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+        assertThat(declared).containsExactlyInAnyOrderElementsOf(actual);
+      }
+      String route="/api/master-data/"+kind.path;
+      String parent=switch(kind){case STORAGE_AREA -> "W"; case STORAGE_LOCATION -> "A"; case COUNTRY_REGION -> "continent:AS"; case SUBDIVISION -> "CN"; default -> throw new AssertionError(kind);};
+      String body="{\"code\":\"FIELD-CHECK-"+kind.name().replace("_","-")+"\",\"name\":\"原值\",\"version\":0,\"attributes\":{\"parentCode\":\""+parent+"\"}}";
+      mvc.perform(post(route).cookie(session).with(csrf()).contentType("application/json")
+              .content(body.replace("\"version\":0","\"tenantId\":\""+tenant+"\",\"version\":0"))).andExpect(status().isBadRequest());
+      mvc.perform(post(route).cookie(session).with(csrf()).contentType("application/json").content(body))
+              .andExpect(status().isOk()).andExpect(jsonPath("$.id").isString()).andExpect(jsonPath("$.length()").value(1));
+      if (kind==Kind.COUNTRY_REGION || kind==Kind.SUBDIVISION) {
+        mvc.perform(get(route).cookie(session).param("tree","true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].hierarchyCode").isString()).andExpect(jsonPath("$.rows[0].leaf").isBoolean());
+        mvc.perform(get(route).cookie(session).param("standards","true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].attributes").isMap()).andExpect(jsonPath("$.rows[0].tenantId").doesNotExist());
+      }
+      var row=service.list(admin,kind,"FIELD-CHECK",null,1,20).rows().getFirst();
+      mvc.perform(put(route+"/"+row.id()).cookie(session).with(csrf()).contentType("application/json")
+              .content(body.replace("\"parentCode\"","\"createdBy\":\"伪造\",\"parentCode\""))).andExpect(status().isBadRequest());
+      mvc.perform(get(route).cookie(session).param("id",row.id())).andExpect(status().isOk())
+              .andExpect(jsonPath("$.rows[0].version").value(0)).andExpect(jsonPath("$.rows[0].name").value("原值"))
+              .andExpect(jsonPath("$.rows[0].tenantId").doesNotExist()).andExpect(jsonPath("$.rows[0].contacts").doesNotExist());
+      mvc.perform(put(route+"/"+row.id()).cookie(session).with(csrf()).contentType("application/json")
+              .content(body.replace("原值","新值"))).andExpect(status().isOk());
+      mvc.perform(put(route+"/"+row.id()+"/status").cookie(session).with(csrf()).contentType("application/json")
+              .content("{\"enabled\":false,\"version\":1,\"id\":\"越界\"}")).andExpect(status().isBadRequest());
+      mvc.perform(put(route+"/"+row.id()+"/status").cookie(session).with(csrf()).contentType("application/json")
+              .content("{\"enabled\":false,\"version\":1}")).andExpect(status().isOk());
+      mvc.perform(get(route+"/"+row.id()+"/status-history").cookie(session)).andExpect(status().isOk())
+              .andExpect(jsonPath("$.rows[0].afterEnabled").value(false)).andExpect(jsonPath("$.rows[0].objectId").doesNotExist());
+    }
     for(var kind:List.of(Kind.STORAGE_AREA,Kind.STORAGE_LOCATION)){
-      assertThat(service.list(admin,kind,"",null,1,20).total()).isEqualTo(1);
+      assertThat(service.list(admin,kind,"",true,1,20).total()).isEqualTo(1);
       assertThatThrownBy(()->service.list(ordinary,kind,"",null,1,20)).hasMessage("MASTER_DATA_DENIED");
       assertThatThrownBy(()->service.create(ordinary,kind,new Input("DENIED","无权写入",Map.of("parentCode",kind==Kind.STORAGE_AREA?"W":"A"),0))).hasMessage("MASTER_DATA_DENIED");
     }
@@ -149,6 +192,15 @@ class StorageHierarchyIntegrationTest extends DatabaseTestSupport {
             """.formatted(tenant)))
         .andExpect(status().isOk()).andReturn().getResponse().getCookie("JSESSIONID");
     assertThat(selected).isNotNull();
+    var warehouseModel=new com.appnexus.masterdata.adapter.web.masterdata.WarehouseDeclaration().fieldModel().orElseThrow();
+    for(String table:List.of("md_warehouse","md_master_status_change")){
+      var cols=warehouseModel.fields().values().stream().map(f->f.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+              .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+      assertThat(cols).containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+    }
+    mvc.perform(post("/api/master-data/warehouse").cookie(selected).with(csrf()).contentType("application/json")
+            .content("{\"code\":\"FIELD-REJECT\",\"name\":\"拒绝\",\"enabled\":true}")).andExpect(status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM md_warehouse WHERE tenant_id=UUID_TO_BIN(?) AND code='FIELD-REJECT'",Integer.class,tenant.toString())).isZero();
     for(var endpoint:Map.of("warehouse","warehouse","area","storage-area","location","storage-location").entrySet()){
       var path="/api/master-data/"+endpoint.getValue();
       var key=endpoint.getKey();

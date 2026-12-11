@@ -6,6 +6,8 @@ import java.util.*;
 
 /** 租户编码规则唯一声明；租户配置管理对象，不拥有业务正文、组织行范围或敏感字段。 */
 public final class CodingRuleDeclaration implements Provider {
+  /** @return 本对象字段来源与逐操作读写上限 */
+  @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel(){return java.util.Optional.of(com.appnexus.platform.businessobject.CodingFieldModels.RULE);}
   private final BusinessObjectCommandRuntime commands;
   /** @param coding 延迟取得原编码配置管理用例 */
   public CodingRuleDeclaration(java.util.function.Supplier<com.appnexus.platform.businessobject.CodingManagement> coding){

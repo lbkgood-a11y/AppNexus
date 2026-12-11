@@ -9,7 +9,12 @@ import org.springframework.stereotype.Component;
 
 /** 平台出站任务的专用 API 和定时系统操作声明；恢复与审计由原用例同事务完成。 */
 @Component
-public final class PlatformTaskDeclaration implements Provider {
+public final class PlatformTaskDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELD_ROUTES=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(PlatformTaskDeclaration.class,"PlatformTask");
+    /** @return 当前业务对象内置的字段来源及固定操作投影 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELD_ROUTES;}
+
     /** @return 由固定 Controller 或事件 Worker 执行的操作契约，无公共命令入口 */
     @Override
     public Descriptor descriptor() {

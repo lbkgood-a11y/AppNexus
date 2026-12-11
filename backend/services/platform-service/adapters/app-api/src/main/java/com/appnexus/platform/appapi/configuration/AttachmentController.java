@@ -1,5 +1,7 @@
 package com.appnexus.platform.appapi.configuration;
 
+import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 import com.appnexus.contracts.operation.OperationBinding;
 import com.appnexus.platform.configuration.AttachmentPolicies;
 import com.appnexus.platform.configuration.AttachmentRecords;
@@ -24,29 +26,31 @@ import org.springframework.web.bind.annotation.*;
 public final class AttachmentController {
     private final AttachmentRecords records;
     private final AttachmentPolicies policies;
+    private final JsonMapper json;
 
     /** @param records 附件用例 @param policies 当前上传策略 */
-    public AttachmentController(AttachmentRecords records, AttachmentPolicies policies) {
+    public AttachmentController(AttachmentRecords records, AttachmentPolicies policies,JsonMapper json) {
         this.records = records;
         this.policies = policies;
+        this.json = json;
     }
 
     /** @return 当前可用的上传格式与限制，停用项不会返回 */
     @OperationBinding(id="ManagedAttachment.rules", reference = true, enforceDeclaredPermission=true)
 
     @GetMapping("/rules")
-    ResponseEntity<List<AttachmentPolicies.Rule>> rules(HttpServletRequest request) {
-        return response(() -> policies.uploadRules(owner(request)));
+    ResponseEntity<List<Map<String,Object>>> rules(HttpServletRequest request) {
+        return response(() -> policies.uploadRules(owner(request)).stream().map(rule -> AttachmentDeclaration.access("rules").project(json.convertValue(rule,Map.class),"rule.")).toList());
     }
 
     /** 分页获取当前租户内本账号上传的关联附件。 */
     @OperationBinding(id="ManagedAttachment.list", reference = true, enforceDeclaredPermission=true)
 
     @GetMapping
-    ResponseEntity<AttachmentRecords.Page> list(HttpServletRequest request,
+    ResponseEntity<Map<String,Object>> list(HttpServletRequest request,
             @RequestParam String businessId, @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "20") int limit) {
-        return response(() -> records.list(owner(request), businessId, offset, limit));
+        return response(() -> AttachmentDeclaration.page("list",records.list(owner(request), businessId, offset, limit),json));
     }
 
     /**
@@ -57,14 +61,27 @@ public final class AttachmentController {
     @OperationBinding(id="ManagedAttachment.upload", reference = true, enforceDeclaredPermission=true)
 
     @PostMapping(consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-    ResponseEntity<AttachmentRecords.Item> upload(HttpServletRequest request,
+    ResponseEntity<Map<String,Object>> upload(HttpServletRequest request,
             @RequestHeader("X-Attachment-Business-Id") String encodedBusinessId,
             @RequestHeader("X-Attachment-Name") String encodedName,
             @RequestHeader("Idempotency-Key") UUID key) throws IOException {
         var owner = owner(request);
+        // 附件接口采用原始文件流。只有两个 X-Attachment 业务头可映射到写入字段，基础 HTTP 头保持传输语义。
+        var submitted=new java.util.HashSet<>(java.util.Set.of("idempotencyKey","content"));
+        var headers=request.getHeaderNames();
+        while(headers.hasMoreElements()){
+            String header=headers.nextElement().toLowerCase(java.util.Locale.ROOT);
+            if(header.startsWith("x-attachment-"))switch(header){
+                case "x-attachment-business-id" -> submitted.add("businessId");
+                case "x-attachment-name" -> submitted.add("fileName");
+                default -> throw AccountSettingsController.problem(HttpStatus.BAD_REQUEST,"INVALID_ATTACHMENT","附件请求字段无效");
+            }
+        }
+        if(!AttachmentDeclaration.access("upload").writable().containsAll(submitted))
+            throw AccountSettingsController.problem(HttpStatus.BAD_REQUEST,"INVALID_ATTACHMENT","附件请求字段无效");
         try (var stream = request.getInputStream()) {
-            return response(() -> records.upload(owner, URLDecoder.decode(encodedBusinessId, StandardCharsets.UTF_8),
-                    URLDecoder.decode(encodedName, StandardCharsets.UTF_8), key, stream));
+            return response(() -> AttachmentDeclaration.item("upload",records.upload(owner, URLDecoder.decode(encodedBusinessId, StandardCharsets.UTF_8),
+                    URLDecoder.decode(encodedName, StandardCharsets.UTF_8), key, stream),json));
         }
     }
 

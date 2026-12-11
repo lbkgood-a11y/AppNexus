@@ -186,6 +186,20 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     var f=fixture();String id=person(f,"HTTP-PERSON");
     var selected=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/bff/tenants/current").with(authenticated(f.admin().accountId().toString(),0)).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json").content("{\"tenantId\":\""+f.admin().tenantId()+"\"}" )).andReturn().getResponse();
     assertThat(selected.getStatus()).isEqualTo(200);var cookie=selected.getCookie("JSESSIONID");
+    var declaration=new com.appnexus.masterdata.adapter.web.organization.PersonDeclaration();
+    var fields=declaration.fieldModel().orElseThrow();
+    assertThat(fields.operations().keySet()).containsExactlyInAnyOrderElementsOf(declaration.descriptor().operations().stream().map(op->op.operationCode()).toList());
+    for(String table:java.util.List.of("md_person","md_person_detail","md_person_account","tenant_person_organization","tenant_person_position","md_master_status_change")){
+      var columns=fields.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+              .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+      assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+    }
+    var version=jdbc.queryForObject("SELECT version FROM md_person WHERE id=UUID_TO_BIN(?)",Long.class,id);
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/person/"+id+"/details/contacts").cookie(cookie)
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json")
+            .content("{\"version\":"+version+",\"values\":{\"contactValue\":\"x\",\"certificateNumber\":\"x\"}}"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT version FROM md_person WHERE id=UUID_TO_BIN(?)",Long.class,id)).isEqualTo(version);
     var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person/"+id).cookie(cookie)).andReturn().getResponse();
     assertThat(response.getStatus()).isEqualTo(200);assertThat(response.getHeader("Cache-Control")).contains("no-store");
     var accountOptions=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/access/member-options").cookie(cookie)).andReturn().getResponse();

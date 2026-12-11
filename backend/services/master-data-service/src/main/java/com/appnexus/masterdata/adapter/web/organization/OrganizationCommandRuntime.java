@@ -27,10 +27,12 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
     private final OrganizationUnitRepository units;
     private final OrganizationStructure structure;
     private final OrganizationSummary summary;
+    private final tools.jackson.databind.json.JsonMapper json;
+    private final com.appnexus.platform.authorization.FieldProtection protection;
 
     /** @param units 原平面组织端口 @param structure 原领域组织端口 @param summary 原受控摘要端口 */
-    public OrganizationCommandRuntime(OrganizationUnitRepository units,OrganizationStructure structure,OrganizationSummary summary){
-        this.units=units;this.structure=structure;this.summary=summary;
+    public OrganizationCommandRuntime(OrganizationUnitRepository units,OrganizationStructure structure,OrganizationSummary summary,com.appnexus.platform.authorization.FieldProtection protection,tools.jackson.databind.json.JsonMapper json){
+        this.units=units;this.structure=structure;this.summary=summary;this.protection=protection;this.json=json;
     }
 
     /** 无业务参数的查询或按对象键执行的操作。 */
@@ -52,11 +54,11 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
             @Override public Map<String,Class<?>> inputTypes(){return Map.of("list",Empty.class);}
 
             @Override public Map<String,Object> execute(Context context,Request request,Object payload){
-                verified(context);
+                var tenant=verified(context);
                 if(!"PersonDirectory".equals(request.objectType())||!"list".equals(request.operationCode()))
                     throw new Rejection(403,"BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
                 requireNoId(request);
-                return result(structure.persons());
+                return result(PersonDirectoryDeclaration.list(structure,protection,tenant,request.command()==null?java.util.Set.of():request.command().keySet()));
             }
         };
     }
@@ -65,7 +67,11 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
         var trusted=verified(context);
         if(!"OrganizationUnit".equals(request.objectType())||!INPUTS.containsKey(request.operationCode()))
             throw new Rejection(403,"BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
-        try{return invoke(trusted,request,payload);}
+        try{
+            OrganizationUnitDeclaration.check(request.operationCode(),request.command()==null?Map.of():request.command());
+            var response=invoke(trusted,request,payload);
+            return response.containsKey("result")?result(OrganizationUnitDeclaration.output(request.operationCode(),response.get("result"),json)):response;
+        }
         catch(java.util.NoSuchElementException error){throw new Rejection(404,"ORGANIZATION_OBJECT_NOT_FOUND");}
         catch(org.springframework.dao.DuplicateKeyException error){throw new Rejection(409,"ORGANIZATION_CODE_CONFLICT");}
         catch(org.springframework.dao.DataIntegrityViolationException error){throw new Rejection(409,"ORGANIZATION_REFERENCE_CONFLICT");}

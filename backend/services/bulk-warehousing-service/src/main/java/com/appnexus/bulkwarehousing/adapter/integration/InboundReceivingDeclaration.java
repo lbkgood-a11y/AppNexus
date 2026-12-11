@@ -17,8 +17,13 @@ import java.util.List;
 import java.util.Set;
 
 /** 入仓通知签发的唯一对象声明。专用进程内命令使用同一权限编码，提交复用通用审批，终态由仓储统一签发。 */
-public final class InboundReceivingDeclaration implements Provider {
-  private final java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectRuntime> runtime;
+public final class InboundReceivingDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundReceivingDeclaration.class,"BulkInboundReceipt");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
+  private final java.util.function.Supplier<com.appnexus.bulkwarehousing.application.InboundReceivingService> runtime;
   private final String object;
   private final String nameZh;
   private final String nameEn;
@@ -39,7 +44,7 @@ public final class InboundReceivingDeclaration implements Provider {
    * @param tenants 当前有效成员目录
    */
   public InboundReceivingDeclaration(String object, String nameZh, String nameEn,
-      java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectRuntime> runtime,
+      java.util.function.Supplier<com.appnexus.bulkwarehousing.application.InboundReceivingService> runtime,
       Supplier<WarehouseBalances> balances, Supplier<TenantAccess> tenants, Supplier<com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase> arrivals,
       Supplier<ReadInboundWorkbenchDetailUseCase> details) {
     this.details=details;
@@ -214,6 +219,12 @@ public final class InboundReceivingDeclaration implements Provider {
             ||ids.stream().noneMatch(v->identity.equals(String.valueOf(v))))
           throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
         return new LinkInput(input.requestId(),template,identity,input.identifier());
+      }
+      /** {@inheritDoc} */
+      @Override public void authorizeSupplementalRecord(Context c,UUID record,boolean write){
+        var subject=arrivalSubject(c);
+        if(write) runtime.get().authorizeSupplementalUpdate(subject,record);
+        else balances.get().document(subject,WarehouseBalances.DocumentKind.INBOUND_NOTICE,record.toString());
       }
       public String target(){return "BulkInboundTask.create_from_notice";}
       public Map<String,Object> options(Context c,UUID record){

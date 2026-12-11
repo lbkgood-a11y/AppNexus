@@ -1,0 +1,185 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="AuthorizationTemplate">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="authorizationChange.id" type="LONG" source="access_authorization_audit.id，服务端记录标识" />
+  <field key="authorizationChange.scopeType" type="TEXT" source="access_authorization_audit.scope_type，由所属仓储端口维护" />
+  <field key="authorizationChange.tenantId" type="UUID" source="access_authorization_audit.tenant_id，由所属仓储端口维护" />
+  <field key="authorizationChange.actorAccountId" type="UUID" source="access_authorization_audit.actor_account_id，由所属仓储端口维护" />
+  <field key="authorizationChange.action" type="TEXT" source="access_authorization_audit.action，由所属仓储端口维护" />
+  <field key="authorizationChange.targetType" type="TEXT" source="access_authorization_audit.target_type，由所属仓储端口维护" />
+  <field key="authorizationChange.targetId" type="UUID" source="access_authorization_audit.target_id，由所属仓储端口维护" />
+  <field key="authorizationChange.reason" type="TEXT" source="access_authorization_audit.reason，由所属仓储端口维护" />
+  <field key="authorizationChange.beforeSnapshot" type="JSON" source="access_authorization_audit.before_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.afterSnapshot" type="JSON" source="access_authorization_audit.after_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.occurredAt" type="TIMESTAMP" source="access_authorization_audit.occurred_at，由所属仓储端口维护" />
+  <field key="authorizationChange.createdBy" type="UUID" source="access_authorization_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.createdAt" type="TIMESTAMP" source="access_authorization_audit.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="authorizationChange.updatedBy" type="UUID" source="access_authorization_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.updatedAt" type="TIMESTAMP" source="access_authorization_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="authorizationChange.traceId" type="TEXT" source="access_authorization_audit.trace_id，HTTP 请求的 OpenTelemetry 追踪编号" />
+  <field key="authorizationChange.requestKey" type="UUID" source="access_authorization_audit.request_key，服务端请求键，用于精确关联同一次 HTTP 响应" />
+  <field key="authorizationChange.responseTimeMs" type="LONG" source="access_authorization_audit.response_time_ms，服务端 HTTP 请求处理耗时，毫秒" />
+  <field key="authorizationChange.responseStatus" type="INTEGER" source="access_authorization_audit.response_status，服务端 HTTP 响应状态码" />
+  <field key="template.id" type="UUID" source="access_policy_template.id，服务端记录标识" />
+  <field key="template.tenantId" type="UUID" source="access_policy_template.tenant_id，模板所属租户 UUID，平台模板沿用零 UUID" />
+  <field key="template.name" type="TEXT" source="access_policy_template.name，由所属仓储端口维护" />
+  <field key="template.policyJson" type="JSON" source="access_policy_template.policy_json，由所属仓储端口维护" />
+  <field key="template.createdBy" type="UUID" source="access_policy_template.created_by，记录创建账号，来源为可信认证上下文" />
+  <field key="template.createdAt" type="TIMESTAMP" source="access_policy_template.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="template.updatedBy" type="UUID" source="access_policy_template.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="template.updatedAt" type="TIMESTAMP" source="access_policy_template.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="policyTemplateControllerSaveInput.name" type="TEXT" source="原请求契约 PolicyTemplateController.Save，PolicyTemplateController.platformSave 在可信上下文执行；name" />
+  <field key="policyTemplateControllerApplyInput.templateId" type="UUID" source="原请求契约 PolicyTemplateController.Apply，PolicyTemplateController.tenantApply 在可信上下文执行；templateId" />
+  <field key="policyTemplateControllerApplyInput.version" type="LONG" source="原请求契约 PolicyTemplateController.Apply，PolicyTemplateController.tenantApply 在可信上下文执行；version" />
+  <field key="policyTemplateControllerApplyInput.reason" type="TEXT" source="原请求契约 PolicyTemplateController.Apply，PolicyTemplateController.tenantApply 在可信上下文执行；reason" />
+  <field key="resultApplyTenant.permissionIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；permissionIds" />
+  <field key="resultApplyTenant.dataPolicies.permissionId" type="UUID" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.permissionId" />
+  <field key="resultApplyTenant.dataPolicies.scopeType" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.scopeType" />
+  <field key="resultApplyTenant.dataPolicies.resourceType" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.resourceType" />
+  <field key="resultApplyTenant.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.organizationIds" />
+  <field key="resultApplyTenant.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectType" />
+  <field key="resultApplyTenant.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectIds" />
+  <field key="resultApplyTenant.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.recordIds" />
+  <field key="resultApplyTenant.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.field" />
+  <field key="resultApplyTenant.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.operator" />
+  <field key="resultApplyTenant.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.values" />
+  <field key="resultApplyTenant.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.parameter" />
+  <field key="resultApplyTenant.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.allRecords" />
+  <field key="resultApplyTenant.roleVersion" type="LONG" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；roleVersion" />
+  <field key="resultApplyTenant.fieldPolicies.resource" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.resource" />
+  <field key="resultApplyTenant.fieldPolicies.field" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.field" />
+  <field key="resultApplyTenant.fieldPolicies.mode" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.mode" />
+  <field key="resultApplyTenant.inheritingMemberCount" type="LONG" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritingMemberCount" />
+  <field key="resultApplyTenant.dataAccessVersion" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataAccessVersion" />
+  <field key="resultApplyTenant.objectScopes.*.scopeType" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.scopeType" />
+  <field key="resultApplyTenant.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectType" />
+  <field key="resultApplyTenant.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectIds" />
+  <field key="resultApplyTenant.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.recordIds" />
+  <field key="resultApplyTenant.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.field" />
+  <field key="resultApplyTenant.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.operator" />
+  <field key="resultApplyTenant.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.values" />
+  <field key="resultApplyTenant.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.parameter" />
+  <field key="resultApplyTenant.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.allRecords" />
+  <field key="resultApplyTenant.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.tenantApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritedPermissionIds" />
+  <field key="resultApplyPlatform.permissionIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；permissionIds" />
+  <field key="resultApplyPlatform.dataPolicies.permissionId" type="UUID" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.permissionId" />
+  <field key="resultApplyPlatform.dataPolicies.scopeType" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.scopeType" />
+  <field key="resultApplyPlatform.dataPolicies.resourceType" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.resourceType" />
+  <field key="resultApplyPlatform.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.organizationIds" />
+  <field key="resultApplyPlatform.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectType" />
+  <field key="resultApplyPlatform.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.subjectIds" />
+  <field key="resultApplyPlatform.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.recordIds" />
+  <field key="resultApplyPlatform.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.field" />
+  <field key="resultApplyPlatform.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.operator" />
+  <field key="resultApplyPlatform.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.values" />
+  <field key="resultApplyPlatform.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.conditions.parameter" />
+  <field key="resultApplyPlatform.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.rules.allRecords" />
+  <field key="resultApplyPlatform.roleVersion" type="LONG" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；roleVersion" />
+  <field key="resultApplyPlatform.fieldPolicies.resource" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.resource" />
+  <field key="resultApplyPlatform.fieldPolicies.field" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.field" />
+  <field key="resultApplyPlatform.fieldPolicies.mode" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；fieldPolicies.mode" />
+  <field key="resultApplyPlatform.inheritingMemberCount" type="LONG" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritingMemberCount" />
+  <field key="resultApplyPlatform.dataAccessVersion" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataAccessVersion" />
+  <field key="resultApplyPlatform.objectScopes.*.scopeType" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.scopeType" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectType" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.subjectIds" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.recordIds" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.field" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.operator" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.values" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.parameter" />
+  <field key="resultApplyPlatform.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.allRecords" />
+  <field key="resultApplyPlatform.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 PolicyTemplateController.platformApply 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritedPermissionIds" />
+  <view name="policyTemplateControllerSaveInput">
+    <bind path="name" field="policyTemplateControllerSaveInput.name" />
+  </view>
+  <view name="resultSavePlatform">
+    <bind path="id" field="template.id" />
+    <bind path="name" field="template.name" />
+  </view>
+  <view name="policyTemplateControllerApplyInput">
+    <bind path="templateId" field="policyTemplateControllerApplyInput.templateId" />
+    <bind path="version" field="policyTemplateControllerApplyInput.version" />
+    <bind path="reason" field="policyTemplateControllerApplyInput.reason" />
+  </view>
+  <view name="resultApplyTenant">
+    <bind path="permissionIds" field="resultApplyTenant.permissionIds" />
+    <bind path="dataPolicies.permissionId" field="resultApplyTenant.dataPolicies.permissionId" />
+    <bind path="dataPolicies.scopeType" field="resultApplyTenant.dataPolicies.scopeType" />
+    <bind path="dataPolicies.resourceType" field="resultApplyTenant.dataPolicies.resourceType" />
+    <bind path="dataPolicies.organizationIds" field="resultApplyTenant.dataPolicies.organizationIds" />
+    <bind path="dataPolicies.rules.subjectType" field="resultApplyTenant.dataPolicies.rules.subjectType" />
+    <bind path="dataPolicies.rules.subjectIds" field="resultApplyTenant.dataPolicies.rules.subjectIds" />
+    <bind path="dataPolicies.rules.recordIds" field="resultApplyTenant.dataPolicies.rules.recordIds" />
+    <bind path="dataPolicies.rules.conditions.field" field="resultApplyTenant.dataPolicies.rules.conditions.field" />
+    <bind path="dataPolicies.rules.conditions.operator" field="resultApplyTenant.dataPolicies.rules.conditions.operator" />
+    <bind path="dataPolicies.rules.conditions.values" field="resultApplyTenant.dataPolicies.rules.conditions.values" />
+    <bind path="dataPolicies.rules.conditions.parameter" field="resultApplyTenant.dataPolicies.rules.conditions.parameter" />
+    <bind path="dataPolicies.rules.allRecords" field="resultApplyTenant.dataPolicies.rules.allRecords" />
+    <bind path="roleVersion" field="resultApplyTenant.roleVersion" />
+    <bind path="fieldPolicies.resource" field="resultApplyTenant.fieldPolicies.resource" />
+    <bind path="fieldPolicies.field" field="resultApplyTenant.fieldPolicies.field" />
+    <bind path="fieldPolicies.mode" field="resultApplyTenant.fieldPolicies.mode" />
+    <bind path="inheritingMemberCount" field="resultApplyTenant.inheritingMemberCount" />
+    <bind path="dataAccessVersion" field="resultApplyTenant.dataAccessVersion" />
+    <bind path="objectScopes.*.scopeType" field="resultApplyTenant.objectScopes.*.scopeType" />
+    <bind path="objectScopes.*.rules.subjectType" field="resultApplyTenant.objectScopes.*.rules.subjectType" />
+    <bind path="objectScopes.*.rules.subjectIds" field="resultApplyTenant.objectScopes.*.rules.subjectIds" />
+    <bind path="objectScopes.*.rules.recordIds" field="resultApplyTenant.objectScopes.*.rules.recordIds" />
+    <bind path="objectScopes.*.rules.conditions.field" field="resultApplyTenant.objectScopes.*.rules.conditions.field" />
+    <bind path="objectScopes.*.rules.conditions.operator" field="resultApplyTenant.objectScopes.*.rules.conditions.operator" />
+    <bind path="objectScopes.*.rules.conditions.values" field="resultApplyTenant.objectScopes.*.rules.conditions.values" />
+    <bind path="objectScopes.*.rules.conditions.parameter" field="resultApplyTenant.objectScopes.*.rules.conditions.parameter" />
+    <bind path="objectScopes.*.rules.allRecords" field="resultApplyTenant.objectScopes.*.rules.allRecords" />
+    <bind path="inheritedPermissionIds" field="resultApplyTenant.inheritedPermissionIds" />
+  </view>
+  <view name="resultApplyPlatform">
+    <bind path="permissionIds" field="resultApplyPlatform.permissionIds" />
+    <bind path="dataPolicies.permissionId" field="resultApplyPlatform.dataPolicies.permissionId" />
+    <bind path="dataPolicies.scopeType" field="resultApplyPlatform.dataPolicies.scopeType" />
+    <bind path="dataPolicies.resourceType" field="resultApplyPlatform.dataPolicies.resourceType" />
+    <bind path="dataPolicies.organizationIds" field="resultApplyPlatform.dataPolicies.organizationIds" />
+    <bind path="dataPolicies.rules.subjectType" field="resultApplyPlatform.dataPolicies.rules.subjectType" />
+    <bind path="dataPolicies.rules.subjectIds" field="resultApplyPlatform.dataPolicies.rules.subjectIds" />
+    <bind path="dataPolicies.rules.recordIds" field="resultApplyPlatform.dataPolicies.rules.recordIds" />
+    <bind path="dataPolicies.rules.conditions.field" field="resultApplyPlatform.dataPolicies.rules.conditions.field" />
+    <bind path="dataPolicies.rules.conditions.operator" field="resultApplyPlatform.dataPolicies.rules.conditions.operator" />
+    <bind path="dataPolicies.rules.conditions.values" field="resultApplyPlatform.dataPolicies.rules.conditions.values" />
+    <bind path="dataPolicies.rules.conditions.parameter" field="resultApplyPlatform.dataPolicies.rules.conditions.parameter" />
+    <bind path="dataPolicies.rules.allRecords" field="resultApplyPlatform.dataPolicies.rules.allRecords" />
+    <bind path="roleVersion" field="resultApplyPlatform.roleVersion" />
+    <bind path="fieldPolicies.resource" field="resultApplyPlatform.fieldPolicies.resource" />
+    <bind path="fieldPolicies.field" field="resultApplyPlatform.fieldPolicies.field" />
+    <bind path="fieldPolicies.mode" field="resultApplyPlatform.fieldPolicies.mode" />
+    <bind path="inheritingMemberCount" field="resultApplyPlatform.inheritingMemberCount" />
+    <bind path="dataAccessVersion" field="resultApplyPlatform.dataAccessVersion" />
+    <bind path="objectScopes.*.scopeType" field="resultApplyPlatform.objectScopes.*.scopeType" />
+    <bind path="objectScopes.*.rules.subjectType" field="resultApplyPlatform.objectScopes.*.rules.subjectType" />
+    <bind path="objectScopes.*.rules.subjectIds" field="resultApplyPlatform.objectScopes.*.rules.subjectIds" />
+    <bind path="objectScopes.*.rules.recordIds" field="resultApplyPlatform.objectScopes.*.rules.recordIds" />
+    <bind path="objectScopes.*.rules.conditions.field" field="resultApplyPlatform.objectScopes.*.rules.conditions.field" />
+    <bind path="objectScopes.*.rules.conditions.operator" field="resultApplyPlatform.objectScopes.*.rules.conditions.operator" />
+    <bind path="objectScopes.*.rules.conditions.values" field="resultApplyPlatform.objectScopes.*.rules.conditions.values" />
+    <bind path="objectScopes.*.rules.conditions.parameter" field="resultApplyPlatform.objectScopes.*.rules.conditions.parameter" />
+    <bind path="objectScopes.*.rules.allRecords" field="resultApplyPlatform.objectScopes.*.rules.allRecords" />
+    <bind path="inheritedPermissionIds" field="resultApplyPlatform.inheritedPermissionIds" />
+  </view>
+  <view name="resultListPlatform">
+    <bind path="id" field="template.id" />
+    <bind path="name" field="template.name" />
+  </view>
+  <view name="resultListTenant">
+    <bind path="id" field="template.id" />
+    <bind path="name" field="template.name" />
+  </view>
+  <view name="resultSaveTenant">
+    <bind path="id" field="template.id" />
+    <bind path="name" field="template.name" />
+  </view>
+  <route operation="savePlatform" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#platformSave" input="policyTemplateControllerSaveInput" output="resultSavePlatform" />
+  <route operation="applyTenant" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#tenantApply" input="policyTemplateControllerApplyInput" output="resultApplyTenant" />
+  <route operation="applyPlatform" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#platformApply" input="policyTemplateControllerApplyInput" output="resultApplyPlatform" />
+  <route operation="listPlatform" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#platformList" output="resultListPlatform" />
+  <route operation="listTenant" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#tenantList" output="resultListTenant" />
+  <route operation="saveTenant" handler="com.appnexus.platform.managementapi.administration.PolicyTemplateController#tenantSave" input="policyTemplateControllerSaveInput" output="resultSaveTenant" />
+</object>

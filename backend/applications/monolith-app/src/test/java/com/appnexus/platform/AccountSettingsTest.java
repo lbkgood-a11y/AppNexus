@@ -142,9 +142,19 @@ class AccountSettingsTest extends DatabaseTestSupport {
         platform.initializeAdministrator("admin-test");
         String admin = jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class);
         String user = account();
-        String endpoint = "/bff/platform/error-messages";
-        String message = endpoint + "/INVALID_DISPLAY_NAME";
         var administrator = authenticated(admin, 0L);
+        String endpoint = "/bff/platform/error-messages";
+        var model=new com.appnexus.platform.managementapi.administration.ErrorMessageDeclaration().fieldModel().orElseThrow();
+        for(String table:java.util.List.of("platform_error_message","platform_error_message_revision")){
+            var actual=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            org.assertj.core.api.Assertions.assertThat(actual).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        mvc.perform(put(endpoint+"/AUTHENTICATION_REQUIRED/draft").with(administrator).with(csrf()).contentType("application/json")
+                .content("{\"version\":0,\"templates\":{\"zh\":\"草稿\",\"en\":\"draft\",\"actor\":\"无权\"}}")).andExpect(status().isBadRequest());
+        String message = endpoint + "/INVALID_DISPLAY_NAME";
+
         var member = authenticated(user, 0L);
 
         mvc.perform(get(endpoint).with(member)).andExpect(status().isForbidden());

@@ -1,0 +1,409 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="Account">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="assignedRole.accountId" type="UUID" source="access_account_role.account_id，由所属仓储端口维护" />
+  <field key="assignedRole.roleId" type="UUID" source="access_account_role.role_id，已授权的角色引用" />
+  <field key="assignedRole.scopeType" type="TEXT" source="access_account_role.scope_type，由所属仓储端口维护" />
+  <field key="assignedRole.assignedBy" type="UUID" source="access_account_role.assigned_by，由所属仓储端口维护" />
+  <field key="assignedRole.assignedAt" type="TIMESTAMP" source="access_account_role.assigned_at，由所属仓储端口维护" />
+  <field key="assignedRole.createdBy" type="UUID" source="access_account_role.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="assignedRole.createdAt" type="TIMESTAMP" source="access_account_role.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="assignedRole.updatedBy" type="UUID" source="access_account_role.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="assignedRole.updatedAt" type="TIMESTAMP" source="access_account_role.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="assignedRole.id" type="LONG" source="access_account_role.id，数据库生成的记录主键" />
+  <field key="authorizationChange.id" type="LONG" source="access_authorization_audit.id，服务端记录标识" />
+  <field key="authorizationChange.scopeType" type="TEXT" source="access_authorization_audit.scope_type，由所属仓储端口维护" />
+  <field key="authorizationChange.tenantId" type="UUID" source="access_authorization_audit.tenant_id，由所属仓储端口维护" />
+  <field key="authorizationChange.actorAccountId" type="UUID" source="access_authorization_audit.actor_account_id，由所属仓储端口维护" />
+  <field key="authorizationChange.action" type="TEXT" source="access_authorization_audit.action，由所属仓储端口维护" />
+  <field key="authorizationChange.targetType" type="TEXT" source="access_authorization_audit.target_type，由所属仓储端口维护" />
+  <field key="authorizationChange.targetId" type="UUID" source="access_authorization_audit.target_id，由所属仓储端口维护" />
+  <field key="authorizationChange.reason" type="TEXT" source="access_authorization_audit.reason，由所属仓储端口维护" />
+  <field key="authorizationChange.beforeSnapshot" type="JSON" source="access_authorization_audit.before_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.afterSnapshot" type="JSON" source="access_authorization_audit.after_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.occurredAt" type="TIMESTAMP" source="access_authorization_audit.occurred_at，由所属仓储端口维护" />
+  <field key="authorizationChange.createdBy" type="UUID" source="access_authorization_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.createdAt" type="TIMESTAMP" source="access_authorization_audit.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="authorizationChange.updatedBy" type="UUID" source="access_authorization_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.updatedAt" type="TIMESTAMP" source="access_authorization_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="authorizationChange.traceId" type="TEXT" source="access_authorization_audit.trace_id，HTTP 请求的 OpenTelemetry 追踪编号" />
+  <field key="authorizationChange.requestKey" type="UUID" source="access_authorization_audit.request_key，服务端请求键，用于精确关联同一次 HTTP 响应" />
+  <field key="authorizationChange.responseTimeMs" type="LONG" source="access_authorization_audit.response_time_ms，服务端 HTTP 请求处理耗时，毫秒" />
+  <field key="authorizationChange.responseStatus" type="INTEGER" source="access_authorization_audit.response_status，服务端 HTTP 响应状态码" />
+  <field key="securityLog.id" type="LONG" source="account_security_log.id，服务端记录标识" />
+  <field key="securityLog.accountId" type="UUID" source="account_security_log.account_id，由所属仓储端口维护" />
+  <field key="securityLog.action" type="TEXT" source="account_security_log.action，由所属仓储端口维护" />
+  <field key="securityLog.occurredAt" type="TIMESTAMP" source="account_security_log.occurred_at，由所属仓储端口维护" />
+  <field key="securityLog.createdBy" type="UUID" source="account_security_log.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="securityLog.createdAt" type="TIMESTAMP" source="account_security_log.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="securityLog.updatedBy" type="UUID" source="account_security_log.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="securityLog.updatedAt" type="TIMESTAMP" source="account_security_log.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="account.id" type="UUID" source="identity_account.id，服务端记录标识" />
+  <field key="account.username" type="TEXT" source="identity_account.username，由所属仓储端口维护" />
+  <field key="account.displayName" type="TEXT" source="identity_account.display_name，由所属仓储端口维护" />
+  <field key="account.email" type="TEXT" source="identity_account.email，由所属仓储端口维护" />
+  <field key="account.emailVerified" type="BOOLEAN" source="identity_account.email_verified，由所属仓储端口维护" />
+  <field key="account.phoneNumber" type="TEXT" source="identity_account.phone_number，由所属仓储端口维护" />
+  <field key="account.phoneVerified" type="BOOLEAN" source="identity_account.phone_verified，由所属仓储端口维护" />
+  <field key="account.passwordHash" type="TEXT" source="identity_account.password_hash，由所属仓储端口维护" />
+  <field key="account.enabled" type="BOOLEAN" source="identity_account.enabled，由所属仓储端口维护" />
+  <field key="account.version" type="LONG" source="identity_account.version，由所属仓储端口维护" />
+  <field key="account.createdAt" type="TIMESTAMP" source="identity_account.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="account.updatedAt" type="TIMESTAMP" source="identity_account.updated_at，记录最后修改时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="account.authorityVersion" type="LONG" source="identity_account.authority_version，由所属仓储端口维护" />
+  <field key="account.createdBy" type="UUID" source="identity_account.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="account.updatedBy" type="UUID" source="identity_account.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="mfa.accountId" type="UUID" source="identity_account_mfa.account_id，由所属仓储端口维护" />
+  <field key="mfa.encryptedSecret" type="BINARY" source="identity_account_mfa.encrypted_secret，由所属仓储端口维护" />
+  <field key="mfa.enabled" type="BOOLEAN" source="identity_account_mfa.enabled，由所属仓储端口维护" />
+  <field key="mfa.pendingUntil" type="TIMESTAMP" source="identity_account_mfa.pending_until，由所属仓储端口维护" />
+  <field key="mfa.lastCounter" type="LONG" source="identity_account_mfa.last_counter，由所属仓储端口维护" />
+  <field key="mfa.createdBy" type="UUID" source="identity_account_mfa.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="mfa.createdAt" type="TIMESTAMP" source="identity_account_mfa.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="mfa.updatedBy" type="UUID" source="identity_account_mfa.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="mfa.updatedAt" type="TIMESTAMP" source="identity_account_mfa.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="mfa.id" type="LONG" source="identity_account_mfa.id，数据库生成的记录主键" />
+  <field key="recoveryCode.accountId" type="UUID" source="identity_mfa_recovery.account_id，由所属仓储端口维护" />
+  <field key="recoveryCode.codeHash" type="BINARY" source="identity_mfa_recovery.code_hash，由所属仓储端口维护" />
+  <field key="recoveryCode.createdBy" type="UUID" source="identity_mfa_recovery.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="recoveryCode.createdAt" type="TIMESTAMP" source="identity_mfa_recovery.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="recoveryCode.updatedBy" type="UUID" source="identity_mfa_recovery.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="recoveryCode.updatedAt" type="TIMESTAMP" source="identity_mfa_recovery.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="recoveryCode.id" type="LONG" source="identity_mfa_recovery.id，数据库生成的记录主键" />
+  <field key="passwordRecovery.accountId" type="UUID" source="identity_password_recovery.account_id，由所属仓储端口维护" />
+  <field key="passwordRecovery.tokenHash" type="BINARY" source="identity_password_recovery.token_hash，由所属仓储端口维护" />
+  <field key="passwordRecovery.credentialVersion" type="LONG" source="identity_password_recovery.credential_version，由所属仓储端口维护" />
+  <field key="passwordRecovery.expiresAt" type="TIMESTAMP" source="identity_password_recovery.expires_at，由所属仓储端口维护" />
+  <field key="passwordRecovery.createdBy" type="UUID" source="identity_password_recovery.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="passwordRecovery.createdAt" type="TIMESTAMP" source="identity_password_recovery.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="passwordRecovery.updatedBy" type="UUID" source="identity_password_recovery.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="passwordRecovery.updatedAt" type="TIMESTAMP" source="identity_password_recovery.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="passwordRecovery.id" type="LONG" source="identity_password_recovery.id，数据库生成的记录主键" />
+  <field key="refreshHistory.tokenHash" type="BINARY" source="identity_refresh_history.token_hash，由所属仓储端口维护" />
+  <field key="refreshHistory.authorizationId" type="TEXT" source="identity_refresh_history.authorization_id，由所属仓储端口维护" />
+  <field key="refreshHistory.registeredClientId" type="TEXT" source="identity_refresh_history.registered_client_id，由所属仓储端口维护" />
+  <field key="refreshHistory.expiresAt" type="TIMESTAMP" source="identity_refresh_history.expires_at，由所属仓储端口维护" />
+  <field key="refreshHistory.createdBy" type="UUID" source="identity_refresh_history.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="refreshHistory.createdAt" type="TIMESTAMP" source="identity_refresh_history.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="refreshHistory.updatedBy" type="UUID" source="identity_refresh_history.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="refreshHistory.updatedAt" type="TIMESTAMP" source="identity_refresh_history.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="refreshHistory.id" type="LONG" source="identity_refresh_history.id，数据库生成的记录主键" />
+  <field key="resultSecurityLogs.items.id" type="LONG" source="由授权用例 SecurityLogController.find 生成的 ResponseEntity&lt;SecurityLogRepository.Page&gt; 投影；items.id" />
+  <field key="resultSecurityLogs.items.action" type="ENUM" source="由授权用例 SecurityLogController.find 生成的 ResponseEntity&lt;SecurityLogRepository.Page&gt; 投影；items.action" />
+  <field key="resultSecurityLogs.items.occurredAt" type="TIMESTAMP" source="由授权用例 SecurityLogController.find 生成的 ResponseEntity&lt;SecurityLogRepository.Page&gt; 投影；items.occurredAt" />
+  <field key="resultSecurityLogs.total" type="LONG" source="由授权用例 SecurityLogController.find 生成的 ResponseEntity&lt;SecurityLogRepository.Page&gt; 投影；total" />
+  <field key="resultRolesRead.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.accountRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesRead.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.accountRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultRolesExplain.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；permissionCode" />
+  <field key="resultRolesExplain.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；effective" />
+  <field key="resultRolesExplain.sources.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleId" />
+  <field key="resultRolesExplain.sources.roleName" type="TEXT" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleName" />
+  <field key="resultRolesExplain.sources.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.effective" />
+  <field key="resultRolesExplain.sources.inactiveReason" type="TEXT" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.inactiveReason" />
+  <field key="resultRolesExplain.sources.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeType" />
+  <field key="resultRolesExplain.sources.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.organizationIds" />
+  <field key="resultRolesExplain.sources.scopeSource" type="ENUM" source="由授权用例 AuthorizationManagementController.platformEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeSource" />
+  <field key="authorizationManagementControllerReplaceInput.ids" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceAccountRoles 在可信上下文执行；ids" />
+  <field key="authorizationManagementControllerReplaceInput.version" type="LONG" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceAccountRoles 在可信上下文执行；version" />
+  <field key="authorizationManagementControllerReplaceInput.reason" type="TEXT" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceAccountRoles 在可信上下文执行；reason" />
+  <field key="resultRolesReplace.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceAccountRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesReplace.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceAccountRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="platformAdministrationControllerNewUserInput.password" type="TEXT" source="原请求契约 PlatformAdministrationController.NewUser，PlatformAdministrationController.user 在可信上下文执行；password" />
+  <field key="resultCreate.restrictedFields" type="TEXT_LIST" source="由授权用例 PlatformAdministrationController.user 生成的 ResponseEntity&lt;PlatformAdministration.User&gt; 投影；restrictedFields" />
+  <field key="resultIssueRecovery.token" type="TEXT" source="由授权用例 PlatformAdministrationController.passwordRecovery 生成的 ResponseEntity&lt;PasswordRecoveryController.Ticket&gt; 投影；token" />
+  <field key="resultUpdate.restrictedFields" type="TEXT_LIST" source="由授权用例 PlatformAdministrationController.updateUser 生成的 ResponseEntity&lt;PlatformAdministration.User&gt; 投影；restrictedFields" />
+  <field key="resultList.items.restrictedFields" type="TEXT_LIST" source="由授权用例 PlatformAdministrationController.users 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.User&gt;&gt; 投影；items.restrictedFields" />
+  <field key="resultList.total" type="LONG" source="由授权用例 PlatformAdministrationController.users 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.User&gt;&gt; 投影；total" />
+  <field key="resultList.items.audit.createdBy" type="UUID" source="identity_account：createdBy，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedBy" type="UUID" source="identity_account：updatedBy，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.createdAt" type="TIMESTAMP" source="identity_account：createdAt，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedAt" type="TIMESTAMP" source="identity_account：updatedAt，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.createdByName" type="TEXT" source="identity_account：createdByName，根据已授权业务记录回填" />
+  <field key="resultList.items.audit.updatedByName" type="TEXT" source="identity_account：updatedByName，根据已授权业务记录回填" />
+  <field key="platformAdministrationControllerStateInput.enabled" type="BOOLEAN" source="原请求契约 PlatformAdministrationController.State，PlatformAdministrationController.userState 在可信上下文执行；enabled" />
+  <field key="resultOperationDiagnostics.operation.id" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.id" />
+  <field key="resultOperationDiagnostics.operation.objectType" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.objectType" />
+  <field key="resultOperationDiagnostics.operation.operationCode" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.operationCode" />
+  <field key="resultOperationDiagnostics.operation.pages" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.pages" />
+  <field key="resultOperationDiagnostics.operation.nameZh" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.nameZh" />
+  <field key="resultOperationDiagnostics.operation.nameEn" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.nameEn" />
+  <field key="resultOperationDiagnostics.operation.permissions" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.permissions" />
+  <field key="resultOperationDiagnostics.operation.policy" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.policy" />
+  <field key="resultOperationDiagnostics.operation.endpoints" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.endpoints" />
+  <field key="resultOperationDiagnostics.operation.eligibility" type="ENUM" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.eligibility" />
+  <field key="resultOperationDiagnostics.status" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；status" />
+  <field key="resultOperationDiagnostics.permissions.permissionCode" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.permissionCode" />
+  <field key="resultOperationDiagnostics.permissions.effective" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.effective" />
+  <field key="resultOperationDiagnostics.permissions.sources.roleId" type="UUID" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.roleId" />
+  <field key="resultOperationDiagnostics.permissions.sources.roleName" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.roleName" />
+  <field key="resultOperationDiagnostics.permissions.sources.effective" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.effective" />
+  <field key="resultOperationDiagnostics.permissions.sources.inactiveReason" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.inactiveReason" />
+  <field key="resultOperationDiagnostics.permissions.sources.scopeType" type="ENUM" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.scopeType" />
+  <field key="resultOperationDiagnostics.permissions.sources.organizationIds" type="UUID_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.organizationIds" />
+  <field key="resultOperationDiagnostics.permissions.sources.scopeSource" type="ENUM" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.scopeSource" />
+  <field key="resultOperationDiagnostics.unchecked" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；unchecked" />
+  <field key="resultOperationDiagnostics.pages.page" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.page" />
+  <field key="resultOperationDiagnostics.pages.path" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.path" />
+  <field key="resultOperationDiagnostics.pages.accessible" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.accessible" />
+  <field key="resultOperationDiagnostics.pages.visible" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.visible" />
+  <field key="resultOperationDiagnostics.pages.reasons" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.reasons" />
+  <field key="resultOperationDiagnostics.data.permission" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.permission" />
+  <field key="resultOperationDiagnostics.data.resource" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.resource" />
+  <field key="resultOperationDiagnostics.data.scope" type="TEXT" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.scope" />
+  <field key="resultOperationDiagnostics.data.organizations" type="UUID_LIST" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.organizations" />
+  <field key="resultOperationDiagnostics.data.fields.*" type="ENUM" source="由授权用例 OperationDiagnosticsController.platform 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.fields.*" />
+  <field key="resultSessionList.handle" type="TEXT" source="由授权用例 AccountSessionsController.list 生成的 ResponseEntity&lt;List&lt;AccountSessionsController.SessionView&gt;&gt; 投影；handle" />
+  <field key="resultSessionList.createdAt" type="TIMESTAMP" source="由授权用例 AccountSessionsController.list 生成的 ResponseEntity&lt;List&lt;AccountSessionsController.SessionView&gt;&gt; 投影；createdAt" />
+  <field key="resultSessionList.lastAccessedAt" type="TIMESTAMP" source="由授权用例 AccountSessionsController.list 生成的 ResponseEntity&lt;List&lt;AccountSessionsController.SessionView&gt;&gt; 投影；lastAccessedAt" />
+  <field key="resultSessionList.current" type="BOOLEAN" source="由授权用例 AccountSessionsController.list 生成的 ResponseEntity&lt;List&lt;AccountSessionsController.SessionView&gt;&gt; 投影；current" />
+  <field key="resultSessionRevokeOthers.revoked" type="INTEGER" source="由授权用例 AccountSessionsController.revokeOthers 生成的 ResponseEntity&lt;AccountSessionsController.RevocationResult&gt; 投影；revoked" />
+  <field key="accountSettingsControllerPasswordChangeInput.currentPassword" type="TEXT" source="原请求契约 AccountSettingsController.PasswordChange，AccountSettingsController.password 在可信上下文执行；currentPassword" />
+  <field key="accountSettingsControllerPasswordChangeInput.newPassword" type="TEXT" source="原请求契约 AccountSettingsController.PasswordChange，AccountSettingsController.password 在可信上下文执行；newPassword" />
+  <field key="resultMfaRead.available" type="BOOLEAN" source="由授权用例 MfaController.status 生成的 ResponseEntity&lt;MfaController.Status&gt; 投影；available" />
+  <field key="resultMfaRead.enabled" type="BOOLEAN" source="由授权用例 MfaController.status 生成的 ResponseEntity&lt;MfaController.Status&gt; 投影；enabled" />
+  <field key="resultMfaRead.steppedUp" type="BOOLEAN" source="由授权用例 MfaController.status 生成的 ResponseEntity&lt;MfaController.Status&gt; 投影；steppedUp" />
+  <field key="resultMfaRead.platformRequired" type="BOOLEAN" source="由授权用例 MfaController.status 生成的 ResponseEntity&lt;MfaController.Status&gt; 投影；platformRequired" />
+  <field key="resultMfaRead.methods" type="TEXT_LIST" source="由授权用例 MfaController.status 生成的 ResponseEntity&lt;MfaController.Status&gt; 投影；methods" />
+  <field key="mfaControllerChallengeInput.password" type="TEXT" source="原请求契约 MfaController.Challenge，MfaController.disable 在可信上下文执行；password" />
+  <field key="mfaControllerChallengeInput.code" type="TEXT" source="原请求契约 MfaController.Challenge，MfaController.disable 在可信上下文执行；code" />
+  <field key="enrollmentProof.password" type="TEXT" source="原请求契约 MfaController.Challenge，MfaController.enroll 在可信上下文执行；password" />
+  <field key="resultMfaEnroll.secret" type="TEXT" source="由授权用例 MfaController.enroll 生成的 ResponseEntity&lt;MfaController.Enrollment&gt; 投影；secret" />
+  <field key="resultMfaActivate.codes" type="TEXT_LIST" source="由授权用例 MfaController.activate 生成的 ResponseEntity&lt;MfaController.Recovery&gt; 投影；codes" />
+  <field key="passwordRecoveryControllerRequestInput.username" type="TEXT" source="原请求契约 PasswordRecoveryController.Request，PasswordRecoveryController.request 在可信上下文执行；username" />
+  <field key="passwordRecoveryControllerRequestInput.recoveryCode" type="TEXT" source="原请求契约 PasswordRecoveryController.Request，PasswordRecoveryController.request 在可信上下文执行；recoveryCode" />
+  <field key="resultRequestRecovery.token" type="TEXT" source="由授权用例 PasswordRecoveryController.request 生成的 ResponseEntity&lt;PasswordRecoveryController.Ticket&gt; 投影；token" />
+  <field key="passwordRecoveryControllerCompletionInput.username" type="TEXT" source="原请求契约 PasswordRecoveryController.Completion，PasswordRecoveryController.complete 在可信上下文执行；username" />
+  <field key="passwordRecoveryControllerCompletionInput.token" type="TEXT" source="原请求契约 PasswordRecoveryController.Completion，PasswordRecoveryController.complete 在可信上下文执行；token" />
+  <field key="passwordRecoveryControllerCompletionInput.newPassword" type="TEXT" source="原请求契约 PasswordRecoveryController.Completion，PasswordRecoveryController.complete 在可信上下文执行；newPassword" />
+  <field key="resultSessionStatus.username" type="TEXT" source="由授权用例 SessionController.session 生成的 ResponseEntity&lt;SessionController.SessionView&gt; 投影；username" />
+  <field key="resultSessionStatus.nickname" type="TEXT" source="由授权用例 SessionController.session 生成的 ResponseEntity&lt;SessionController.SessionView&gt; 投影；nickname" />
+  <field key="resultSessionStatus.avatar" type="TEXT" source="由授权用例 SessionController.session 生成的 ResponseEntity&lt;SessionController.SessionView&gt; 投影；avatar" />
+  <field key="resultSessionStatus.roles" type="TEXT_LIST" source="由授权用例 SessionController.session 生成的 ResponseEntity&lt;SessionController.SessionView&gt; 投影；roles" />
+  <field key="resultSessionStatus.permissions" type="TEXT_LIST" source="由授权用例 SessionController.session 生成的 ResponseEntity&lt;SessionController.SessionView&gt; 投影；permissions" />
+  <field key="commandDirectoryQuery.page" type="INTEGER" source="平台目录命令输入 DirectoryQuery；page" />
+  <field key="commandDirectoryQuery.size" type="INTEGER" source="平台目录命令输入 DirectoryQuery；size" />
+  <field key="commandDirectoryQuery.query" type="TEXT" source="平台目录命令输入 DirectoryQuery；query" />
+  <view name="resultSecurityLogs">
+    <bind path="items.id" field="resultSecurityLogs.items.id" />
+    <bind path="items.action" field="resultSecurityLogs.items.action" />
+    <bind path="items.occurredAt" field="resultSecurityLogs.items.occurredAt" />
+    <bind path="total" field="resultSecurityLogs.total" />
+  </view>
+  <view name="resultRolesRead">
+    <bind path="roleIds" field="resultRolesRead.roleIds" />
+    <bind path="authorityVersion" field="resultRolesRead.authorityVersion" />
+  </view>
+  <view name="resultRolesExplain">
+    <bind path="permissionCode" field="resultRolesExplain.permissionCode" />
+    <bind path="effective" field="resultRolesExplain.effective" />
+    <bind path="sources.roleId" field="resultRolesExplain.sources.roleId" />
+    <bind path="sources.roleName" field="resultRolesExplain.sources.roleName" />
+    <bind path="sources.effective" field="resultRolesExplain.sources.effective" />
+    <bind path="sources.inactiveReason" field="resultRolesExplain.sources.inactiveReason" />
+    <bind path="sources.scopeType" field="resultRolesExplain.sources.scopeType" />
+    <bind path="sources.organizationIds" field="resultRolesExplain.sources.organizationIds" />
+    <bind path="sources.scopeSource" field="resultRolesExplain.sources.scopeSource" />
+  </view>
+  <view name="authorizationManagementControllerReplaceInput">
+    <bind path="ids" field="authorizationManagementControllerReplaceInput.ids" />
+    <bind path="version" field="authorizationManagementControllerReplaceInput.version" />
+    <bind path="reason" field="authorizationManagementControllerReplaceInput.reason" />
+  </view>
+  <view name="resultRolesReplace">
+    <bind path="roleIds" field="resultRolesReplace.roleIds" />
+    <bind path="authorityVersion" field="resultRolesReplace.authorityVersion" />
+  </view>
+  <view name="platformAdministrationControllerNewUserInput">
+    <bind path="username" field="account.username" />
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+    <bind path="password" field="platformAdministrationControllerNewUserInput.password" />
+  </view>
+  <view name="resultCreate">
+    <bind path="id" field="account.id" />
+    <bind path="username" field="account.username" />
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="emailVerified" field="account.emailVerified" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+    <bind path="phoneVerified" field="account.phoneVerified" />
+    <bind path="enabled" field="account.enabled" />
+    <bind path="restrictedFields" field="resultCreate.restrictedFields" />
+  </view>
+  <view name="resultIssueRecovery">
+    <bind path="token" field="resultIssueRecovery.token" />
+  </view>
+  <view name="platformAdministrationControllerUpdateUserInput">
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+  </view>
+  <view name="resultUpdate">
+    <bind path="id" field="account.id" />
+    <bind path="username" field="account.username" />
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="emailVerified" field="account.emailVerified" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+    <bind path="phoneVerified" field="account.phoneVerified" />
+    <bind path="enabled" field="account.enabled" />
+    <bind path="restrictedFields" field="resultUpdate.restrictedFields" />
+  </view>
+  <view name="resultList">
+    <bind path="items.id" field="account.id" />
+    <bind path="items.username" field="account.username" />
+    <bind path="items.displayName" field="account.displayName" />
+    <bind path="items.email" field="account.email" />
+    <bind path="items.emailVerified" field="account.emailVerified" />
+    <bind path="items.phoneNumber" field="account.phoneNumber" />
+    <bind path="items.phoneVerified" field="account.phoneVerified" />
+    <bind path="items.enabled" field="account.enabled" />
+    <bind path="items.restrictedFields" field="resultList.items.restrictedFields" />
+    <bind path="total" field="resultList.total" />
+    <bind path="items.audit.createdBy" field="resultList.items.audit.createdBy" />
+    <bind path="items.audit.updatedBy" field="resultList.items.audit.updatedBy" />
+    <bind path="items.audit.createdAt" field="resultList.items.audit.createdAt" />
+    <bind path="items.audit.updatedAt" field="resultList.items.audit.updatedAt" />
+    <bind path="items.audit.createdByName" field="resultList.items.audit.createdByName" />
+    <bind path="items.audit.updatedByName" field="resultList.items.audit.updatedByName" />
+  </view>
+  <view name="platformAdministrationControllerStateInput">
+    <bind path="enabled" field="platformAdministrationControllerStateInput.enabled" />
+  </view>
+  <view name="resultOperationDiagnostics">
+    <bind path="operation.id" field="resultOperationDiagnostics.operation.id" />
+    <bind path="operation.objectType" field="resultOperationDiagnostics.operation.objectType" />
+    <bind path="operation.operationCode" field="resultOperationDiagnostics.operation.operationCode" />
+    <bind path="operation.pages" field="resultOperationDiagnostics.operation.pages" />
+    <bind path="operation.nameZh" field="resultOperationDiagnostics.operation.nameZh" />
+    <bind path="operation.nameEn" field="resultOperationDiagnostics.operation.nameEn" />
+    <bind path="operation.permissions" field="resultOperationDiagnostics.operation.permissions" />
+    <bind path="operation.policy" field="resultOperationDiagnostics.operation.policy" />
+    <bind path="operation.endpoints" field="resultOperationDiagnostics.operation.endpoints" />
+    <bind path="operation.eligibility" field="resultOperationDiagnostics.operation.eligibility" />
+    <bind path="status" field="resultOperationDiagnostics.status" />
+    <bind path="permissions.permissionCode" field="resultOperationDiagnostics.permissions.permissionCode" />
+    <bind path="permissions.effective" field="resultOperationDiagnostics.permissions.effective" />
+    <bind path="permissions.sources.roleId" field="resultOperationDiagnostics.permissions.sources.roleId" />
+    <bind path="permissions.sources.roleName" field="resultOperationDiagnostics.permissions.sources.roleName" />
+    <bind path="permissions.sources.effective" field="resultOperationDiagnostics.permissions.sources.effective" />
+    <bind path="permissions.sources.inactiveReason" field="resultOperationDiagnostics.permissions.sources.inactiveReason" />
+    <bind path="permissions.sources.scopeType" field="resultOperationDiagnostics.permissions.sources.scopeType" />
+    <bind path="permissions.sources.organizationIds" field="resultOperationDiagnostics.permissions.sources.organizationIds" />
+    <bind path="permissions.sources.scopeSource" field="resultOperationDiagnostics.permissions.sources.scopeSource" />
+    <bind path="unchecked" field="resultOperationDiagnostics.unchecked" />
+    <bind path="pages.page" field="resultOperationDiagnostics.pages.page" />
+    <bind path="pages.path" field="resultOperationDiagnostics.pages.path" />
+    <bind path="pages.accessible" field="resultOperationDiagnostics.pages.accessible" />
+    <bind path="pages.visible" field="resultOperationDiagnostics.pages.visible" />
+    <bind path="pages.reasons" field="resultOperationDiagnostics.pages.reasons" />
+    <bind path="data.permission" field="resultOperationDiagnostics.data.permission" />
+    <bind path="data.resource" field="resultOperationDiagnostics.data.resource" />
+    <bind path="data.scope" field="resultOperationDiagnostics.data.scope" />
+    <bind path="data.organizations" field="resultOperationDiagnostics.data.organizations" />
+    <bind path="data.fields.*" field="resultOperationDiagnostics.data.fields.*" />
+  </view>
+  <view name="resultSessionList">
+    <bind path="handle" field="resultSessionList.handle" />
+    <bind path="createdAt" field="resultSessionList.createdAt" />
+    <bind path="lastAccessedAt" field="resultSessionList.lastAccessedAt" />
+    <bind path="current" field="resultSessionList.current" />
+  </view>
+  <view name="resultSessionRevokeOthers">
+    <bind path="revoked" field="resultSessionRevokeOthers.revoked" />
+  </view>
+  <view name="resultProfileRead">
+    <bind path="id" field="account.id" />
+    <bind path="username" field="account.username" />
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="emailVerified" field="account.emailVerified" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+    <bind path="phoneVerified" field="account.phoneVerified" />
+  </view>
+  <view name="accountSettingsControllerProfileChangeInput">
+    <bind path="displayName" field="account.displayName" />
+    <bind path="email" field="account.email" />
+    <bind path="phoneNumber" field="account.phoneNumber" />
+  </view>
+  <view name="accountSettingsControllerPasswordChangeInput">
+    <bind path="currentPassword" field="accountSettingsControllerPasswordChangeInput.currentPassword" />
+    <bind path="newPassword" field="accountSettingsControllerPasswordChangeInput.newPassword" />
+  </view>
+  <view name="resultMfaRead">
+    <bind path="available" field="resultMfaRead.available" />
+    <bind path="enabled" field="resultMfaRead.enabled" />
+    <bind path="steppedUp" field="resultMfaRead.steppedUp" />
+    <bind path="platformRequired" field="resultMfaRead.platformRequired" />
+    <bind path="methods" field="resultMfaRead.methods" />
+  </view>
+  <view name="mfaControllerChallengeInput">
+    <bind path="password" field="mfaControllerChallengeInput.password" />
+    <bind path="code" field="mfaControllerChallengeInput.code" />
+  </view>
+  <view name="enrollmentProof">
+    <bind path="password" field="enrollmentProof.password" />
+  </view>
+  <view name="resultMfaEnroll">
+    <bind path="secret" field="resultMfaEnroll.secret" />
+  </view>
+  <view name="resultMfaActivate">
+    <bind path="codes" field="resultMfaActivate.codes" />
+  </view>
+  <view name="passwordRecoveryControllerRequestInput">
+    <bind path="username" field="passwordRecoveryControllerRequestInput.username" />
+    <bind path="recoveryCode" field="passwordRecoveryControllerRequestInput.recoveryCode" />
+  </view>
+  <view name="resultRequestRecovery">
+    <bind path="token" field="resultRequestRecovery.token" />
+  </view>
+  <view name="passwordRecoveryControllerCompletionInput">
+    <bind path="username" field="passwordRecoveryControllerCompletionInput.username" />
+    <bind path="token" field="passwordRecoveryControllerCompletionInput.token" />
+    <bind path="newPassword" field="passwordRecoveryControllerCompletionInput.newPassword" />
+  </view>
+  <view name="resultSessionStatus">
+    <bind path="username" field="resultSessionStatus.username" />
+    <bind path="nickname" field="resultSessionStatus.nickname" />
+    <bind path="avatar" field="resultSessionStatus.avatar" />
+    <bind path="roles" field="resultSessionStatus.roles" />
+    <bind path="permissions" field="resultSessionStatus.permissions" />
+  </view>
+  <view name="commandDirectoryQuery">
+    <bind path="page" field="commandDirectoryQuery.page" />
+    <bind path="size" field="commandDirectoryQuery.size" />
+    <bind path="query" field="commandDirectoryQuery.query" />
+  </view>
+  <route operation="securityLogs" handler="com.appnexus.platform.appapi.administration.SecurityLogController#find" output="resultSecurityLogs" />
+  <route operation="rolesRead" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#accountRoles" output="resultRolesRead" />
+  <route operation="rolesExplain" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformEffectivePermissions" output="resultRolesExplain" />
+  <route operation="rolesReplace" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceAccountRoles" input="authorizationManagementControllerReplaceInput" output="resultRolesReplace" />
+  <route operation="create" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#user" input="platformAdministrationControllerNewUserInput" output="resultCreate" />
+  <route operation="issueRecovery" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#passwordRecovery" output="resultIssueRecovery" />
+  <route operation="revokeSessions" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#revokeSessions" />
+  <route operation="update" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#updateUser" input="platformAdministrationControllerUpdateUserInput" output="resultUpdate" />
+  <route operation="list" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#users" output="resultList" />
+  <route operation="setEnabled" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#userState" input="platformAdministrationControllerStateInput" />
+  <route operation="operationDiagnostics" handler="com.appnexus.platform.managementapi.operation.OperationDiagnosticsController#platform" output="resultOperationDiagnostics" />
+  <route operation="sessionList" handler="com.appnexus.platform.security.AccountSessionsController#list" output="resultSessionList" />
+  <route operation="sessionRevoke" handler="com.appnexus.platform.security.AccountSessionsController#revoke" />
+  <route operation="sessionRevokeOthers" handler="com.appnexus.platform.security.AccountSessionsController#revokeOthers" output="resultSessionRevokeOthers" />
+  <route operation="profileRead" handler="com.appnexus.platform.security.AccountSettingsController#profile" output="resultProfileRead" />
+  <route operation="profileUpdate" handler="com.appnexus.platform.security.AccountSettingsController#update" input="accountSettingsControllerProfileChangeInput" />
+  <route operation="profileChangePassword" handler="com.appnexus.platform.security.AccountSettingsController#password" input="accountSettingsControllerPasswordChangeInput" />
+  <route operation="mfaRead" handler="com.appnexus.platform.security.MfaController#status" output="resultMfaRead" />
+  <route operation="mfaDisable" handler="com.appnexus.platform.security.MfaController#disable" input="mfaControllerChallengeInput" />
+  <route operation="mfaStepUp" handler="com.appnexus.platform.security.MfaController#stepUp" input="mfaControllerChallengeInput" />
+  <route operation="mfaEnroll" handler="com.appnexus.platform.security.MfaController#enroll" input="enrollmentProof" output="resultMfaEnroll" />
+  <route operation="mfaActivate" handler="com.appnexus.platform.security.MfaController#activate" input="mfaControllerChallengeInput" output="resultMfaActivate" />
+  <route operation="requestRecovery" handler="com.appnexus.platform.security.PasswordRecoveryController#request" input="passwordRecoveryControllerRequestInput" output="resultRequestRecovery" />
+  <route operation="completeRecovery" handler="com.appnexus.platform.security.PasswordRecoveryController#complete" input="passwordRecoveryControllerCompletionInput" />
+  <route operation="sessionStatus" handler="com.appnexus.platform.security.SessionController#session" output="resultSessionStatus" />
+  <route operation="list" handler="command:list" input="commandDirectoryQuery" output="resultList" />
+  <route operation="create" handler="command:create" input="platformAdministrationControllerNewUserInput" output="resultCreate" />
+  <route operation="update" handler="command:update" input="platformAdministrationControllerUpdateUserInput" output="resultUpdate" />
+  <route operation="setEnabled" handler="command:setEnabled" input="platformAdministrationControllerStateInput" />
+  <route operation="revokeSessions" handler="command:revokeSessions" />
+  <route operation="issueRecovery" handler="command:issueRecovery" output="resultIssueRecovery" />
+</object>

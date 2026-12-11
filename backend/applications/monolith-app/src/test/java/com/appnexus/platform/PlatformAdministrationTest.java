@@ -33,7 +33,43 @@ class PlatformAdministrationTest extends DatabaseTestSupport {
  private UUID user(){UUID id=UUID.randomUUID();service.createUser(actor,id,"user-"+id,"Test User",encoder.encode("test-password-2026"));return id;}
 
  /** 租户 Provider 通过真实目录暴露，直接请求仍执行平台权限和写入约束。 */
+ @Autowired java.util.List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> fieldProviders;
+
+ /** 实际管理域、注册端点和主表/关联表逐项对账，并验证 DTO 绑定前拒绝越界业务字段。 */
+ @Test void administrativeFieldContractsMatchOwnedRecordsAndOperationBindings() throws Exception {
+  var roleTables=java.util.List.of("access_role","access_role_data_policy","access_role_data_policy_organization","access_role_field_security","access_role_permission","access_role_audit","access_authorization_audit");
+  var ownership=java.util.Map.of(
+      "Account",java.util.List.of("identity_account","identity_account_mfa","identity_mfa_recovery","identity_password_recovery","account_security_log","access_account_role","identity_refresh_history","access_authorization_audit"),
+      "TenantMember",java.util.List.of("tenant_member","access_member_permission","access_member_role","access_member_authorization","access_member_authorization_permission","access_member_authorization_organization","access_authorization_audit"),
+      "PermissionCatalog",java.util.List.of("access_permission","access_permission_scope_type"),
+      "AuthorizationTemplate",java.util.List.of("access_policy_template","access_authorization_audit"),
+      "PlatformRole",roleTables,"TenantRole",roleTables,
+      "PlatformTask",java.util.List.of("platform_outbox","platform_event_delivery","platform_event_delivery_attempt","platform_event_subscription_state","platform_event_consumption"));
+  for(var object:ownership.entrySet()){
+    var provider=fieldProviders.stream().filter(value->value.descriptor().objectType().equals(object.getKey())).findFirst().orElseThrow();
+    var model=provider.fieldModel().orElseThrow();
+    assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(provider.descriptor().operations().stream().map(op->op.operationCode()).toList());
+    for(String table:object.getValue()){
+      var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+              .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+      assertThat(columns).as(object.getKey()+" / "+table).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+              "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+    }
+  }
+  var count=jdbc.queryForObject("SELECT COUNT(*) FROM identity_account",Integer.class);
+  mvc.perform(post("/bff/platform/users").with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json")
+          .content("{\"username\":\"field-test-invalid\",\"passwordHash\":\"forged\"}")).andExpect(status().isBadRequest())
+          .andExpect(result->assertThat(result.getResolvedException()).hasMessageContaining("业务字段超出操作声明"));
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM identity_account",Integer.class)).isEqualTo(count);
+ }
  @Test void tenantDeclarationUsesRealDirectoryAndTenantApi() throws Exception {
+  var model=new com.appnexus.platform.managementapi.administration.TenantDeclaration().fieldModel().orElseThrow();
+  for(String table:java.util.List.of("platform_tenant","platform_tenant_creation")){
+    var fields=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+            .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+    assertThat(fields).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+  }
   String path="/bff/platform/tenants";
   UUID administrator=user(),ordinary=user(),request=UUID.randomUUID();
   String body="{\"requestId\":\""+request+"\",\"name\":\"Provider Tenant\",\"administratorAccountId\":\""+administrator+"\"}";
@@ -45,6 +81,9 @@ class PlatformAdministrationTest extends DatabaseTestSupport {
   mvc.perform(post(path).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json").content(body))
    .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Provider Tenant"));
   UUID id=service.tenants(actor,1,20,"Provider Tenant").items().getFirst().id();
+  mvc.perform(put("/bff/platform/tenants/"+id).with(authenticated(actor.toString(),0)).with(csrf())
+          .contentType("application/json").content("{\"name\":\"越界更新\",\"enabled\":false}")).andExpect(status().isBadRequest());
+  assertThat(service.tenants(actor,1,20,"Provider Tenant").items().getFirst().name()).isEqualTo("Provider Tenant");
   mvc.perform(put(path+"/"+id).with(authenticated(actor.toString(),0)).with(csrf()).contentType("application/json")
           .content("{\"name\":\"Provider Tenant Renamed\"}"))
    .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Provider Tenant Renamed"));

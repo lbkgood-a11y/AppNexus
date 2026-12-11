@@ -1,0 +1,701 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="TenantMember">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="authorizationChange.id" type="LONG" source="access_authorization_audit.id，服务端记录标识" />
+  <field key="authorizationChange.scopeType" type="TEXT" source="access_authorization_audit.scope_type，由所属仓储端口维护" />
+  <field key="authorizationChange.tenantId" type="UUID" source="access_authorization_audit.tenant_id，由所属仓储端口维护" />
+  <field key="authorizationChange.actorAccountId" type="UUID" source="access_authorization_audit.actor_account_id，由所属仓储端口维护" />
+  <field key="authorizationChange.action" type="TEXT" source="access_authorization_audit.action，由所属仓储端口维护" />
+  <field key="authorizationChange.targetType" type="TEXT" source="access_authorization_audit.target_type，由所属仓储端口维护" />
+  <field key="authorizationChange.targetId" type="UUID" source="access_authorization_audit.target_id，由所属仓储端口维护" />
+  <field key="authorizationChange.reason" type="TEXT" source="access_authorization_audit.reason，由所属仓储端口维护" />
+  <field key="authorizationChange.beforeSnapshot" type="JSON" source="access_authorization_audit.before_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.afterSnapshot" type="JSON" source="access_authorization_audit.after_snapshot，由所属仓储端口维护" />
+  <field key="authorizationChange.occurredAt" type="TIMESTAMP" source="access_authorization_audit.occurred_at，由所属仓储端口维护" />
+  <field key="authorizationChange.createdBy" type="UUID" source="access_authorization_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.createdAt" type="TIMESTAMP" source="access_authorization_audit.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="authorizationChange.updatedBy" type="UUID" source="access_authorization_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorizationChange.updatedAt" type="TIMESTAMP" source="access_authorization_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="authorizationChange.traceId" type="TEXT" source="access_authorization_audit.trace_id，HTTP 请求的 OpenTelemetry 追踪编号" />
+  <field key="authorizationChange.requestKey" type="UUID" source="access_authorization_audit.request_key，服务端请求键，用于精确关联同一次 HTTP 响应" />
+  <field key="authorizationChange.responseTimeMs" type="LONG" source="access_authorization_audit.response_time_ms，服务端 HTTP 请求处理耗时，毫秒" />
+  <field key="authorizationChange.responseStatus" type="INTEGER" source="access_authorization_audit.response_status，服务端 HTTP 响应状态码" />
+  <field key="authorization.tenantId" type="UUID" source="access_member_authorization.tenant_id，可信租户 UUID，必填，不接受跨租户引用" />
+  <field key="authorization.memberId" type="UUID" source="access_member_authorization.member_id，租户成员 UUID，必填，不是全局账号 UUID" />
+  <field key="authorization.roleId" type="UUID" source="access_member_authorization.role_id，同租户角色 UUID，必填" />
+  <field key="authorization.roleVersion" type="LONG" source="access_member_authorization.role_version，生成快照时的角色版本，角色后续增权不更新本值" />
+  <field key="authorization.expiresAt" type="TIMESTAMP" source="access_member_authorization.expires_at，授权到期 UTC 时间，缺省 NULL 表示无固定到期时间，撤权和主体状态仍须校验" />
+  <field key="authorization.createdAt" type="TIMESTAMP" source="access_member_authorization.created_at，首次授权时间，缺省数据库当前 UTC 时间" />
+  <field key="authorization.createdBy" type="UUID" source="access_member_authorization.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorization.updatedBy" type="UUID" source="access_member_authorization.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="authorization.updatedAt" type="TIMESTAMP" source="access_member_authorization.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="authorization.inheritDataScope" type="BOOLEAN" source="access_member_authorization.inherit_data_scope，是否持续继承角色当前数据范围：1继承，0成员自定义；新分配缺省1，历史迁移保留0" />
+  <field key="authorization.objectScopeDefaults" type="JSON" source="access_member_authorization.object_scope_defaults，成员自定义分支按对象主资源键保存的默认范围；NULL 表示未配置" />
+  <field key="authorization.id" type="LONG" source="access_member_authorization.id，数据库生成的记录主键" />
+  <field key="organizationGrant.tenantId" type="UUID" source="access_member_authorization_organization.tenant_id，组织及授权共同租户 UUID，必填" />
+  <field key="organizationGrant.memberId" type="UUID" source="access_member_authorization_organization.member_id，授权成员 UUID，必填" />
+  <field key="organizationGrant.roleId" type="UUID" source="access_member_authorization_organization.role_id，授权角色 UUID，必填" />
+  <field key="organizationGrant.permissionId" type="UUID" source="access_member_authorization_organization.permission_id，范围所属操作 UUID，必填" />
+  <field key="organizationGrant.organizationId" type="UUID" source="access_member_authorization_organization.organization_id，本租户组织 UUID，必填，不得使用外租户节点" />
+  <field key="organizationGrant.createdBy" type="UUID" source="access_member_authorization_organization.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="organizationGrant.createdAt" type="TIMESTAMP" source="access_member_authorization_organization.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="organizationGrant.updatedBy" type="UUID" source="access_member_authorization_organization.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="organizationGrant.updatedAt" type="TIMESTAMP" source="access_member_authorization_organization.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="organizationGrant.id" type="LONG" source="access_member_authorization_organization.id，数据库生成的记录主键" />
+  <field key="permissionGrant.tenantId" type="UUID" source="access_member_authorization_permission.tenant_id，快照所属租户 UUID，必填" />
+  <field key="permissionGrant.memberId" type="UUID" source="access_member_authorization_permission.member_id，快照所属成员 UUID，必填" />
+  <field key="permissionGrant.roleId" type="UUID" source="access_member_authorization_permission.role_id，授权分支角色 UUID，必填" />
+  <field key="permissionGrant.permissionId" type="UUID" source="access_member_authorization_permission.permission_id，已审核的操作权限 UUID，必填" />
+  <field key="permissionGrant.scopeType" type="TEXT" source="access_member_authorization_permission.scope_type，数据范围类型，无范围要求时 NULL；组织资源禁止配置 SELF" />
+  <field key="permissionGrant.resourceType" type="TEXT" source="access_member_authorization_permission.resource_type，领域声明资源标识，无数据策略时 NULL，禁止 SQL 或表名" />
+  <field key="permissionGrant.createdBy" type="UUID" source="access_member_authorization_permission.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="permissionGrant.createdAt" type="TIMESTAMP" source="access_member_authorization_permission.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="permissionGrant.updatedBy" type="UUID" source="access_member_authorization_permission.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="permissionGrant.updatedAt" type="TIMESTAMP" source="access_member_authorization_permission.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="permissionGrant.rulesJson" type="JSON" source="access_member_authorization_permission.rules_json，成员自定义组合授权；继承时读取角色当前规则，历史NULL不扩权，恢复继承清除自定义规则" />
+  <field key="permissionGrant.id" type="LONG" source="access_member_authorization_permission.id，数据库生成的记录主键" />
+  <field key="directPermission.tenantId" type="UUID" source="access_member_permission.tenant_id，由所属仓储端口维护" />
+  <field key="directPermission.memberId" type="UUID" source="access_member_permission.member_id，由所属仓储端口维护" />
+  <field key="directPermission.permissionCode" type="TEXT" source="access_member_permission.permission_code，由所属仓储端口维护" />
+  <field key="directPermission.expiresAt" type="TIMESTAMP" source="access_member_permission.expires_at，由所属仓储端口维护" />
+  <field key="directPermission.grantedBy" type="UUID" source="access_member_permission.granted_by，由所属仓储端口维护" />
+  <field key="directPermission.grantedAt" type="TIMESTAMP" source="access_member_permission.granted_at，由所属仓储端口维护" />
+  <field key="directPermission.createdBy" type="UUID" source="access_member_permission.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="directPermission.createdAt" type="TIMESTAMP" source="access_member_permission.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="directPermission.updatedBy" type="UUID" source="access_member_permission.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="directPermission.updatedAt" type="TIMESTAMP" source="access_member_permission.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="directPermission.id" type="LONG" source="access_member_permission.id，数据库生成的记录主键" />
+  <field key="assignedRole.tenantId" type="UUID" source="access_member_role.tenant_id，由所属仓储端口维护" />
+  <field key="assignedRole.memberId" type="UUID" source="access_member_role.member_id，由所属仓储端口维护" />
+  <field key="assignedRole.roleId" type="UUID" source="access_member_role.role_id，已授权的角色引用" />
+  <field key="assignedRole.assignedBy" type="UUID" source="access_member_role.assigned_by，由所属仓储端口维护" />
+  <field key="assignedRole.assignedAt" type="TIMESTAMP" source="access_member_role.assigned_at，由所属仓储端口维护" />
+  <field key="assignedRole.createdBy" type="UUID" source="access_member_role.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="assignedRole.createdAt" type="TIMESTAMP" source="access_member_role.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="assignedRole.updatedBy" type="UUID" source="access_member_role.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="assignedRole.updatedAt" type="TIMESTAMP" source="access_member_role.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="assignedRole.id" type="LONG" source="access_member_role.id，数据库生成的记录主键" />
+  <field key="member.id" type="UUID" source="tenant_member.id，服务端记录标识" />
+  <field key="member.tenantId" type="UUID" source="tenant_member.tenant_id，由所属仓储端口维护" />
+  <field key="member.accountId" type="UUID" source="tenant_member.account_id，由所属仓储端口维护" />
+  <field key="member.enabled" type="BOOLEAN" source="tenant_member.enabled，由所属仓储端口维护" />
+  <field key="member.removedAt" type="TIMESTAMP" source="tenant_member.removed_at，由所属仓储端口维护" />
+  <field key="member.createdAt" type="TIMESTAMP" source="tenant_member.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="member.authorityVersion" type="LONG" source="tenant_member.authority_version，由所属仓储端口维护" />
+  <field key="member.createdBy" type="UUID" source="tenant_member.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="member.updatedBy" type="UUID" source="tenant_member.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="member.updatedAt" type="TIMESTAMP" source="tenant_member.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="resultRolesReadManaged.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesReadManaged.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.managedMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultAuthorizationOptions.memberId" type="UUID" source="由授权用例 AuthorizationManagementController.memberOptions 生成的 ResponseEntity&lt;List&lt;TenantAccess.MemberOption&gt;&gt; 投影；memberId" />
+  <field key="resultAuthorizationOptions.displayName" type="TEXT" source="由授权用例 AuthorizationManagementController.memberOptions 生成的 ResponseEntity&lt;List&lt;TenantAccess.MemberOption&gt;&gt; 投影；displayName" />
+  <field key="resultRolesRead.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesRead.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.memberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="authorizationManagementControllerReplaceInput.ids" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceMemberRoles 在可信上下文执行；ids" />
+  <field key="authorizationManagementControllerReplaceInput.version" type="LONG" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceMemberRoles 在可信上下文执行；version" />
+  <field key="authorizationManagementControllerReplaceInput.reason" type="TEXT" source="原请求契约 AuthorizationManagementController.Replace，AuthorizationManagementController.replaceMemberRoles 在可信上下文执行；reason" />
+  <field key="resultRolesReplace.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesReplace.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.roleId" type="UUID" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.roleId" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.permissionIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.permissionIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.permissionId" type="UUID" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.permissionId" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.scopeType" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.scopeType" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.resourceType" type="TEXT" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.resourceType" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.organizationIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.organizationIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.subjectType" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.subjectType" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.subjectIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.subjectIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.recordIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.recordIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.field" type="TEXT" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.conditions.field" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.operator" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.conditions.operator" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.conditions.values" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.parameter" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.conditions.parameter" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.allRecords" type="BOOLEAN" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.dataPolicies.rules.allRecords" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.expiresAt" type="TIMESTAMP" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.expiresAt" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.roleVersion" type="LONG" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.roleVersion" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.inheritDataScope" type="BOOLEAN" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.inheritDataScope" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.scopeType" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.scopeType" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.subjectType" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.subjectType" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.subjectIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.recordIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.recordIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.field" type="TEXT" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.conditions.field" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.operator" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.conditions.operator" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.conditions.values" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.parameter" type="ENUM" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.conditions.parameter" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.allRecords" type="BOOLEAN" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.objectScopes.*.rules.allRecords" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.inheritedPermissionIds" type="UUID_LIST" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；grant.inheritedPermissionIds" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.version" type="LONG" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；version" />
+  <field key="authorizationManagementControllerMemberAuthorizationReplaceInput.reason" type="TEXT" source="原请求契约 AuthorizationManagementController.MemberAuthorizationReplace，AuthorizationManagementController.replaceMemberAuthorizations 在可信上下文执行；reason" />
+  <field key="resultAuthorizationReplace.grants.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleId" />
+  <field key="resultAuthorizationReplace.grants.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.permissionIds" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.permissionId" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.scopeType" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.resourceType" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.organizationIds" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplace.grants.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationReplace.grants.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.expiresAt" />
+  <field key="resultAuthorizationReplace.grants.roleVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleVersion" />
+  <field key="resultAuthorizationReplace.grants.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritDataScope" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.scopeType" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplace.grants.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReplace.grants.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritedPermissionIds" />
+  <field key="resultAuthorizationReplace.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceMemberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultAuthorizationReplaceManaged.grants.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleId" />
+  <field key="resultAuthorizationReplaceManaged.grants.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.permissionIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.permissionId" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.scopeType" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.resourceType" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.organizationIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationReplaceManaged.grants.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.expiresAt" />
+  <field key="resultAuthorizationReplaceManaged.grants.roleVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleVersion" />
+  <field key="resultAuthorizationReplaceManaged.grants.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritDataScope" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.scopeType" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReplaceManaged.grants.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritedPermissionIds" />
+  <field key="resultAuthorizationReplaceManaged.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceManagedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultRolesExplainManaged.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；permissionCode" />
+  <field key="resultRolesExplainManaged.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；effective" />
+  <field key="resultRolesExplainManaged.sources.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleId" />
+  <field key="resultRolesExplainManaged.sources.roleName" type="TEXT" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleName" />
+  <field key="resultRolesExplainManaged.sources.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.effective" />
+  <field key="resultRolesExplainManaged.sources.inactiveReason" type="TEXT" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.inactiveReason" />
+  <field key="resultRolesExplainManaged.sources.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeType" />
+  <field key="resultRolesExplainManaged.sources.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.organizationIds" />
+  <field key="resultRolesExplainManaged.sources.scopeSource" type="ENUM" source="由授权用例 AuthorizationManagementController.managedEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeSource" />
+  <field key="resultAuthorizationRead.grants.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleId" />
+  <field key="resultAuthorizationRead.grants.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.permissionIds" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.permissionId" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.scopeType" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.resourceType" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.organizationIds" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationRead.grants.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationRead.grants.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.expiresAt" />
+  <field key="resultAuthorizationRead.grants.roleVersion" type="LONG" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleVersion" />
+  <field key="resultAuthorizationRead.grants.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritDataScope" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.scopeType" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationRead.grants.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationRead.grants.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritedPermissionIds" />
+  <field key="resultAuthorizationRead.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.memberAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultAuthorizationReadManaged.grants.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleId" />
+  <field key="resultAuthorizationReadManaged.grants.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.permissionIds" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.permissionId" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.scopeType" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.resourceType" type="TEXT" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.resourceType" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.organizationIds" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectType" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.subjectIds" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.recordIds" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.field" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.operator" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.values" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.conditions.parameter" />
+  <field key="resultAuthorizationReadManaged.grants.dataPolicies.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.dataPolicies.rules.allRecords" />
+  <field key="resultAuthorizationReadManaged.grants.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.expiresAt" />
+  <field key="resultAuthorizationReadManaged.grants.roleVersion" type="LONG" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.roleVersion" />
+  <field key="resultAuthorizationReadManaged.grants.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritDataScope" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.scopeType" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.subjectType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectType" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.subjectIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.subjectIds" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.recordIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.recordIds" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.field" type="TEXT" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.field" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.operator" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.operator" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.values" type="TEXT_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.values" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.conditions.parameter" />
+  <field key="resultAuthorizationReadManaged.grants.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.objectScopes.*.rules.allRecords" />
+  <field key="resultAuthorizationReadManaged.grants.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；grants.inheritedPermissionIds" />
+  <field key="resultAuthorizationReadManaged.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.managedAuthorizations 生成的 ResponseEntity&lt;MemberAuthorizationManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultRolesExplainSelf.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；permissionCode" />
+  <field key="resultRolesExplainSelf.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；effective" />
+  <field key="resultRolesExplainSelf.sources.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleId" />
+  <field key="resultRolesExplainSelf.sources.roleName" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleName" />
+  <field key="resultRolesExplainSelf.sources.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.effective" />
+  <field key="resultRolesExplainSelf.sources.inactiveReason" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.inactiveReason" />
+  <field key="resultRolesExplainSelf.sources.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeType" />
+  <field key="resultRolesExplainSelf.sources.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.organizationIds" />
+  <field key="resultRolesExplainSelf.sources.scopeSource" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeSource" />
+  <field key="resultRolesExplain.permissionCode" type="TEXT" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；permissionCode" />
+  <field key="resultRolesExplain.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；effective" />
+  <field key="resultRolesExplain.sources.roleId" type="UUID" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleId" />
+  <field key="resultRolesExplain.sources.roleName" type="TEXT" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.roleName" />
+  <field key="resultRolesExplain.sources.effective" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.effective" />
+  <field key="resultRolesExplain.sources.inactiveReason" type="TEXT" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.inactiveReason" />
+  <field key="resultRolesExplain.sources.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeType" />
+  <field key="resultRolesExplain.sources.organizationIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.organizationIds" />
+  <field key="resultRolesExplain.sources.scopeSource" type="ENUM" source="由授权用例 AuthorizationManagementController.memberEffectivePermissions 生成的 ResponseEntity&lt;List&lt;EffectiveAuthorizationQuery.Explanation&gt;&gt; 投影；sources.scopeSource" />
+  <field key="resultRolesReplaceManaged.roleIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.replaceManagedMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；roleIds" />
+  <field key="resultRolesReplaceManaged.authorityVersion" type="LONG" source="由授权用例 AuthorizationManagementController.replaceManagedMemberRoles 生成的 ResponseEntity&lt;SubjectRoleManagement.Assignment&gt; 投影；authorityVersion" />
+  <field key="resultListManaged.items.username" type="TEXT" source="由授权用例 PlatformAdministrationController.members 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.Member&gt;&gt; 投影；items.username" />
+  <field key="resultListManaged.items.displayName" type="TEXT" source="由授权用例 PlatformAdministrationController.members 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.Member&gt;&gt; 投影；items.displayName" />
+  <field key="resultListManaged.items.removed" type="BOOLEAN" source="由授权用例 PlatformAdministrationController.members 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.Member&gt;&gt; 投影；items.removed" />
+  <field key="resultListManaged.total" type="LONG" source="由授权用例 PlatformAdministrationController.members 生成的 ResponseEntity&lt;PlatformAdministration.Page&lt;PlatformAdministration.Member&gt;&gt; 投影；total" />
+  <field key="resultListManaged.items.audit.createdBy" type="UUID" source="tenant_member：createdBy，根据已授权业务记录回填" />
+  <field key="resultListManaged.items.audit.updatedBy" type="UUID" source="tenant_member：updatedBy，根据已授权业务记录回填" />
+  <field key="resultListManaged.items.audit.createdAt" type="TIMESTAMP" source="tenant_member：createdAt，根据已授权业务记录回填" />
+  <field key="resultListManaged.items.audit.updatedAt" type="TIMESTAMP" source="tenant_member：updatedAt，根据已授权业务记录回填" />
+  <field key="resultListManaged.items.audit.createdByName" type="TEXT" source="tenant_member：createdByName，根据已授权业务记录回填" />
+  <field key="resultListManaged.items.audit.updatedByName" type="TEXT" source="tenant_member：updatedByName，根据已授权业务记录回填" />
+  <field key="platformAdministrationControllerStateInput.enabled" type="BOOLEAN" source="原请求契约 PlatformAdministrationController.State，PlatformAdministrationController.memberState 在可信上下文执行；enabled" />
+  <field key="platformAdministrationControllerNewMemberInput.accountId" type="UUID" source="原请求契约 PlatformAdministrationController.NewMember，PlatformAdministrationController.addMember 在可信上下文执行；accountId" />
+  <field key="resultOperationDiagnostics.operation.id" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.id" />
+  <field key="resultOperationDiagnostics.operation.objectType" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.objectType" />
+  <field key="resultOperationDiagnostics.operation.operationCode" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.operationCode" />
+  <field key="resultOperationDiagnostics.operation.pages" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.pages" />
+  <field key="resultOperationDiagnostics.operation.nameZh" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.nameZh" />
+  <field key="resultOperationDiagnostics.operation.nameEn" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.nameEn" />
+  <field key="resultOperationDiagnostics.operation.permissions" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.permissions" />
+  <field key="resultOperationDiagnostics.operation.policy" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.policy" />
+  <field key="resultOperationDiagnostics.operation.endpoints" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.endpoints" />
+  <field key="resultOperationDiagnostics.operation.eligibility" type="ENUM" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；operation.eligibility" />
+  <field key="resultOperationDiagnostics.status" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；status" />
+  <field key="resultOperationDiagnostics.permissions.permissionCode" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.permissionCode" />
+  <field key="resultOperationDiagnostics.permissions.effective" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.effective" />
+  <field key="resultOperationDiagnostics.permissions.sources.roleId" type="UUID" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.roleId" />
+  <field key="resultOperationDiagnostics.permissions.sources.roleName" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.roleName" />
+  <field key="resultOperationDiagnostics.permissions.sources.effective" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.effective" />
+  <field key="resultOperationDiagnostics.permissions.sources.inactiveReason" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.inactiveReason" />
+  <field key="resultOperationDiagnostics.permissions.sources.scopeType" type="ENUM" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.scopeType" />
+  <field key="resultOperationDiagnostics.permissions.sources.organizationIds" type="UUID_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.organizationIds" />
+  <field key="resultOperationDiagnostics.permissions.sources.scopeSource" type="ENUM" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；permissions.sources.scopeSource" />
+  <field key="resultOperationDiagnostics.unchecked" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；unchecked" />
+  <field key="resultOperationDiagnostics.pages.page" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.page" />
+  <field key="resultOperationDiagnostics.pages.path" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.path" />
+  <field key="resultOperationDiagnostics.pages.accessible" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.accessible" />
+  <field key="resultOperationDiagnostics.pages.visible" type="BOOLEAN" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.visible" />
+  <field key="resultOperationDiagnostics.pages.reasons" type="TEXT_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；pages.reasons" />
+  <field key="resultOperationDiagnostics.data.permission" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.permission" />
+  <field key="resultOperationDiagnostics.data.resource" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.resource" />
+  <field key="resultOperationDiagnostics.data.scope" type="TEXT" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.scope" />
+  <field key="resultOperationDiagnostics.data.organizations" type="UUID_LIST" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.organizations" />
+  <field key="resultOperationDiagnostics.data.fields.*" type="ENUM" source="由授权用例 OperationDiagnosticsController.tenant 生成的 ResponseEntity&lt;List&lt;OperationDiagnosticsController.Diagnosis&gt;&gt; 投影；data.fields.*" />
+  <field key="resultNativeTenants.tenantId" type="UUID" source="由授权用例 NativeTenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；tenantId" />
+  <field key="resultNativeTenants.memberId" type="UUID" source="由授权用例 NativeTenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；memberId" />
+  <field key="resultNativeTenants.name" type="TEXT" source="由授权用例 NativeTenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；name" />
+  <field key="nativeTenantContextControllerSelectionInput.tenantId" type="UUID" source="原请求契约 NativeTenantContextController.Selection，NativeTenantContextController.select 在可信上下文执行；tenantId" />
+  <field key="nativeTenantContextControllerSelectionInput.expectedVersion" type="LONG" source="原请求契约 NativeTenantContextController.Selection，NativeTenantContextController.select 在可信上下文执行；expectedVersion" />
+  <field key="resultSelectNativeTenant.tenantId" type="UUID" source="由授权用例 NativeTenantContextController.select 生成的 ResponseEntity&lt;NativeTenantContextController.Context&gt; 投影；tenantId" />
+  <field key="resultSelectNativeTenant.memberId" type="UUID" source="由授权用例 NativeTenantContextController.select 生成的 ResponseEntity&lt;NativeTenantContextController.Context&gt; 投影；memberId" />
+  <field key="resultSelectNativeTenant.version" type="LONG" source="由授权用例 NativeTenantContextController.select 生成的 ResponseEntity&lt;NativeTenantContextController.Context&gt; 投影；version" />
+  <field key="resultSelectNativeTenant.refreshRequired" type="BOOLEAN" source="由授权用例 NativeTenantContextController.select 生成的 ResponseEntity&lt;NativeTenantContextController.Context&gt; 投影；refreshRequired" />
+  <field key="resultAvailableTenants.tenantId" type="UUID" source="由授权用例 TenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；tenantId" />
+  <field key="resultAvailableTenants.memberId" type="UUID" source="由授权用例 TenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；memberId" />
+  <field key="resultAvailableTenants.name" type="TEXT" source="由授权用例 TenantContextController.list 生成的 ResponseEntity&lt;List&lt;TenantAccess.Membership&gt;&gt; 投影；name" />
+  <field key="resultCurrentTenant.tenantId" type="UUID" source="由授权用例 TenantContextController.current 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；tenantId" />
+  <field key="resultCurrentTenant.memberId" type="UUID" source="由授权用例 TenantContextController.current 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；memberId" />
+  <field key="resultCurrentTenant.name" type="TEXT" source="由授权用例 TenantContextController.current 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；name" />
+  <field key="resultCurrentTenant.version" type="LONG" source="由授权用例 TenantContextController.current 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；version" />
+  <field key="tenantContextControllerSelectionInput.tenantId" type="UUID" source="原请求契约 TenantContextController.Selection，TenantContextController.select 在可信上下文执行；tenantId" />
+  <field key="tenantContextControllerSelectionInput.expectedVersion" type="LONG" source="原请求契约 TenantContextController.Selection，TenantContextController.select 在可信上下文执行；expectedVersion" />
+  <field key="resultSelectTenant.tenantId" type="UUID" source="由授权用例 TenantContextController.select 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；tenantId" />
+  <field key="resultSelectTenant.memberId" type="UUID" source="由授权用例 TenantContextController.select 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；memberId" />
+  <field key="resultSelectTenant.name" type="TEXT" source="由授权用例 TenantContextController.select 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；name" />
+  <field key="resultSelectTenant.version" type="LONG" source="由授权用例 TenantContextController.select 生成的 ResponseEntity&lt;TenantContextController.Context&gt; 投影；version" />
+  <field key="resultWorkspaceContext.accountId" type="UUID" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；accountId" />
+  <field key="resultWorkspaceContext.tenantId" type="UUID" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；tenantId" />
+  <field key="resultWorkspaceContext.memberId" type="UUID" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；memberId" />
+  <field key="resultWorkspaceContext.version" type="LONG" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；version" />
+  <field key="resultWorkspaceContext.personId" type="UUID" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；personId" />
+  <field key="resultWorkspaceContext.organizationId" type="UUID" source="由授权用例 WorkspaceContextController.current 生成的 ResponseEntity&lt;VerifiedTenantContext&gt; 投影；organizationId" />
+  <field key="commandMemberQuery.targetTenantId" type="UUID" source="平台目录命令输入 MemberQuery；targetTenantId" />
+  <field key="commandMemberQuery.page" type="INTEGER" source="平台目录命令输入 MemberQuery；page" />
+  <field key="commandMemberQuery.size" type="INTEGER" source="平台目录命令输入 MemberQuery；size" />
+  <field key="commandMemberQuery.query" type="TEXT" source="平台目录命令输入 MemberQuery；query" />
+  <field key="commandNewMember.targetTenantId" type="UUID" source="平台目录命令输入 NewMember；targetTenantId" />
+  <field key="commandNewMember.accountId" type="UUID" source="平台目录命令输入 NewMember；accountId" />
+  <field key="commandMemberState.targetTenantId" type="UUID" source="平台目录命令输入 MemberState；targetTenantId" />
+  <field key="commandMemberState.enabled" type="BOOLEAN" source="平台目录命令输入 MemberState；enabled" />
+  <field key="commandMemberTarget.targetTenantId" type="UUID" source="平台目录命令输入 MemberTarget；targetTenantId" />
+  <view name="resultRolesReadManaged">
+    <bind path="roleIds" field="resultRolesReadManaged.roleIds" />
+    <bind path="authorityVersion" field="resultRolesReadManaged.authorityVersion" />
+  </view>
+  <view name="resultAuthorizationOptions">
+    <bind path="memberId" field="resultAuthorizationOptions.memberId" />
+    <bind path="displayName" field="resultAuthorizationOptions.displayName" />
+  </view>
+  <view name="resultRolesRead">
+    <bind path="roleIds" field="resultRolesRead.roleIds" />
+    <bind path="authorityVersion" field="resultRolesRead.authorityVersion" />
+  </view>
+  <view name="authorizationManagementControllerReplaceInput">
+    <bind path="ids" field="authorizationManagementControllerReplaceInput.ids" />
+    <bind path="version" field="authorizationManagementControllerReplaceInput.version" />
+    <bind path="reason" field="authorizationManagementControllerReplaceInput.reason" />
+  </view>
+  <view name="resultRolesReplace">
+    <bind path="roleIds" field="resultRolesReplace.roleIds" />
+    <bind path="authorityVersion" field="resultRolesReplace.authorityVersion" />
+  </view>
+  <view name="authorizationManagementControllerMemberAuthorizationReplaceInput">
+    <bind path="grant.roleId" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.roleId" />
+    <bind path="grant.permissionIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.permissionIds" />
+    <bind path="grant.dataPolicies.permissionId" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.permissionId" />
+    <bind path="grant.dataPolicies.scopeType" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.scopeType" />
+    <bind path="grant.dataPolicies.resourceType" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.resourceType" />
+    <bind path="grant.dataPolicies.organizationIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.organizationIds" />
+    <bind path="grant.dataPolicies.rules.subjectType" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.subjectType" />
+    <bind path="grant.dataPolicies.rules.subjectIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.subjectIds" />
+    <bind path="grant.dataPolicies.rules.recordIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.recordIds" />
+    <bind path="grant.dataPolicies.rules.conditions.field" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.field" />
+    <bind path="grant.dataPolicies.rules.conditions.operator" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.operator" />
+    <bind path="grant.dataPolicies.rules.conditions.values" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.values" />
+    <bind path="grant.dataPolicies.rules.conditions.parameter" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.conditions.parameter" />
+    <bind path="grant.dataPolicies.rules.allRecords" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.dataPolicies.rules.allRecords" />
+    <bind path="grant.expiresAt" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.expiresAt" />
+    <bind path="grant.roleVersion" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.roleVersion" />
+    <bind path="grant.inheritDataScope" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.inheritDataScope" />
+    <bind path="grant.objectScopes.*.scopeType" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.scopeType" />
+    <bind path="grant.objectScopes.*.rules.subjectType" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.subjectType" />
+    <bind path="grant.objectScopes.*.rules.subjectIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.subjectIds" />
+    <bind path="grant.objectScopes.*.rules.recordIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.recordIds" />
+    <bind path="grant.objectScopes.*.rules.conditions.field" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.field" />
+    <bind path="grant.objectScopes.*.rules.conditions.operator" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.operator" />
+    <bind path="grant.objectScopes.*.rules.conditions.values" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.values" />
+    <bind path="grant.objectScopes.*.rules.conditions.parameter" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.conditions.parameter" />
+    <bind path="grant.objectScopes.*.rules.allRecords" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.objectScopes.*.rules.allRecords" />
+    <bind path="grant.inheritedPermissionIds" field="authorizationManagementControllerMemberAuthorizationReplaceInput.grant.inheritedPermissionIds" />
+    <bind path="version" field="authorizationManagementControllerMemberAuthorizationReplaceInput.version" />
+    <bind path="reason" field="authorizationManagementControllerMemberAuthorizationReplaceInput.reason" />
+  </view>
+  <view name="resultAuthorizationReplace">
+    <bind path="grants.roleId" field="resultAuthorizationReplace.grants.roleId" />
+    <bind path="grants.permissionIds" field="resultAuthorizationReplace.grants.permissionIds" />
+    <bind path="grants.dataPolicies.permissionId" field="resultAuthorizationReplace.grants.dataPolicies.permissionId" />
+    <bind path="grants.dataPolicies.scopeType" field="resultAuthorizationReplace.grants.dataPolicies.scopeType" />
+    <bind path="grants.dataPolicies.resourceType" field="resultAuthorizationReplace.grants.dataPolicies.resourceType" />
+    <bind path="grants.dataPolicies.organizationIds" field="resultAuthorizationReplace.grants.dataPolicies.organizationIds" />
+    <bind path="grants.dataPolicies.rules.subjectType" field="resultAuthorizationReplace.grants.dataPolicies.rules.subjectType" />
+    <bind path="grants.dataPolicies.rules.subjectIds" field="resultAuthorizationReplace.grants.dataPolicies.rules.subjectIds" />
+    <bind path="grants.dataPolicies.rules.recordIds" field="resultAuthorizationReplace.grants.dataPolicies.rules.recordIds" />
+    <bind path="grants.dataPolicies.rules.conditions.field" field="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.field" />
+    <bind path="grants.dataPolicies.rules.conditions.operator" field="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.operator" />
+    <bind path="grants.dataPolicies.rules.conditions.values" field="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.values" />
+    <bind path="grants.dataPolicies.rules.conditions.parameter" field="resultAuthorizationReplace.grants.dataPolicies.rules.conditions.parameter" />
+    <bind path="grants.dataPolicies.rules.allRecords" field="resultAuthorizationReplace.grants.dataPolicies.rules.allRecords" />
+    <bind path="grants.expiresAt" field="resultAuthorizationReplace.grants.expiresAt" />
+    <bind path="grants.roleVersion" field="resultAuthorizationReplace.grants.roleVersion" />
+    <bind path="grants.inheritDataScope" field="resultAuthorizationReplace.grants.inheritDataScope" />
+    <bind path="grants.objectScopes.*.scopeType" field="resultAuthorizationReplace.grants.objectScopes.*.scopeType" />
+    <bind path="grants.objectScopes.*.rules.subjectType" field="resultAuthorizationReplace.grants.objectScopes.*.rules.subjectType" />
+    <bind path="grants.objectScopes.*.rules.subjectIds" field="resultAuthorizationReplace.grants.objectScopes.*.rules.subjectIds" />
+    <bind path="grants.objectScopes.*.rules.recordIds" field="resultAuthorizationReplace.grants.objectScopes.*.rules.recordIds" />
+    <bind path="grants.objectScopes.*.rules.conditions.field" field="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.field" />
+    <bind path="grants.objectScopes.*.rules.conditions.operator" field="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.operator" />
+    <bind path="grants.objectScopes.*.rules.conditions.values" field="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.values" />
+    <bind path="grants.objectScopes.*.rules.conditions.parameter" field="resultAuthorizationReplace.grants.objectScopes.*.rules.conditions.parameter" />
+    <bind path="grants.objectScopes.*.rules.allRecords" field="resultAuthorizationReplace.grants.objectScopes.*.rules.allRecords" />
+    <bind path="grants.inheritedPermissionIds" field="resultAuthorizationReplace.grants.inheritedPermissionIds" />
+    <bind path="authorityVersion" field="resultAuthorizationReplace.authorityVersion" />
+  </view>
+  <view name="resultAuthorizationReplaceManaged">
+    <bind path="grants.roleId" field="resultAuthorizationReplaceManaged.grants.roleId" />
+    <bind path="grants.permissionIds" field="resultAuthorizationReplaceManaged.grants.permissionIds" />
+    <bind path="grants.dataPolicies.permissionId" field="resultAuthorizationReplaceManaged.grants.dataPolicies.permissionId" />
+    <bind path="grants.dataPolicies.scopeType" field="resultAuthorizationReplaceManaged.grants.dataPolicies.scopeType" />
+    <bind path="grants.dataPolicies.resourceType" field="resultAuthorizationReplaceManaged.grants.dataPolicies.resourceType" />
+    <bind path="grants.dataPolicies.organizationIds" field="resultAuthorizationReplaceManaged.grants.dataPolicies.organizationIds" />
+    <bind path="grants.dataPolicies.rules.subjectType" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.subjectType" />
+    <bind path="grants.dataPolicies.rules.subjectIds" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.subjectIds" />
+    <bind path="grants.dataPolicies.rules.recordIds" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.recordIds" />
+    <bind path="grants.dataPolicies.rules.conditions.field" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.field" />
+    <bind path="grants.dataPolicies.rules.conditions.operator" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.operator" />
+    <bind path="grants.dataPolicies.rules.conditions.values" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.values" />
+    <bind path="grants.dataPolicies.rules.conditions.parameter" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.conditions.parameter" />
+    <bind path="grants.dataPolicies.rules.allRecords" field="resultAuthorizationReplaceManaged.grants.dataPolicies.rules.allRecords" />
+    <bind path="grants.expiresAt" field="resultAuthorizationReplaceManaged.grants.expiresAt" />
+    <bind path="grants.roleVersion" field="resultAuthorizationReplaceManaged.grants.roleVersion" />
+    <bind path="grants.inheritDataScope" field="resultAuthorizationReplaceManaged.grants.inheritDataScope" />
+    <bind path="grants.objectScopes.*.scopeType" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.scopeType" />
+    <bind path="grants.objectScopes.*.rules.subjectType" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.subjectType" />
+    <bind path="grants.objectScopes.*.rules.subjectIds" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.subjectIds" />
+    <bind path="grants.objectScopes.*.rules.recordIds" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.recordIds" />
+    <bind path="grants.objectScopes.*.rules.conditions.field" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.field" />
+    <bind path="grants.objectScopes.*.rules.conditions.operator" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.operator" />
+    <bind path="grants.objectScopes.*.rules.conditions.values" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.values" />
+    <bind path="grants.objectScopes.*.rules.conditions.parameter" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.conditions.parameter" />
+    <bind path="grants.objectScopes.*.rules.allRecords" field="resultAuthorizationReplaceManaged.grants.objectScopes.*.rules.allRecords" />
+    <bind path="grants.inheritedPermissionIds" field="resultAuthorizationReplaceManaged.grants.inheritedPermissionIds" />
+    <bind path="authorityVersion" field="resultAuthorizationReplaceManaged.authorityVersion" />
+  </view>
+  <view name="resultRolesExplainManaged">
+    <bind path="permissionCode" field="resultRolesExplainManaged.permissionCode" />
+    <bind path="effective" field="resultRolesExplainManaged.effective" />
+    <bind path="sources.roleId" field="resultRolesExplainManaged.sources.roleId" />
+    <bind path="sources.roleName" field="resultRolesExplainManaged.sources.roleName" />
+    <bind path="sources.effective" field="resultRolesExplainManaged.sources.effective" />
+    <bind path="sources.inactiveReason" field="resultRolesExplainManaged.sources.inactiveReason" />
+    <bind path="sources.scopeType" field="resultRolesExplainManaged.sources.scopeType" />
+    <bind path="sources.organizationIds" field="resultRolesExplainManaged.sources.organizationIds" />
+    <bind path="sources.scopeSource" field="resultRolesExplainManaged.sources.scopeSource" />
+  </view>
+  <view name="resultAuthorizationRead">
+    <bind path="grants.roleId" field="resultAuthorizationRead.grants.roleId" />
+    <bind path="grants.permissionIds" field="resultAuthorizationRead.grants.permissionIds" />
+    <bind path="grants.dataPolicies.permissionId" field="resultAuthorizationRead.grants.dataPolicies.permissionId" />
+    <bind path="grants.dataPolicies.scopeType" field="resultAuthorizationRead.grants.dataPolicies.scopeType" />
+    <bind path="grants.dataPolicies.resourceType" field="resultAuthorizationRead.grants.dataPolicies.resourceType" />
+    <bind path="grants.dataPolicies.organizationIds" field="resultAuthorizationRead.grants.dataPolicies.organizationIds" />
+    <bind path="grants.dataPolicies.rules.subjectType" field="resultAuthorizationRead.grants.dataPolicies.rules.subjectType" />
+    <bind path="grants.dataPolicies.rules.subjectIds" field="resultAuthorizationRead.grants.dataPolicies.rules.subjectIds" />
+    <bind path="grants.dataPolicies.rules.recordIds" field="resultAuthorizationRead.grants.dataPolicies.rules.recordIds" />
+    <bind path="grants.dataPolicies.rules.conditions.field" field="resultAuthorizationRead.grants.dataPolicies.rules.conditions.field" />
+    <bind path="grants.dataPolicies.rules.conditions.operator" field="resultAuthorizationRead.grants.dataPolicies.rules.conditions.operator" />
+    <bind path="grants.dataPolicies.rules.conditions.values" field="resultAuthorizationRead.grants.dataPolicies.rules.conditions.values" />
+    <bind path="grants.dataPolicies.rules.conditions.parameter" field="resultAuthorizationRead.grants.dataPolicies.rules.conditions.parameter" />
+    <bind path="grants.dataPolicies.rules.allRecords" field="resultAuthorizationRead.grants.dataPolicies.rules.allRecords" />
+    <bind path="grants.expiresAt" field="resultAuthorizationRead.grants.expiresAt" />
+    <bind path="grants.roleVersion" field="resultAuthorizationRead.grants.roleVersion" />
+    <bind path="grants.inheritDataScope" field="resultAuthorizationRead.grants.inheritDataScope" />
+    <bind path="grants.objectScopes.*.scopeType" field="resultAuthorizationRead.grants.objectScopes.*.scopeType" />
+    <bind path="grants.objectScopes.*.rules.subjectType" field="resultAuthorizationRead.grants.objectScopes.*.rules.subjectType" />
+    <bind path="grants.objectScopes.*.rules.subjectIds" field="resultAuthorizationRead.grants.objectScopes.*.rules.subjectIds" />
+    <bind path="grants.objectScopes.*.rules.recordIds" field="resultAuthorizationRead.grants.objectScopes.*.rules.recordIds" />
+    <bind path="grants.objectScopes.*.rules.conditions.field" field="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.field" />
+    <bind path="grants.objectScopes.*.rules.conditions.operator" field="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.operator" />
+    <bind path="grants.objectScopes.*.rules.conditions.values" field="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.values" />
+    <bind path="grants.objectScopes.*.rules.conditions.parameter" field="resultAuthorizationRead.grants.objectScopes.*.rules.conditions.parameter" />
+    <bind path="grants.objectScopes.*.rules.allRecords" field="resultAuthorizationRead.grants.objectScopes.*.rules.allRecords" />
+    <bind path="grants.inheritedPermissionIds" field="resultAuthorizationRead.grants.inheritedPermissionIds" />
+    <bind path="authorityVersion" field="resultAuthorizationRead.authorityVersion" />
+  </view>
+  <view name="resultAuthorizationReadManaged">
+    <bind path="grants.roleId" field="resultAuthorizationReadManaged.grants.roleId" />
+    <bind path="grants.permissionIds" field="resultAuthorizationReadManaged.grants.permissionIds" />
+    <bind path="grants.dataPolicies.permissionId" field="resultAuthorizationReadManaged.grants.dataPolicies.permissionId" />
+    <bind path="grants.dataPolicies.scopeType" field="resultAuthorizationReadManaged.grants.dataPolicies.scopeType" />
+    <bind path="grants.dataPolicies.resourceType" field="resultAuthorizationReadManaged.grants.dataPolicies.resourceType" />
+    <bind path="grants.dataPolicies.organizationIds" field="resultAuthorizationReadManaged.grants.dataPolicies.organizationIds" />
+    <bind path="grants.dataPolicies.rules.subjectType" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.subjectType" />
+    <bind path="grants.dataPolicies.rules.subjectIds" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.subjectIds" />
+    <bind path="grants.dataPolicies.rules.recordIds" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.recordIds" />
+    <bind path="grants.dataPolicies.rules.conditions.field" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.field" />
+    <bind path="grants.dataPolicies.rules.conditions.operator" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.operator" />
+    <bind path="grants.dataPolicies.rules.conditions.values" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.values" />
+    <bind path="grants.dataPolicies.rules.conditions.parameter" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.conditions.parameter" />
+    <bind path="grants.dataPolicies.rules.allRecords" field="resultAuthorizationReadManaged.grants.dataPolicies.rules.allRecords" />
+    <bind path="grants.expiresAt" field="resultAuthorizationReadManaged.grants.expiresAt" />
+    <bind path="grants.roleVersion" field="resultAuthorizationReadManaged.grants.roleVersion" />
+    <bind path="grants.inheritDataScope" field="resultAuthorizationReadManaged.grants.inheritDataScope" />
+    <bind path="grants.objectScopes.*.scopeType" field="resultAuthorizationReadManaged.grants.objectScopes.*.scopeType" />
+    <bind path="grants.objectScopes.*.rules.subjectType" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.subjectType" />
+    <bind path="grants.objectScopes.*.rules.subjectIds" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.subjectIds" />
+    <bind path="grants.objectScopes.*.rules.recordIds" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.recordIds" />
+    <bind path="grants.objectScopes.*.rules.conditions.field" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.field" />
+    <bind path="grants.objectScopes.*.rules.conditions.operator" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.operator" />
+    <bind path="grants.objectScopes.*.rules.conditions.values" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.values" />
+    <bind path="grants.objectScopes.*.rules.conditions.parameter" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.conditions.parameter" />
+    <bind path="grants.objectScopes.*.rules.allRecords" field="resultAuthorizationReadManaged.grants.objectScopes.*.rules.allRecords" />
+    <bind path="grants.inheritedPermissionIds" field="resultAuthorizationReadManaged.grants.inheritedPermissionIds" />
+    <bind path="authorityVersion" field="resultAuthorizationReadManaged.authorityVersion" />
+  </view>
+  <view name="resultRolesExplainSelf">
+    <bind path="permissionCode" field="resultRolesExplainSelf.permissionCode" />
+    <bind path="effective" field="resultRolesExplainSelf.effective" />
+    <bind path="sources.roleId" field="resultRolesExplainSelf.sources.roleId" />
+    <bind path="sources.roleName" field="resultRolesExplainSelf.sources.roleName" />
+    <bind path="sources.effective" field="resultRolesExplainSelf.sources.effective" />
+    <bind path="sources.inactiveReason" field="resultRolesExplainSelf.sources.inactiveReason" />
+    <bind path="sources.scopeType" field="resultRolesExplainSelf.sources.scopeType" />
+    <bind path="sources.organizationIds" field="resultRolesExplainSelf.sources.organizationIds" />
+    <bind path="sources.scopeSource" field="resultRolesExplainSelf.sources.scopeSource" />
+  </view>
+  <view name="resultRolesExplain">
+    <bind path="permissionCode" field="resultRolesExplain.permissionCode" />
+    <bind path="effective" field="resultRolesExplain.effective" />
+    <bind path="sources.roleId" field="resultRolesExplain.sources.roleId" />
+    <bind path="sources.roleName" field="resultRolesExplain.sources.roleName" />
+    <bind path="sources.effective" field="resultRolesExplain.sources.effective" />
+    <bind path="sources.inactiveReason" field="resultRolesExplain.sources.inactiveReason" />
+    <bind path="sources.scopeType" field="resultRolesExplain.sources.scopeType" />
+    <bind path="sources.organizationIds" field="resultRolesExplain.sources.organizationIds" />
+    <bind path="sources.scopeSource" field="resultRolesExplain.sources.scopeSource" />
+  </view>
+  <view name="resultRolesReplaceManaged">
+    <bind path="roleIds" field="resultRolesReplaceManaged.roleIds" />
+    <bind path="authorityVersion" field="resultRolesReplaceManaged.authorityVersion" />
+  </view>
+  <view name="resultListManaged">
+    <bind path="items.memberId" field="member.id" />
+    <bind path="items.accountId" field="member.accountId" />
+    <bind path="items.username" field="resultListManaged.items.username" />
+    <bind path="items.displayName" field="resultListManaged.items.displayName" />
+    <bind path="items.enabled" field="member.enabled" />
+    <bind path="items.removed" field="resultListManaged.items.removed" />
+    <bind path="total" field="resultListManaged.total" />
+    <bind path="items.audit.createdBy" field="resultListManaged.items.audit.createdBy" />
+    <bind path="items.audit.updatedBy" field="resultListManaged.items.audit.updatedBy" />
+    <bind path="items.audit.createdAt" field="resultListManaged.items.audit.createdAt" />
+    <bind path="items.audit.updatedAt" field="resultListManaged.items.audit.updatedAt" />
+    <bind path="items.audit.createdByName" field="resultListManaged.items.audit.createdByName" />
+    <bind path="items.audit.updatedByName" field="resultListManaged.items.audit.updatedByName" />
+  </view>
+  <view name="platformAdministrationControllerStateInput">
+    <bind path="enabled" field="platformAdministrationControllerStateInput.enabled" />
+  </view>
+  <view name="platformAdministrationControllerNewMemberInput">
+    <bind path="accountId" field="platformAdministrationControllerNewMemberInput.accountId" />
+  </view>
+  <view name="resultOperationDiagnostics">
+    <bind path="operation.id" field="resultOperationDiagnostics.operation.id" />
+    <bind path="operation.objectType" field="resultOperationDiagnostics.operation.objectType" />
+    <bind path="operation.operationCode" field="resultOperationDiagnostics.operation.operationCode" />
+    <bind path="operation.pages" field="resultOperationDiagnostics.operation.pages" />
+    <bind path="operation.nameZh" field="resultOperationDiagnostics.operation.nameZh" />
+    <bind path="operation.nameEn" field="resultOperationDiagnostics.operation.nameEn" />
+    <bind path="operation.permissions" field="resultOperationDiagnostics.operation.permissions" />
+    <bind path="operation.policy" field="resultOperationDiagnostics.operation.policy" />
+    <bind path="operation.endpoints" field="resultOperationDiagnostics.operation.endpoints" />
+    <bind path="operation.eligibility" field="resultOperationDiagnostics.operation.eligibility" />
+    <bind path="status" field="resultOperationDiagnostics.status" />
+    <bind path="permissions.permissionCode" field="resultOperationDiagnostics.permissions.permissionCode" />
+    <bind path="permissions.effective" field="resultOperationDiagnostics.permissions.effective" />
+    <bind path="permissions.sources.roleId" field="resultOperationDiagnostics.permissions.sources.roleId" />
+    <bind path="permissions.sources.roleName" field="resultOperationDiagnostics.permissions.sources.roleName" />
+    <bind path="permissions.sources.effective" field="resultOperationDiagnostics.permissions.sources.effective" />
+    <bind path="permissions.sources.inactiveReason" field="resultOperationDiagnostics.permissions.sources.inactiveReason" />
+    <bind path="permissions.sources.scopeType" field="resultOperationDiagnostics.permissions.sources.scopeType" />
+    <bind path="permissions.sources.organizationIds" field="resultOperationDiagnostics.permissions.sources.organizationIds" />
+    <bind path="permissions.sources.scopeSource" field="resultOperationDiagnostics.permissions.sources.scopeSource" />
+    <bind path="unchecked" field="resultOperationDiagnostics.unchecked" />
+    <bind path="pages.page" field="resultOperationDiagnostics.pages.page" />
+    <bind path="pages.path" field="resultOperationDiagnostics.pages.path" />
+    <bind path="pages.accessible" field="resultOperationDiagnostics.pages.accessible" />
+    <bind path="pages.visible" field="resultOperationDiagnostics.pages.visible" />
+    <bind path="pages.reasons" field="resultOperationDiagnostics.pages.reasons" />
+    <bind path="data.permission" field="resultOperationDiagnostics.data.permission" />
+    <bind path="data.resource" field="resultOperationDiagnostics.data.resource" />
+    <bind path="data.scope" field="resultOperationDiagnostics.data.scope" />
+    <bind path="data.organizations" field="resultOperationDiagnostics.data.organizations" />
+    <bind path="data.fields.*" field="resultOperationDiagnostics.data.fields.*" />
+  </view>
+  <view name="resultNativeTenants">
+    <bind path="tenantId" field="resultNativeTenants.tenantId" />
+    <bind path="memberId" field="resultNativeTenants.memberId" />
+    <bind path="name" field="resultNativeTenants.name" />
+  </view>
+  <view name="nativeTenantContextControllerSelectionInput">
+    <bind path="tenantId" field="nativeTenantContextControllerSelectionInput.tenantId" />
+    <bind path="expectedVersion" field="nativeTenantContextControllerSelectionInput.expectedVersion" />
+  </view>
+  <view name="resultSelectNativeTenant">
+    <bind path="tenantId" field="resultSelectNativeTenant.tenantId" />
+    <bind path="memberId" field="resultSelectNativeTenant.memberId" />
+    <bind path="version" field="resultSelectNativeTenant.version" />
+    <bind path="refreshRequired" field="resultSelectNativeTenant.refreshRequired" />
+  </view>
+  <view name="resultAvailableTenants">
+    <bind path="tenantId" field="resultAvailableTenants.tenantId" />
+    <bind path="memberId" field="resultAvailableTenants.memberId" />
+    <bind path="name" field="resultAvailableTenants.name" />
+  </view>
+  <view name="resultCurrentTenant">
+    <bind path="tenantId" field="resultCurrentTenant.tenantId" />
+    <bind path="memberId" field="resultCurrentTenant.memberId" />
+    <bind path="name" field="resultCurrentTenant.name" />
+    <bind path="version" field="resultCurrentTenant.version" />
+  </view>
+  <view name="tenantContextControllerSelectionInput">
+    <bind path="tenantId" field="tenantContextControllerSelectionInput.tenantId" />
+    <bind path="expectedVersion" field="tenantContextControllerSelectionInput.expectedVersion" />
+  </view>
+  <view name="resultSelectTenant">
+    <bind path="tenantId" field="resultSelectTenant.tenantId" />
+    <bind path="memberId" field="resultSelectTenant.memberId" />
+    <bind path="name" field="resultSelectTenant.name" />
+    <bind path="version" field="resultSelectTenant.version" />
+  </view>
+  <view name="resultWorkspaceContext">
+    <bind path="accountId" field="resultWorkspaceContext.accountId" />
+    <bind path="tenantId" field="resultWorkspaceContext.tenantId" />
+    <bind path="memberId" field="resultWorkspaceContext.memberId" />
+    <bind path="version" field="resultWorkspaceContext.version" />
+    <bind path="personId" field="resultWorkspaceContext.personId" />
+    <bind path="organizationId" field="resultWorkspaceContext.organizationId" />
+  </view>
+  <view name="commandMemberQuery">
+    <bind path="targetTenantId" field="commandMemberQuery.targetTenantId" />
+    <bind path="page" field="commandMemberQuery.page" />
+    <bind path="size" field="commandMemberQuery.size" />
+    <bind path="query" field="commandMemberQuery.query" />
+  </view>
+  <view name="commandNewMember">
+    <bind path="targetTenantId" field="commandNewMember.targetTenantId" />
+    <bind path="accountId" field="commandNewMember.accountId" />
+  </view>
+  <view name="commandMemberState">
+    <bind path="targetTenantId" field="commandMemberState.targetTenantId" />
+    <bind path="enabled" field="commandMemberState.enabled" />
+  </view>
+  <view name="commandMemberTarget">
+    <bind path="targetTenantId" field="commandMemberTarget.targetTenantId" />
+  </view>
+  <route operation="rolesReadManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#managedMemberRoles" output="resultRolesReadManaged" />
+  <route operation="authorizationOptions" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#memberOptions" output="resultAuthorizationOptions" />
+  <route operation="rolesRead" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#memberRoles" output="resultRolesRead" />
+  <route operation="rolesReplace" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceMemberRoles" input="authorizationManagementControllerReplaceInput" output="resultRolesReplace" />
+  <route operation="authorizationReplace" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceMemberAuthorizations" input="authorizationManagementControllerMemberAuthorizationReplaceInput" output="resultAuthorizationReplace" />
+  <route operation="authorizationReplaceManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceManagedAuthorizations" input="authorizationManagementControllerMemberAuthorizationReplaceInput" output="resultAuthorizationReplaceManaged" />
+  <route operation="rolesExplainManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#managedEffectivePermissions" output="resultRolesExplainManaged" />
+  <route operation="authorizationRead" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#memberAuthorizations" output="resultAuthorizationRead" />
+  <route operation="authorizationReadManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#managedAuthorizations" output="resultAuthorizationReadManaged" />
+  <route operation="rolesExplainSelf" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantEffectivePermissions" output="resultRolesExplainSelf" />
+  <route operation="rolesExplain" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#memberEffectivePermissions" output="resultRolesExplain" />
+  <route operation="rolesReplaceManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceManagedMemberRoles" input="authorizationManagementControllerReplaceInput" output="resultRolesReplaceManaged" />
+  <route operation="listManaged" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#members" output="resultListManaged" />
+  <route operation="setEnabledManaged" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#memberState" input="platformAdministrationControllerStateInput" />
+  <route operation="removeManaged" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#removeMember" />
+  <route operation="createManaged" handler="com.appnexus.platform.managementapi.administration.PlatformAdministrationController#addMember" input="platformAdministrationControllerNewMemberInput" />
+  <route operation="operationDiagnostics" handler="com.appnexus.platform.managementapi.operation.OperationDiagnosticsController#tenant" output="resultOperationDiagnostics" />
+  <route operation="nativeTenants" handler="com.appnexus.platform.security.NativeTenantContextController#list" output="resultNativeTenants" />
+  <route operation="selectNativeTenant" handler="com.appnexus.platform.security.NativeTenantContextController#select" input="nativeTenantContextControllerSelectionInput" output="resultSelectNativeTenant" />
+  <route operation="availableTenants" handler="com.appnexus.platform.security.TenantContextController#list" output="resultAvailableTenants" />
+  <route operation="currentTenant" handler="com.appnexus.platform.security.TenantContextController#current" output="resultCurrentTenant" />
+  <route operation="selectTenant" handler="com.appnexus.platform.security.TenantContextController#select" input="tenantContextControllerSelectionInput" output="resultSelectTenant" />
+  <route operation="workspaceContext" handler="com.appnexus.platform.security.WorkspaceContextController#current" output="resultWorkspaceContext" />
+  <route operation="listManaged" handler="command:listManaged" input="commandMemberQuery" output="resultListManaged" />
+  <route operation="createManaged" handler="command:createManaged" input="commandNewMember" />
+  <route operation="setEnabledManaged" handler="command:setEnabledManaged" input="commandMemberState" />
+  <route operation="removeManaged" handler="command:removeManaged" input="commandMemberTarget" />
+  <route operation="authorizationOptions" handler="command:authorizationOptions" output="resultAuthorizationOptions" />
+</object>
