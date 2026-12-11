@@ -1930,6 +1930,7 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  catalogTitle: "Business Object Catalog"
   boundary:
     scopeView: "Object scope"
     bucketBusiness: "Business objects"
@@ -1967,6 +1968,24 @@ businessObject:
     restoreConfirm: "Load published version v{version} into the current draft? The live version stays unchanged until you save and publish."
     restoredHint: "Loaded v{version} into draft. Review the diff before saving or publishing."
     conflictHint: "Configuration was updated by another administrator (revision conflict). Reload the latest configuration now? Unsaved edits will be discarded."
+    registeredFields: "Model fields"
+    registeredFieldsHint: "Displays all code-registered persistent table columns, derived fields, and request field sources (platform governance only)."
+    registeredFieldsSearch: "Search by field key, type, or table column source"
+    fieldSource: "Field source"
+    operationFieldLimits: "Operation read/write field limits"
+    operationFieldSearch: "Search by operation or field"
+    writableFields: "Writable fields"
+    readableFields: "Readable fields"
+    factFieldsHint: "Controlled business fact fields referenced by routing conditions and workflow/print contracts."
+    tabGovernance: "Governance & Grants"
+    tabModel: "Fields & Model"
+    tabCapabilities: "Operations, Access & Capabilities"
+    tabRelations: "Relations & Lifecycle"
+    tabOverview: "Overview"
+    tabConfigure: "Capabilities & Policies"
+    exitCanvas: "Exit canvas"
+    configModule: "Configuration module"
+    currentSummary: "Current summary"
   configSummary:
     PASSED: "Passed"
     FAILED: "Failed"

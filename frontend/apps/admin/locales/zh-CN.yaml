@@ -1821,6 +1821,7 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  catalogTitle: "业务对象目录"
   boundary:
     scopeView: "对象范围"
     bucketBusiness: "业务对象"
@@ -1858,6 +1859,24 @@ businessObject:
     restoreConfirm: "将历史发布版本 v{version} 的绑定载入当前编辑草稿？不会覆盖已发布版本，保存并发布后才会生成新版本。"
     restoredHint: "已将 v{version} 载入草稿，请核对差异后再保存或发布。"
     conflictHint: "配置已被其他管理员更新（并发版本冲突）。是否立即重新加载最新配置？当前未保存修改将被丢弃。"
+    registeredFields: "模型字段"
+    registeredFieldsHint: "展示代码注册的全部持久化表列、派生字段与请求字段来源（仅平台治理可见）。"
+    registeredFieldsSearch: "按字段键、类型或表列来源搜索"
+    fieldSource: "字段来源"
+    operationFieldLimits: "操作读写字段上限"
+    operationFieldSearch: "按操作或字段搜索"
+    writableFields: "允许写入字段"
+    readableFields: "允许返回字段"
+    factFieldsHint: "供审批/打印条件路由与数据契约引用的受控业务事实字段。"
+    tabGovernance: "治理与开放"
+    tabModel: "字段与数据模型"
+    tabCapabilities: "操作、权限与能力"
+    tabRelations: "关系与生命周期"
+    tabOverview: "配置概览"
+    tabConfigure: "能力与策略配置"
+    exitCanvas: "退出画布"
+    configModule: "配置模块"
+    currentSummary: "当前配置摘要"
   configSummary:
     PASSED: "通过"
     FAILED: "未通过"

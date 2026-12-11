@@ -8,7 +8,7 @@ import {
   VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, setErrorFeedback,
   type ManagementColumn
 } from '@appnexus/ui';
-import { AppIcon, type PlatformIconName } from '@appnexus/icons';
+import { AppIcon } from '@appnexus/icons';
 import { checkStatus, groupStatus, summarizeChecks, type CheckStatus } from './readiness';
 import { capabilityDirectory, instanceReferences } from './capabilityDirectory';
 import { diffBindings } from './bindingDiff';
@@ -27,8 +27,8 @@ import type { Journey, RelationNode } from './scenario';
 
 /**
  * 租户业务配置与运行保障工作台。
- * 聚焦本租户已开放的可配置业务对象（L3）：能力与编码绑定、受控编排与预演、草稿差异对比与历史快照恢复、
- * 发布前就绪检查闸门及运行链路追踪；只读契约元数据收拢于按需弹窗，不挤占主配置导航。
+ * 遵循「单一 PageHeader + 紧凑健康摘要条 + 4 个线性顶部页签（配置概览 / 能力与策略配置 / 检查与发布 / 运行追踪）」范式，
+ * 取消闪烁侧边栏与重复信息卡片，研发向契约元数据统一收拢至按需 ManagedDialog 弹窗。
  */
 const props = defineProps<{
   allowed?: (code: string) => boolean;
@@ -118,16 +118,15 @@ const checkState = ref<ReadState>('unknown');
 let codingRequest = 0;
 let checkRequest = 0;
 
-// 导航与弹窗状态
-const surface = ref<'definition' | 'review' | 'tracking'>('definition');
-const detailTab = ref('declaration');
+// 线性 4 页签 + 可选关系画布覆盖模式
+const activeTab = ref<'overview' | 'configure' | 'review' | 'tracking'>('overview');
 const task = ref('');
-const step = ref(0);
+const canvasStep = ref<0 | 1 | 2>(0);
 const scene = ref('');
 const activeNode = ref('');
 const expanded = ref(false);
 const contractDialogOpen = ref(false);
-const contractDialogTab = ref('model');
+const contractDialogTab = ref('operations');
 const historyDialogOpen = ref(false);
 const showDiffPanel = ref(false);
 const capabilityQuery = ref('');
@@ -151,38 +150,35 @@ const selectedCatalogRow = computed(() =>
   rows.value.find(row => row.descriptor.objectType === selected.value?.objectType)
 );
 const objectRelations = computed(() => selectedCatalogRow.value?.relations ?? []);
-const bindable = computed(() => selected.value ? pageOperations(selected.value) : []);
+const bindable = computed(() => (selected.value ? pageOperations(selected.value) : []));
 const onlyWorkflow = computed(() =>
   !!bindable.value.length && bindable.value.every(op => op.interaction.capabilities.every(c => c.service === 'WORKFLOW'))
 );
-const modes = computed(() => [
+const hasCoding = computed(() => !!(selected.value?.codingFields?.length));
+
+// 编排画布支持的模式（不含 coding，保持与原 RelationCanvas 语义一致）
+const orchestrationModes = computed(() => [
   ...(bindable.value.length ? [onlyWorkflow.value ? 'workflow' : 'binding'] : []),
   ...(runtimeTarget.value ? ['arrival'] : []),
   ...(planAvailable.value ? (runtimeTarget.value ? ['parallel'] : ['parallel', 'creation']) : [])
 ]);
-const currentMode = computed(() => (modes.value.includes(task.value) ? task.value : modes.value[0]));
+// 「能力与策略配置」页签内展示的配置子项（按对象真实能力裁剪）
+const configModes = computed(() => [
+  ...(bindable.value.length ? [onlyWorkflow.value ? 'workflow' : 'binding'] : []),
+  ...(hasCoding.value ? ['coding'] : []),
+  ...(runtimeTarget.value ? ['arrival'] : []),
+  ...(planAvailable.value ? (runtimeTarget.value ? ['parallel'] : ['parallel', 'creation']) : [])
+]);
+const currentMode = computed(() => (configModes.value.includes(task.value) ? task.value : configModes.value[0] || ''));
 const isBinding = computed(() => ['binding', 'workflow'].includes(currentMode.value));
-const canvasOpen = computed(() => surface.value === 'definition' && step.value === 1);
-const previewOpen = computed(() => surface.value === 'definition' && step.value === 2);
-const showMenu = computed(() => surface.value === 'definition' && step.value === 0);
+const canvasOpen = computed(() => canvasStep.value === 1);
+const previewOpen = computed(() => canvasStep.value === 2);
 const showBindingActions = computed(() =>
-  detailTab.value === 'configuration' && isBinding.value && !previewOpen.value
+  (activeTab.value === 'configure' || canvasOpen.value) && isBinding.value && !previewOpen.value
   && !(canvasOpen.value && expanded.value) && !!selected.value && pageOperations(selected.value).length > 0
 );
 
-// 精简后的租户左侧配置导航：聚焦概览、能力与编码、行为与编排；研发向契约收拢至「契约参考」弹窗
-const sidebarItems = computed(() => [
-  'declaration',
-  'capabilities',
-  ...(modes.value.length ? ['configuration'] : [])
-]);
-const icons: Record<string, PlatformIconName> = {
-  declaration: 'layers', capabilities: 'link', configuration: 'edit',
-  workflow: 'workflow', binding: 'link', arrival: 'briefcase', coding: 'edit',
-  parallel: 'branch', creation: 'organization', model: 'layers', operations: 'branch'
-};
-
-// 草稿差异与变更检测（T4）
+// 草稿差异与变更检测
 const bindingChanged = computed(() => JSON.stringify(bindings.value) !== baseline.value);
 const bindingDiffRows = computed(() => diffBindings(bindings.value, publishedBindings.value ?? []));
 const changedDiffRows = computed(() => bindingDiffRows.value.filter(row => row.status !== 'unchanged'));
@@ -196,9 +192,6 @@ const capabilityOperations = computed(() => new Map(
   selected.value?.operations.map(op => [op.operationCode, {
     id: op.operationId, label: locale.value.startsWith('zh') ? op.nameZh : op.nameEn
   }])
-));
-const codingFieldLabels = computed(() => new Map(
-  selected.value?.fields.map(field => [field.key, locale.value.startsWith('zh') ? field.nameZh : field.nameEn])
 ));
 const capabilityRows = computed(() => directory.value
   .filter(item => item.owner === selected.value?.objectType)
@@ -245,7 +238,7 @@ const visibleCapabilities = computed(() => {
   ].some(value => value?.toLowerCase().includes(q)));
 });
 
-// 就绪检查（T5，彻底移除硬编码对象名分支，统一使用 Descriptor 操作名称）
+// 就绪检查（无硬编码对象名）
 const readinessRows = computed(() => [...new Set(checks.value.map(check => check.operationCode))].map(operationCode => {
   const operation = selected.value?.operations.find(item => item.operationCode === operationCode);
   const items = checks.value.filter(item => item.operationCode === operationCode);
@@ -286,55 +279,52 @@ function checkTone(status: CheckStatus) {
 const readinessText = (value: boolean | undefined) =>
   t(value === undefined ? 'businessObject.unchecked' : value ? 'businessObject.checkYes' : 'businessObject.checkNo');
 
-// 配置明细概览
-const overviewCounts = computed(() => {
-  const object = selected.value;
-  if (!object) return [];
-  return [
-    { key: 'model', count: object.fields.length, label: t('businessObject.studio.model'), reference: true },
-    { key: 'operations', count: object.operations.length, label: t('businessObject.studio.operations'), reference: true },
-    { key: 'capabilities', count: capabilityRows.value.length, label: t('businessObject.studio.capabilities'), reference: false }
-  ];
-});
+// 概览可配置项清单（仅列出当前对象实际支持的配置模块，一键直达对应配置区块）
 const configurationRows = computed(() => {
-  const list: { key: string; label: string; state: string; detail: string; tab: string; mode?: string }[] = [];
-  const add = (key: string, state: string, detail: string, tab: string, mode?: string) => {
-    list.push({ key, label: statusText(key), state, detail, tab, mode });
+  const list: { key: string; label: string; state: string; detail: string; mode: string }[] = [];
+  const add = (key: string, state: string, detail: string, mode: string) => {
+    list.push({ key, label: statusText(key), state, detail, mode });
   };
   const result = (loaded: boolean, failed: unknown, isBusy: boolean) =>
     isBusy ? 'loading' : failed ? 'failed' : loaded ? 'loaded' : 'unknown';
+
+  if (bindable.value.length || bindings.value.length) {
+    add('bindings',
+      bindingChanged.value ? 'modified' : !bindings.value.length ? 'empty' : 'configured',
+      bindings.value.map(b => [b.name || statusText('unnamed'), t('businessObject.services.' + b.service), b.operationId || b.operationCode, b.sceneCode].filter(Boolean).join(' · ')).join(' / '),
+      onlyWorkflow.value ? 'workflow' : 'binding');
+  }
+  if (hasCoding.value) {
+    const items = encoderRows.value;
+    add('coding',
+      codingState.value !== 'loaded' ? codingState.value
+        : !items.length ? 'empty' : items.every(r => r.enabled) ? 'enabled' : items.some(r => r.enabled) ? 'partial' : 'disabled',
+      items.map(r => r.name + ' · ' + r.field + ' → ' + r.ruleKey + ' v' + r.ruleVersion + ' (' + statusText(r.enabled ? 'enabled' : 'disabled') + ')').join(' / '),
+      'coding');
+  }
   const runtime = runtimeEditor.value;
   const info = runtime?.overview;
   const runtimeState = result(!!info, runtime?.error, !!runtime?.busy);
   if (info?.fields.length) {
-    add('fields', runtimeState === 'loaded' ? 'configured' : runtimeState, info.fields.join('、'), 'configuration', 'arrival');
+    add('fields', runtimeState === 'loaded' ? 'configured' : runtimeState, info.fields.join('、'), 'arrival');
   }
-  if (selected.value?.codingFields?.length) {
-    const items = encoderRows.value;
-    add('coding', codingState.value !== 'loaded' ? codingState.value
-      : !items.length ? 'empty' : items.every(r => r.enabled) ? 'enabled' : items.some(r => r.enabled) ? 'partial' : 'disabled',
-      items.map(r => r.name + ' · ' + r.field + ' → ' + r.ruleKey + ' v' + r.ruleVersion + ' (' + statusText(r.enabled ? 'enabled' : 'disabled') + ')').join(' / '),
-      'capabilities');
+  if (info?.target) {
+    add('arrival', runtimeState !== 'loaded' ? runtimeState : info.mode === 'OFF' ? 'disabled' : 'enabled', info.target + ' · ' + tr(info.mode), 'arrival');
   }
-  if (bindable.value.length || bindings.value.length) {
-    add('bindings', bindingChanged.value ? 'modified' : !bindings.value.length ? 'empty' : 'configured',
-      bindings.value.map(b => [b.name || statusText('unnamed'), t('businessObject.services.' + b.service), b.operationId || b.operationCode, b.sceneCode].filter(Boolean).join(' · ')).join(' / '),
-      bindable.value.length ? 'configuration' : 'governance', onlyWorkflow.value ? 'workflow' : 'binding');
-  }
-  if (info?.target) add('arrival', runtimeState !== 'loaded' ? runtimeState : info.mode === 'OFF' ? 'disabled' : 'enabled', info.target + ' · ' + tr(info.mode), 'configuration', 'arrival');
   const editor = actionEditor.value;
   const plans = editor?.overview;
   const planState = result(!!plans, editor?.error, !!editor?.busy);
-  if (editor?.supported !== false && (planAvailable.value || planState !== 'loaded')) {
-    add('parallel', planState !== 'loaded' ? planState : !plans?.length ? 'empty' : plans.every(p => p.enabled) ? 'enabled' : plans.some(p => p.enabled) ? 'partial' : 'disabled',
+  if (editor && editor.supported !== false && (planAvailable.value || planState !== 'loaded')) {
+    add('parallel',
+      planState !== 'loaded' ? planState : !plans?.length ? 'empty' : plans.every(p => p.enabled) ? 'enabled' : plans.some(p => p.enabled) ? 'partial' : 'disabled',
       plans?.map(p => p.trigger + ' · ' + statusText(p.enabled ? 'enabled' : 'disabled') + ' · ' + t('businessObject.configSummary.branches', { count: p.count })).join(' / ') ?? '',
-      'configuration', 'parallel');
+      'parallel');
   }
-  if (modes.value.includes('creation')) {
+  if (orchestrationModes.value.includes('creation')) {
     const sync = syncEditor.value;
     const rule = sync?.overview;
     const state = result(!!rule, sync?.error, !!sync?.loading);
-    add('creation', state !== 'loaded' ? state : !rule?.target ? 'empty' : rule.enabled ? 'enabled' : 'disabled', rule?.target ?? '', 'configuration', 'creation');
+    add('creation', state !== 'loaded' ? state : !rule?.target ? 'empty' : rule.enabled ? 'enabled' : 'disabled', rule?.target ?? '', 'creation');
   }
   return list;
 });
@@ -351,7 +341,7 @@ const bindingRules = computed(() => ({
   definitionId: [{ required: true, message: t('businessObject.required'), trigger: 'change' }]
 }));
 const operationAction = (d: Descriptor, key: string) => pageOperations(d).find(a => a.operationId === key);
-const workflowLabel = (code: string, w: { id: string; version: number; name: string }) =>
+const workflowLabel = (_code: string, w: { id: string; version: number; name: string }) =>
   `${w.name} (${w.id} v${w.version})`;
 const operators = (fieldKey: string) =>
   selected.value?.fields.find(f => f.key === fieldKey)?.type === 'NUMBER'
@@ -386,7 +376,7 @@ function createWorkflow(code: string) {
   void router.push({ path: '/workflow/designer', query: { objectType: selected.value.objectType, operationCode: code } });
 }
 
-// 历史快照恢复为草稿（T4）
+// 历史快照恢复为草稿
 async function restoreSnapshotToDraft(snapshot: PublishedSnapshot) {
   if (!snapshot.compatible) return;
   try {
@@ -398,11 +388,14 @@ async function restoreSnapshotToDraft(snapshot: PublishedSnapshot) {
   } catch { return; }
   bindings.value = JSON.parse(JSON.stringify(snapshot.bindings));
   historyDialogOpen.value = false;
+  canvasStep.value = 0;
+  activeTab.value = 'configure';
+  task.value = onlyWorkflow.value ? 'workflow' : 'binding';
   showDiffPanel.value = true;
   ElMessage.success(t('businessObject.boundary.restoredHint', { version: snapshot.version }));
 }
 
-// 并发冲突处理辅助（T4）
+// 并发冲突处理
 function isConflictError(cause: unknown): boolean {
   const text = props.errorText(cause);
   return text.includes('409') || text.includes('VERSION_CONFLICT') || text.includes('冲突') || text.includes('conflict');
@@ -416,7 +409,7 @@ async function handleConflict(cause: unknown) {
   } catch { return false; }
 }
 
-// 能力跳转与导航
+// 能力跳转与统一线性导航
 function hasCodingCapability(row: { operation: string; service: string; field: string }) {
   return row.service === 'CODING' && !!selected.value?.codingFields?.some(field =>
     field.field === row.field && capabilityOperations.value.get(field.operationCode)?.id === row.operation);
@@ -428,7 +421,10 @@ function canConfigureCapability(row: { operation: string; service: string; contr
 }
 async function configureCapability(row: { operation: string; service: string; contract: string; field: string; serviceName: string; operationName?: string }) {
   if (!canConfigureCapability(row)) return;
+  canvasStep.value = 0;
+  activeTab.value = 'configure';
   if (hasCodingCapability(row)) {
+    task.value = 'coding';
     codingFocus.value = row.field;
     await nextTick();
     codingSection.value?.focus({ preventScroll: true });
@@ -436,18 +432,16 @@ async function configureCapability(row: { operation: string; service: string; co
     return;
   }
   if (row.service !== 'WORKFLOW' && row.service !== 'PRINT') return;
-  changeSurface('definition');
   task.value = onlyWorkflow.value ? 'workflow' : 'binding';
-  detailTab.value = 'configuration';
   focusedCapability.value = {
     operation: row.operation, service: row.service, label: (row.operationName || row.operation) + ' · ' + row.serviceName,
     bindingIds: new Set(bindings.value.filter(b => b.operationId === row.operation && b.service === row.service).map(b => b.id))
   };
 }
 function configureOperationBinding(operationCode: string) {
-  changeSurface('definition');
+  canvasStep.value = 0;
+  activeTab.value = 'configure';
   task.value = onlyWorkflow.value ? 'workflow' : 'binding';
-  detailTab.value = 'configuration';
   const op = bindable.value.find(item => item.operationCode === operationCode);
   if (op) {
     focusedCapability.value = {
@@ -458,92 +452,79 @@ function configureOperationBinding(operationCode: string) {
     };
   }
 }
-
-function openContractReference(tab = 'model') {
-  contractDialogTab.value = tab;
+function openMode(mode: string) {
+  focusedCapability.value = undefined;
+  canvasStep.value = 0;
+  activeTab.value = 'configure';
+  task.value = mode;
+}
+function openContractReference(tab?: string) {
+  contractDialogTab.value = tab || (selected.value?.fields?.length ? 'model' : 'operations');
   contractDialogOpen.value = true;
-}
-function openOverviewCount(item: typeof overviewCounts.value[number]) {
-  if (item.reference) openContractReference(item.key);
-  else detailTab.value = item.key;
-}
-function openConfiguration(row: typeof configurationRows.value[number]) {
-  if (row.tab === 'governance') { changeSurface('tracking'); return; }
-  if (row.mode) task.value = row.mode;
-  detailTab.value = row.tab;
 }
 function taskHint(key: string) {
   if (key === 'workflow' || key === 'binding') {
     if (!bindings.value.length) return guide(onlyWorkflow.value ? 'firstWorkflow' : 'firstBinding');
     return t('businessObject.guide.bound', { count: bindings.value.length, version: published.value });
   }
+  if (key === 'coding') return t('businessObject.codingDeclarationHint');
   if (['creation', 'parallel'].includes(key) && !targetCount.value) return guide('needsTarget');
   return guide(key + 'Hint');
 }
 function editorTab(key: string) {
-  return detailTab.value === 'configuration' && key !== currentMode.value ? 'idle' : detailTab.value;
+  if (activeTab.value === 'tracking' && canvasStep.value === 0) return 'governance';
+  if ((activeTab.value === 'configure' || canvasOpen.value) && currentMode.value === key) return 'configuration';
+  return 'idle';
 }
 function showPlans(supported: boolean, count: number) { planAvailable.value = supported; targetCount.value = count; }
 
-function changeSurface(value: 'definition' | 'review' | 'tracking') {
+function navigateToCanvas(key: string) {
   focusedCapability.value = undefined;
-  surface.value = value;
-  expanded.value = false;
-  step.value = 0;
-  detailTab.value = value === 'definition' ? 'declaration' : value === 'review' ? 'checks' : 'governance';
-}
-function navigate(key: string) {
-  focusedCapability.value = undefined;
-  if (key === 'history') { changeSurface('tracking'); return; }
-  if (key === 'diagnose') { changeSurface('review'); return; }
+  if (key === 'history') { canvasStep.value = 0; activeTab.value = 'tracking'; return; }
+  if (key === 'diagnose') { canvasStep.value = 0; activeTab.value = 'review'; return; }
   if (['fields', 'access', 'lifecycle', 'operations'].includes(key)) {
     const map: Record<string, string> = { fields: 'model', access: 'dataAccess', lifecycle: 'lifecycle', operations: 'operations' };
     openContractReference(map[key]);
     return;
   }
-  surface.value = 'definition';
-  step.value = 1;
+  canvasStep.value = 1;
   expanded.value = false;
   scene.value = key;
   activeNode.value = ({ coding: 'code', workflow: 'flow', binding: 'flow', arrival: 'arrival', creation: 'creation', parallel: 'parallel' } as Record<string, string>)[key] ?? 'root';
   canvas.value?.selectLayer(key === 'parallel' ? 'downstream' : 'business');
-  if (modes.value.includes(key)) { task.value = key; detailTab.value = 'configuration'; }
-  else detailTab.value = key === 'coding' ? 'capabilities' : 'declaration';
+  if (configModes.value.includes(key)) task.value = key;
 }
 function goStep(i: number) {
-  if (i === 3) { changeSurface('review'); return; }
-  if (i === 0) {
-    if (surface.value !== 'definition') changeSurface('definition');
-    else { step.value = 0; expanded.value = false; }
-    return;
-  }
+  if (i === 3) { canvasStep.value = 0; expanded.value = false; activeTab.value = 'review'; return; }
+  if (i === 0) { canvasStep.value = 0; expanded.value = false; return; }
   if (i === 1) {
-    if (previewOpen.value) { step.value = 1; return; }
-    const target = showMenu.value ? (detailTab.value === 'capabilities' ? 'coding' : currentMode.value) : scene.value;
-    navigate(target || modes.value[0] || 'binding');
+    if (previewOpen.value) { canvasStep.value = 1; return; }
+    const target = currentMode.value && orchestrationModes.value.includes(currentMode.value)
+      ? currentMode.value : (orchestrationModes.value[0] || 'binding');
+    navigateToCanvas(target);
     return;
   }
-  surface.value = 'definition';
-  step.value = 2;
+  canvasStep.value = 2;
 }
 function pickNode(node: RelationNode) {
   const layer = canvas.value?.currentLayer();
-  navigate(node.scene);
+  navigateToCanvas(node.scene);
   activeNode.value = node.id;
   if (layer) canvas.value?.selectLayer(layer);
   if (node.index != null) actionEditor.value?.selectBranch(node.index);
 }
 function connectNode(type: string) {
   if (runtimeTarget.value && type === runtimeTarget.value) {
-    navigate('arrival'); runtimeEditor.value?.connect(); activeNode.value = 'arrival'; return;
+    navigateToCanvas('arrival'); runtimeEditor.value?.connect(); activeNode.value = 'arrival'; return;
   }
   const editor = actionEditor.value;
   if (!editor || editor.branches.length >= 8 || !editor.targets.some(x => x.type === type)) return;
-  navigate('parallel'); editor.connect(type); activeNode.value = 'branch' + editor.selected;
+  navigateToCanvas('parallel'); editor.connect(type); activeNode.value = 'branch' + editor.selected;
 }
 async function inspectImpact(id: string) {
   if (!id || !actionEditor.value || actionEditor.value.busy) return;
-  changeSurface('tracking');
+  canvasStep.value = 0;
+  activeTab.value = 'tracking';
   await actionEditor.value.inspect(id);
 }
 
@@ -553,7 +534,7 @@ const journey = computed<Journey | undefined>(() => {
   const first = bindings.value[0];
   const flow = first && workflows.value[first.operationCode]?.find(w => w.id === first.definitionId && w.version === first.definitionVersion);
   return {
-    descriptor: d, name: name(d), zh: locale.value.startsWith('zh'), modes: modes.value, bindings: bindings.value,
+    descriptor: d, name: name(d), zh: locale.value.startsWith('zh'), modes: orchestrationModes.value, bindings: bindings.value,
     flowLabel: bindings.value.length > 1 ? t('businessObject.journey.bindings', { count: bindings.value.length })
       : flow ? workflowLabel(first.operationCode, flow) : first?.name ?? '',
     arrival: runtimeEditor.value?.mode ?? 'OFF', arrivalField: runtimeEditor.value?.trigger ?? '', target: runtimeTarget.value,
@@ -621,10 +602,10 @@ async function loadRegistry() {
 async function followReference(type: string, contract: string) {
   const item = rows.value.find(r => r.descriptor.objectType === type);
   if (!item) return;
+  registryOpen.value = false;
   await open(item.descriptor);
   if (dialog.value && selected.value?.objectType === type) {
-    changeSurface('definition');
-    detailTab.value = 'capabilities';
+    activeTab.value = 'overview';
     capabilityQuery.value = contract;
   }
 }
@@ -667,8 +648,8 @@ async function open(d: Descriptor, force = false) {
     catch { return; }
   }
   if (!dialog.value || selected.value?.objectType !== d.objectType) {
-    surface.value = 'definition'; step.value = 0; scene.value = ''; activeNode.value = ''; expanded.value = false;
-    receipt.value = []; detailTab.value = 'declaration'; task.value = ''; runtimeTarget.value = '';
+    activeTab.value = 'overview'; canvasStep.value = 0; scene.value = ''; activeNode.value = ''; expanded.value = false;
+    receipt.value = []; task.value = ''; runtimeTarget.value = '';
     planAvailable.value = false; targetCount.value = 0; showDiffPanel.value = false;
   }
   codingRequest++; checkRequest++; codingState.value = 'unknown'; checkState.value = 'unknown';
@@ -769,8 +750,8 @@ async function closeDetail() {
   dialog.value = false;
 }
 
-watch([detailTab, isBinding], ([tab, binding]) => {
-  if (tab !== 'configuration' || !binding) focusedCapability.value = undefined;
+watch([activeTab, isBinding], ([tab, binding]) => {
+  if (tab !== 'configure' || !binding) focusedCapability.value = undefined;
 });
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -794,7 +775,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
         <div class="management-filter">
           <el-form v-if="registryOpen" inline @submit.prevent>
             <el-form-item :label="t('businessObject.search')">
-              <el-input v-model="registrySearch" clearable :placeholder="t('businessObject.directorySearch')"/>
+              <el-input v-model="registrySearch" clearable :placeholder="t('businessObject.directorySearch')" />
             </el-form-item>
             <el-button @click="registryOpen=false;registryRows=[];registrySearch=''">{{t('businessObject.studio.back')}}</el-button>
           </el-form>
@@ -822,54 +803,69 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
       <template #data>
         <ManagementTable v-if="registryOpen" :title="t('businessObject.registry.title')" :rows="registryFiltered"
           :columns="registryColumns" :loading="busy" embedded @refresh="loadRegistry">
-          <template #titleHelp><InfoHint :content="t('businessObject.registry.hint')"/></template>
-          <template #name="{row}">{{locale.startsWith('zh')?row.nameZh:row.nameEn}}</template>
-          <template #state="{row}"><el-tag :type="row.state==='INSTALLED'?'info':'warning'">{{t('businessObject.registry.'+row.state)}}</el-tag></template>
+          <template #titleHelp><InfoHint :content="t('businessObject.registry.hint')" /></template>
+          <template #name="{row}">{{locale.startsWith('zh') ? row.nameZh : row.nameEn}}</template>
+          <template #state="{row}"><el-tag :type="row.state==='INSTALLED' ? 'info' : 'warning'">{{t('businessObject.registry.' + row.state)}}</el-tag></template>
           <template #references="{row}">
             <el-select v-if="row.references.length" filterable :placeholder="t('businessObject.directoryConsumers')"
-              :model-value="undefined" @change="index=>followReference(row.references[index].type,row.references[index].contract)">
+              :model-value="undefined" @change="index => followReference(row.references[index].type, row.references[index].contract)">
               <el-option v-for="(ref,index) in row.references" :key="index" :value="index"
-                :label="ref.operation+' @'+ref.version+' · '+ref.contract+' @'+ref.contractVersion"/>
+                :label="ref.operation + ' @' + ref.version + ' · ' + ref.contract + ' @' + ref.contractVersion" />
             </el-select>
             <span v-else>{{t('businessObject.registry.unbound')}}</span>
           </template>
-          <template #empty><el-empty :description="t('businessObject.empty')"/></template>
+          <template #empty><el-empty :description="t('businessObject.empty')" /></template>
         </ManagementTable>
+
         <ManagementTable v-else :title="t('businessObject.title')" :rows="paged" :columns="columns" :loading="loading" :busy="busy" embedded @refresh="load">
           <template #actions>
             <el-button v-operation="'BusinessObject.tenantCapabilities'" :loading="busy" @click="loadRegistry">{{t('businessObject.registry.title')}}</el-button>
           </template>
           <template #titleHelp><InfoHint :content="t('businessObject.boundary.workbenchHint')" /></template>
-          <template #state="{row}"><el-tag class="app-status-tag" :type="row.enabled?'success':'info'">{{t(row.enabled?'businessObject.enabled':'businessObject.disabled')}}</el-tag></template>
+          <template #state="{row}">
+            <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">{{t(row.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}</el-tag>
+          </template>
           <template #objectType="{row}">{{row.descriptor.objectType}}</template>
           <template #name="{row}">{{name(row.descriptor)}}</template>
-          <template #category="{row}"><el-tag type="info">{{t('businessObject.categories.'+row.descriptor.category)}}</el-tag></template>
+          <template #category="{row}"><el-tag type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag></template>
           <template #module="{row}">{{row.descriptor.module}}</template>
           <template #version="{row}">v{{row.descriptor.version}}</template>
           <template #operations="{row}">
             <el-button link type="primary" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">{{t('businessObject.guide.open')}}</el-button>
           </template>
           <template #empty><el-empty :description="t('businessObject.empty')" /></template>
-          <template #pagination><AppPagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length" layout="total, sizes, prev, pager, next" @size-change="page=1" /></template>
+          <template #pagination>
+            <AppPagination v-model:current-page="page" v-model:page-size="size" :total="filtered.length"
+              layout="total, sizes, prev, pager, next" @size-change="page=1" />
+          </template>
         </ManagementTable>
       </template>
     </BusinessWorkspace>
 
-    <TabbedDetailTemplate v-else master-data system-last :class="{'catalog-detail':showMenu}">
+    <TabbedDetailTemplate v-else master-data system-last>
       <template #header>
         <PageHeader :title="name(selected)" always-show-title :back-disabled="busy || releasing" :back-label="t('businessObject.studio.back')" @back="closeDetail">
           <template #actions>
-            <el-button :disabled="busy || releasing" @click="openContractReference('model')">
+            <el-button :disabled="busy || releasing" @click="openContractReference()">
               <AppIcon name="information" :size="18"/><span>{{t('businessObject.boundary.contractReference')}}</span>
             </el-button>
-            <el-button v-if="showMenu && modes.length" :disabled="busy || releasing" @click="goStep(1)">{{tr('openBoard')}}</el-button>
+            <el-button v-if="publishedHistory.length" :disabled="busy || releasing" @click="historyDialogOpen=true">
+              {{t('businessObject.boundary.historyTitle')}} ({{publishedHistory.length}})
+            </el-button>
+            <el-button v-if="orchestrationModes.length && !canvasOpen && !previewOpen" :disabled="busy || releasing" @click="goStep(1)">
+              {{tr('openBoard')}}
+            </el-button>
+            <el-button v-if="canvasOpen || previewOpen" :disabled="busy || releasing" @click="goStep(0)">
+              {{t('businessObject.boundary.exitCanvas')}}
+            </el-button>
             <template v-if="showBindingActions">
               <el-button v-operation="'BusinessObject.save'" :disabled="releasing || !bindings.length" :loading="busy" @click="save()">{{guide('saveDraft')}}</el-button>
               <el-button v-operation="'BusinessObject.publish'" type="primary" :disabled="releasing || !bindings.length" :loading="busy" @click="save(true)">{{guide('publishBinding')}}</el-button>
             </template>
-            <InfoHint v-if="surface==='review'" :content="tr('reviewHint')" />
-            <el-button v-if="surface==='review' && queue.length" v-operation="'BusinessObject.release'"
-              type="primary" :loading="releasing" :disabled="busy || !readyRelease || releasing" @click="releaseAll">{{tr('releaseAll')}}</el-button>
+            <el-button v-if="activeTab==='review' && !canvasOpen && !previewOpen && queue.length" v-operation="'BusinessObject.release'"
+              type="primary" :loading="releasing" :disabled="busy || !readyRelease || releasing" @click="releaseAll">
+              {{tr('releaseAll')}}
+            </el-button>
           </template>
           <template #meta>
             <el-tag effect="plain" class="catalog-object-code">{{selected.objectType}}</el-tag>
@@ -877,10 +873,11 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
               {{t(selectedCatalogRow.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}
             </el-tag>
             <el-tag type="info" :title="t('businessObject.contractVersion')">v{{selected.version}}</el-tag>
-            <el-tag v-if="bindingChanged" type="warning">{{t('businessObject.studio.unsaved')}}</el-tag>
+            <el-tag v-if="hasUnsavedWork" type="warning">{{tr('unpublished')}}</el-tag>
           </template>
         </PageHeader>
       </template>
+
       <template #content>
         <ContractReferenceDialog v-model="contractDialogOpen" :descriptor="selected" :relations="objectRelations" :catalog-rows="rows" :initial-tab="contractDialogTab" />
         <ManagedDialog v-model="historyDialogOpen" :title="t('businessObject.boundary.historyTitle')" width="min(780px, calc(100vw - 32px))">
@@ -917,117 +914,98 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
         <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" />
         <el-alert v-if="savedFeedback" :title="savedFeedback" type="success" :closable="false" />
 
-        <div class="journey-shell" :inert="releasing" v-loading="releasing">
-          <div class="journey-top">
-            <el-tabs :model-value="surface" class="journey-areas" :aria-label="tr('area')" @tab-change="changeSurface(String($event) as 'definition'|'review'|'tracking')">
-              <el-tab-pane v-for="key in ['definition','review','tracking']" :key="key" :name="key" :label="tr(key)" />
-            </el-tabs>
-            <el-tag v-if="creationDirty||operationsDirty||bindingChanged" type="warning">{{tr('unpublished')}}</el-tag>
+        <!-- 紧凑配置健康摘要条（替代重复的对象信息大卡片与误导的 0 数据模型卡片） -->
+        <el-card shadow="never" class="detail-section workbench-summary-card">
+          <dl class="detail-field-grid m-0">
+            <div class="detail-readonly-field">
+              <dt>{{t('businessObject.studio.revision')}}</dt>
+              <dd>{{revision < 0 ? statusText('none') : revision}}</dd>
+            </div>
+            <div class="detail-readonly-field">
+              <dt>{{statusText('bindingVersion')}}</dt>
+              <dd>{{published > 0 ? 'v' + published : statusText('unpublished')}}</dd>
+            </div>
+            <div class="detail-readonly-field">
+              <dt>{{guide('readinessTitle')}}</dt>
+              <dd class="summary-inline">
+                <el-tag class="app-status-tag" :type="failedChecks.length || checkState==='failed' ? 'warning' : checkSummary.total ? 'success' : 'info'">{{checkLabel}}</el-tag>
+                <span v-if="checkSummary.excluded" class="muted-note">{{t('businessObject.configSummary.excluded', { count: checkSummary.excluded })}}</span>
+              </dd>
+            </div>
+            <div class="detail-readonly-field">
+              <dt>{{t('businessObject.boundary.releaseQueue')}}</dt>
+              <dd class="summary-inline">
+                <el-tag class="app-status-tag" :type="queue.length ? 'warning' : 'info'">{{queue.length}}</el-tag>
+                <el-button v-if="queue.length || failedChecks.length" link type="primary" @click="canvasStep=0;activeTab='review'">{{tr('review')}}</el-button>
+              </dd>
+            </div>
+          </dl>
+        </el-card>
+      </template>
+
+      <template #tabs>
+        <div class="workbench-tabs-host" :inert="releasing" v-loading="releasing">
+          <!-- 可选可视化画布 / 预演视图 -->
+          <div v-if="canvasOpen || previewOpen" class="canvas-workspace">
+            <div class="object-studio" :class="{'with-canvas':canvasOpen,'canvas-wide':canvasOpen&&expanded}">
+              <RelationCanvas v-if="journey" v-show="canvasOpen" ref="canvas" :targets="actionEditor?.targets ?? []" @connect="connectNode"
+                :journey="journey" :active="activeNode" :expanded="expanded" @pick="pickNode" @expand="expanded=!expanded" />
+              <ScenarioPreview v-if="journey" v-show="previewOpen" :journey="journey" :scene="scene" />
+            </div>
+            <div class="wizard-footer">
+              <el-button @click="goStep(0)">{{t('businessObject.boundary.exitCanvas')}}</el-button>
+              <el-button v-if="previewOpen" @click="goStep(1)">{{tr('back')}}</el-button>
+              <el-button v-if="canvasOpen" type="primary" @click="goStep(2)">{{tr('nextSimulation')}}</el-button>
+              <el-button v-if="previewOpen" type="primary" @click="goStep(3)">{{tr('nextCheck')}}</el-button>
+            </div>
           </div>
 
-          <div class="object-studio" :class="{standalone:!showMenu&&!canvasOpen,'with-canvas':canvasOpen,'canvas-wide':canvasOpen&&expanded}">
-            <nav v-if="showMenu" class="studio-menu" :aria-label="t('businessObject.studio.title')">
-              <strong>{{t('businessObject.boundary.configNav')}}</strong>
-              <el-button v-for="item in sidebarItems" :key="item" text :bg="detailTab===item" :type="detailTab===item?'primary':'default'"
-                :aria-current="detailTab===item?'page':undefined" @click="detailTab=item">
-                <AppIcon :name="icons[item]" :size="16"/>
-                {{item==='declaration' ? guide('overview') : t('businessObject.studio.'+item)}}
-              </el-button>
-            </nav>
-
-            <RelationCanvas v-if="journey" v-show="canvasOpen" ref="canvas" :targets="actionEditor?.targets??[]" @connect="connectNode"
-              :journey="journey" :active="activeNode" :expanded="expanded" @pick="pickNode" @expand="expanded=!expanded"/>
-            <ScenarioPreview v-if="journey" v-show="previewOpen" :journey="journey" :scene="scene"/>
-
-            <div v-show="!previewOpen&&!(canvasOpen&&expanded)" class="object-contract-sections">
-              <h2 v-if="canvasOpen || detailTab==='configuration'" class="detail-section-title">
-                {{canvasOpen&&scene&&scene in icons?guide(scene):t('businessObject.studio.'+detailTab)}}
-                <InfoHint v-if="detailTab==='configuration' && modes.length" :content="taskHint(currentMode)+' '+guide(currentMode+'Steps')" />
-              </h2>
-
-              <!-- 专业编排子编辑器常驻以保留草稿状态 -->
-              <template v-if="detailTab==='configuration'">
-                <el-radio-group v-if="modes.length>1&&!canvasOpen" :model-value="currentMode" @change="task=String($event)" class="task-switch">
-                  <el-radio-button v-for="key in modes" :key="key" :value="key">{{guide(key)}}</el-radio-button>
-                </el-radio-group>
-                <el-empty v-if="!modes.length" :description="guide('noActions')"/>
-              </template>
-              <OperationPlanEditor ref="actionEditor" :key="'operations-'+selected.objectType" :object="selected" :tab="editorTab('parallel')" :api="api" :error-text="errorText" @available="showPlans" @dirty="operationsDirty=$event"/>
-              <CreationPlanEditor :summary-visible="detailTab==='declaration' && modes.includes('creation')" ref="syncEditor" :key="'creation-'+selected.objectType" :object="selected" :tab="editorTab('creation')" :api="api" :error-text="errorText" @dirty="creationDirty=$event"/>
-              <StudioRuntime ref="runtimeEditor" :key="selected.objectType" :type="selected.objectType" :tab="editorTab('arrival')" :api="api" :error-text="errorText" @available="runtimeTarget=$event"/>
-
-              <!-- 1. 概览 -->
-              <template v-if="detailTab==='declaration'">
-                <el-card shadow="never" class="detail-section detail-profile-form">
-                  <template #header>
-                    <div class="detail-section-heading"><h2>{{guide('objectInfo')}}</h2></div>
-                  </template>
-                  <dl class="detail-field-grid m-0">
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.code')}}</dt><dd>{{selected.objectType}}</dd></div>
-                    <div class="detail-readonly-field">
-                      <dt>{{t('businessObject.state')}}</dt>
-                      <dd>
-                        <el-tag v-if="selectedCatalogRow" class="app-status-tag" :type="selectedCatalogRow.enabled ? 'success' : 'info'">
-                          {{t(selectedCatalogRow.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}
-                        </el-tag>
-                        <span v-else>{{statusText('unknown')}}</span>
-                      </dd>
-                    </div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.name')}}</dt><dd>{{name(selected)}}</dd></div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.module')}}</dt><dd>{{selected.module}}</dd></div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.category')}}</dt><dd>{{t('businessObject.categories.'+selected.category)}}</dd></div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.contractVersion')}}</dt><dd>v{{selected.version}}</dd></div>
-                  </dl>
-                </el-card>
+          <!-- 线性 4 步顶部一级页签（彻底取消闪烁侧边栏） -->
+          <el-tabs v-show="!canvasOpen && !previewOpen" v-model="activeTab" class="detail-primary-tabs">
+            <!-- 1. 配置概览 -->
+            <el-tab-pane name="overview" :label="t('businessObject.boundary.tabOverview')">
+              <div class="tab-section-stack">
+                <el-alert v-if="selectedCatalogRow?.enabled===false" :title="t('businessObject.inactiveHint')" type="warning" :closable="false" />
+                <el-alert v-if="queue.length" :closable="false" type="warning" :title="statusText('pending') + ' · ' + queue.map(job => job.label).join(' / ')" />
+                <el-alert v-if="failedChecks.length" :closable="false" type="warning" :title="statusText('failedItems') + ' · ' + failureSummary" />
 
                 <el-card shadow="never" class="detail-section catalog-panel">
                   <template #header>
                     <div class="detail-section-heading catalog-heading">
-                      <h2>{{statusText('title')}}</h2>
-                      <el-button @click="changeSurface('review')">{{tr('review')}}</el-button>
+                      <h2 class="detail-section-title">{{statusText('details')}} <el-tag type="info">{{configurationRows.length}}</el-tag></h2>
                     </div>
                   </template>
-                  <div class="detail-field-grid">
-                    <div class="detail-readonly-field"><span>{{t('businessObject.studio.revision')}}</span><b>{{revision<0?statusText('none'):revision}}</b></div>
-                    <div class="detail-readonly-field"><span>{{statusText('bindingVersion')}}</span><b>{{published>0?'v'+published:statusText('unpublished')}}</b></div>
-                    <div class="detail-readonly-field">
-                      <span>{{guide('readinessTitle')}}</span>
-                      <el-tag class="app-status-tag" :type="failedChecks.length||checkState==='failed'?'warning':checkSummary.total?'success':'info'">{{checkLabel}}</el-tag>
-                      <span v-if="checkSummary.excluded">{{t('businessObject.configSummary.excluded',{count:checkSummary.excluded})}}</span>
-                    </div>
-                  </div>
-                  <el-alert v-if="queue.length" :closable="false" type="warning" :title="statusText('pending')+' · '+queue.map(job=>job.label).join(' / ')"/>
-                  <el-alert v-if="failedChecks.length" :closable="false" type="warning" :title="statusText('failedItems')+' · '+failureSummary"/>
+                  <VxeTable :data="configurationRows" :min-height="0" border="inner" :column-config="{resizable:true}">
+                    <VxeColumn field="label" :title="t('businessObject.boundary.configModule')" min-width="160" />
+                    <VxeColumn :title="t('businessObject.state')" width="130">
+                      <template #default="{row}">
+                        <el-tag class="app-status-tag" :type="['enabled','configured'].includes(row.state) ? 'success' : ['failed','modified','partial'].includes(row.state) ? 'warning' : 'info'">
+                          {{statusText(row.state)}}
+                        </el-tag>
+                      </template>
+                    </VxeColumn>
+                    <VxeColumn :title="t('businessObject.boundary.currentSummary')" min-width="260">
+                      <template #default="{row}">{{row.detail && !['failed','loading'].includes(row.state) ? row.detail : '—'}}</template>
+                    </VxeColumn>
+                    <VxeColumn :title="t('businessObject.operations')" width="120">
+                      <template #default="{row}">
+                        <el-button v-if="configModes.includes(row.mode)" link type="primary" @click="openMode(row.mode)">
+                          {{t('businessObject.configureCapability')}}
+                        </el-button>
+                        <span v-else>—</span>
+                      </template>
+                    </VxeColumn>
+                    <template #empty><el-empty :description="guide('noActions')" :image-size="48" /></template>
+                  </VxeTable>
                 </el-card>
 
-                <el-card shadow="never" class="detail-section catalog-panel">
-                  <template #header><div class="detail-section-heading"><h2>{{statusText('details')}}</h2></div></template>
-                  <div v-for="row in configurationRows" :key="row.key" class="task-row">
-                    <div><b>{{row.label}}</b><p v-if="row.detail && !['failed','loading'].includes(row.state)">{{row.detail}}</p></div>
-                    <el-tag class="app-status-tag" :type="['enabled','configured'].includes(row.state)?'success':['failed','modified','partial'].includes(row.state)?'warning':'info'">{{statusText(row.state)}}</el-tag>
-                    <el-button v-if="row.tab!=='configuration'||(row.mode && modes.includes(row.mode))" link type="primary" @click="openConfiguration(row)">{{statusText('view')}}<AppIcon name="arrowRight" :size="16"/></el-button>
-                  </div>
-                </el-card>
-
-                <el-card shadow="never" class="detail-section catalog-stats">
-                  <template #header><h2 class="detail-section-title">{{guide('statistics')}}</h2></template>
-                  <div class="catalog-counts tenant-counts">
-                    <el-button v-for="item in overviewCounts" :key="item.key" text bg @click="openOverviewCount(item)">
-                      <span><b>{{item.count}}</b>{{item.label}}</span><AppIcon name="arrowRight" :size="16"/>
-                    </el-button>
-                  </div>
-                </el-card>
-              </template>
-
-              <!-- 2. 能力与编码 -->
-              <template v-if="detailTab==='capabilities'">
                 <el-card shadow="never" class="detail-section catalog-panel capability-panel">
                   <template #header>
                     <div class="detail-section-heading catalog-heading">
                       <h2 class="detail-section-title">
                         {{t('businessObject.capabilityOverview')}}
                         <el-tag type="info">{{visibleCapabilities.length}}</el-tag>
-                        <InfoHint :content="t('businessObject.capabilityOverviewHint')"/>
+                        <InfoHint :content="t('businessObject.capabilityOverviewHint')" />
                       </h2>
                       <el-input v-if="capabilityRows.length" v-model="capabilityQuery" class="entry-search" clearable
                         :placeholder="guide('capabilitySearch')" :aria-label="guide('capabilitySearch')">
@@ -1035,7 +1013,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                       </el-input>
                     </div>
                   </template>
-                  <el-empty v-if="!capabilityRows.length" :description="t('businessObject.noConfigurableCapabilities')" :image-size="48"/>
+                  <el-empty v-if="!capabilityRows.length" :description="t('businessObject.noConfigurableCapabilities')" :image-size="48" />
                   <VxeTable v-else :data="visibleCapabilities" :min-height="0" border="inner" :column-config="{resizable:true}">
                     <VxeColumn :title="t('businessObject.action')" min-width="190">
                       <template #default="{row}">
@@ -1059,83 +1037,159 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                       <template #default="{row}">
                         <div v-for="item in row.instances" :key="item.key">
                           {{item.reference}}
-                          <el-tag v-if="row.service==='PRINT'" :type="item.online===false?'warning':'info'">
+                          <el-tag v-if="row.service==='PRINT'" :type="item.online===false ? 'warning' : 'info'">
                             {{t('businessObject.registry.renderer')}} · {{readinessText(item.online)}}
                           </el-tag>
                           <el-tag v-if="row.service!=='CODING' && item.key.startsWith('published:')" size="small" type="info">
                             {{t('businessObject.publishedVersion')}} · v{{published}}
                           </el-tag>
-                          <el-tag class="app-status-tag" size="small" :type="item.status==='effective'||item.status==='published'?'success':item.status==='unavailable'?'warning':'info'">
-                            {{t('businessObject.capabilityBindingState.'+item.status)}}
+                          <el-tag class="app-status-tag" size="small" :type="item.status==='effective' || item.status==='published' ? 'success' : item.status==='unavailable' ? 'warning' : 'info'">
+                            {{t('businessObject.capabilityBindingState.' + item.status)}}
                           </el-tag>
                         </div>
                         <el-tag v-if="!row.instances.length" class="app-status-tag" size="small" type="info">
-                          {{t('businessObject.capabilityBindingState.'+(row.service==='CODING'&&codingState!=='loaded'||row.service!=='CODING'&&!publishedBindings?'unknown':'unbound'))}}
+                          {{t('businessObject.capabilityBindingState.' + (row.service==='CODING' && codingState!=='loaded' || row.service!=='CODING' && !publishedBindings ? 'unknown' : 'unbound'))}}
                         </el-tag>
                       </template>
                     </VxeColumn>
-                    <VxeColumn v-if="capabilityRows.some(canConfigureCapability)" :title="t('businessObject.operations')" min-width="140">
+                    <VxeColumn v-if="capabilityRows.some(canConfigureCapability)" :title="t('businessObject.operations')" min-width="120">
                       <template #default="{row}">
                         <el-button v-if="canConfigureCapability(row)" link type="primary" @click="configureCapability(row)">{{t('businessObject.configureCapability')}}</el-button>
                         <span v-else>—</span>
                       </template>
                     </VxeColumn>
-                    <template #empty><el-empty :description="guide('noMatchingCapabilities')" :image-size="48"/></template>
+                    <template #empty><el-empty :description="guide('noMatchingCapabilities')" :image-size="48" /></template>
                   </VxeTable>
                 </el-card>
+              </div>
+            </el-tab-pane>
 
-                <el-card v-if="selected.codingFields?.length" shadow="never" class="detail-section catalog-panel capability-panel">
-                  <template #header>
-                    <div class="detail-section-heading catalog-heading">
-                      <h2 class="detail-section-title">
-                        {{t('businessObject.codingDeclaration')}}
-                        <el-tag type="info">{{selected.codingFields.length}}</el-tag>
-                        <InfoHint :content="t('businessObject.codingDeclarationHint')"/>
-                      </h2>
+            <!-- 2. 能力与策略配置 -->
+            <el-tab-pane name="configure" :label="t('businessObject.boundary.tabConfigure')">
+              <div class="tab-section-stack">
+                <div v-if="configModes.length > 1" class="mode-switch-bar">
+                  <el-radio-group :model-value="currentMode" @change="task = String($event)">
+                    <el-radio-button v-for="key in configModes" :key="key" :value="key">{{guide(key)}}</el-radio-button>
+                  </el-radio-group>
+                  <InfoHint v-if="currentMode" :content="taskHint(currentMode)" />
+                </div>
+                <el-empty v-if="!configModes.length" :description="guide('noActions')" :image-size="48" />
+
+                <!-- 编码规则配置 -->
+                <section v-if="hasCoding" v-show="currentMode==='coding'" ref="codingSection" tabindex="-1" :aria-label="t('coding.bindingsTitle')">
+                  <KeepAlive>
+                    <CodingConfiguration v-if="activeTab==='configure' && currentMode==='coding'" :key="selected.objectType" :descriptor="selected"
+                      :focus-field="codingFocus" :api="api" :error-text="errorText" @loaded="acceptEncoders" @clear-focus="codingFocus=''" />
+                  </KeepAlive>
+                </section>
+
+                <!-- 策略绑定编辑器 -->
+                <div v-if="pageOperations(selected).length" v-show="isBinding" class="tab-section-stack">
+                  <div class="object-config-toolbar">
+                    <el-tag type="info">{{t('businessObject.publishedVersion')}} · {{published > 0 ? 'v' + published : statusText('unpublished')}}</el-tag>
+                    <el-tag v-if="focusedCapability" closable @close="focusedCapability=undefined">{{focusedCapability.label}}</el-tag>
+                    <el-button v-if="changedDiffRows.length" :disabled="busy" @click="showDiffPanel=!showDiffPanel">
+                      {{t('businessObject.boundary.draftDiff')}} ({{changedDiffRows.length}})
+                    </el-button>
+                    <el-button v-operation="'BusinessObject.configuration'" :disabled="busy" @click="open(selected)">{{t('businessObject.reload')}}</el-button>
+                    <el-button :disabled="busy" @click="addBinding">{{t('businessObject.addBinding')}}</el-button>
+                  </div>
+
+                  <el-card v-if="showDiffPanel && changedDiffRows.length" shadow="never" class="detail-section catalog-panel">
+                    <template #header>
+                      <div class="detail-section-heading catalog-heading">
+                        <h2 class="detail-section-title">{{t('businessObject.boundary.draftDiff')}}</h2>
+                        <el-button text @click="showDiffPanel=false">{{t('businessObject.studio.back')}}</el-button>
+                      </div>
+                    </template>
+                    <VxeTable :data="changedDiffRows" :min-height="0" border="inner" size="small">
+                      <VxeColumn :title="t('businessObject.boundary.diffChange')" width="100">
+                        <template #default="{row}">
+                          <el-tag class="app-status-tag" :type="row.status==='added' ? 'success' : row.status==='removed' ? 'danger' : 'warning'">
+                            {{t('businessObject.boundary.diffStatus.' + row.status)}}
+                          </el-tag>
+                        </template>
+                      </VxeColumn>
+                      <VxeColumn field="name" :title="t('businessObject.bindingName')" min-width="130" />
+                      <VxeColumn field="publishedSummary" :title="t('businessObject.boundary.publishedSnapshot')" min-width="200" />
+                      <VxeColumn field="draftSummary" :title="t('businessObject.boundary.draftSnapshot')" min-width="200" />
+                    </VxeTable>
+                  </el-card>
+
+                  <p v-if="focusedCapability ? !bindings.some(b => focusedCapability?.bindingIds.has(b.id)) : !bindings.length" class="object-empty-note">{{t('businessObject.noBusinessBindings')}}</p>
+                  <p v-if="bindings.some(b => b.operationCode && b.service==='WORKFLOW' && !(workflows[b.operationCode]?.length))" class="object-empty-note">{{t('businessObject.noWorkflow')}}</p>
+
+                  <el-form v-for="(b,index) in bindings" v-show="!focusedCapability || focusedCapability.bindingIds.has(b.id)" :key="b.id" :ref="form => bindForm(b.id, form)" :model="b" :rules="bindingRules" label-position="top" class="business-border-label-form detail-field-grid business-object-binding" :disabled="busy">
+                    <el-form-item :label="t('businessObject.bindingName')" prop="name"><el-input v-model="b.name" maxlength="100" /></el-form-item>
+                    <el-form-item v-if="bindable.length!==1 || !hasPageOperation(b,selected)" :label="t('businessObject.action')" prop="operationId">
+                      <el-select :model-value="b.operationId" :placeholder="t('businessObject.selectPageOperation')" filterable @update:model-value="selectPageOperation(b,selected,$event)">
+                        <el-option v-for="a in pageOperations(selected)" :key="a.operationId" :value="a.operationId" :label="locale.startsWith('zh') ? a.nameZh : a.nameEn" />
+                      </el-select>
+                    </el-form-item>
+                    <el-form-item v-if="!onlyWorkflow" :label="t('businessObject.service')">
+                      <template #label>{{t('businessObject.service')}}<InfoHint v-if="b.service!=='WORKFLOW' && b.service!=='PRINT'" :content="t('businessObject.directHint')" /></template>
+                      <el-select v-model="b.service" @change="changeService(b)">
+                        <el-option v-for="mode in selected.operations.find(a => a.operationCode===b.operationCode)?.interaction.capabilities.map(c => c.service) || []" :key="mode" :value="mode" :label="t('businessObject.services.' + mode)" />
+                      </el-select>
+                    </el-form-item>
+                    <el-form-item v-if="b.service==='WORKFLOW'" :label="t('businessObject.workflow')" prop="definitionId">
+                      <el-select :model-value="b.definitionId ? `${b.definitionId}:${b.definitionVersion}` : undefined" @visible-change="visible => { if (visible) refreshWorkflowOptions(b.operationCode); }" @update:model-value="workflowSelect(b,$event)">
+                        <el-option v-for="w in workflows[b.operationCode] || []" :key="`${w.id}:${w.version}`" :value="`${w.id}:${w.version}`" :label="workflowLabel(b.operationCode, w)" />
+                      </el-select>
+                    </el-form-item>
+                    <el-form-item v-else-if="b.service==='PRINT'" :label="t('businessObject.printScene')" required>
+                      <el-select v-model="b.sceneCode">
+                        <el-option v-for="item in printScenes[b.operationCode] || []" :key="item.code" :value="item.code" :label="item.name + ' · ' + item.code" />
+                      </el-select>
+                    </el-form-item>
+                    <el-collapse v-if="hasPageOperation(b,selected)" class="binding-entry">
+                      <el-collapse-item name="entry" :title="guide('technical')">
+                        <dl class="binding-operation-info">
+                          <div><dt>{{t('businessObject.action')}}</dt><dd>{{selected.objectType}}.{{b.operationCode}}</dd></div>
+                          <div><dt>{{t('businessObject.permission')}}</dt><dd>{{operationAction(selected,b.operationId)?.permissionCode}}</dd></div>
+                          <div v-if="b.definitionId"><dt>{{t('businessObject.workflow')}}</dt><dd>{{b.definitionId}} · v{{b.definitionVersion}}</dd></div>
+                          <div><dt>{{t('businessObject.businessEndpoint')}}</dt><dd>{{operationAction(selected,b.operationId)?.pageOperation?.method}} {{operationAction(selected,b.operationId)?.pageOperation?.apiPath}}</dd></div>
+                        </dl>
+                      </el-collapse-item>
+                    </el-collapse>
+                    <div v-for="(c,ci) in b.conditions" :key="ci" class="business-object-condition">
+                      <el-select v-model="c.field" :aria-label="t('businessObject.field')" @change="c.operator='EQ'">
+                        <el-option v-for="f in selected.fields" :key="f.key" :value="f.key" :label="locale.startsWith('zh') ? f.nameZh : f.nameEn" />
+                      </el-select>
+                      <el-select v-model="c.operator" :aria-label="t('businessObject.operator')">
+                        <el-option v-for="op in operators(c.field)" :key="op" :value="op" :label="t('businessObject.operators.' + op)" />
+                      </el-select>
+                      <el-input v-model="c.value" :aria-label="t('businessObject.value')" maxlength="200" />
+                      <el-button @click="b.conditions.splice(ci,1)">{{t('businessObject.remove')}}</el-button>
                     </div>
-                  </template>
-                  <VxeTable :data="selected.codingFields" :min-height="0" :column-config="{resizable:true}" border="inner">
-                    <VxeColumn :title="t('coding.field')" min-width="165">
-                      <template #default="{row}">
-                        <strong v-if="codingFieldLabels.get(row.field)">{{codingFieldLabels.get(row.field)}}</strong>
-                        <div class="entry-code">{{row.field}}</div>
-                      </template>
-                    </VxeColumn>
-                    <VxeColumn :title="t('businessObject.action')" min-width="220">
-                      <template #default="{row}">
-                        <strong v-if="capabilityOperations.get(row.operationCode)?.label">{{capabilityOperations.get(row.operationCode)?.label}}</strong>
-                        <div class="entry-code">{{capabilityOperations.get(row.operationCode)?.id || selected.objectType+'.'+row.operationCode}}</div>
-                      </template>
-                    </VxeColumn>
-                    <VxeColumn field="maxLength" :title="t('businessObject.codingMaxLength')" min-width="145" align="right"/>
-                  </VxeTable>
-                </el-card>
-              </template>
-              <section v-if="selected.codingFields?.length" v-show="detailTab==='capabilities'"
-                ref="codingSection" tabindex="-1" :aria-label="t('coding.bindingsTitle')">
-                <KeepAlive>
-                  <CodingConfiguration v-if="detailTab==='capabilities'" :key="selected.objectType" :descriptor="selected"
-                    :focus-field="codingFocus" :api="api" :error-text="errorText" @loaded="acceptEncoders" @clear-focus="codingFocus=''" />
-                </KeepAlive>
-              </section>
+                    <div class="binding-actions">
+                      <el-button v-if="b.service==='WORKFLOW' && b.operationCode" :disabled="busy" v-operation="'WorkflowDefinition.save'" @click="createWorkflow(b.operationCode)">{{t('businessObject.createWorkflow')}}</el-button>
+                      <el-button @click="b.conditions.push({field:'',operator:'EQ',value:''})">{{t('businessObject.addCondition')}}</el-button>
+                      <el-button type="danger" plain @click="bindings.splice(index,1)">{{t('businessObject.removeBinding')}}</el-button>
+                    </div>
+                  </el-form>
+                </div>
+              </div>
+            </el-tab-pane>
 
-              <!-- 3. 检查与发布（发布闸门 + 草稿差异 + 就绪诊断，T4 & T5） -->
-              <template v-if="surface==='review'">
+            <!-- 3. 检查与发布 -->
+            <el-tab-pane name="review" :label="queue.length ? `${tr('review')} (${queue.length})` : tr('review')">
+              <div class="tab-section-stack">
                 <el-card v-if="queue.length || reviewItems.length || receipt.length" shadow="never" class="detail-section catalog-panel">
                   <template #header>
                     <div class="detail-section-heading catalog-heading">
-                      <h2 class="detail-section-title">{{t('businessObject.boundary.releaseQueue')}} <el-tag type="info">{{queue.length}}</el-tag></h2>
+                      <h2 class="detail-section-title">{{t('businessObject.boundary.releaseQueue')}} <el-tag type="info">{{queue.length}}</el-tag> <InfoHint :content="tr('reviewHint')" /></h2>
                     </div>
                   </template>
                   <div v-for="job in queue" :key="job.codes[0]" class="task-row">
                     <strong>{{job.label}}</strong>
-                    <el-tag v-for="code in job.codes" :key="code" :type="allowed?.(code)?'success':'danger'">{{allowed?.(code)?'✓':'×'}} {{code}}</el-tag>
+                    <el-tag v-for="code in job.codes" :key="code" :type="allowed?.(code) ? 'success' : 'danger'">{{allowed?.(code) ? '✓' : '×'}} {{code}}</el-tag>
                     <span v-if="!job.valid">{{tr('fixDraft')}}</span>
                   </div>
-                  <p v-for="line in receipt" :key="line">{{line}}</p>
+                  <p v-for="line in receipt" :key="line" class="muted-note">{{line}}</p>
                   <div v-for="item in reviewItems" :key="item.key+item.label" class="task-row">
                     <div>{{guide(item.key)}} · {{item.label}}</div>
-                    <el-button link type="primary" @click="navigate(item.key)">{{tr('locate')}}</el-button>
+                    <el-button link type="primary" @click="openMode(item.key)">{{tr('locate')}}</el-button>
                   </div>
                 </el-card>
 
@@ -1148,8 +1202,8 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                   <VxeTable :data="changedDiffRows" :min-height="0" border="inner" :column-config="{resizable:true}">
                     <VxeColumn :title="t('businessObject.boundary.diffChange')" width="100">
                       <template #default="{row}">
-                        <el-tag class="app-status-tag" :type="row.status==='added'?'success':row.status==='removed'?'danger':'warning'">
-                          {{t('businessObject.boundary.diffStatus.'+row.status)}}
+                        <el-tag class="app-status-tag" :type="row.status==='added' ? 'success' : row.status==='removed' ? 'danger' : 'warning'">
+                          {{t('businessObject.boundary.diffStatus.' + row.status)}}
                         </el-tag>
                       </template>
                     </VxeColumn>
@@ -1164,18 +1218,17 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                     <div class="detail-section-heading catalog-heading">
                       <h2 class="detail-section-title">
                         {{guide('readinessTitle')}}
-                        <el-tag class="app-status-tag" :type="failedChecks.length?'warning':checkSummary.total?'success':'info'">{{checkLabel}}</el-tag>
-                        <el-tag v-if="checkSummary.excluded" class="app-status-tag" type="info">{{t('businessObject.configSummary.excluded',{count:checkSummary.excluded})}}</el-tag>
+                        <el-tag class="app-status-tag" :type="failedChecks.length ? 'warning' : checkSummary.total ? 'success' : 'info'">{{checkLabel}}</el-tag>
+                        <el-tag v-if="checkSummary.excluded" class="app-status-tag" type="info">{{t('businessObject.configSummary.excluded', { count: checkSummary.excluded })}}</el-tag>
                       </h2>
                       <el-button v-operation="'BusinessObject.readiness'" type="primary" :loading="busy" @click="inspectReadiness">
                         <AppIcon name="refresh" :size="16"/>{{t('businessObject.checkReadiness')}}
                       </el-button>
                     </div>
                   </template>
-                  <el-alert v-if="selectedCatalogRow?.enabled===false" :title="t('businessObject.inactiveHint')" type="warning" :closable="false"/>
                   <VxeTable v-if="checks.length" :min-height="0" :column-config="{resizable:true}" :data="readinessRows" border="inner">
-                    <VxeColumn field="name" :title="t('businessObject.businessOperation')" min-width="180"/>
-                    <VxeColumn v-for="column in [{key:'enabled',label:'platformEnabled'},{key:'connected',label:'pageConnected'},{key:'published',label:'executionPublished'}]" :key="column.key" :title="t('businessObject.'+column.label)" min-width="135">
+                    <VxeColumn field="name" :title="t('businessObject.businessOperation')" min-width="180" />
+                    <VxeColumn v-for="column in [{key:'enabled',label:'platformEnabled'},{key:'connected',label:'pageConnected'},{key:'published',label:'executionPublished'}]" :key="column.key" :title="t('businessObject.' + column.label)" min-width="135">
                       <template #default="{row}">
                         <el-tag class="app-status-tag" :type="checkTone(row[column.key])">{{statusText(row[column.key])}}</el-tag>
                       </template>
@@ -1187,7 +1240,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                       </template>
                     </VxeColumn>
                   </VxeTable>
-                  <el-empty v-else :description="guide('noReadiness')" :image-size="48"/>
+                  <el-empty v-else :description="guide('noReadiness')" :image-size="48" />
                 </el-card>
 
                 <el-card v-if="dependencyChecks.length" shadow="never" class="detail-section catalog-panel check-panel">
@@ -1197,9 +1250,9 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                     </div>
                   </template>
                   <VxeTable :min-height="0" :data="dependencyChecks" :column-config="{resizable:true}" border="inner">
-                    <VxeColumn field="operationCode" :title="t('businessObject.action')" min-width="130"/>
+                    <VxeColumn field="operationCode" :title="t('businessObject.action')" min-width="130" />
                     <VxeColumn :title="t('businessObject.checkItem')" min-width="160">
-                      <template #default="{row}">{{t('businessObject.checks.'+row.code)}}</template>
+                      <template #default="{row}">{{t('businessObject.checks.' + row.code)}}</template>
                     </VxeColumn>
                     <VxeColumn :title="t('businessObject.state')" min-width="150">
                       <template #default="{row}">
@@ -1207,34 +1260,28 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                         <div v-if="row.category==='LIVE'" class="relation-note">{{t('businessObject.liveHint')}}</div>
                       </template>
                     </VxeColumn>
-                    <VxeColumn field="target" :title="t('businessObject.checkTarget')" min-width="160"/>
+                    <VxeColumn field="target" :title="t('businessObject.checkTarget')" min-width="160" />
                   </VxeTable>
                 </el-card>
-              </template>
+              </div>
+            </el-tab-pane>
 
-              <!-- 4. 运行追踪 -->
-              <template v-if="surface==='tracking'">
-                <el-card shadow="never" class="detail-section detail-profile-form">
+            <!-- 4. 运行追踪与版本 -->
+            <el-tab-pane name="tracking" :label="tr('tracking')">
+              <div class="tab-section-stack">
+                <el-card shadow="never" class="detail-section catalog-panel">
                   <template #header>
                     <div class="detail-section-heading catalog-heading">
-                      <h2>{{statusText('title')}} <InfoHint :content="t('businessObject.studio.publishHint')" /></h2>
+                      <h2 class="detail-section-title">{{t('businessObject.boundary.publishedSnapshot')}} <InfoHint :content="t('businessObject.studio.publishHint')" /></h2>
                       <el-button v-if="publishedHistory.length" @click="historyDialogOpen=true">{{t('businessObject.boundary.historyTitle')}} ({{publishedHistory.length}})</el-button>
                     </div>
                   </template>
-                  <dl class="detail-field-grid m-0">
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.contractVersion')}}</dt><dd>v{{selected.version}}</dd></div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.studio.revision')}}</dt><dd>{{revision}}</dd></div>
-                    <div class="detail-readonly-field"><dt>{{t('businessObject.publishedVersion')}}</dt><dd>{{published>0?'v'+published:statusText('unpublished')}}</dd></div>
-                  </dl>
-                </el-card>
-
-                <el-card shadow="never" class="detail-section catalog-panel">
-                  <template #header><div class="detail-section-heading"><h2 class="detail-section-title">{{t('businessObject.boundary.publishedSnapshot')}}</h2></div></template>
                   <VxeTable :data="publishedBindings ?? []" size="small" border="inner" :min-height="0">
                     <VxeColumn field="name" :title="t('businessObject.bindingName')" min-width="150" />
                     <VxeColumn field="operationId" :title="t('businessObject.action')" min-width="180" />
                     <VxeColumn field="service" :title="t('businessObject.service')" min-width="110" />
                     <VxeColumn field="definitionVersion" :title="t('businessObject.contractVersion')" width="110" />
+                    <template #empty><el-empty :description="t('businessObject.noBusinessBindings')" :image-size="48" /></template>
                   </VxeTable>
                 </el-card>
 
@@ -1246,126 +1293,40 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
                   </template>
                   <VxeTable :data="actionEditor.impact" border="inner" size="small" :min-height="0">
                     <VxeColumn v-for="key in ['trigger','revision','slot','stage','target','targetVersion','currentVersion']"
-                      :key="key" :field="key" :title="t('businessObject.impact.'+key)" min-width="125"/>
+                      :key="key" :field="key" :title="t('businessObject.impact.' + key)" min-width="125" />
                     <VxeColumn :title="t('businessObject.state')" min-width="150"><template #default="{row}">
-                      <el-tag :type="row.status==='compatible'?'info':'warning'">{{t('businessObject.impact.'+row.status)}}</el-tag>
+                      <el-tag :type="row.status==='compatible' ? 'info' : 'warning'">{{t('businessObject.impact.' + row.status)}}</el-tag>
                     </template></VxeColumn>
                     <VxeColumn :title="t('businessObject.impact.latest')" min-width="170"><template #default="{row}">
-                      <span>{{row.latest?.resultCode??'—'}}</span>
+                      <span>{{row.latest?.resultCode ?? '—'}}</span>
                       <el-button v-if="row.latest?.traceId" v-operation="'BusinessObject.traceOperations'" link type="primary"
                         @click="inspectImpact(row.latest.traceId)">{{t('businessObject.parallel.trace')}}</el-button>
                     </template></VxeColumn>
                   </VxeTable>
                 </el-card>
-              </template>
-
-              <!-- 5. 操作绑定编辑器（隐藏保留表单校验状态） -->
-              <div v-if="pageOperations(selected).length" v-show="detailTab==='configuration'&&isBinding" class="object-contract-sections">
-                <div class="object-config-toolbar">
-                  <el-tag type="info">{{t('businessObject.publishedVersion')}} · {{published>0?'v'+published:statusText('unpublished')}}</el-tag>
-                  <el-tag v-if="focusedCapability" closable @close="focusedCapability=undefined">{{focusedCapability.label}}</el-tag>
-                  <el-button v-if="changedDiffRows.length" :disabled="busy" @click="showDiffPanel=!showDiffPanel">
-                    {{t('businessObject.boundary.draftDiff')}} ({{changedDiffRows.length}})
-                  </el-button>
-                  <el-button v-if="publishedHistory.length" :disabled="busy" @click="historyDialogOpen=true">
-                    {{t('businessObject.boundary.historyTitle')}} ({{publishedHistory.length}})
-                  </el-button>
-                  <el-button v-operation="'BusinessObject.configuration'" :disabled="busy" @click="open(selected)">{{t('businessObject.reload')}}</el-button>
-                  <el-button :disabled="busy" @click="addBinding">{{t('businessObject.addBinding')}}</el-button>
-                </div>
-
-                <el-card v-if="showDiffPanel && changedDiffRows.length" shadow="never" class="detail-section catalog-panel">
-                  <template #header>
-                    <div class="detail-section-heading catalog-heading">
-                      <h2 class="detail-section-title">{{t('businessObject.boundary.draftDiff')}}</h2>
-                      <el-button text @click="showDiffPanel=false">{{t('businessObject.studio.back')}}</el-button>
-                    </div>
-                  </template>
-                  <VxeTable :data="changedDiffRows" :min-height="0" border="inner" size="small">
-                    <VxeColumn :title="t('businessObject.boundary.diffChange')" width="100">
-                      <template #default="{row}">
-                        <el-tag class="app-status-tag" :type="row.status==='added'?'success':row.status==='removed'?'danger':'warning'">
-                          {{t('businessObject.boundary.diffStatus.'+row.status)}}
-                        </el-tag>
-                      </template>
-                    </VxeColumn>
-                    <VxeColumn field="name" :title="t('businessObject.bindingName')" min-width="130" />
-                    <VxeColumn field="publishedSummary" :title="t('businessObject.boundary.publishedSnapshot')" min-width="200" />
-                    <VxeColumn field="draftSummary" :title="t('businessObject.boundary.draftSnapshot')" min-width="200" />
-                  </VxeTable>
-                </el-card>
-
-                <p v-if="focusedCapability ? !bindings.some(b=>focusedCapability?.bindingIds.has(b.id)) : !bindings.length" class="object-empty-note">{{t('businessObject.noBusinessBindings')}}</p>
-                <p v-if="bindings.some(b=>b.operationCode&&b.service==='WORKFLOW'&&!(workflows[b.operationCode]?.length))" class="object-empty-note">{{t('businessObject.noWorkflow')}}</p>
-
-                <el-form v-for="(b,index) in bindings" v-show="!focusedCapability || focusedCapability.bindingIds.has(b.id)" :key="b.id" :ref="form=>bindForm(b.id,form)" :model="b" :rules="bindingRules" label-position="top" class="business-border-label-form detail-field-grid business-object-binding" :disabled="busy">
-                  <el-form-item :label="t('businessObject.bindingName')" prop="name"><el-input v-model="b.name" maxlength="100"/></el-form-item>
-                  <el-form-item v-if="bindable.length!==1||!hasPageOperation(b,selected)" :label="t('businessObject.action')" prop="operationId">
-                    <el-select :model-value="b.operationId" :placeholder="t('businessObject.selectPageOperation')" filterable @update:model-value="selectPageOperation(b,selected,$event)">
-                      <el-option v-for="a in pageOperations(selected)" :key="a.operationId" :value="a.operationId" :label="locale.startsWith('zh')?a.nameZh:a.nameEn" />
-                    </el-select>
-                    <el-alert v-if="!pageOperations(selected).length" :title="t('businessObject.noPageOperation')" type="warning" :closable="false" />
-                  </el-form-item>
-                  <el-form-item v-if="!onlyWorkflow" :label="t('businessObject.service')">
-                    <template #label>{{t('businessObject.service')}}<InfoHint v-if="b.service!=='WORKFLOW'&&b.service!=='PRINT'" :content="t('businessObject.directHint')" /></template>
-                    <el-select v-model="b.service" @change="changeService(b)">
-                      <el-option v-for="mode in selected.operations.find(a=>a.operationCode===b.operationCode)?.interaction.capabilities.map(c=>c.service)||[]" :key="mode" :value="mode" :label="t('businessObject.services.'+mode)"/>
-                    </el-select>
-                  </el-form-item>
-                  <el-form-item v-if="b.service==='WORKFLOW'" :label="t('businessObject.workflow')" prop="definitionId">
-                    <el-select :model-value="b.definitionId?`${b.definitionId}:${b.definitionVersion}`:undefined" @visible-change="visible=>{if(visible)refreshWorkflowOptions(b.operationCode)}" @update:model-value="workflowSelect(b,$event)">
-                      <el-option v-for="w in workflows[b.operationCode]||[]" :key="`${w.id}:${w.version}`" :value="`${w.id}:${w.version}`" :label="workflowLabel(b.operationCode,w)"/>
-                    </el-select>
-                  </el-form-item>
-                  <el-form-item v-else-if="b.service==='PRINT'" :label="t('businessObject.printScene')" required>
-                    <el-select v-model="b.sceneCode">
-                      <el-option v-for="item in printScenes[b.operationCode]||[]" :key="item.code" :value="item.code" :label="item.name+' · '+item.code"/>
-                    </el-select>
-                  </el-form-item>
-                  <el-collapse v-if="hasPageOperation(b,selected)" class="binding-entry">
-                    <el-collapse-item name="entry" :title="guide('technical')">
-                      <dl class="binding-operation-info">
-                        <div><dt>{{t('businessObject.action')}}</dt><dd>{{selected.objectType}}.{{b.operationCode}}</dd></div>
-                        <div><dt>{{t('businessObject.permission')}}</dt><dd>{{operationAction(selected,b.operationId)?.permissionCode}}</dd></div>
-                        <div v-if="b.definitionId"><dt>{{t('businessObject.workflow')}}</dt><dd>{{b.definitionId}} · v{{b.definitionVersion}}</dd></div>
-                        <div><dt>{{t('businessObject.businessEndpoint')}}</dt><dd>{{operationAction(selected,b.operationId)?.pageOperation?.method}} {{operationAction(selected,b.operationId)?.pageOperation?.apiPath}}</dd></div>
-                      </dl>
-                    </el-collapse-item>
-                  </el-collapse>
-                  <div v-for="(c,ci) in b.conditions" :key="ci" class="business-object-condition">
-                    <el-select v-model="c.field" :aria-label="t('businessObject.field')" @change="c.operator='EQ'">
-                      <el-option v-for="f in selected.fields" :key="f.key" :value="f.key" :label="locale.startsWith('zh')?f.nameZh:f.nameEn"/>
-                    </el-select>
-                    <el-select v-model="c.operator" :aria-label="t('businessObject.operator')">
-                      <el-option v-for="op in operators(c.field)" :key="op" :value="op" :label="t('businessObject.operators.'+op)"/>
-                    </el-select>
-                    <el-input v-model="c.value" :aria-label="t('businessObject.value')" maxlength="200"/>
-                    <el-button @click="b.conditions.splice(ci,1)">{{t('businessObject.remove')}}</el-button>
-                  </div>
-                  <div class="binding-actions">
-                    <el-button v-if="b.service==='WORKFLOW'&&b.operationCode" :disabled="busy" v-operation="'WorkflowDefinition.save'" @click="createWorkflow(b.operationCode)">{{t('businessObject.createWorkflow')}}</el-button>
-                    <el-button @click="b.conditions.push({field:'',operator:'EQ',value:''})">{{t('businessObject.addCondition')}}</el-button>
-                    <el-button type="danger" plain @click="bindings.splice(index,1)">{{t('businessObject.removeBinding')}}</el-button>
-                  </div>
-                </el-form>
               </div>
-            </div>
-          </div>
+            </el-tab-pane>
+          </el-tabs>
 
-          <div v-if="canvasOpen || previewOpen" class="wizard-footer">
-            <el-button @click="goStep(0)">{{tr('changeScene')}}</el-button>
-            <el-button v-if="previewOpen" @click="goStep(1)">{{tr('back')}}</el-button>
-            <el-button v-if="canvasOpen" type="primary" @click="goStep(2)">{{tr('nextSimulation')}}</el-button>
-            <el-button v-if="previewOpen" type="primary" @click="goStep(3)">{{tr('nextCheck')}}</el-button>
-          </div>
+          <!-- 常驻专业编排子编辑器（保持草稿与状态，不随页签卸载） -->
+          <OperationPlanEditor ref="actionEditor" :key="'operations-' + selected.objectType" :object="selected" :tab="editorTab('parallel')" :api="api" :error-text="errorText" @available="showPlans" @dirty="operationsDirty=$event" />
+          <CreationPlanEditor :summary-visible="activeTab==='overview' && !canvasOpen && !previewOpen && orchestrationModes.includes('creation')" ref="syncEditor" :key="'creation-' + selected.objectType" :object="selected" :tab="editorTab('creation')" :api="api" :error-text="errorText" @dirty="creationDirty=$event" />
+          <StudioRuntime ref="runtimeEditor" :key="selected.objectType" :type="selected.objectType" :tab="editorTab('arrival')" :api="api" :error-text="errorText" @available="runtimeTarget=$event" />
         </div>
       </template>
     </TabbedDetailTemplate>
   </div>
 </template>
 <style scoped>
-.check-panel{min-width:0;container-type:inline-size}
-.capability-panel{min-width:0}
+.workbench-summary-card :deep(.el-card__body){padding:var(--app-content-padding)}
+.summary-inline{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.workbench-tabs-host{display:flex;flex-direction:column;gap:var(--app-section-gap);min-width:0}
+.detail-primary-tabs :deep(.el-tabs__header){margin-bottom:var(--app-section-gap)}
+.detail-primary-tabs :deep(.el-tabs__item){height:44px}
+.tab-section-stack{display:flex;flex-direction:column;gap:var(--app-section-gap);min-width:0}
+.mode-switch-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--app-section-gap)}
+.canvas-workspace{display:flex;flex-direction:column;gap:var(--app-section-gap);min-width:0}
+.check-panel,.capability-panel{min-width:0;container-type:inline-size}
 .capability-panel :deep(.el-empty){padding:var(--app-content-padding)}
 .capability-panel code{color:var(--el-text-color-regular);white-space:normal;overflow-wrap:anywhere}
 .capability-panel code + .el-tag{margin-inline-start:6px}
@@ -1373,35 +1334,14 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 .catalog-heading,.catalog-panel .detail-section-title{flex-wrap:wrap}
 .catalog-heading .entry-search{width:min(100%,320px)}
 .entry-code{margin-top:4px;font-size:var(--el-font-size-small);font-family:monospace;color:var(--el-text-color-regular);overflow-wrap:anywhere;white-space:normal}
-.relation-note{margin-top:4px;color:var(--el-text-color-regular);font-size:var(--el-font-size-small)}
+.relation-note,.muted-note{margin:0;color:var(--el-text-color-secondary);font-size:var(--el-font-size-small)}
 .catalog-panel :deep(.el-card__body){display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap)}
-.catalog-detail .journey-shell,.catalog-detail .object-studio{background:transparent}
-.catalog-detail .object-studio{align-items:start;grid-template-columns:var(--app-category-width,220px) minmax(0,1fr);padding:0;gap:var(--app-section-gap)}
-.catalog-detail .studio-menu{align-self:start;border:1px solid var(--el-border-color-lighter);border-radius:var(--app-card-radius);background:var(--el-bg-color);padding:var(--app-content-padding)}
-.catalog-detail .studio-menu strong{padding:var(--app-content-padding);color:var(--el-text-color-secondary);font-size:var(--el-font-size-small)}
-.catalog-detail .studio-menu .el-button{min-height:36px;margin:0;justify-content:flex-start;height:auto;white-space:normal;text-align:start}
-.catalog-detail .studio-menu .el-button :deep(>span){gap:8px}
-.studio-menu .el-button[aria-current=page]{background:var(--el-color-primary-light-9);color:var(--el-color-primary);font-weight:600}
-.catalog-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--app-section-gap)}
-.catalog-counts .el-button{height:auto;margin:0;padding:var(--app-content-padding);text-align:start;white-space:normal}
-.catalog-counts .el-button :deep(>span){width:100%;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
-.catalog-counts b{display:block;font-size:var(--el-font-size-extra-large);color:var(--el-color-primary);margin-bottom:4px}
-.journey-shell{container-type:inline-size;display:grid;gap:var(--app-section-gap);min-width:0}
-.journey-top{display:flex;align-items:center;flex-wrap:wrap;gap:var(--app-section-gap);padding-inline:var(--app-content-padding);border:1px solid var(--el-border-color-lighter);border-radius:var(--app-card-radius);background:var(--el-bg-color)}
-.journey-areas{flex:1;min-width:0}
-.journey-areas :deep(.el-tabs__header){margin:0}
-.journey-areas :deep(.el-tabs__item){height:44px}
-.journey-areas :deep(.el-tabs__content){display:none}
 .object-studio{display:grid;gap:var(--app-section-gap)}
-.object-studio.standalone,.object-studio.canvas-wide{grid-template-columns:minmax(0,1fr)}
+.object-studio.canvas-wide{grid-template-columns:minmax(0,1fr)}
 .object-studio.with-canvas:not(.canvas-wide){grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);align-items:start}
-.studio-menu{display:flex;flex-direction:column;gap:var(--app-section-gap)}
-.object-contract-sections{container-type:inline-size;display:flex;flex-direction:column;gap:var(--app-section-gap);min-width:0}
 .task-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--app-section-gap);padding:var(--app-content-padding);border-block-end:1px solid var(--el-border-color-lighter)}
 .task-row>div{flex:1 1 260px;min-width:0}
-.task-row p{margin:0;color:var(--el-text-color-secondary);font-size:var(--el-font-size-small);overflow-wrap:anywhere}
-.task-switch{gap:var(--app-section-gap)}
-.wizard-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:var(--app-content-padding)}
+.wizard-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding-top:var(--app-content-padding)}
 .wizard-footer .el-button{margin:0}
 .object-empty-note{margin:0;color:var(--el-text-color-secondary);font-size:var(--el-font-size-small)}
 .object-config-toolbar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
@@ -1418,13 +1358,6 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 .business-object-condition>*{flex:1;min-width:100px}
 .object-filter-select{width:150px;max-width:100%}
 @container(max-width:900px){.object-studio.with-canvas:not(.canvas-wide){grid-template-columns:minmax(0,1fr)}}
-@container(max-width:760px){
-  .catalog-detail .object-studio{grid-template-columns:minmax(0,1fr)}
-  .catalog-detail .studio-menu{flex-direction:row;flex-wrap:nowrap;overflow:auto;max-width:100%}
-  .catalog-detail .studio-menu strong{display:none}
-  .catalog-detail .studio-menu .el-button{flex:none;min-height:44px}
-}
 @container(max-width:700px){.binding-operation-info{grid-template-columns:minmax(0,1fr);gap:8px}}
-@container(max-width:520px){.catalog-counts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.object-filter-select{width:100%}.object-config-toolbar>.el-button,.binding-actions>.el-button{min-height:44px}}
 </style>

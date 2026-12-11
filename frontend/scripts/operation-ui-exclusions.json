@@ -1172,32 +1172,12 @@
     "reason": "重置平台目录本地筛选条件，不产生服务端副作用"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"objectInfoOpen=true\",null,null,\"{{guide('objectInfo')}}\"]",
-    "reason": "打开当前对象只读元信息弹窗，不读取业务记录或修改配置"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"detailTab=item\",null,null,\"{{catalogLabel(item)}}\"]",
-    "reason": "在平台目录详情左侧菜单间执行纯本地分区切换"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"navigate(key)\",null,null,\"{{guide(key+'Action')}}\"]",
-    "reason": "从平台目录概览卡片跳转至同页详情分区，纯本地导航"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"detailTab=item.key\",null,null,\"{{item.count}} {{item.label}}\"]",
-    "reason": "从平台目录统计卡跳转至同页对应只读或治理分区，纯本地导航"
-  },
-  {
     "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"entryDetail=row\",null,null,\"{{guide('entryDetails')}}\"]",
     "reason": "打开当前页面入口的只读契约详情弹窗，不产生服务端请求"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"grantDialog=false\",null,null,\"{{guide('cancelGrant')}}\"]",
     "reason": "关闭租户授权选择弹窗，取消本次选择无服务端写入"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"copyProposal\",null,null,\"{{guide('copyProposal')}}\"]",
-    "reason": "复制纯本地研发提案只读 JSON 预览至剪贴板，不提交配置"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"registryOpen=false;registryRows=[];registrySearch=''\",null,null,\"{{t('businessObject.studio.back')}}\"]",
@@ -1212,39 +1192,35 @@
     "reason": "重置租户业务配置列表的本地筛选条件"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openContractReference('model')\",null,null,\"{{t('businessObject.boundary.contractReference')}}\"]",
-    "reason": "打开当前对象只读契约参考弹窗（模型/权限/关系/操作/生命周期/页面），无服务端写入"
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openContractReference()\",null,null,\"{{t('businessObject.boundary.contractReference')}}\"]",
+    "reason": "打开当前对象只读契约参考弹窗（模型/操作/权限/关系/生命周期/页面），无服务端写入"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"goStep(1)\",null,null,\"{{tr('openBoard')}}\"]",
     "reason": "切换至关系画布视图进行本地编排浏览与编辑，不提交发布"
   },
   {
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"goStep(0)\",null,null,\"{{t('businessObject.boundary.exitCanvas')}}\"]",
+    "reason": "从关系画布或预演退出并返回线性页签视图，纯本地视图切换"
+  },
+  {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"restoreSnapshotToDraft(row)\",null,null,\"{{t('businessObject.boundary.restoreDraft')}}\"]",
     "reason": "将兼容的历史发布快照载入本地草稿表单，不直接写库；保存与发布仍受 BusinessObject.save/publish 授权保护"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"detailTab=item\",null,null,\"{{item==='declaration' ? guide('overview') : t('businessObject.studio.'+item)}}\"]",
-    "reason": "在租户配置工作台左侧菜单间执行纯本地分区切换"
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"canvasStep=0;activeTab='review'\",null,null,\"{{tr('review')}}\"]",
+    "reason": "从摘要条跳转至检查与发布页签查看本地草稿队列与就绪状态，纯本地导航"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"changeSurface('review')\",null,null,\"{{tr('review')}}\"]",
-    "reason": "切换至检查与发布视图查看本地草稿队列与就绪状态，纯本地导航"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openConfiguration(row)\",null,null,\"{{statusText('view')}}\"]",
-    "reason": "从配置明细行跳转至同页对应配置子区，纯本地导航"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openOverviewCount(item)\",null,null,\"{{item.count}} {{item.label}}\"]",
-    "reason": "从概览统计卡打开契约参考弹窗或跳转至能力分区，纯本地导航"
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openMode(row.mode)\",null,null,\"{{t('businessObject.configureCapability')}}\"]",
+    "reason": "从配置概览模块行跳转至能力与策略配置页签对应子模块，纯本地导航"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"configureCapability(row)\",null,null,\"{{t('businessObject.configureCapability')}}\"]",
     "reason": "从能力行定位至同一对象对应的绑定表单或编码区块，纯本地导航"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"navigate(item.key)\",null,null,\"{{tr('locate')}}\"]",
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"openMode(item.key)\",null,null,\"{{tr('locate')}}\"]",
     "reason": "从检查与发布问题项定位至对应配置草稿区，纯本地导航"
   },
   {
@@ -1260,12 +1236,12 @@
     "reason": "展开或收起草稿与当前生效版本的纯本地差异对比面板"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"addBinding\",null,null,\"{{t('businessObject.addBinding')}}\"]",
-    "reason": "向本地绑定草稿数组追加一条待编辑绑定，保存与发布由显式授权操作提交"
-  },
-  {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"showDiffPanel=false\",null,null,\"{{t('businessObject.studio.back')}}\"]",
     "reason": "收起本地草稿差异对比面板"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"addBinding\",null,null,\"{{t('businessObject.addBinding')}}\"]",
+    "reason": "向本地绑定草稿数组追加一条待编辑绑定，保存与发布由显式授权操作提交"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"b.conditions.splice(ci,1)\",null,null,\"{{t('businessObject.remove')}}\"]",
@@ -1278,10 +1254,6 @@
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"bindings.splice(index,1)\",null,null,\"{{t('businessObject.removeBinding')}}\"]",
     "reason": "从本地绑定草稿移除一条绑定项，不直接提交服务端"
-  },
-  {
-    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"goStep(0)\",null,null,\"{{tr('changeScene')}}\"]",
-    "reason": "从关系画布或预演返回配置侧栏视图，纯本地视图切换"
   },
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"goStep(1)\",null,null,\"{{tr('back')}}\"]",

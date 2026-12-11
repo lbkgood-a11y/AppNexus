@@ -22,10 +22,15 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
 const { t, locale } = useI18n();
-const activeTab = ref(props.initialTab || 'model');
+const activeTab = ref(resolveTab(props.initialTab));
 
-watch(() => props.initialTab, value => { if (value) activeTab.value = value; });
-watch(() => props.modelValue, open => { if (open && props.initialTab) activeTab.value = props.initialTab; });
+function resolveTab(requested?: string) {
+  if (requested && requested !== 'model') return requested;
+  return props.descriptor.fields?.length ? 'model' : 'operations';
+}
+
+watch(() => props.initialTab, value => { if (value) activeTab.value = resolveTab(value); });
+watch(() => props.modelValue, open => { if (open) activeTab.value = resolveTab(props.initialTab); });
 
 const entries = computed(() => props.descriptor.operations.flatMap(op => [
   ...(op.pageOperation ? [{ operationId: op.operationId, ...op.pageOperation }] : []),

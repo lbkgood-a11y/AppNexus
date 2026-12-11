@@ -42,6 +42,12 @@ export interface PublishedSnapshot {
   bindings: Binding[];
 }
 
+/** 平台目录返回的业务对象字段模型与操作读写上限（仅平台治理可见，不向租户暴露内部表列）。 */
+export interface ObjectFieldModel {
+  fields: Record<string, { type: string; source: string }>;
+  operations: Record<string, { readable: string[]; writable: string[] }>;
+}
+
 /** 目录列表行投影；governanceTier 与 tenantConfigurable 由服务端依据声明自动推导。 */
 export interface CatalogRow {
   descriptor: Descriptor;
@@ -50,6 +56,7 @@ export interface CatalogRow {
   relations?: ObjectRelation[];
   governanceTier?: GovernanceTier;
   tenantConfigurable?: boolean;
+  fieldModel?: ObjectFieldModel;
 }
 
 /** 管理接口注入约定；写操作只执行一次，冲突由管理人员重载后处理。 */
