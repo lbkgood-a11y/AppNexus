@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 public final class BusinessObjectController {
   private final com.appnexus.platform.businessobject.BusinessObjectManagement service;
   private final com.appnexus.platform.businessobject.CapabilityRegistry capabilities;
+  private final tools.jackson.databind.json.JsonMapper json=tools.jackson.databind.json.JsonMapper.builder().build();
   /** @param service 统一对象管理入口 @param capabilities 受信能力装配目录 */
   public BusinessObjectController(com.appnexus.platform.businessobject.BusinessObjectManagement service,
       com.appnexus.platform.businessobject.CapabilityRegistry capabilities){this.service=service;this.capabilities=capabilities;}
@@ -42,15 +43,16 @@ public final class BusinessObjectController {
   /** 独立启停入口，需平台权限并记录原因及版本。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.control", reference=true)
   @PutMapping("/bff/platform/business-objects/{type}/page-controls")
-  public Object control(HttpServletRequest r,@PathVariable String type,@RequestBody PageControl input){return reply(()->{service.controlPage(context(r,true),type,input.revision(),input.operationId(),input.enabled(),input.reason());return service.pageRelationships(context(r,true),type);});}
+  public Object control(HttpServletRequest r,@PathVariable String type,@RequestBody Map<String,Object> raw){return reply(()->{var input=BusinessObjectFieldModel.bind("control",raw,PageControl.class,json);service.controlPage(context(r,true),type,input.revision(),input.operationId(),input.enabled(),input.reason());return service.pageRelationships(context(r,true),type);});}
   /** 远程业务只提交非敏感可信依据；身份和租户由 OAuth 认证链固定，不接受 body 覆盖。 */
   public record ResolveInput(String objectType,String operationCode,String objectId,long basisVersion,Map<String,String> facts) {}
   /** 专用服务入口；普通浏览器会话不能伪装业务提供器提交任意依据。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.resolveIntegration", reference=true, eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @PostMapping("/api/business-objects/integration/resolutions")
-  public Object resolve(HttpServletRequest r,@RequestBody ResolveInput input){return reply(()->{
+  public Object resolve(HttpServletRequest r,@RequestBody Map<String,Object> raw){return reply(()->{
     if(!(r.getAttribute(Context.class.getName()) instanceof Context c))throw new SecurityException();
     String key=r.getHeader("Idempotency-Key");UUID.fromString(key);
+    var input=BusinessObjectFieldModel.bind("resolveIntegration",raw,ResolveInput.class,json);
     return service.resolveOperation(new Context(c.tenantId(),c.actorId(),key),input.objectType(),input.operationCode(),input.objectId(),input.basisVersion(),input.facts());
   });}
   /** 平台业务对象目录，包含未激活代码声明。 */
@@ -65,7 +67,7 @@ public final class BusinessObjectController {
   /** 激活或停用系统目录，不影响已经运行的结果回写。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.state", reference=true)
   @PutMapping("/bff/platform/business-objects/{type}/state")
-  public Object state(HttpServletRequest r,@PathVariable String type,@RequestBody State input) {return reply(()->{service.activate(context(r,true),type,input.revision(),input.enabled());return Map.of();});}
+  public Object state(HttpServletRequest r,@PathVariable String type,@RequestBody Map<String,Object> raw) {return reply(()->{var input=BusinessObjectFieldModel.bind("state",raw,State.class,json);service.activate(context(r,true),type,input.revision(),input.enabled());return Map.of();});}
   /** 类型的租户授权清单。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.grants", reference=true)
   @GetMapping("/bff/platform/business-objects/{type}/grants")
@@ -73,7 +75,7 @@ public final class BusinessObjectController {
   /** 授权现有租户；租户存在性由平台公开目录在管理端选取，服务侧仍校验 UUID。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.grant", reference=true)
   @PutMapping("/bff/platform/business-objects/{type}/grants/{tenant}")
-  public Object grant(HttpServletRequest r,@PathVariable String type,@PathVariable String tenant,@RequestBody State input) {return reply(()->{service.grant(context(r,true),type,tenant,input.enabled());return Map.of();});}
+  public Object grant(HttpServletRequest r,@PathVariable String type,@PathVariable String tenant,@RequestBody Map<String,Object> raw) {return reply(()->{var input=BusinessObjectFieldModel.bind("grant",raw,State.class,json);service.grant(context(r,true),type,tenant,input.enabled());return Map.of();});}
   /** 租户管理角色可见的已授权业务对象。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.tenantCatalog", reference=true)
   @com.appnexus.contracts.operation.RecordAuditSource(table="business_object_type",key="object_type",id="descriptor.objectType",binaryKey=false,tenant=false)
@@ -101,11 +103,11 @@ public final class BusinessObjectController {
   /** 保存草稿不直接生效。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.save", reference=true)
   @PutMapping("/api/business-objects/{type}/configuration")
-  public Object save(HttpServletRequest r,@PathVariable String type,@RequestBody Draft input) {return reply(()->{service.save(context(r,false),type,input.revision(),input.bindings());return Map.of();});}
+  public Object save(HttpServletRequest r,@PathVariable String type,@RequestBody Map<String,Object> raw) {return reply(()->{var input=BusinessObjectFieldModel.bind("save",raw,Draft.class,json);service.save(context(r,false),type,input.revision(),input.bindings());return Map.of();});}
   /** 完整校验后原子发布。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.publish", reference=true)
   @PostMapping("/api/business-objects/{type}/configuration:publish")
-  public Object publish(HttpServletRequest r,@PathVariable String type,@RequestBody Publish input) {return reply(()->{service.publish(context(r,false),type,input.revision());return Map.of();});}
+  public Object publish(HttpServletRequest r,@PathVariable String type,@RequestBody Map<String,Object> raw) {return reply(()->{var input=BusinessObjectFieldModel.bind("publish",raw,Publish.class,json);service.publish(context(r,false),type,input.revision());return Map.of();});}
 
   private Context context(HttpServletRequest r,boolean global) {
     if(global) {if(r.getUserPrincipal()==null)throw new SecurityException();return new Context(null,r.getUserPrincipal().getName(),UUID.randomUUID().toString());}
@@ -135,7 +137,7 @@ public final class BusinessObjectController {
   /** 维护扩展与协作开关，统一配置权限不替代实际记录和目标操作授权。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.configureStudio",reference=true,enforceDeclaredPermission=true)
   @PutMapping("/api/business-objects/{type}/studio")
-  public Object configureStudio(HttpServletRequest r,@PathVariable String type,@RequestBody Extension input){return reply(()->{service.configureStudio(ctx(r),type,input);return Map.of();});}
+  public Object configureStudio(HttpServletRequest r,@PathVariable String type,@RequestBody Map<String,Object> raw){return reply(()->{var input=BusinessObjectFieldModel.bind("configureStudio",raw,Extension.class,json);service.configureStudio(ctx(r),type,input);return Map.of();});}
   /** 读取原单补充属性与字段定义，按目标业务对象记录及下游操作授权执行，不要求配置管理权。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.recordOptions",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @GetMapping("/api/business-objects/{type}/studio/{record}")
@@ -143,11 +145,11 @@ public final class BusinessObjectController {
   /** 保存原单补充属性，按目标业务对象记录及字段保护授权执行，不要求配置管理权。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.saveAttribute",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @PutMapping("/api/business-objects/{type}/studio/{record}")
-  public Object saveAttribute(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Attribute input,@RequestParam(defaultValue="false") boolean supplementalOnly){return reply(()->{var task=service.saveAttribute(ctx(r),type,record,input,supplementalOnly);return task==null?Map.of():Map.of("taskId",task);});}
+  public Object saveAttribute(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Map<String,Object> raw,@RequestParam(defaultValue="false") boolean supplementalOnly){return reply(()->{var input=BusinessObjectFieldModel.bind("saveAttribute",raw,Attribute.class,json);var task=service.saveAttribute(ctx(r),type,record,input,supplementalOnly);return task==null?Map.of():Map.of("taskId",task);});}
   /** 执行跨对象协作，按目标业务操作权限执行，不要求配置管理权。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.runLink",reference=true,eligibility=com.appnexus.contracts.operation.OperationBinding.Eligibility.OBJECT)
   @PostMapping("/api/business-objects/{type}/studio/{record}/runs")
-  public Object runLink(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Execution input){return reply(()->service.runLink(ctx(r),type,record,input.revision(),input.command()));}
+  public Object runLink(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Map<String,Object> raw){return reply(()->{var input=BusinessObjectFieldModel.bind("runLink",raw,Execution.class,json);return service.runLink(ctx(r),type,record,input.revision(),input.command());});}
 
   /** 读取本租户可以组合的创建事件和目标，不返回业务原文。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.creationPlan",reference=true,enforceDeclaredPermission=true)
@@ -169,8 +171,8 @@ public final class BusinessObjectController {
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.publishCreation",reference=true,enforceDeclaredPermission=true)
   @PutMapping("/api/business-objects/{type}/creation-plan")
   public Object publishCreation(HttpServletRequest r,@PathVariable String type,
-      @RequestBody CreationRequest request){
-    return reply(()->{service.publishCreation(ctx(r),type,request.rule());return Map.of();});
+      @RequestBody Map<String,Object> raw){
+    return reply(()->{var request=BusinessObjectFieldModel.bind("publishCreation",raw,CreationRequest.class,json);service.publishCreation(ctx(r),type,request.rule());return Map.of();});
   }
 
   /** 租户配置人员读取已开放的操作及脱敏执行状态。 */
@@ -182,16 +184,16 @@ public final class BusinessObjectController {
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.release",reference=true,enforceDeclaredPermission=true)
   @PutMapping("/api/business-objects/{type}/release")
   public Object release(HttpServletRequest r,@PathVariable String type,
-      @RequestBody com.appnexus.platform.businessobject.BusinessObjectManagement.Release input){
-    return reply(()->{service.release(ctx(r),type,input);return Map.of();});
+      @RequestBody Map<String,Object> raw){
+    return reply(()->{var input=BusinessObjectFieldModel.bind("release",raw,com.appnexus.platform.businessobject.BusinessObjectManagement.Release.class,json);service.release(ctx(r),type,input);return Map.of();});
   }
 
   /** 每个来源操作按独立修订号发布，不能从浏览器直接执行分支。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.publishOperations",reference=true,enforceDeclaredPermission=true)
   @PutMapping("/api/business-objects/{type}/operation-plans")
   public Object publishOperations(HttpServletRequest r,@PathVariable String type,
-      @RequestBody com.appnexus.platform.businessobject.BusinessObjectManagement.OperationPlan plan){
-    return reply(()->{service.publishOperations(ctx(r),type,plan);return Map.of();});
+      @RequestBody Map<String,Object> raw){
+    return reply(()->{var plan=BusinessObjectFieldModel.bind("publishOperations",raw,com.appnexus.platform.businessobject.BusinessObjectManagement.OperationPlan.class,json);service.publishOperations(ctx(r),type,plan);return Map.of();});
   }
 
   /** 仅返回当前租户有权管理的对象对应的节点摘要，不提供原单数据。 */

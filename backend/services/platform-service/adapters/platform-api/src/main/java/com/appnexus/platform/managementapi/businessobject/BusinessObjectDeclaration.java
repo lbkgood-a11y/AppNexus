@@ -9,6 +9,12 @@ import org.springframework.stereotype.Component;
 /** 业务对象配置专用入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
 public final class BusinessObjectDeclaration implements Provider {
+    /** @return 业务对象配置自有表字段来源与全部 31 个操作的读写上限 */
+    @Override
+    public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel() {
+        return java.util.Optional.of(BusinessObjectFieldModel.MODEL);
+    }
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {

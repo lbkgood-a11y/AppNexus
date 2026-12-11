@@ -27,7 +27,9 @@ public final class OperationFieldResponseAdvice implements ResponseBodyAdvice<Ob
     }
     @Override public Object beforeBodyWrite(Object body,MethodParameter method,MediaType media,Class<? extends HttpMessageConverter<?>> converter,
             ServerHttpRequest request,ServerHttpResponse response){
-        if(body==null || body instanceof org.springframework.http.ProblemDetail || response instanceof ServletServerHttpResponse servlet && servlet.getServletResponse().getStatus()>=400)return body;
+        if(body==null || body instanceof byte[] || body instanceof org.springframework.core.io.Resource
+                || body instanceof org.springframework.http.ProblemDetail
+                || response instanceof ServletServerHttpResponse servlet && servlet.getServletResponse().getStatus()>=400)return body;
         var projected=configuration.route(method.getMethod()).project(json.convertValue(body,Object.class));
         // 已选择的泛型 DTO 序列化器不能再把字段映射强制当作原记录；JSON 树按已投影的实际结构输出。
         return body instanceof String && converter==org.springframework.http.converter.StringHttpMessageConverter.class

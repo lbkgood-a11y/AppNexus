@@ -55,6 +55,20 @@ public final class ObjectFieldRoutes {
     public Map<String,Route> routes(){return routes;}
 
     /**
+     * 按条件装配裁剪当前未启用的操作及其处理路由，避免同一对象重复维护多份字段清单。
+     * @param excluded 当前环境未装配的操作编码集合，不得为空引用
+     * @return 剔除指定操作后的不可变字段路由副本
+     */
+    public ObjectFieldRoutes withoutOperations(Set<String> excluded){
+        if(excluded==null||excluded.isEmpty())return this;
+        var keptOperations=new LinkedHashMap<>(model.operations());
+        excluded.forEach(keptOperations::remove);
+        var keptRoutes=new LinkedHashMap<String,Route>();
+        routes.forEach((handler,route)->{if(!excluded.contains(route.operation()))keptRoutes.put(handler,route);});
+        return new ObjectFieldRoutes(objectType,new ObjectFieldModel(model.fields(),keptOperations),keptRoutes);
+    }
+
+    /**
      * @param owner 所属 Provider 类，资源必须位于同一类路径包
      * @param objectType 已发布对象标识，仅允许稳定编码
      * @return 已核对字段唯一性和路由引用的不可变实例

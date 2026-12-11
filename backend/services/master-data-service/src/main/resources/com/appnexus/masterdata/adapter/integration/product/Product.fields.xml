@@ -1,0 +1,1037 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="Product">
+  <!-- 商品主档、规格、货号、组合明细、图片、结构迁移与旧档全量物理列及契约派生字段声明；每个端点引用独立视图作为读写上限。 -->
+  <!-- 1. md_product_v1（商品主档） -->
+  <field key="product.id" type="UUID" source="md_product_v1.id，服务端生成商品 UUID" />
+  <field key="product.tenantId" type="UUID" source="md_product_v1.tenant_id，可信租户上下文" />
+  <field key="product.code" type="TEXT" source="md_product_v1.code，租户内唯一商品编码，1至64字符" />
+  <field key="product.name" type="TEXT" source="md_product_v1.name，商品名称，必填，最多200字符" />
+  <field key="product.shortName" type="TEXT" source="md_product_v1.short_name，商品简称，最多100字符" />
+  <field key="product.categoryId" type="UUID" source="md_product_v1.category_id，商品分类 UUID" />
+  <field key="product.categoryConfigId" type="UUID" source="md_product_v1.category_config_id，商品绑定的不可变分类配置 UUID" />
+  <field key="product.productForm" type="ENUM" source="md_product_v1.product_form，PHYSICAL/SERVICE" />
+  <field key="product.specificationMode" type="ENUM" source="md_product_v1.specification_mode，NONE/STANDARD/CUSTOM/BUNDLE" />
+  <field key="product.baseUnitId" type="UUID" source="md_product_v1.base_unit_id，库存基础单位 UUID" />
+  <field key="product.description" type="TEXT" source="md_product_v1.description，商品描述" />
+  <field key="product.brand" type="TEXT" source="md_product_v1.brand，品牌说明" />
+  <field key="product.originText" type="TEXT" source="md_product_v1.origin_text，产地说明" />
+  <field key="product.status" type="ENUM" source="md_product_v1.status，DRAFT/ENABLED/DISABLED" />
+  <field key="product.structureState" type="ENUM" source="md_product_v1.structure_state，LEGACY_PENDING/INCOMPLETE/COMPLETE" />
+  <field key="product.draftArchivedAt" type="TIMESTAMP" source="md_product_v1.draft_archived_at，草稿归档 UTC 时间" />
+  <field key="product.version" type="LONG" source="md_product_v1.version，商品主档乐观锁版本" />
+  <field key="product.structureRevision" type="LONG" source="md_product_v1.structure_revision，商品结构修订号" />
+  <field key="product.legacyEnabledSnapshot" type="BOOLEAN" source="md_product_v1.legacy_enabled_snapshot，旧档暂存时的启用状态快照" />
+  <field key="product.legacySpecificationOriginal" type="TEXT" source="md_product_v1.legacy_specification_original，旧档规格原文，永不改写" />
+  <field key="product.legacySpecificationDisposition" type="ENUM" source="md_product_v1.legacy_specification_disposition，UNREVIEWED/CONFIRMED_NONE/DEFERRED_SPEC" />
+  <field key="product.createdBy" type="UUID" source="md_product_v1.created_by，可信创建账号 UUID，禁止客户端指定" />
+  <field key="product.createdAt" type="TIMESTAMP" source="md_product_v1.created_at，数据库 UTC 创建时间" />
+  <field key="product.updatedBy" type="UUID" source="md_product_v1.updated_by，可信最后修改账号 UUID，禁止客户端指定" />
+  <field key="product.updatedAt" type="TIMESTAMP" source="md_product_v1.updated_at，数据库 UTC 最后修改时间" />
+  <field key="product.barcode" type="TEXT" source="md_product_v1.barcode，条码文本，保留前导零" />
+  <field key="product.legacyUnitOriginal" type="TEXT" source="md_product_v1.legacy_unit_original，旧档单位原文" />
+  <field key="product.legacySourceVersion" type="LONG" source="md_product_v1.legacy_source_version，旧档来源乐观锁版本" />
+  <field key="product.legacyNameOriginal" type="TEXT" source="md_product_v1.legacy_name_original，旧档名称原文" />
+  <field key="product.legacyUpdatedByOriginal" type="UUID" source="md_product_v1.legacy_updated_by_original，旧档最后修改账号 UUID" />
+  <field key="product.legacyUpdatedAtOriginal" type="TIMESTAMP" source="md_product_v1.legacy_updated_at_original，旧档最后修改 UTC 时间" />
+  <field key="product.organizationId" type="UUID" source="md_product_v1.organization_id，归属组织 UUID，受组织数据范围约束" />
+  <field key="product.measurementConfig" type="JSON" source="md_product_v1.measurement_config，商品计量与包装规则 JSON" />
+  <field key="product.skuAttributeTemplateVersionId" type="UUID" source="md_product_v1.sku_attribute_template_version_id，SPU 确认的普通货号属性模板版本 UUID" />
+  <field key="product.specificationTemplateVersionId" type="UUID" source="md_product_v1.specification_template_version_id，SPU 确认的规格轴模板版本 UUID" />
+
+  <!-- 2. md_product（旧版商品主档，仅用于暂存与对账） -->
+  <field key="legacy.id" type="UUID" source="md_product.id，旧商品主档 UUID" />
+  <field key="legacy.tenantId" type="UUID" source="md_product.tenant_id，可信租户归属" />
+  <field key="legacy.code" type="TEXT" source="md_product.code，旧商品编码" />
+  <field key="legacy.name" type="TEXT" source="md_product.name，旧商品名称" />
+  <field key="legacy.specification" type="TEXT" source="md_product.specification，旧商品规格原文" />
+  <field key="legacy.unit" type="TEXT" source="md_product.unit，旧商品单位原文" />
+  <field key="legacy.barcode" type="TEXT" source="md_product.barcode，旧商品条码" />
+  <field key="legacy.enabled" type="BOOLEAN" source="md_product.enabled，旧商品启用状态" />
+  <field key="legacy.version" type="LONG" source="md_product.version，旧商品乐观锁版本" />
+  <field key="legacy.createdBy" type="UUID" source="md_product.created_by，旧商品创建账号 UUID" />
+  <field key="legacy.createdAt" type="TIMESTAMP" source="md_product.created_at，旧商品 UTC 创建时间" />
+  <field key="legacy.updatedBy" type="UUID" source="md_product.updated_by，旧商品修改账号 UUID" />
+  <field key="legacy.updatedAt" type="TIMESTAMP" source="md_product.updated_at，旧商品 UTC 修改时间" />
+
+  <!-- 3. md_product_v1_attribute_value 与 md_product_v1_attribute_choice -->
+  <field key="attrValue.id" type="UUID" source="md_product_v1_attribute_value.id，商品属性值 UUID" />
+  <field key="attrValue.tenantId" type="UUID" source="md_product_v1_attribute_value.tenant_id，可信租户归属" />
+  <field key="attrValue.productId" type="UUID" source="md_product_v1_attribute_value.product_id，所属商品 UUID" />
+  <field key="attrValue.templateItemId" type="UUID" source="md_product_v1_attribute_value.template_item_id，固定模板项 UUID" />
+  <field key="attrValue.attributeRevisionId" type="UUID" source="md_product_v1_attribute_value.attribute_revision_id，固定属性修订 UUID" />
+  <field key="attrValue.valueType" type="ENUM" source="md_product_v1_attribute_value.value_type，标量或枚举类型" />
+  <field key="attrValue.textValue" type="TEXT" source="md_product_v1_attribute_value.text_value，文本属性值" />
+  <field key="attrValue.integerValue" type="LONG" source="md_product_v1_attribute_value.integer_value，整数属性值" />
+  <field key="attrValue.decimalValue" type="DECIMAL" source="md_product_v1_attribute_value.decimal_value，精确小数属性值" />
+  <field key="attrValue.booleanValue" type="BOOLEAN" source="md_product_v1_attribute_value.boolean_value，布尔属性值" />
+  <field key="attrValue.dateValue" type="DATE" source="md_product_v1_attribute_value.date_value，自然日属性值" />
+  <field key="attrValue.categoryConfigId" type="UUID" source="md_product_v1_attribute_value.category_config_id，所属分类配置 UUID" />
+  <field key="attrValue.ownerScope" type="ENUM" source="md_product_v1_attribute_value.owner_scope，PRODUCT/SPEC" />
+  <field key="attrValue.createdBy" type="UUID" source="md_product_v1_attribute_value.created_by，创建账号 UUID" />
+  <field key="attrValue.createdAt" type="TIMESTAMP" source="md_product_v1_attribute_value.created_at，UTC 创建时间" />
+  <field key="attrValue.updatedBy" type="UUID" source="md_product_v1_attribute_value.updated_by，最后修改账号 UUID" />
+  <field key="attrValue.updatedAt" type="TIMESTAMP" source="md_product_v1_attribute_value.updated_at，UTC 最后修改时间" />
+
+  <field key="attrChoice.id" type="UUID" source="md_product_v1_attribute_choice.id，商品属性选项值 UUID" />
+  <field key="attrChoice.tenantId" type="UUID" source="md_product_v1_attribute_choice.tenant_id，可信租户归属" />
+  <field key="attrChoice.valueId" type="UUID" source="md_product_v1_attribute_choice.value_id，所属属性值 UUID" />
+  <field key="attrChoice.attributeRevisionId" type="UUID" source="md_product_v1_attribute_choice.attribute_revision_id，固定属性修订 UUID" />
+  <field key="attrChoice.optionId" type="UUID" source="md_product_v1_attribute_choice.option_id，标准枚举选项 UUID" />
+  <field key="attrChoice.customText" type="TEXT" source="md_product_v1_attribute_choice.custom_text，自定义枚举文本" />
+  <field key="attrChoice.choiceKey" type="BINARY" source="md_product_v1_attribute_choice.choice_key，选项去重摘要" />
+  <field key="attrChoice.createdBy" type="UUID" source="md_product_v1_attribute_choice.created_by，创建账号 UUID" />
+  <field key="attrChoice.createdAt" type="TIMESTAMP" source="md_product_v1_attribute_choice.created_at，UTC 创建时间" />
+  <field key="attrChoice.updatedBy" type="UUID" source="md_product_v1_attribute_choice.updated_by，最后修改账号 UUID" />
+  <field key="attrChoice.updatedAt" type="TIMESTAMP" source="md_product_v1_attribute_choice.updated_at，UTC 最后修改时间" />
+
+  <!-- 4. md_product_v1_change（商品变更历史） -->
+  <field key="change.id" type="UUID" source="md_product_v1_change.id，商品变更记录 UUID" />
+  <field key="change.tenantId" type="UUID" source="md_product_v1_change.tenant_id，可信租户归属" />
+  <field key="change.productId" type="UUID" source="md_product_v1_change.product_id，商品 UUID" />
+  <field key="change.toVersion" type="LONG" source="md_product_v1_change.to_version，变更后商品版本号" />
+  <field key="change.eventType" type="ENUM" source="md_product_v1_change.event_type，变更事件类型" />
+  <field key="change.beforeSnapshot" type="JSON" source="md_product_v1_change.before_snapshot，变更前不可变快照 JSON" />
+  <field key="change.afterSnapshot" type="JSON" source="md_product_v1_change.after_snapshot，变更后不可变快照 JSON" />
+  <field key="change.schemaVersion" type="INTEGER" source="md_product_v1_change.schema_version，快照结构版本" />
+  <field key="change.createdBy" type="UUID" source="md_product_v1_change.created_by，创建账号 UUID" />
+  <field key="change.createdAt" type="TIMESTAMP" source="md_product_v1_change.created_at，UTC 创建时间" />
+  <field key="change.updatedBy" type="UUID" source="md_product_v1_change.updated_by，最后修改账号 UUID" />
+  <field key="change.updatedAt" type="TIMESTAMP" source="md_product_v1_change.updated_at，UTC 最后修改时间" />
+
+  <!-- 5. md_product_specification / md_product_spec_value / md_product_spec_choice -->
+  <field key="spec.id" type="UUID" source="md_product_specification.id，商品规格 UUID" />
+  <field key="spec.tenantId" type="UUID" source="md_product_specification.tenant_id，可信租户归属" />
+  <field key="spec.productId" type="UUID" source="md_product_specification.product_id，所属商品 UUID" />
+  <field key="spec.configId" type="UUID" source="md_product_specification.config_id，所属分类配置 UUID" />
+  <field key="spec.mode" type="ENUM" source="md_product_specification.mode，STANDARD/CUSTOM" />
+  <field key="spec.name" type="TEXT" source="md_product_specification.name，规格名称" />
+  <field key="spec.description" type="TEXT" source="md_product_specification.description，规格描述" />
+  <field key="spec.combinationCanonical" type="TEXT" source="md_product_specification.combination_canonical，规格轴规范组合串" />
+  <field key="spec.combinationHash" type="BINARY" source="md_product_specification.combination_hash，规格组合摘要" />
+  <field key="spec.enabled" type="BOOLEAN" source="md_product_specification.enabled，规格启用状态" />
+  <field key="spec.retiredAt" type="TIMESTAMP" source="md_product_specification.retired_at，规格退出 UTC 时间" />
+  <field key="spec.currentHash" type="BINARY" source="md_product_specification.current_hash，在用规格唯一摘要" />
+  <field key="spec.version" type="LONG" source="md_product_specification.version，规格乐观锁版本" />
+  <field key="spec.templateVersionId" type="UUID" source="md_product_specification.template_version_id，规格采用的模板版本 UUID" />
+  <field key="spec.templateValues" type="JSON" source="md_product_specification.template_values，规格模板值快照 JSON" />
+  <field key="spec.createdBy" type="UUID" source="md_product_specification.created_by，创建账号 UUID" />
+  <field key="spec.createdAt" type="TIMESTAMP" source="md_product_specification.created_at，UTC 创建时间" />
+  <field key="spec.updatedBy" type="UUID" source="md_product_specification.updated_by，最后修改账号 UUID" />
+  <field key="spec.updatedAt" type="TIMESTAMP" source="md_product_specification.updated_at，UTC 最后修改时间" />
+
+  <field key="specValue.id" type="UUID" source="md_product_spec_value.id，规格属性值 UUID" />
+  <field key="specValue.tenantId" type="UUID" source="md_product_spec_value.tenant_id，可信租户归属" />
+  <field key="specValue.specificationId" type="UUID" source="md_product_spec_value.specification_id，所属规格 UUID" />
+  <field key="specValue.configId" type="UUID" source="md_product_spec_value.config_id，所属分类配置 UUID" />
+  <field key="specValue.purpose" type="ENUM" source="md_product_spec_value.purpose，固定 SPEC" />
+  <field key="specValue.templateItemId" type="UUID" source="md_product_spec_value.template_item_id，规格模板项 UUID" />
+  <field key="specValue.attributeRevisionId" type="UUID" source="md_product_spec_value.attribute_revision_id，属性修订 UUID" />
+  <field key="specValue.valueType" type="ENUM" source="md_product_spec_value.value_type，属性数据类型" />
+  <field key="specValue.integerValue" type="LONG" source="md_product_spec_value.integer_value，整数规格值" />
+  <field key="specValue.decimalValue" type="DECIMAL" source="md_product_spec_value.decimal_value，小数规格值" />
+  <field key="specValue.booleanValue" type="BOOLEAN" source="md_product_spec_value.boolean_value，布尔规格值" />
+  <field key="specValue.optionId" type="UUID" source="md_product_spec_value.option_id，单选规格选项 UUID" />
+  <field key="specValue.textValue" type="TEXT" source="md_product_spec_value.text_value，文本规格值" />
+  <field key="specValue.dateValue" type="DATE" source="md_product_spec_value.date_value，日期规格值" />
+  <field key="specValue.createdBy" type="UUID" source="md_product_spec_value.created_by，创建账号 UUID" />
+  <field key="specValue.createdAt" type="TIMESTAMP" source="md_product_spec_value.created_at，UTC 创建时间" />
+  <field key="specValue.updatedBy" type="UUID" source="md_product_spec_value.updated_by，最后修改账号 UUID" />
+  <field key="specValue.updatedAt" type="TIMESTAMP" source="md_product_spec_value.updated_at，UTC 最后修改时间" />
+
+  <field key="specChoice.id" type="UUID" source="md_product_spec_choice.id，规格选项值 UUID" />
+  <field key="specChoice.tenantId" type="UUID" source="md_product_spec_choice.tenant_id，可信租户归属" />
+  <field key="specChoice.valueId" type="UUID" source="md_product_spec_choice.value_id，所属规格值 UUID" />
+  <field key="specChoice.attributeRevisionId" type="UUID" source="md_product_spec_choice.attribute_revision_id，属性修订 UUID" />
+  <field key="specChoice.valueType" type="ENUM" source="md_product_spec_choice.value_type，单选或多选类型" />
+  <field key="specChoice.optionId" type="UUID" source="md_product_spec_choice.option_id，标准枚举选项 UUID" />
+  <field key="specChoice.customText" type="TEXT" source="md_product_spec_choice.custom_text，自定义枚举文本" />
+  <field key="specChoice.choiceKey" type="BINARY" source="md_product_spec_choice.choice_key，去重摘要" />
+  <field key="specChoice.singleOwner" type="BINARY" source="md_product_spec_choice.single_owner，单选唯一约束键" />
+  <field key="specChoice.createdBy" type="UUID" source="md_product_spec_choice.created_by，创建账号 UUID" />
+  <field key="specChoice.createdAt" type="TIMESTAMP" source="md_product_spec_choice.created_at，UTC 创建时间" />
+  <field key="specChoice.updatedBy" type="UUID" source="md_product_spec_choice.updated_by，最后修改账号 UUID" />
+  <field key="specChoice.updatedAt" type="TIMESTAMP" source="md_product_spec_choice.updated_at，UTC 最后修改时间" />
+
+  <!-- 6. md_product_sku / md_product_component / md_product_image / md_product_structure_request -->
+  <field key="sku.id" type="UUID" source="md_product_sku.id，商品货号 UUID" />
+  <field key="sku.tenantId" type="UUID" source="md_product_sku.tenant_id，可信租户归属" />
+  <field key="sku.productId" type="UUID" source="md_product_sku.product_id，所属商品 UUID" />
+  <field key="sku.specificationId" type="UUID" source="md_product_sku.specification_id，所属规格 UUID" />
+  <field key="sku.code" type="TEXT" source="md_product_sku.code，货号唯一编码，创建后不可改" />
+  <field key="sku.enabled" type="BOOLEAN" source="md_product_sku.enabled，货号启用状态" />
+  <field key="sku.version" type="LONG" source="md_product_sku.version，货号乐观锁版本" />
+  <field key="sku.measurementConfig" type="JSON" source="md_product_sku.measurement_config，货号专属计量配置 JSON" />
+  <field key="sku.batchTemplateVersionId" type="UUID" source="md_product_sku.batch_template_version_id，货号采用的批次模板版本 UUID" />
+  <field key="sku.attributeTemplateVersionId" type="UUID" source="md_product_sku.attribute_template_version_id，货号采用的普通属性模板版本 UUID" />
+  <field key="sku.attributeValues" type="JSON" source="md_product_sku.attribute_values，货号普通属性值快照 JSON" />
+  <field key="sku.createdBy" type="UUID" source="md_product_sku.created_by，创建账号 UUID" />
+  <field key="sku.createdAt" type="TIMESTAMP" source="md_product_sku.created_at，UTC 创建时间" />
+  <field key="sku.updatedBy" type="UUID" source="md_product_sku.updated_by，最后修改账号 UUID" />
+  <field key="sku.updatedAt" type="TIMESTAMP" source="md_product_sku.updated_at，UTC 最后修改时间" />
+
+  <field key="component.id" type="UUID" source="md_product_component.id，组合明细 UUID" />
+  <field key="component.tenantId" type="UUID" source="md_product_component.tenant_id，可信租户归属" />
+  <field key="component.productId" type="UUID" source="md_product_component.product_id，组合父商品 UUID" />
+  <field key="component.componentProductId" type="UUID" source="md_product_component.component_product_id，组成商品 UUID" />
+  <field key="component.quantity" type="DECIMAL" source="md_product_component.quantity，组成商品基础单位数量" />
+  <field key="component.componentVersion" type="LONG" source="md_product_component.component_version，组成商品绑定版本" />
+  <field key="component.enabled" type="BOOLEAN" source="md_product_component.enabled，组合明细启用状态" />
+  <field key="component.version" type="LONG" source="md_product_component.version，组合明细乐观锁版本" />
+  <field key="component.createdBy" type="UUID" source="md_product_component.created_by，创建账号 UUID" />
+  <field key="component.createdAt" type="TIMESTAMP" source="md_product_component.created_at，UTC 创建时间" />
+  <field key="component.updatedBy" type="UUID" source="md_product_component.updated_by，最后修改账号 UUID" />
+  <field key="component.updatedAt" type="TIMESTAMP" source="md_product_component.updated_at，UTC 最后修改时间" />
+
+  <field key="image.id" type="UUID" source="md_product_image.id，商品图片 UUID" />
+  <field key="image.tenantId" type="UUID" source="md_product_image.tenant_id，可信租户归属" />
+  <field key="image.productId" type="UUID" source="md_product_image.product_id，所属商品 UUID" />
+  <field key="image.mediaType" type="TEXT" source="md_product_image.media_type，经服务端验证的图片 MIME 类型" />
+  <field key="image.imageData" type="BINARY" source="md_product_image.image_data，受控重编码图片字节内容" />
+  <field key="image.contentHash" type="BINARY" source="md_product_image.content_hash，图片内容摘要" />
+  <field key="image.widthPx" type="INTEGER" source="md_product_image.width_px，图片像素宽度" />
+  <field key="image.heightPx" type="INTEGER" source="md_product_image.height_px，图片像素高度" />
+  <field key="image.deletedAt" type="TIMESTAMP" source="md_product_image.deleted_at，解绑 UTC 时间" />
+  <field key="image.createdBy" type="UUID" source="md_product_image.created_by，创建账号 UUID" />
+  <field key="image.createdAt" type="TIMESTAMP" source="md_product_image.created_at，UTC 创建时间" />
+  <field key="image.updatedBy" type="UUID" source="md_product_image.updated_by，最后修改账号 UUID" />
+  <field key="image.updatedAt" type="TIMESTAMP" source="md_product_image.updated_at，UTC 最后修改时间" />
+
+  <field key="migrationReq.id" type="UUID" source="md_product_structure_request.id，结构迁移幂等记录 UUID" />
+  <field key="migrationReq.tenantId" type="UUID" source="md_product_structure_request.tenant_id，可信租户归属" />
+  <field key="migrationReq.accountId" type="UUID" source="md_product_structure_request.account_id，发起账号 UUID" />
+  <field key="migrationReq.productId" type="UUID" source="md_product_structure_request.product_id，迁移商品 UUID" />
+  <field key="migrationReq.operationCode" type="TEXT" source="md_product_structure_request.operation_code，固定操作编码" />
+  <field key="migrationReq.requestKey" type="BINARY" source="md_product_structure_request.request_key，幂等请求键" />
+  <field key="migrationReq.payloadDigest" type="BINARY" source="md_product_structure_request.payload_digest，规范载荷摘要" />
+  <field key="migrationReq.resultProductVersion" type="LONG" source="md_product_structure_request.result_product_version，迁移后商品版本" />
+  <field key="migrationReq.resultStructureRevision" type="LONG" source="md_product_structure_request.result_structure_revision，迁移后结构修订号" />
+  <field key="migrationReq.changeId" type="UUID" source="md_product_structure_request.change_id，生成的变更历史 UUID" />
+  <field key="migrationReq.resultJson" type="JSON" source="md_product_structure_request.result_json，幂等重放回执 JSON" />
+  <field key="migrationReq.completedAt" type="TIMESTAMP" source="md_product_structure_request.completed_at，迁移完成 UTC 时间" />
+  <field key="migrationReq.expiresAt" type="TIMESTAMP" source="md_product_structure_request.expires_at，幂等重放截止 UTC 时间" />
+  <field key="migrationReq.createdBy" type="UUID" source="md_product_structure_request.created_by，创建账号 UUID" />
+  <field key="migrationReq.createdAt" type="TIMESTAMP" source="md_product_structure_request.created_at，UTC 创建时间" />
+  <field key="migrationReq.updatedBy" type="UUID" source="md_product_structure_request.updated_by，最后修改账号 UUID" />
+  <field key="migrationReq.updatedAt" type="TIMESTAMP" source="md_product_structure_request.updated_at，UTC 最后修改时间" />
+
+  <!-- 7. 请求契约与派生展示字段 -->
+  <field key="derived.total" type="LONG" source="分页查询符合授权范围的总条数" />
+  <field key="derived.ok" type="BOOLEAN" source="受控结构启停命令的成功标记" />
+  <field key="derived.replayed" type="BOOLEAN" source="结构迁移幂等重放标记" />
+  <field key="derived.approvalPending" type="BOOLEAN" source="由 md_product_approval.pending_product 推导的待审批状态" />
+  <field key="derived.completionIssues" type="TEXT_LIST" source="ProductCompletenessService 计算的缺失必填或完整性告警列表" />
+  <field key="derived.auditCreatedByName" type="TEXT" source="RecordAuditNames 基于已授权创建账号 UUID 解析的显示名称" />
+  <field key="derived.auditUpdatedByName" type="TEXT" source="RecordAuditNames 基于已授权修改账号 UUID 解析的显示名称" />
+  <field key="derived.organizationName" type="TEXT" source="ResponseReferenceNames 基于已授权归属组织 UUID 解析的组织名称" />
+  <field key="derived.orgOptionId" type="UUID" source="DataAccessReferences/WorkflowPlatform 返回的组织候选 UUID" />
+  <field key="derived.orgOptionName" type="TEXT" source="DataAccessReferences/WorkflowPlatform 返回的组织候选名称" />
+  <field key="derived.categoryConfigRevision" type="LONG" source="关联 md_product_category_config.revision_no" />
+  <field key="derived.categoryConfigPath" type="TEXT" source="关联 md_product_category_config.display_path_snapshot" />
+  <field key="derived.categoryConfigServiceUnitRequired" type="BOOLEAN" source="关联 md_product_category_config.service_unit_required" />
+  <field key="derived.templateBinding" type="UUID" source="关联 md_product_category_template.template_version_id，按用途键索引" />
+  <field key="derived.unitCode" type="TEXT" source="关联 md_product_unit.code" />
+  <field key="derived.unitName" type="TEXT" source="关联 md_product_unit.name" />
+  <field key="derived.unitDimensionCode" type="TEXT" source="关联 md_product_unit.dimension_code" />
+  <field key="derived.unitPrecisionScale" type="INTEGER" source="关联 md_product_unit.precision_scale" />
+  <field key="derived.optionRowId" type="UUID" source="ProductController.options 返回的分类或单位候选 UUID" />
+  <field key="derived.optionRowCode" type="TEXT" source="ProductController.options 返回的分类或单位候选编码" />
+  <field key="derived.optionRowName" type="TEXT" source="ProductController.options 返回的分类或单位候选名称" />
+  <field key="derived.optionRowConfigId" type="UUID" source="ProductController.options 分类候选的当前配置 UUID" />
+  <field key="derived.attrName" type="TEXT" source="关联 md_product_attribute_revision.name" />
+  <field key="derived.attrId" type="UUID" source="关联 md_product_attribute.id" />
+  <field key="derived.attrGroupCode" type="TEXT" source="关联 md_product_attribute_group.code" />
+  <field key="derived.attrGroupName" type="TEXT" source="关联 md_product_attribute_group.name" />
+  <field key="derived.attrNumericScale" type="INTEGER" source="关联 md_product_attribute_revision.numeric_scale" />
+  <field key="derived.attrValidationJson" type="JSON" source="关联 md_product_attribute_revision.validation_json" />
+  <field key="derived.templateItemRequired" type="BOOLEAN" source="关联 md_product_template_item.required_flag" />
+  <field key="derived.templateItemAllowCustom" type="BOOLEAN" source="关联 md_product_template_item.allow_custom" />
+  <field key="derived.templateItemSearchable" type="BOOLEAN" source="关联 md_product_template_item.searchable" />
+  <field key="derived.optionCode" type="TEXT" source="关联 md_product_attribute_option.option_code" />
+  <field key="derived.optionLabel" type="TEXT" source="关联 md_product_attribute_option.label" />
+  <field key="derived.optionEnabled" type="BOOLEAN" source="关联 md_product_attribute_option.enabled" />
+  <field key="derived.effective" type="BOOLEAN" source="ProductStructureService 基于父商品及自身启停推导的生效态" />
+  <field key="derived.reconcileResult" type="TEXT" source="ProductService.reconcileLegacy 生成的新旧商品对账结果编码" />
+  <field key="derived.calcExact" type="TEXT" source="ProductStructureService.calculatePackaging 精确换算结果文本" />
+  <field key="derived.calcDisplay" type="TEXT" source="ProductStructureService.calculatePackaging 展示精度换算结果文本" />
+  <field key="derived.previewToken" type="TEXT" source="ProductPreviewService 生成的短期结构迁移确认令牌" />
+  <field key="derived.previewExecutable" type="BOOLEAN" source="ProductPreviewService 判定的结构迁移可执行标记" />
+  <field key="derived.inputScalarValue" type="TEXT" source="ProductMainData.Value/SpecValue 标量属性输入值" />
+  <field key="derived.inputOptionIds" type="UUID_LIST" source="ProductMainData.Value/SpecValue 标准选项 UUID 列表" />
+  <field key="derived.inputCustomValues" type="TEXT_LIST" source="ProductMainData.Value/SpecValue 自定义枚举文本列表" />
+  <field key="derived.inputReason" type="TEXT" source="结构迁移或旧规格确认请求的变更理由文本" />
+  <field key="derived.inputDroppedItemIds" type="UUID_LIST" source="ProductStructureData.Migration 显式确认退出的模板项 UUID 列表" />
+  <field key="derived.inputRetiredSpecIds" type="UUID_LIST" source="ProductStructureData.Migration 显式确认退出的规格 UUID 列表" />
+  <field key="derived.measureUnitId" type="UUID" source="ProductMeasurement.Unit/Packaging 单位 UUID" />
+  <field key="derived.measureScene" type="ENUM" source="ProductMeasurement.Unit 业务场景 ARRIVAL/INBOUND/OUTBOUND" />
+  <field key="derived.measureMethod" type="ENUM" source="ProductMeasurement.Unit 数量方式 DIRECT/CONVERSION/PACKAGING/MEASURED" />
+  <field key="derived.measureDefault" type="BOOLEAN" source="ProductMeasurement.Unit 同场景默认标记" />
+  <field key="derived.measurePackCode" type="TEXT" source="ProductMeasurement.Packaging 包装编码" />
+  <field key="derived.measurePackName" type="TEXT" source="ProductMeasurement.Packaging 包装名称" />
+  <field key="derived.measurePackQty" type="DECIMAL" source="ProductMeasurement.Packaging 单包装基础单位数量" />
+  <field key="derived.skuInventoryUnitId" type="UUID" source="ProductMeasurement.SkuConfiguration 货号库存单位 UUID" />
+  <field key="derived.skuPricingUnitId" type="UUID" source="ProductMeasurement.SkuConfiguration 货号计价单位 UUID" />
+  <field key="derived.approvalId" type="UUID" source="md_product_approval.id，关联商品审批申请 UUID" />
+  <field key="derived.approvalProductVersion" type="LONG" source="md_product_approval.product_version，审批冻结商品版本" />
+  <field key="derived.approvalState" type="ENUM" source="md_product_approval.state，审批状态" />
+  <field key="derived.approvalInstanceId" type="TEXT" source="md_product_approval.instance_id，关联工作流实例标识" />
+  <field key="derived.approvalCreatedAt" type="TIMESTAMP" source="md_product_approval.created_at，审批创建 UTC 时间" />
+  <field key="derived.approvalUpdatedAt" type="TIMESTAMP" source="md_product_approval.updated_at，审批修改 UTC 时间" />
+  <field key="derived.approvalCreatedBy" type="UUID" source="md_product_approval.created_by，审批创建账号 UUID" />
+  <field key="derived.approvalUpdatedBy" type="UUID" source="md_product_approval.updated_by，审批修改账号 UUID" />
+
+  <!-- ===================== 请求输入视图 ===================== -->
+  <view name="inCreate">
+    <bind path="code" field="product.code" />
+    <bind path="name" field="product.name" />
+    <bind path="shortName" field="product.shortName" />
+    <bind path="categoryId" field="product.categoryId" />
+    <bind path="configId" field="product.categoryConfigId" />
+    <bind path="productForm" field="product.productForm" />
+    <bind path="unitId" field="product.baseUnitId" />
+    <bind path="description" field="product.description" />
+    <bind path="brand" field="product.brand" />
+    <bind path="origin" field="product.originText" />
+    <bind path="barcode" field="product.barcode" />
+    <bind path="organizationId" field="product.organizationId" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+  </view>
+
+  <view name="inUpdate">
+    <bind path="name" field="product.name" />
+    <bind path="shortName" field="product.shortName" />
+    <bind path="description" field="product.description" />
+    <bind path="brand" field="product.brand" />
+    <bind path="origin" field="product.originText" />
+    <bind path="version" field="product.version" />
+    <bind path="barcode" field="product.barcode" />
+    <bind path="organizationId" field="product.organizationId" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+  </view>
+
+  <view name="inStatus">
+    <bind path="status" field="product.status" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="inVersion">
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="inLegacyReview">
+    <bind path="disposition" field="product.legacySpecificationDisposition" />
+    <bind path="reason" field="derived.inputReason" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="inPreviewStructure">
+    <bind path="sourceVersion" field="product.version" />
+    <bind path="sourceStructureRevision" field="product.structureRevision" />
+    <bind path="sourceCategoryConfigId" field="product.categoryConfigId" />
+    <bind path="categoryId" field="product.categoryId" />
+    <bind path="configId" field="product.categoryConfigId" />
+    <bind path="productForm" field="product.productForm" />
+    <bind path="unitId" field="product.baseUnitId" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+    <bind path="droppedItemIds" field="derived.inputDroppedItemIds" />
+    <bind path="reason" field="derived.inputReason" />
+    <bind path="legacyDisposition" field="product.legacySpecificationDisposition" />
+    <bind path="specificationMode" field="product.specificationMode" />
+    <bind path="retiredSpecificationIds" field="derived.inputRetiredSpecIds" />
+  </view>
+
+  <view name="inMigrateStructure">
+    <bind path="previewToken" field="derived.previewToken" />
+    <bind path="change.sourceVersion" field="product.version" />
+    <bind path="change.sourceStructureRevision" field="product.structureRevision" />
+    <bind path="change.sourceCategoryConfigId" field="product.categoryConfigId" />
+    <bind path="change.categoryId" field="product.categoryId" />
+    <bind path="change.configId" field="product.categoryConfigId" />
+    <bind path="change.productForm" field="product.productForm" />
+    <bind path="change.unitId" field="product.baseUnitId" />
+    <bind path="change.values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="change.values.value" field="derived.inputScalarValue" />
+    <bind path="change.values.optionIds" field="derived.inputOptionIds" />
+    <bind path="change.values.customValues" field="derived.inputCustomValues" />
+    <bind path="change.droppedItemIds" field="derived.inputDroppedItemIds" />
+    <bind path="change.reason" field="derived.inputReason" />
+    <bind path="change.legacyDisposition" field="product.legacySpecificationDisposition" />
+    <bind path="change.specificationMode" field="product.specificationMode" />
+    <bind path="change.retiredSpecificationIds" field="derived.inputRetiredSpecIds" />
+  </view>
+
+  <view name="inSaveMeasurement">
+    <bind path="version" field="product.version" />
+    <bind path="units.unitId" field="derived.measureUnitId" />
+    <bind path="units.scene" field="derived.measureScene" />
+    <bind path="units.method" field="derived.measureMethod" />
+    <bind path="units.defaultUnit" field="derived.measureDefault" />
+    <bind path="packaging.code" field="derived.measurePackCode" />
+    <bind path="packaging.name" field="derived.measurePackName" />
+    <bind path="packaging.unitId" field="derived.measureUnitId" />
+    <bind path="packaging.quantity" field="derived.measurePackQty" />
+  </view>
+
+  <view name="inSaveSpecTemplate">
+    <bind path="version" field="product.version" />
+    <bind path="templateVersionId" field="product.specificationTemplateVersionId" />
+  </view>
+
+  <view name="inSaveSkuAttrTemplate">
+    <bind path="version" field="product.version" />
+    <bind path="templateVersionId" field="product.skuAttributeTemplateVersionId" />
+  </view>
+
+  <view name="inSaveSkuAttributes">
+    <bind path="version" field="product.version" />
+    <bind path="rowVersion" field="sku.version" />
+    <bind path="templateVersionId" field="sku.attributeTemplateVersionId" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+  </view>
+
+  <view name="inSaveSkuBatchTemplate">
+    <bind path="version" field="product.version" />
+    <bind path="rowVersion" field="sku.version" />
+    <bind path="templateVersionId" field="sku.batchTemplateVersionId" />
+  </view>
+
+  <view name="inSaveSkuMeasurement">
+    <bind path="version" field="product.version" />
+    <bind path="rowVersion" field="sku.version" />
+    <bind path="measurement.inventoryUnitId" field="derived.skuInventoryUnitId" />
+    <bind path="measurement.pricingUnitId" field="derived.skuPricingUnitId" />
+    <bind path="measurement.packaging.code" field="derived.measurePackCode" />
+    <bind path="measurement.packaging.name" field="derived.measurePackName" />
+    <bind path="measurement.packaging.unitId" field="derived.measureUnitId" />
+    <bind path="measurement.packaging.quantity" field="derived.measurePackQty" />
+  </view>
+
+  <view name="inCreateSpec">
+    <bind path="name" field="spec.name" />
+    <bind path="description" field="spec.description" />
+    <bind path="version" field="product.version" />
+    <bind path="values.templateItemId" field="specValue.templateItemId" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+  </view>
+
+  <view name="inCreateSku">
+    <bind path="specificationId" field="sku.specificationId" />
+    <bind path="code" field="sku.code" />
+    <bind path="version" field="product.version" />
+    <bind path="measurement.inventoryUnitId" field="derived.skuInventoryUnitId" />
+    <bind path="measurement.pricingUnitId" field="derived.skuPricingUnitId" />
+    <bind path="measurement.packaging.code" field="derived.measurePackCode" />
+    <bind path="measurement.packaging.name" field="derived.measurePackName" />
+    <bind path="measurement.packaging.unitId" field="derived.measureUnitId" />
+    <bind path="measurement.packaging.quantity" field="derived.measurePackQty" />
+  </view>
+
+  <view name="inAddComponent">
+    <bind path="componentId" field="component.componentProductId" />
+    <bind path="quantity" field="component.quantity" />
+    <bind path="componentVersion" field="component.componentVersion" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="inSetStructureState">
+    <bind path="enabled" field="spec.enabled" />
+    <bind path="rowVersion" field="spec.version" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <!-- ===================== 响应输出视图 ===================== -->
+  <view name="outList">
+    <bind path="total" field="derived.total" />
+    <bind path="rows.id" field="product.id" />
+    <bind path="rows.organizationId" field="product.organizationId" />
+    <bind path="rows.code" field="product.code" />
+    <bind path="rows.name" field="product.name" />
+    <bind path="rows.productForm" field="product.productForm" />
+    <bind path="rows.status" field="product.status" />
+    <bind path="rows.structureState" field="product.structureState" />
+    <bind path="rows.archivedAt" field="product.draftArchivedAt" />
+    <bind path="rows.version" field="product.version" />
+    <bind path="rows.updatedAt" field="product.updatedAt" />
+    <bind path="rows.audit.createdBy" field="product.createdBy" />
+    <bind path="rows.audit.createdAt" field="product.createdAt" />
+    <bind path="rows.audit.updatedBy" field="product.updatedBy" />
+    <bind path="rows.audit.updatedAt" field="product.updatedAt" />
+    <bind path="rows.audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="rows.audit.updatedByName" field="derived.auditUpdatedByName" />
+  </view>
+
+  <view name="outSnapshot">
+    <bind path="id" field="product.id" />
+    <bind path="organizationId" field="product.organizationId" />
+    <bind path="organizationName" field="derived.organizationName" />
+    <bind path="code" field="product.code" />
+    <bind path="name" field="product.name" />
+    <bind path="shortName" field="product.shortName" />
+    <bind path="description" field="product.description" />
+    <bind path="brand" field="product.brand" />
+    <bind path="origin" field="product.originText" />
+    <bind path="categoryId" field="product.categoryId" />
+    <bind path="configId" field="product.categoryConfigId" />
+    <bind path="productForm" field="product.productForm" />
+    <bind path="specificationMode" field="product.specificationMode" />
+    <bind path="unitId" field="product.baseUnitId" />
+    <bind path="status" field="product.status" />
+    <bind path="structureState" field="product.structureState" />
+    <bind path="legacySpecificationOriginal" field="product.legacySpecificationOriginal" />
+    <bind path="legacyDisposition" field="product.legacySpecificationDisposition" />
+    <bind path="barcode" field="product.barcode" />
+    <bind path="legacyUnitOriginal" field="product.legacyUnitOriginal" />
+    <bind path="createdBy" field="product.createdBy" />
+    <bind path="updatedBy" field="product.updatedBy" />
+    <bind path="archivedAt" field="product.draftArchivedAt" />
+    <bind path="createdAt" field="product.createdAt" />
+    <bind path="updatedAt" field="product.updatedAt" />
+    <bind path="legacySourceVersion" field="product.legacySourceVersion" />
+    <bind path="legacyEnabled" field="product.legacyEnabledSnapshot" />
+    <bind path="version" field="product.version" />
+    <bind path="structureRevision" field="product.structureRevision" />
+    <bind path="measurementConfig" field="product.measurementConfig" />
+    <bind path="skuAttributeTemplateVersionId" field="product.skuAttributeTemplateVersionId" />
+    <bind path="specificationTemplateVersionId" field="product.specificationTemplateVersionId" />
+    <bind path="approvalPending" field="derived.approvalPending" />
+    <bind path="schemaVersion" field="change.schemaVersion" />
+    <bind path="completionIssues" field="derived.completionIssues" />
+    <bind path="audit.createdBy" field="product.createdBy" />
+    <bind path="audit.createdAt" field="product.createdAt" />
+    <bind path="audit.updatedBy" field="product.updatedBy" />
+    <bind path="audit.updatedAt" field="product.updatedAt" />
+    <bind path="audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="audit.updatedByName" field="derived.auditUpdatedByName" />
+    <bind path="categoryConfiguration.revision" field="derived.categoryConfigRevision" />
+    <bind path="categoryConfiguration.path" field="derived.categoryConfigPath" />
+    <bind path="categoryConfiguration.serviceUnitRequired" field="derived.categoryConfigServiceUnitRequired" />
+    <bind path="baseUnit.code" field="derived.unitCode" />
+    <bind path="baseUnit.name" field="derived.unitName" />
+    <bind path="baseUnit.dimensionCode" field="derived.unitDimensionCode" />
+    <bind path="baseUnit.precisionScale" field="derived.unitPrecisionScale" />
+    <bind path="templates.*" field="derived.templateBinding" />
+    <bind path="specifications.id" field="spec.id" />
+    <bind path="specifications.mode" field="spec.mode" />
+    <bind path="specifications.name" field="spec.name" />
+    <bind path="specifications.enabled" field="spec.enabled" />
+    <bind path="specifications.retiredAt" field="spec.retiredAt" />
+    <bind path="specifications.templateVersionId" field="spec.templateVersionId" />
+    <bind path="specifications.combination" field="spec.combinationCanonical" />
+    <bind path="specificationValues.specificationId" field="specValue.specificationId" />
+    <bind path="specificationValues.templateItemId" field="specValue.templateItemId" />
+    <bind path="specificationValues.attributeName" field="derived.attrName" />
+    <bind path="specificationValues.dataType" field="specValue.valueType" />
+    <bind path="specificationValues.unitCode" field="derived.unitCode" />
+    <bind path="specificationValues.textValue" field="specValue.textValue" />
+    <bind path="specificationValues.dateValue" field="specValue.dateValue" />
+    <bind path="specificationValues.integerValue" field="specValue.integerValue" />
+    <bind path="specificationValues.decimalValue" field="specValue.decimalValue" />
+    <bind path="specificationValues.booleanValue" field="specValue.booleanValue" />
+    <bind path="specificationValues.optionLabel" field="derived.optionLabel" />
+    <bind path="specificationChoices.specificationId" field="specValue.specificationId" />
+    <bind path="specificationChoices.templateItemId" field="specValue.templateItemId" />
+    <bind path="specificationChoices.optionId" field="specChoice.optionId" />
+    <bind path="specificationChoices.label" field="derived.optionLabel" />
+    <bind path="specificationChoices.customText" field="specChoice.customText" />
+    <bind path="skus.id" field="sku.id" />
+    <bind path="skus.specificationId" field="sku.specificationId" />
+    <bind path="skus.code" field="sku.code" />
+    <bind path="skus.enabled" field="sku.enabled" />
+    <bind path="skus.version" field="sku.version" />
+    <bind path="skus.batchTemplateVersionId" field="sku.batchTemplateVersionId" />
+    <bind path="skus.attributeTemplateVersionId" field="sku.attributeTemplateVersionId" />
+    <bind path="skus.attributeValues" field="sku.attributeValues" />
+    <bind path="skus.measurementConfig" field="sku.measurementConfig" />
+    <bind path="components.componentId" field="component.componentProductId" />
+    <bind path="components.componentCode" field="product.code" />
+    <bind path="components.componentName" field="product.name" />
+    <bind path="components.quantity" field="component.quantity" />
+    <bind path="components.componentVersion" field="component.componentVersion" />
+    <bind path="components.enabled" field="component.enabled" />
+    <bind path="images.id" field="image.id" />
+    <bind path="images.contentHash" field="image.contentHash" />
+    <bind path="images.width" field="image.widthPx" />
+    <bind path="images.height" field="image.heightPx" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.revisionId" field="attrValue.attributeRevisionId" />
+    <bind path="values.attributeName" field="derived.attrName" />
+    <bind path="values.dataType" field="attrValue.valueType" />
+    <bind path="values.textValue" field="attrValue.textValue" />
+    <bind path="values.integerValue" field="attrValue.integerValue" />
+    <bind path="values.decimalValue" field="attrValue.decimalValue" />
+    <bind path="values.booleanValue" field="attrValue.booleanValue" />
+    <bind path="values.dateValue" field="attrValue.dateValue" />
+    <bind path="choices.templateItemId" field="attrValue.templateItemId" />
+    <bind path="choices.optionId" field="attrChoice.optionId" />
+    <bind path="choices.optionCode" field="derived.optionCode" />
+    <bind path="choices.label" field="derived.optionLabel" />
+    <bind path="choices.customText" field="attrChoice.customText" />
+  </view>
+
+  <view name="outChanges">
+    <bind path="total" field="derived.total" />
+    <bind path="rows.id" field="change.id" />
+    <bind path="rows.version" field="change.toVersion" />
+    <bind path="rows.eventType" field="change.eventType" />
+    <bind path="rows.beforeSnapshot" field="change.beforeSnapshot" />
+    <bind path="rows.afterSnapshot" field="change.afterSnapshot" />
+    <bind path="rows.schemaVersion" field="change.schemaVersion" />
+    <bind path="rows.createdAt" field="change.createdAt" />
+    <bind path="rows.createdBy" field="change.createdBy" />
+  </view>
+
+  <view name="outPreviewStructure">
+    <bind path="sourceVersion" field="product.version" />
+    <bind path="sourceStructureRevision" field="product.structureRevision" />
+    <bind path="sourceConfigId" field="product.categoryConfigId" />
+    <bind path="sourceStatus" field="product.status" />
+    <bind path="target.sourceVersion" field="product.version" />
+    <bind path="target.sourceStructureRevision" field="product.structureRevision" />
+    <bind path="target.sourceCategoryConfigId" field="product.categoryConfigId" />
+    <bind path="target.categoryId" field="product.categoryId" />
+    <bind path="target.configId" field="product.categoryConfigId" />
+    <bind path="target.productForm" field="product.productForm" />
+    <bind path="target.unitId" field="product.baseUnitId" />
+    <bind path="target.values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="target.values.value" field="derived.inputScalarValue" />
+    <bind path="target.values.optionIds" field="derived.inputOptionIds" />
+    <bind path="target.values.customValues" field="derived.inputCustomValues" />
+    <bind path="target.droppedItemIds" field="derived.inputDroppedItemIds" />
+    <bind path="target.reason" field="derived.inputReason" />
+    <bind path="target.legacyDisposition" field="product.legacySpecificationDisposition" />
+    <bind path="target.specificationMode" field="product.specificationMode" />
+    <bind path="target.retiredSpecificationIds" field="derived.inputRetiredSpecIds" />
+    <bind path="completionIssues" field="derived.completionIssues" />
+    <bind path="droppedItemIds" field="derived.inputDroppedItemIds" />
+    <bind path="canonicalPayloadDigest" field="migrationReq.payloadDigest" />
+    <bind path="previewToken" field="derived.previewToken" />
+    <bind path="expiresAt" field="migrationReq.expiresAt" />
+    <bind path="executable" field="derived.previewExecutable" />
+  </view>
+
+  <view name="outMigrateStructure">
+    <bind path="productId" field="migrationReq.productId" />
+    <bind path="resultVersion" field="migrationReq.resultProductVersion" />
+    <bind path="resultStructureRevision" field="migrationReq.resultStructureRevision" />
+    <bind path="changeId" field="migrationReq.changeId" />
+    <bind path="replayUntil" field="migrationReq.expiresAt" />
+    <bind path="replayed" field="derived.replayed" />
+  </view>
+
+  <view name="outOptions">
+    <bind path="total" field="derived.total" />
+    <bind path="rows.id" field="derived.optionRowId" />
+    <bind path="rows.code" field="derived.optionRowCode" />
+    <bind path="rows.name" field="derived.optionRowName" />
+    <bind path="rows.configId" field="derived.optionRowConfigId" />
+    <bind path="rows.dimensionCode" field="derived.unitDimensionCode" />
+    <bind path="rows.precisionScale" field="derived.unitPrecisionScale" />
+  </view>
+
+  <view name="outConfiguration">
+    <bind path="id" field="product.categoryConfigId" />
+    <bind path="categoryId" field="product.categoryId" />
+    <bind path="revision" field="derived.categoryConfigRevision" />
+    <bind path="path" field="derived.categoryConfigPath" />
+    <bind path="serviceUnitRequired" field="derived.categoryConfigServiceUnitRequired" />
+    <bind path="templates.*" field="derived.templateBinding" />
+    <bind path="fields.templateItemId" field="attrValue.templateItemId" />
+    <bind path="fields.attributeId" field="derived.attrId" />
+    <bind path="fields.revisionId" field="attrValue.attributeRevisionId" />
+    <bind path="fields.purpose" field="specValue.purpose" />
+    <bind path="fields.name" field="derived.attrName" />
+    <bind path="fields.dataType" field="attrValue.valueType" />
+    <bind path="fields.numericScale" field="derived.attrNumericScale" />
+    <bind path="fields.validationJson" field="derived.attrValidationJson" />
+    <bind path="fields.groupCode" field="derived.attrGroupCode" />
+    <bind path="fields.groupName" field="derived.attrGroupName" />
+    <bind path="fields.requiredFlag" field="derived.templateItemRequired" />
+    <bind path="fields.searchable" field="derived.templateItemSearchable" />
+    <bind path="fields.allowCustom" field="derived.templateItemAllowCustom" />
+    <bind path="fields.unitId" field="product.baseUnitId" />
+    <bind path="fields.unitCode" field="derived.unitCode" />
+    <bind path="fields.unitName" field="derived.unitName" />
+    <bind path="fields.options.id" field="attrChoice.optionId" />
+    <bind path="fields.options.code" field="derived.optionCode" />
+    <bind path="fields.options.label" field="derived.optionLabel" />
+    <bind path="fields.options.enabled" field="derived.optionEnabled" />
+  </view>
+
+  <view name="outListConfigurations">
+    <bind path="total" field="derived.total" />
+    <bind path="rows.id" field="product.categoryConfigId" />
+    <bind path="rows.revision" field="derived.categoryConfigRevision" />
+    <bind path="rows.path" field="derived.categoryConfigPath" />
+  </view>
+
+  <view name="outReconcileLegacy">
+    <bind path="total" field="derived.total" />
+    <bind path="rows.id" field="legacy.id" />
+    <bind path="rows.code" field="legacy.code" />
+    <bind path="rows.result" field="derived.reconcileResult" />
+  </view>
+
+  <view name="outMeasurement">
+    <bind path="baseUnitId" field="product.baseUnitId" />
+    <bind path="version" field="product.version" />
+    <bind path="configuration.units.unitId" field="derived.measureUnitId" />
+    <bind path="configuration.units.scene" field="derived.measureScene" />
+    <bind path="configuration.units.method" field="derived.measureMethod" />
+    <bind path="configuration.units.defaultUnit" field="derived.measureDefault" />
+    <bind path="configuration.packaging.code" field="derived.measurePackCode" />
+    <bind path="configuration.packaging.name" field="derived.measurePackName" />
+    <bind path="configuration.packaging.unitId" field="derived.measureUnitId" />
+    <bind path="configuration.packaging.quantity" field="derived.measurePackQty" />
+  </view>
+
+  <view name="outVersion">
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="outVersionAndRow">
+    <bind path="version" field="product.version" />
+    <bind path="rowVersion" field="sku.version" />
+  </view>
+
+  <view name="outId">
+    <bind path="id" field="spec.id" />
+  </view>
+
+  <view name="outIdAndVersion">
+    <bind path="id" field="image.id" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="outOk">
+    <bind path="ok" field="derived.ok" />
+  </view>
+
+  <view name="outCalculatePackaging">
+    <bind path="exact" field="derived.calcExact" />
+    <bind path="display" field="derived.calcDisplay" />
+    <bind path="baseUnitId" field="product.baseUnitId" />
+    <bind path="version" field="product.version" />
+  </view>
+
+  <view name="outSkuAttributes">
+    <bind path="version" field="product.version" />
+    <bind path="rowVersion" field="sku.version" />
+    <bind path="templateVersionId" field="sku.attributeTemplateVersionId" />
+    <bind path="fields.attributeId" field="derived.attrId" />
+    <bind path="fields.name" field="derived.attrName" />
+    <bind path="fields.groupCode" field="derived.attrGroupCode" />
+    <bind path="fields.groupName" field="derived.attrGroupName" />
+    <bind path="fields.unitId" field="product.baseUnitId" />
+    <bind path="fields.unitCode" field="derived.unitCode" />
+    <bind path="fields.unitName" field="derived.unitName" />
+    <bind path="fields.templateItemId" field="attrValue.templateItemId" />
+    <bind path="fields.revisionId" field="attrValue.attributeRevisionId" />
+    <bind path="fields.purpose" field="specValue.purpose" />
+    <bind path="fields.dataType" field="attrValue.valueType" />
+    <bind path="fields.numericScale" field="derived.attrNumericScale" />
+    <bind path="fields.validationJson" field="derived.attrValidationJson" />
+    <bind path="fields.requiredFlag" field="derived.templateItemRequired" />
+    <bind path="fields.allowCustom" field="derived.templateItemAllowCustom" />
+    <bind path="fields.searchable" field="derived.templateItemSearchable" />
+    <bind path="fields.options.id" field="attrChoice.optionId" />
+    <bind path="fields.options.code" field="derived.optionCode" />
+    <bind path="fields.options.label" field="derived.optionLabel" />
+    <bind path="fields.options.enabled" field="derived.optionEnabled" />
+    <bind path="values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="values.name" field="derived.attrName" />
+    <bind path="values.dataType" field="attrValue.valueType" />
+    <bind path="values.value" field="derived.inputScalarValue" />
+    <bind path="values.optionIds" field="derived.inputOptionIds" />
+    <bind path="values.customValues" field="derived.inputCustomValues" />
+  </view>
+
+  <view name="outStructure">
+    <bind path="mode" field="product.specificationMode" />
+    <bind path="form" field="product.productForm" />
+    <bind path="version" field="product.version" />
+    <bind path="specificationTemplateVersionId" field="product.specificationTemplateVersionId" />
+    <bind path="specificationFields.attributeId" field="derived.attrId" />
+    <bind path="specificationFields.name" field="derived.attrName" />
+    <bind path="specificationFields.groupCode" field="derived.attrGroupCode" />
+    <bind path="specificationFields.groupName" field="derived.attrGroupName" />
+    <bind path="specificationFields.unitId" field="product.baseUnitId" />
+    <bind path="specificationFields.unitCode" field="derived.unitCode" />
+    <bind path="specificationFields.unitName" field="derived.unitName" />
+    <bind path="specificationFields.templateItemId" field="specValue.templateItemId" />
+    <bind path="specificationFields.revisionId" field="specValue.attributeRevisionId" />
+    <bind path="specificationFields.purpose" field="specValue.purpose" />
+    <bind path="specificationFields.dataType" field="specValue.valueType" />
+    <bind path="specificationFields.numericScale" field="derived.attrNumericScale" />
+    <bind path="specificationFields.validationJson" field="derived.attrValidationJson" />
+    <bind path="specificationFields.requiredFlag" field="derived.templateItemRequired" />
+    <bind path="specificationFields.allowCustom" field="derived.templateItemAllowCustom" />
+    <bind path="specificationFields.searchable" field="derived.templateItemSearchable" />
+    <bind path="specificationFields.options.id" field="specChoice.optionId" />
+    <bind path="specificationFields.options.code" field="derived.optionCode" />
+    <bind path="specificationFields.options.label" field="derived.optionLabel" />
+    <bind path="specificationFields.options.enabled" field="derived.optionEnabled" />
+    <bind path="specifications.id" field="spec.id" />
+    <bind path="specifications.name" field="spec.name" />
+    <bind path="specifications.description" field="spec.description" />
+    <bind path="specifications.mode" field="spec.mode" />
+    <bind path="specifications.enabled" field="spec.enabled" />
+    <bind path="specifications.version" field="spec.version" />
+    <bind path="specifications.retiredAt" field="spec.retiredAt" />
+    <bind path="specifications.effective" field="derived.effective" />
+    <bind path="specifications.values.id" field="specValue.id" />
+    <bind path="specifications.values.templateItemId" field="specValue.templateItemId" />
+    <bind path="specifications.values.name" field="derived.attrName" />
+    <bind path="specifications.values.dataType" field="specValue.valueType" />
+    <bind path="specifications.values.unitCode" field="derived.unitCode" />
+    <bind path="specifications.values.textValue" field="specValue.textValue" />
+    <bind path="specifications.values.dateValue" field="specValue.dateValue" />
+    <bind path="specifications.values.integerValue" field="specValue.integerValue" />
+    <bind path="specifications.values.decimalValue" field="specValue.decimalValue" />
+    <bind path="specifications.values.booleanValue" field="specValue.booleanValue" />
+    <bind path="specifications.values.optionId" field="specValue.optionId" />
+    <bind path="specifications.values.choices.optionId" field="specChoice.optionId" />
+    <bind path="specifications.values.choices.label" field="derived.optionLabel" />
+    <bind path="specifications.values.choices.customText" field="specChoice.customText" />
+    <bind path="specifications.audit.createdBy" field="spec.createdBy" />
+    <bind path="specifications.audit.createdAt" field="spec.createdAt" />
+    <bind path="specifications.audit.updatedBy" field="spec.updatedBy" />
+    <bind path="specifications.audit.updatedAt" field="spec.updatedAt" />
+    <bind path="specifications.audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="specifications.audit.updatedByName" field="derived.auditUpdatedByName" />
+    <bind path="skus.id" field="sku.id" />
+    <bind path="skus.specificationId" field="sku.specificationId" />
+    <bind path="skus.code" field="sku.code" />
+    <bind path="skus.enabled" field="sku.enabled" />
+    <bind path="skus.version" field="sku.version" />
+    <bind path="skus.batchTemplateVersionId" field="sku.batchTemplateVersionId" />
+    <bind path="skus.effective" field="derived.effective" />
+    <bind path="skus.measurement.inventoryUnitId" field="derived.skuInventoryUnitId" />
+    <bind path="skus.measurement.pricingUnitId" field="derived.skuPricingUnitId" />
+    <bind path="skus.measurement.packaging.code" field="derived.measurePackCode" />
+    <bind path="skus.measurement.packaging.name" field="derived.measurePackName" />
+    <bind path="skus.measurement.packaging.unitId" field="derived.measureUnitId" />
+    <bind path="skus.measurement.packaging.quantity" field="derived.measurePackQty" />
+    <bind path="skus.audit.createdBy" field="sku.createdBy" />
+    <bind path="skus.audit.createdAt" field="sku.createdAt" />
+    <bind path="skus.audit.updatedBy" field="sku.updatedBy" />
+    <bind path="skus.audit.updatedAt" field="sku.updatedAt" />
+    <bind path="skus.audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="skus.audit.updatedByName" field="derived.auditUpdatedByName" />
+    <bind path="components.id" field="component.id" />
+    <bind path="components.componentId" field="component.componentProductId" />
+    <bind path="components.code" field="product.code" />
+    <bind path="components.name" field="product.name" />
+    <bind path="components.quantity" field="component.quantity" />
+    <bind path="components.componentVersion" field="component.componentVersion" />
+    <bind path="components.enabled" field="component.enabled" />
+    <bind path="components.version" field="component.version" />
+    <bind path="components.effective" field="derived.effective" />
+    <bind path="components.audit.createdBy" field="component.createdBy" />
+    <bind path="components.audit.createdAt" field="component.createdAt" />
+    <bind path="components.audit.updatedBy" field="component.updatedBy" />
+    <bind path="components.audit.updatedAt" field="component.updatedAt" />
+    <bind path="components.audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="components.audit.updatedByName" field="derived.auditUpdatedByName" />
+  </view>
+
+  <view name="outImages">
+    <bind path="id" field="image.id" />
+    <bind path="width" field="image.widthPx" />
+    <bind path="height" field="image.heightPx" />
+    <bind path="mediaType" field="image.mediaType" />
+    <bind path="audit.createdBy" field="image.createdBy" />
+    <bind path="audit.createdAt" field="image.createdAt" />
+    <bind path="audit.updatedBy" field="image.updatedBy" />
+    <bind path="audit.updatedAt" field="image.updatedAt" />
+    <bind path="audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="audit.updatedByName" field="derived.auditUpdatedByName" />
+  </view>
+
+  <view name="outImageBinary">
+    <bind path="$" field="image.imageData" />
+  </view>
+
+  <view name="outOrganizations">
+    <bind path="id" field="derived.orgOptionId" />
+    <bind path="name" field="derived.orgOptionName" />
+  </view>
+
+  <view name="outApprovals">
+    <bind path="id" field="derived.approvalId" />
+    <bind path="productVersion" field="derived.approvalProductVersion" />
+    <bind path="state" field="derived.approvalState" />
+    <bind path="instanceId" field="derived.approvalInstanceId" />
+    <bind path="createdAt" field="derived.approvalCreatedAt" />
+    <bind path="updatedAt" field="derived.approvalUpdatedAt" />
+    <bind path="audit.createdBy" field="derived.approvalCreatedBy" />
+    <bind path="audit.createdAt" field="derived.approvalCreatedAt" />
+    <bind path="audit.updatedBy" field="derived.approvalUpdatedBy" />
+    <bind path="audit.updatedAt" field="derived.approvalUpdatedAt" />
+    <bind path="audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="audit.updatedByName" field="derived.auditUpdatedByName" />
+  </view>
+
+  <view name="outApprovalSnapshot">
+    <bind path="state" field="derived.approvalState" />
+    <bind path="productVersion" field="derived.approvalProductVersion" />
+    <bind path="snapshot.id" field="product.id" />
+    <bind path="snapshot.organizationId" field="product.organizationId" />
+    <bind path="snapshot.code" field="product.code" />
+    <bind path="snapshot.name" field="product.name" />
+    <bind path="snapshot.shortName" field="product.shortName" />
+    <bind path="snapshot.description" field="product.description" />
+    <bind path="snapshot.brand" field="product.brand" />
+    <bind path="snapshot.origin" field="product.originText" />
+    <bind path="snapshot.categoryId" field="product.categoryId" />
+    <bind path="snapshot.configId" field="product.categoryConfigId" />
+    <bind path="snapshot.productForm" field="product.productForm" />
+    <bind path="snapshot.specificationMode" field="product.specificationMode" />
+    <bind path="snapshot.unitId" field="product.baseUnitId" />
+    <bind path="snapshot.status" field="product.status" />
+    <bind path="snapshot.structureState" field="product.structureState" />
+    <bind path="snapshot.legacySpecificationOriginal" field="product.legacySpecificationOriginal" />
+    <bind path="snapshot.legacyDisposition" field="product.legacySpecificationDisposition" />
+    <bind path="snapshot.barcode" field="product.barcode" />
+    <bind path="snapshot.legacyUnitOriginal" field="product.legacyUnitOriginal" />
+    <bind path="snapshot.createdBy" field="product.createdBy" />
+    <bind path="snapshot.updatedBy" field="product.updatedBy" />
+    <bind path="snapshot.archivedAt" field="product.draftArchivedAt" />
+    <bind path="snapshot.createdAt" field="product.createdAt" />
+    <bind path="snapshot.updatedAt" field="product.updatedAt" />
+    <bind path="snapshot.legacySourceVersion" field="product.legacySourceVersion" />
+    <bind path="snapshot.legacyEnabled" field="product.legacyEnabledSnapshot" />
+    <bind path="snapshot.version" field="product.version" />
+    <bind path="snapshot.structureRevision" field="product.structureRevision" />
+    <bind path="snapshot.measurementConfig" field="product.measurementConfig" />
+    <bind path="snapshot.skuAttributeTemplateVersionId" field="product.skuAttributeTemplateVersionId" />
+    <bind path="snapshot.specificationTemplateVersionId" field="product.specificationTemplateVersionId" />
+    <bind path="snapshot.approvalPending" field="derived.approvalPending" />
+    <bind path="snapshot.schemaVersion" field="change.schemaVersion" />
+    <bind path="snapshot.completionIssues" field="derived.completionIssues" />
+    <bind path="snapshot.audit.createdBy" field="product.createdBy" />
+    <bind path="snapshot.audit.createdAt" field="product.createdAt" />
+    <bind path="snapshot.audit.updatedBy" field="product.updatedBy" />
+    <bind path="snapshot.audit.updatedAt" field="product.updatedAt" />
+    <bind path="snapshot.categoryConfiguration.revision" field="derived.categoryConfigRevision" />
+    <bind path="snapshot.categoryConfiguration.path" field="derived.categoryConfigPath" />
+    <bind path="snapshot.categoryConfiguration.serviceUnitRequired" field="derived.categoryConfigServiceUnitRequired" />
+    <bind path="snapshot.baseUnit.code" field="derived.unitCode" />
+    <bind path="snapshot.baseUnit.name" field="derived.unitName" />
+    <bind path="snapshot.baseUnit.dimensionCode" field="derived.unitDimensionCode" />
+    <bind path="snapshot.baseUnit.precisionScale" field="derived.unitPrecisionScale" />
+    <bind path="snapshot.templates.*" field="derived.templateBinding" />
+    <bind path="snapshot.specifications.id" field="spec.id" />
+    <bind path="snapshot.specifications.mode" field="spec.mode" />
+    <bind path="snapshot.specifications.name" field="spec.name" />
+    <bind path="snapshot.specifications.enabled" field="spec.enabled" />
+    <bind path="snapshot.specifications.retiredAt" field="spec.retiredAt" />
+    <bind path="snapshot.specifications.templateVersionId" field="spec.templateVersionId" />
+    <bind path="snapshot.specifications.combination" field="spec.combinationCanonical" />
+    <bind path="snapshot.specificationValues.specificationId" field="specValue.specificationId" />
+    <bind path="snapshot.specificationValues.templateItemId" field="specValue.templateItemId" />
+    <bind path="snapshot.specificationValues.attributeName" field="derived.attrName" />
+    <bind path="snapshot.specificationValues.dataType" field="specValue.valueType" />
+    <bind path="snapshot.specificationValues.unitCode" field="derived.unitCode" />
+    <bind path="snapshot.specificationValues.textValue" field="specValue.textValue" />
+    <bind path="snapshot.specificationValues.dateValue" field="specValue.dateValue" />
+    <bind path="snapshot.specificationValues.integerValue" field="specValue.integerValue" />
+    <bind path="snapshot.specificationValues.decimalValue" field="specValue.decimalValue" />
+    <bind path="snapshot.specificationValues.booleanValue" field="specValue.booleanValue" />
+    <bind path="snapshot.specificationValues.optionLabel" field="derived.optionLabel" />
+    <bind path="snapshot.specificationChoices.specificationId" field="specValue.specificationId" />
+    <bind path="snapshot.specificationChoices.templateItemId" field="specValue.templateItemId" />
+    <bind path="snapshot.specificationChoices.optionId" field="specChoice.optionId" />
+    <bind path="snapshot.specificationChoices.label" field="derived.optionLabel" />
+    <bind path="snapshot.specificationChoices.customText" field="specChoice.customText" />
+    <bind path="snapshot.skus.id" field="sku.id" />
+    <bind path="snapshot.skus.specificationId" field="sku.specificationId" />
+    <bind path="snapshot.skus.code" field="sku.code" />
+    <bind path="snapshot.skus.enabled" field="sku.enabled" />
+    <bind path="snapshot.skus.version" field="sku.version" />
+    <bind path="snapshot.skus.batchTemplateVersionId" field="sku.batchTemplateVersionId" />
+    <bind path="snapshot.skus.attributeTemplateVersionId" field="sku.attributeTemplateVersionId" />
+    <bind path="snapshot.skus.attributeValues" field="sku.attributeValues" />
+    <bind path="snapshot.skus.measurementConfig" field="sku.measurementConfig" />
+    <bind path="snapshot.components.componentId" field="component.componentProductId" />
+    <bind path="snapshot.components.componentCode" field="product.code" />
+    <bind path="snapshot.components.componentName" field="product.name" />
+    <bind path="snapshot.components.quantity" field="component.quantity" />
+    <bind path="snapshot.components.componentVersion" field="component.componentVersion" />
+    <bind path="snapshot.components.enabled" field="component.enabled" />
+    <bind path="snapshot.images.id" field="image.id" />
+    <bind path="snapshot.images.contentHash" field="image.contentHash" />
+    <bind path="snapshot.images.width" field="image.widthPx" />
+    <bind path="snapshot.images.height" field="image.heightPx" />
+    <bind path="snapshot.values.templateItemId" field="attrValue.templateItemId" />
+    <bind path="snapshot.values.revisionId" field="attrValue.attributeRevisionId" />
+    <bind path="snapshot.values.attributeName" field="derived.attrName" />
+    <bind path="snapshot.values.dataType" field="attrValue.valueType" />
+    <bind path="snapshot.values.textValue" field="attrValue.textValue" />
+    <bind path="snapshot.values.integerValue" field="attrValue.integerValue" />
+    <bind path="snapshot.values.decimalValue" field="attrValue.decimalValue" />
+    <bind path="snapshot.values.booleanValue" field="attrValue.booleanValue" />
+    <bind path="snapshot.values.dateValue" field="attrValue.dateValue" />
+    <bind path="snapshot.choices.templateItemId" field="attrValue.templateItemId" />
+    <bind path="snapshot.choices.optionId" field="attrChoice.optionId" />
+    <bind path="snapshot.choices.optionCode" field="derived.optionCode" />
+    <bind path="snapshot.choices.label" field="derived.optionLabel" />
+    <bind path="snapshot.choices.customText" field="attrChoice.customText" />
+  </view>
+
+  <!-- ===================== 全部 39 个端点路由 ===================== -->
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#list" operation="list" output="outList" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#create" operation="create" input="inCreate" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#status" operation="setStatus" input="inStatus" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#read" operation="read" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#update" operation="update" input="inUpdate" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#archive" operation="archiveDraft" input="inVersion" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#restore" operation="restoreDraft" input="inVersion" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#changes" operation="readChanges" output="outChanges" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#preview" operation="previewStructure" input="inPreviewStructure" output="outPreviewStructure" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#migrate" operation="migrateStructure" input="inMigrateStructure" output="outMigrateStructure" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#options" operation="options" output="outOptions" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#configuration" operation="readConfiguration" output="outConfiguration" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#configurations" operation="listConfigurations" output="outListConfigurations" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#reviewLegacy" operation="reviewLegacySpecification" input="inLegacyReview" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#stage" operation="stageLegacy" output="outSnapshot" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#reconcile" operation="reconcileLegacy" output="outReconcileLegacy" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#createOrganizations" operation="createOrganizations" output="outOrganizations" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductController#updateOrganizations" operation="updateOrganizations" output="outOrganizations" />
+
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#measurement" operation="readMeasurement" output="outMeasurement" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveMeasurement" operation="saveMeasurement" input="inSaveMeasurement" output="outVersion" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveSpecificationTemplate" operation="saveSpecificationTemplate" input="inSaveSpecTemplate" output="outVersion" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveSkuAttributeTemplate" operation="saveSkuAttributeTemplate" input="inSaveSkuAttrTemplate" output="outVersion" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#skuAttributes" operation="readSkuAttributes" output="outSkuAttributes" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveSkuAttributes" operation="saveSkuAttributes" input="inSaveSkuAttributes" output="outVersionAndRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveSkuBatchTemplate" operation="saveSkuBatchTemplate" input="inSaveSkuBatchTemplate" output="outVersionAndRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#saveSkuMeasurement" operation="saveSkuMeasurement" input="inSaveSkuMeasurement" output="outVersionAndRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#calculatePackaging" operation="calculatePackaging" output="outCalculatePackaging" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#readStructure" operation="readStructure" output="outStructure" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#createSpecification" operation="createSpecification" input="inCreateSpec" output="outId" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#createSku" operation="createSku" input="inCreateSku" output="outId" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#addComponent" operation="addComponent" input="inAddComponent" output="outId" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductStructureController#setStructureState" operation="setStructureState" input="inSetStructureState" output="outOk" />
+
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductImageController#list" operation="listImages" output="outImages" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductImageController#upload" operation="uploadImage" output="outIdAndVersion" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductImageController#content" operation="readImage" output="outImageBinary" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductImageController#detach" operation="detachImage" input="inVersion" output="outVersion" />
+
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductApprovalController#list" operation="readApprovals" output="outApprovals" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductApprovalController#organizations" operation="readApprovalOrganizations" output="outOrganizations" />
+  <route handler="com.appnexus.masterdata.adapter.web.product.ProductApprovalController#detail" operation="readApprovalSnapshot" output="outApprovalSnapshot" />
+</object>
