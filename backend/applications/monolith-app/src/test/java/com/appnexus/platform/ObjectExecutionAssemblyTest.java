@@ -29,12 +29,14 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
             "Account","AuditEvent","AuthorizationTemplate","BusinessDictionary","BusinessObject","BusinessPartner",
             "CodingEncoder","CodingRule","CountryRegion","DictionaryItemReference","IntegrationClient",
             "NavigationMenu","OrganizationRelation","OrganizationType","OrganizationUnit",
+            "PlatformDictionary","ScheduledTaskCatalog","ScheduledTaskExecution","ScheduledTaskPlan",
             "PermissionCatalog","Person","PersonDirectory","PlatformRole","PlatformTask","Position","PositionAssignment",
             "PrintDataContract","PrintDevice","PrintDocument","PrintJob","PrintOutput","PrintScene","PrintTemplate",
             "Product","ProductApproval","ProductAttribute","ProductCategory","ProductTemplate","ProductUnit",
             "StorageArea","StorageLocation","Subdivision","Tenant","TenantInvitation","TenantMember","TenantParameter",
             "TenantRole","Warehouse","WorkflowDefinition","WorkflowInstance","WorkflowJob","WorkflowTask",
-            "BulkInboundReceipt","BulkWarehouseStockBalance")
+            "BulkInboundReceipt","BulkWarehouseStockBalance","ManagedAttachment","AttachmentUploadPolicy",
+            "BulkWarehouseReceiptOrder","BulkInboundMeteringOrder","BulkInboundQualityOrder","BulkCommodityTemplate","BulkInboundTask","ErrorMessage")
         .doesNotContain("AccountProfile","AccountMfa","AccountSession","AccountRoleAssignment",
                 "MemberRoleAssignment","MemberAuthorization","OrganizationLeader","DictionaryItem","RoleAuthorization");
   }
@@ -48,7 +50,8 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
         "WorkflowDefinition","WorkflowInstance","WorkflowTask","WorkflowJob",
         "PrintDataContract","PrintDevice","PrintDocument","PrintJob","PrintOutput","PrintScene","PrintTemplate");
     var migrated=providers.stream().map(Provider::descriptor).filter(d->expected.contains(d.objectType())).toList();
-    assertThat(migrated).hasSize(32).allSatisfy(d->assertThat(d.dataAccess()).isNotNull());
+    assertThat(migrated).extracting(Descriptor::objectType).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(migrated).allSatisfy(d->assertThat(d.dataAccess()).isNotNull());
     var both=Set.of("BusinessObject","AuditEvent","AuthorizationTemplate","PermissionCatalog");
     for(var scope:com.appnexus.platform.authorization.PermissionCatalog.ScopeType.values()){
       assertThat(dataAccess.list(scope).stream().map(d->d.objectType()).toList()).containsAll(both);

@@ -58,7 +58,9 @@ public final class RecordAuditResponseAdvice implements ResponseBodyAdvice<Objec
         var declaration=method.getMethodAnnotation(RecordAuditSource.class);
         var embedded=method.getMethodAnnotation(RecordAuditNames.class);
         var reference=method.getMethodAnnotation(ResponseReferenceNames.class);
-        if(body==null || !request.getMethod().equals("GET"))return body;
+        if(body==null)return null;
+        if(!request.getMethod().equals("GET") &&
+                (declaration!=null || reference!=null || embedded==null || !embedded.writeResponse()))return body;
         if(response instanceof ServletServerHttpResponse servlet && servlet.getServletResponse().getStatus()>=300)return body;
         UUID requestTenant=request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context ? context.tenantId() : null;
         if(declaration==null){

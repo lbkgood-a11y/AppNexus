@@ -12,8 +12,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@appnexus/icons": "workspace:*",
     "@appnexus/ui": "workspace:*",
-    "@appnexus/icons": "workspace:*"
+    "markdown-it": "^15.0.3"
   },
   "devDependencies": {
     "typescript": "^6.0.0",

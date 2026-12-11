@@ -14,7 +14,28 @@ public record WorkflowModel(
     List<Edge> edges,
     Map<String, String> terminalActions,
     List<Person> copies,
-    String withdrawalCapability) {
+    String withdrawalCapability,
+    ApprovalSummary approvalSummary) {
+  /** 兼容原内部构造方式；未配置摘要时保留原工作台展示。 */
+  public WorkflowModel(String name, String objectType, String purpose, Mode mode,
+      String entryCapability, List<Match> matches, List<Node> nodes, List<Edge> edges,
+      Map<String, String> terminalActions, List<Person> copies, String withdrawalCapability) {
+    this(name, objectType, purpose, mode, entryCapability, matches, nodes, edges,
+        terminalActions, copies, withdrawalCapability, null);
+  }
+
+  /**
+   * 审批实例显示配置，随已发布版本冻结，空白时沿用工作台默认显示。
+   * @param title 纯文本标题，最多 100 个 UTF-16 代码单元
+   * @param description 摘要描述，最多 500 个 UTF-16 代码单元
+   * @param markdown 是否按 Markdown 展示描述，缺省为 false
+   */
+  public record ApprovalSummary(String title, String description, boolean markdown) {
+    /** 旧版本及未指定格式的模板使用普通文本。 */
+    public ApprovalSummary(String title, String description) {
+      this(title, description, false);
+    }
+  }
   /** 兼容内部构造的无抄送/撤回模型；外部JSON缺省字段同样按未启用处理。 */
   public WorkflowModel(
       String name,

@@ -37,6 +37,25 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequest
 @Configuration(proxyBeanMethods = false)
 public class WebSecurityConfiguration {
     /**
+     * 在安全过滤器执行前给响应绑定发布文案查询器，保持现有认证、鉴权和限流决策与响应头。
+     * @param messages 按公开错误码和状态查询已发布模板，不使用请求身份作为查询条件
+     * @return 早于 Spring Security 运行的响应包装过滤器
+     */
+    @Bean
+    org.springframework.boot.web.servlet.FilterRegistrationBean<jakarta.servlet.Filter> securityErrorMessageFilter(
+            com.appnexus.platform.configuration.ErrorMessageManagement messages) {
+        jakarta.servlet.Filter filter = (request, response, chain) -> {
+            if (response instanceof jakarta.servlet.http.HttpServletResponse httpResponse) {
+                chain.doFilter(request, new SecurityProblem.PublicationResponse(httpResponse, messages));
+            } else {
+                chain.doFilter(request, response);
+            }
+        };
+        var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setOrder(org.springframework.core.Ordered.HIGHEST_PRECEDENCE + 50);
+        return registration;
+    }
+    /**
      * @param maximum Web 会话绝对有效期，默认 8 小时，合法范围大于零至 24 小时
      * @return 在所有安全过滤器链中共享的期限策略
      */
@@ -144,15 +163,16 @@ public class WebSecurityConfiguration {
                 })
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
-                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                request -> request.getRequestURI().startsWith("/bff/") || request.getRequestURI().startsWith("/api/"))
+                (request,response,denied) -> SecurityProblem.write(response,401,"AUTHENTICATION_REQUIRED"),
+                request -> isApplicationApi(request))
                 .accessDeniedHandler((request, response, denied) -> {
                     // 登录页停留至会话过期时，旧 CSRF 必须拒绝；返回可恢复的前端提示，不能禁用 CSRF。
                     if ("POST".equals(request.getMethod()) && request.getRequestURI().equals(request.getContextPath() + "/login") &&
                             denied instanceof org.springframework.security.web.csrf.CsrfException) {
                         response.sendRedirect(frontendUrl + "/#/login?credentials=1&reason=csrfExpired");
                     } else {
-                        response.sendError(403);
+                        if (isApplicationApi(request)) SecurityProblem.write(response,403,"HTTP_ACCESS_DENIED");
+                        else response.sendError(403);
                     }
                 }))
             .sessionManagement(session -> session.sessionAuthenticationStrategy(
@@ -164,7 +184,7 @@ public class WebSecurityConfiguration {
                         String name=request.getParameter("username");
                         if(name!=null&&name.length()<=100)accounts.findByUsername(name).ifPresent(account->
                             logs.append(account.id(),com.appnexus.platform.audit.SecurityLog.Action.LOGIN_FAILED));
-                    }catch(RuntimeException unavailable){response.setStatus(503);return;}
+                    }catch(RuntimeException unavailable){SecurityProblem.write(response,503,"HTTP_SERVICE_UNAVAILABLE");return;}
                     response.sendRedirect(frontendUrl + "/#/login?credentials=1&error=1");
                 })
                 .successHandler(new CredentialSession(accounts, "/oauth2/authorization/appnexus", false, logs, mfa, frontendUrl + "/#/login?credentials=1&error=1")))
@@ -332,5 +352,11 @@ public class WebSecurityConfiguration {
     @Bean
     AuthorizationServerSettings authorizationServerSettings(@Value("${app.public-url}") String publicUrl) {
         return AuthorizationServerSettings.builder().issuer(publicUrl).build();
+    }
+
+    /** 仅第一方应用 API 使用 ProblemDetail；浏览器登录及 OAuth 保留各自协议边界。 */
+    private static boolean isApplicationApi(jakarta.servlet.http.HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return path.startsWith("/bff/") || path.startsWith("/api/");
     }
 }

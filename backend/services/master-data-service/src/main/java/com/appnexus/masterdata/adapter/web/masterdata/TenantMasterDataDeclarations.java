@@ -11,28 +11,41 @@ import org.springframework.context.annotation.Configuration;
 /** 绑定固定主数据专用 API 到唯一对象声明；标准和层级查询沿用各对象读取权限。 */
 @Configuration(proxyBeanMethods = false)
 public class TenantMasterDataDeclarations {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.appnexus.masterdata.api.masterdata.MasterDataManagement> records;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants;
+
+    /** 保留每个对象的唯一 Provider，仅增加同一声明的创建契约。 */
+    private Provider provider(Kind kind,String zh,String en,String page){
+        return new Provider(){
+            public Descriptor descriptor(){return TenantMasterDataDeclarations.this.descriptor(kind,zh,en,page);}
+            public CreationPort creationPort(){return new com.appnexus.masterdata.adapter.integration.MasterCreationPort(kind,records::getObject,tenants::getObject);}
+        };
+    }
+
     /** @return 国别地区四个专用操作及租户资源声明 */
     @Bean
     public Provider countryRegionDeclaration() {
-        return () -> descriptor(Kind.COUNTRY_REGION, "国别地区", "Countries and regions", "master-data/country-region");
+        return provider(Kind.COUNTRY_REGION, "国别地区", "Countries and regions", "master-data/country-region");
     }
 
     /** @return 行政区划四个专用操作及租户资源声明 */
     @Bean
     public Provider subdivisionDeclaration() {
-        return () -> descriptor(Kind.SUBDIVISION, "行政区划", "Subdivisions", "master-data/subdivision");
+        return provider(Kind.SUBDIVISION, "行政区划", "Subdivisions", "master-data/subdivision");
     }
 
     /** @return 库区功能权限及租户资源；读与维护分别继承归属仓库的查询与修改范围 */
     @Bean
     public Provider storageAreaDeclaration() {
-        return () -> descriptor(Kind.STORAGE_AREA, "库区管理", "Storage areas", "master-data/storage");
+        return provider(Kind.STORAGE_AREA, "库区管理", "Storage areas", "master-data/storage");
     }
 
     /** @return 库位功能权限及租户资源；读与维护分别继承祖先仓库的查询与修改范围 */
     @Bean
     public Provider storageLocationDeclaration() {
-        return () -> descriptor(Kind.STORAGE_LOCATION, "库位管理", "Storage locations", "master-data/storage");
+        return provider(Kind.STORAGE_LOCATION, "库位管理", "Storage locations", "master-data/storage");
     }
 
     private Descriptor descriptor(Kind kind, String nameZh, String nameEn, String page) {

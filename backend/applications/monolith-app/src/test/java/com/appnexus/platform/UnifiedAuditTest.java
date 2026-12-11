@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** 统一审计固定读模型验证租户隔离、追踪关联和敏感原值不进入摘要。 */
@@ -111,5 +113,27 @@ class UnifiedAuditTest extends DatabaseTestSupport {
             assertThat(error.status()).isEqualTo(400);
             assertThat(error).hasMessage("INVALID_AUDIT_QUERY");
         });
+    }
+
+    /** 平台角色版本冲突只在平台域查到，经租户代查也不能混入平台失败。 */
+    @Test void platformRoleFailureDoesNotEnterTenantAudit() throws Exception {
+        administration.initializeAdministrator("admin-test");
+        String actor = jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class);
+        UUID target = UUID.randomUUID();
+        jdbc.update("INSERT INTO identity_account(id,username,display_name,password_hash) "
+            + "VALUES(UUID_TO_BIN(?),?,'Audit role conflict target','unused')",target.toString(),"role-audit-"+target);
+        String trace = mvc.perform(put("/bff/platform/users/"+target+"/roles").with(authenticated(actor,0)).with(csrf())
+            .contentType("application/json").content("{\"ids\":[],\"version\":999,\"reason\":\"Concurrency fixture\"}"))
+            .andExpect(status().isConflict()).andReturn().getResponse().getHeader("X-Trace-Id");
+        mvc.perform(get("/bff/platform/audits").with(authenticated(actor,0)).param("traceId",trace))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.items[0].actor").value(actor))
+            .andExpect(jsonPath("$.items[0].action").value("Account.rolesReplace"))
+            .andExpect(jsonPath("$.items[0].outcome").value("BUSINESS_FAILURE"))
+            .andExpect(jsonPath("$.items[0].reasonCode").value("AUTHORITY_VERSION_CONFLICT"))
+            .andExpect(jsonPath("$.items[0].responseTimeMs").isNumber());
+        mvc.perform(get("/bff/platform/audits").with(authenticated(actor,0))
+            .param("tenantId",UUID.randomUUID().toString()).param("traceId",trace))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
     }
 }

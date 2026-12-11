@@ -4,6 +4,7 @@ import com.appnexus.platform.tenant.VerifiedTenantContext;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /** 入仓通知和库存总览的读取契约。 */
 public interface WarehouseBalances {
@@ -40,6 +41,23 @@ public interface WarehouseBalances {
    * @return 当前仓储实物分页，不包含已全部出仓的实收
    */
   OverviewPage overview(VerifiedTenantContext c,OverviewFilter filter,String afterId,int limit);
+
+  /**
+   * 同一商品及同一基础计量单位的授权库存汇总。
+   * @param productId 商品 UUID
+   * @param unitId 库存基础计量单位 UUID
+   * @param onHand 当前在库实物数量，单位由 unitId 标识
+   * @param pending 当前待检数量，单位同上
+   */
+  record InventoryTotal(UUID productId, UUID unitId, BigDecimal onHand, BigDecimal pending) {}
+
+  /**
+   * 在同一读取事务中汇总指定仓库。仓库必须在原库存总览业务范围内。
+   * @param context 可信且当前有效的租户成员
+   * @param warehouseId 当前有效仓库 UUID，不允许省略
+   * @return 按商品与基础计量单位分组的当前授权库存；空仓库返回空集合
+   */
+  List<InventoryTotal> summarize(VerifiedTenantContext context, UUID warehouseId);
 
   /** 通知详情的固定业务类别。 */
   enum DocumentKind { INBOUND_NOTICE }

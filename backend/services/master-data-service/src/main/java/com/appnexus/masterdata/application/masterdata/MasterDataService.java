@@ -230,6 +230,12 @@ public final class MasterDataService implements com.appnexus.masterdata.api.mast
         }
         if(kind==Kind.PARTNER||kind==Kind.WAREHOUSE)dictionaryReferences(c,kind,id,values,Map.of());
         relations.synchronizeGeography(c,kind);
+        if(creation!=null){
+          var context=new com.appnexus.contracts.businessobject.BusinessObjects.Context(
+              c.tenantId().toString(),c.accountId().toString(),id,Objects.toString(c.personId(),null),Objects.toString(c.organizationId(),null));
+          creation.get().afterCreate(context,kind.objectType,id,()->creationFacts(c,kind,id));
+          operation(c,kind,id,"create",0);
+        }
         return Map.of("id",id);
       },"MASTER_DATA_CODE_CONFLICT");
   }
@@ -263,7 +269,7 @@ public final class MasterDataService implements com.appnexus.masterdata.api.mast
       }
       if(kind==Kind.PARTNER||kind==Kind.WAREHOUSE)dictionaryReferences(c,kind,id,values,previous);
       relations.synchronizeGeography(c,kind);
-      audit(c,kind,id);return null;
+      audit(c,kind,id);operation(c,kind,id,"update",input.version()+1);return null;
     },null);
   }
 
@@ -317,7 +323,7 @@ public final class MasterDataService implements com.appnexus.masterdata.api.mast
       relations.requireStorageWrite(c,kind,id,"set_status");
       relations.storageStatus(c,kind,id,input.enabled());
       records.status(c,kind,id,input);
-      audit(c,kind,id);return null;
+      audit(c,kind,id);operation(c,kind,id,"setStatus",input.version()+1);return null;
     },null);
   }
 
@@ -346,4 +352,33 @@ public final class MasterDataService implements com.appnexus.masterdata.api.mast
   private void audit(VerifiedTenantContext c,Kind kind,String id){records.audit(c,kind,id);}
   private static void uuid(String id){try{if(!UUID.fromString(id).toString().equalsIgnoreCase(id))throw invalid();}catch(IllegalArgumentException|NullPointerException e){throw invalid();}}
   private static Rejection invalid(){return new Rejection(400,"MASTER_DATA_INPUT_INVALID");}
+
+  private java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> creation;
+
+  /** 仅用于宿主装配。延迟获取编排服务，不将租户配置管理权限授予操作者。 */
+  public void connectCreation(java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> port){
+    if(creation!=null)throw new IllegalStateException("Already connected");
+    creation=Objects.requireNonNull(port);
+  }
+
+  /** 从同事务授权详情重读，不直接映射浏览器输入，也不读取受限联系人等敏感属性。 */
+  private Map<String,String> creationFacts(VerifiedTenantContext context,Kind kind,String id){
+    var rows=list(context,kind,"",null,1,1,id).rows();
+    if(rows.size()!=1||!id.equalsIgnoreCase(rows.getFirst().id()))throw new Rejection(403,"MASTER_DATA_DENIED");
+    var row=rows.getFirst();
+    var result=new HashMap<String,String>();
+    result.put("code",row.code());
+    result.put("name",row.name());
+    if(kind==Kind.WAREHOUSE||kind==Kind.STORAGE_AREA)
+      result.put("capacity",Objects.toString(row.attributes().get("capacity"),""));
+    return Map.copyOf(result);
+  }
+
+  /** 仅在原用例写入成功后提交稳定引用；不把客户端值或令牌写入事件。 */
+  private void operation(VerifiedTenantContext c,Kind kind,String id,String operation,long version){
+    if(creation==null)return;
+    var context=new com.appnexus.contracts.businessobject.BusinessObjects.Context(c.tenantId().toString(),
+        c.accountId().toString(),id,Objects.toString(c.personId(),null),Objects.toString(c.organizationId(),null));
+    creation.get().afterOperation(context,kind.objectType,operation,id,version);
+  }
 }

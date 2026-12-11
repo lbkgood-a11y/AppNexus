@@ -18,11 +18,8 @@ public interface TenantParameters {
  /** @param context 可信实际主体 @param key 固定参数编码 @param value 已定义范围的参数值 @param version 首次-1，后续原非负版本 @return CAS更新后参数；失败整笔回滚 */
  Parameter save(VerifiedTenantContext context,String key,String value,int version);
  /** 稳定业务拒绝，HTTP映射由API适配器处理，不暴露数据库细节。 */
- final class Rejection extends RuntimeException {
-  private final int status;
+ final class Rejection extends com.appnexus.error.ProtocolRejection {
   /** @param status 原HTTP状态 @param code 原稳定业务码 */
-  public Rejection(int status,String code){super(code);this.status=status;}
-  /** @return 原拒绝HTTP状态 */
-  public int status(){return status;}
+  public Rejection(int status,String code){super(code,status);}
  }
 }

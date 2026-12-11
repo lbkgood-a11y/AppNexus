@@ -6,5 +6,18 @@ import java.util.UUID;
 public final class GeographyDefaults {
  private GeographyDefaults(){}
  /** @param mapper 同迁移/开通事务固定Mapper @param tenant 可信租户UUID @param actor 实际账号，历史迁移可空 */
- public static void seed(GeographyMapper mapper,UUID tenant,UUID actor){String account=actor==null?null:actor.toString();for(var entry:GeographyStandards.entries(false))mapper.seedCountry(tenant.toString(),entry.code(),entry.name(),entry.attributes().get("alpha3Code"),entry.attributes().get("numericCode"),account);for(var entry:GeographyStandards.entries(true))mapper.seedSubdivision(tenant.toString(),entry.code(),entry.name(),entry.attributes().get("countryCode"),entry.attributes().get("subdivisionType"),entry.attributes().get("parentCode"),account);}
+ public static void seed(GeographyMapper mapper, UUID tenant, UUID actor) {
+   String tenantId = tenant.toString();
+   String account = actor == null ? null : actor.toString();
+   // 每批最多 250 行，限制单条 SQL 的参数量，整批开通仍由调用方事务提交。
+   int batchSize = 250;
+   var countries = GeographyStandards.entries(false);
+   for (int start = 0; start < countries.size(); start += batchSize) {
+     mapper.seedCountries(tenantId, countries.subList(start, Math.min(start + batchSize, countries.size())), account);
+   }
+   var subdivisions = GeographyStandards.entries(true);
+   for (int start = 0; start < subdivisions.size(); start += batchSize) {
+     mapper.seedSubdivisions(tenantId, subdivisions.subList(start, Math.min(start + batchSize, subdivisions.size())), account);
+   }
+ }
 }

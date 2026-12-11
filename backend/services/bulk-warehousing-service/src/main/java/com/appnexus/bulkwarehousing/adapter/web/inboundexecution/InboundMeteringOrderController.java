@@ -77,17 +77,15 @@ public final class InboundMeteringOrderController {
     }
     private static Rejection steelInvalid() {return new Rejection(400,"INBOUND_STEEL_MEASUREMENT_INPUT_INVALID");}
 
-    /** @param rejection 稳定业务拒绝 @return 问题详情，不回显业务输入 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> meterRejected(Rejection rejection) {
-        var detail = ProblemDetail.forStatus(rejection.status());
-        detail.setProperty("code", rejection.getMessage());
-        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
-    }
-
     /** @return 禁止未获准访问 */
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> meterForbidden() {
         return meterRejected(new Rejection(403, "INBOUND_METER_ACCESS_DENIED"));
+    }
+
+    private ResponseEntity<ProblemDetail> meterRejected(Rejection rejection) {
+        var detail = ProblemDetail.forStatus(rejection.status());
+        detail.setProperty("code", rejection.getMessage());
+        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
     }
 }

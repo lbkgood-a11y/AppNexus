@@ -29,6 +29,7 @@ class WorkflowRuntimeTest {
   static String basis = "standard";
   static final Map<String, Integer> attempts = new HashMap<>();
   static final Set<String> inactive = new HashSet<>();
+  private static boolean documentReadAllowed;
 
   static WorkflowContext c(String actor) {
     return new WorkflowContext("tenant-a", actor, UUID.randomUUID().toString());
@@ -64,7 +65,7 @@ class WorkflowRuntimeTest {
 
           public boolean candidate(WorkflowContext c,String org,String kind,String reference){return resolve(c.tenantId(),org,kind,reference).contains(c.actorId());}
           public boolean allowed(WorkflowContext c, String p) {
-            return active(c.tenantId(), c.actorId());
+            return active(c.tenantId(), c.actorId()) && (!"test_document:read".equals(p) || documentReadAllowed);
           }
 
           public boolean active(String t, String a) {
@@ -328,6 +329,21 @@ class WorkflowRuntimeTest {
     String task =
         jdbc.queryForObject("SELECT id FROM wf_task WHERE instance_id=?", String.class, id);
     var context = c("reviewer");
+    var detail = com.appnexus.contracts.businessobject.DedicatedOperations.operation(
+        "TestDocument", "detail", "查看原单", "Open document", "test_document:read",
+        new com.appnexus.contracts.businessobject.BusinessObjects.PageOperation(
+            "test/documents", "/test/documents", "测试单据", "Test documents", "GET", "/api/test-documents/{id}"));
+    runtime.approvalDocuments(Map.of("TestDocument", detail));
+    try {
+      assertThat(runtime.task(context, task).get("document")).isEqualTo(Map.of("configured",true));
+      documentReadAllowed = true;
+      assertThat(runtime.task(context, task).get("document"))
+          .isEqualTo(Map.of("configured",true,"route","/test/documents"));
+      assertThatThrownBy(() -> runtime.task(c("author"), task)).hasMessage("TASK_DENIED");
+    } finally {
+      documentReadAllowed = false;
+      runtime.approvalDocuments(Map.of());
+    }
     var result = runtime.complete(context, task, "APPROVE", Map.of(), "审核依据已核对");
     assertThat(runtime.complete(context, task, "APPROVE", Map.of(), "审核依据已核对")).isEqualTo(result);
     assertThat(jdbc.queryForObject("SELECT state FROM wf_instance WHERE id=?", String.class, id))
@@ -718,6 +734,35 @@ class WorkflowRuntimeTest {
             runtime.permits(
                 c("reviewer"), task, "TestDocument", object, 1, "testBusiness", "score"))
         .isFalse();
+  }
+
+  /** 真实数据库中并行维护已指派待办和完成末节点，两条路径都必须正常提交。 */
+  @Test
+  void maintenanceAndCompletionCanRunConcurrently() throws Exception {
+    publish(m("ConcurrentMaintenance", Mode.APPROVAL,
+        List.of(n("start", Kind.START, null), n("review", Kind.REVIEW, null), n("end", Kind.END, null)),
+        List.of(e("start", "review"), e("review", "end")), Map.of()));
+    String instance = start("ConcurrentMaintenance");
+    String task = jdbc.queryForObject("SELECT id FROM wf_task WHERE instance_id=?", String.class, instance);
+    var begin = new java.util.concurrent.CountDownLatch(1);
+    try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var maintenance = workers.submit(() -> {
+        begin.await();
+        runtime.maintain();
+        return null;
+      });
+      var completion = workers.submit(() -> {
+        begin.await();
+        return runtime.complete(c("reviewer"), task, "APPROVE", Map.of());
+      });
+      begin.countDown();
+      completion.get(20, java.util.concurrent.TimeUnit.SECONDS);
+      maintenance.get(20, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    assertThat(jdbc.queryForObject("SELECT state FROM wf_task WHERE id=?", String.class, task))
+        .isEqualTo("DONE");
+    assertThat(jdbc.queryForObject("SELECT state FROM wf_instance WHERE id=?", String.class, instance))
+        .isEqualTo("ENDED");
   }
 
   @Test

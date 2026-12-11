@@ -1,0 +1,52 @@
+# 仅用于本机验收。OTLP 和查询端口默认仅监听回环地址，链路保存在内存中。
+extensions:
+  jaeger_storage:
+    backends:
+      local:
+        memory:
+          # 内存最多保留 2000 条 trace，重启清空。
+          max_traces: 2000
+  jaeger_query:
+    storage:
+      # UI 与查询 API 读取同一个内存后端。
+      traces: local
+    http:
+      # 本地 UI 与 HTTP 查询端口。
+      endpoint: 127.0.0.1:16686
+    grpc:
+      # 本地 gRPC 查询端口。
+      endpoint: 127.0.0.1:16685
+receivers:
+  otlp:
+    protocols:
+      http:
+        # 本地 OTLP HTTP/protobuf 接收端口，不接受外部访问。
+        endpoint: 127.0.0.1:14318
+processors:
+  # 只保留路由模板、HTTP 状态及数据库操作等诊断信息。删除 URL 原文和 SQL 语句。
+  attributes/remove_payload:
+    actions:
+      - {key: url.full, action: delete}
+      - {key: url.path, action: delete}
+      - {key: url.query, action: delete}
+      - {key: http.url, action: delete}
+      - {key: http.target, action: delete}
+      - {key: db.statement, action: delete}
+      - {key: db.query.text, action: delete}
+  filter/remove_payload:
+    # 异常类型和状态可由 span 属性诊断，异常事件正文可能包含原始请求或业务数据。
+    error_mode: ignore
+    traces:
+      spanevent:
+        - 'name == "exception"'
+exporters:
+  jaeger_storage_exporter:
+    # 写入上面声明的本地内存存储。
+    trace_storage: local
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/remove_payload, filter/remove_payload]
+      exporters: [jaeger_storage_exporter]

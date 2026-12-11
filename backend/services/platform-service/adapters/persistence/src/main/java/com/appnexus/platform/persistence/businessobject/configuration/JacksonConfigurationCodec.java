@@ -36,4 +36,9 @@ public final class JacksonConfigurationCodec implements ConfigurationCodec {
     try { return json.readValue(snapshot.toString(), type); }
     catch (Exception error) { throw new IllegalStateException("BUSINESS_OBJECT_STORED_CONTRACT_INVALID", error); }
   }
+
+  /** {@inheritDoc} */
+  @Override public com.appnexus.platform.businessobject.BusinessObjectManagement.OperationPlan operationPlan(Object snapshot){
+    return read(snapshot,new TypeReference<>(){});
+  }
 }

@@ -24,7 +24,7 @@ public final class PlatformTaskDeclaration implements Provider {
                         operation("retryDelivery", "重试事件投递", "Retry event delivery", "platform.task:retry"),
                         operation("listSubscriptions", "查看事件订阅", "Read event subscriptions", "platform.task:read"),
                         operation("setSubscriptionState", "管理订阅执行状态", "Manage subscription execution", "platform.task:subscription_state"),
-                        scheduledProcessing()), access);
+                        scheduledProcessing(),receiptDelivery()), access);
     }
 
     private Operation operation(String code, String nameZh, String nameEn, String permission) {
@@ -32,6 +32,14 @@ public final class PlatformTaskDeclaration implements Provider {
         var interaction = new InteractionContract(id, 1, "PlatformTask", code, nameZh, nameEn,
                 InteractionContract.Trigger.USER_ACTION, List.of());
         return new Operation(code, nameZh, nameEn, permission, id, null, List.of(), interaction);
+    }
+
+    /** 出站回执与普通事件扫描分别复核，不产生 HTTP 或菜单权限。 */
+    private Operation receiptDelivery(){
+        var interaction=new InteractionContract(TaskManagement.DELIVER_RECEIPT,1,"PlatformTask","deliverReceipt",
+                "发送收货回执","Deliver receipt",InteractionContract.Trigger.SCHEDULE,List.of());
+        return new Operation("deliverReceipt","发送收货回执","Deliver receipt",TaskManagement.RECEIPT_AUTHORITY,
+                TaskManagement.DELIVER_RECEIPT,null,List.of(),interaction);
     }
 
     private Operation scheduledProcessing() {

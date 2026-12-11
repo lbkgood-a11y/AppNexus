@@ -16,13 +16,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** MyBatis 实现，登记和模板绑定沿用同一已授权主库事务。 */
 public final class MyBatisInboundTaskRegistrationStore implements InboundTaskRegistrationStore {
     private final InboundTaskRegistrationMapper mapper;
+    private final InboundPreparationMapper preparations;
     private final ScopedWriteGate gate;
     private final TransactionTemplate transactions;
 
     /** @param mapper 固定持久化查询 @param gate 统一事务许可 @param manager 主库事务 */
-    public MyBatisInboundTaskRegistrationStore(InboundTaskRegistrationMapper mapper,ScopedWriteGate gate,
+    public MyBatisInboundTaskRegistrationStore(InboundTaskRegistrationMapper mapper,InboundPreparationMapper preparations,ScopedWriteGate gate,
                                                PlatformTransactionManager manager) {
-        this.mapper=mapper;
+        this.mapper=mapper;this.preparations=preparations;
         this.gate=gate;
         this.transactions=new TransactionTemplate(manager);
     }
@@ -33,6 +34,12 @@ public final class MyBatisInboundTaskRegistrationStore implements InboundTaskReg
             gate.authorizeOperation(plan);
             return work.get();
         });
+    }
+
+    /** {@inheritDoc} */
+    @Override public UUID sourceNotice(UUID tenant,UUID task){
+        var source=mapper.sourceNotice(bytes(tenant),task.toString());
+        return source==null?null:UUID.fromString(source);
     }
 
     /** {@inheritDoc} */
@@ -88,6 +95,28 @@ public final class MyBatisInboundTaskRegistrationStore implements InboundTaskReg
         } catch(DuplicateKeyException conflict) {
             throw new Rejection(409,"INBOUND_TASK_REQUEST_CONFLICT");
         }
+    }
+
+    /** 只能从已经通过原单和作业权限复核的事务派生固定键许可。 */
+    private boolean authorized(UUID tenant){
+        gate.requireOperation(tenant,new String[]{com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase.PERMISSION});
+        return true;
+    }
+    /** {@inheritDoc} */
+    @Override public java.util.Map<String,String> facts(UUID tenant,UUID task){
+        gate.authorizeServiceRead(tenant,com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase.PERMISSION,
+            List.of(task.toString()),()->authorized(tenant));
+        var row=preparations.facts(tenant.toString(),task.toString());
+        if(row==null)throw new Rejection(409,"INBOUND_TASK_NOTICE_CLOSED");
+        return java.util.Map.of("taskNo",row.taskNo(),"templateCode",row.templateCode(),"qualityStrategy",row.qualityStrategy());
+    }
+
+    /** {@inheritDoc} */
+    @Override public void prepare(UUID tenant,UUID task,UUID job,String kind,String reference,UUID actor){
+        gate.authorizeServiceOperation(tenant,com.appnexus.bulkwarehousing.api.inboundexecution.CreateInboundTaskUseCase.PERMISSION,
+            List.of(task.toString(),job.toString(),kind,reference,actor.toString()),()->authorized(tenant));
+        if(preparations.prepare(tenant.toString(),task.toString(),job.toString(),kind,reference,actor.toString())!=1)
+            throw new Rejection(409,"INBOUND_TASK_REQUEST_CONFLICT");
     }
 
     private static InboundArrivalTemplate template(InboundTaskRegistrationMapper.TemplateRow row) {

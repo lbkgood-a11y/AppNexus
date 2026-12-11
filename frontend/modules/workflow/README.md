@@ -26,7 +26,7 @@ package.json只声明包元数据、公开入口、构建命令及仓库已有�
 | exports | 仅公开模型/API类型入口和center页面入口，不允许业务深层导入 |
 | scripts.build/typecheck | vue-tsc只做类型校验不输出文件；生产资产由admin的Vite构建 |
 | scripts.test | Vitest；当前无前端独立用例，passWithNoTests不构成界面验收 |
-| dependencies | 仅复用仓库ui/icons；peerDependencies由宿主提供Vue、Element Plus、i18n和路由，不建立平行实例 |
+| dependencies | 复用仓库 ui/icons。markdown-it 用于审批摘要受限 Markdown。peerDependencies由宿主提供Vue、Element Plus、i18n和路由，不建立平行实例 |
 | devDependencies | 沿用仓库TypeScript、vue-tsc与Vitest版本，不引入新UI运行时 |
 | compilerOptions.target/module | ES2022/ESNext，仅控制编译语义，不改变HTTP或安全契约 |
 | moduleResolution | Bundler，匹配宿主Vite与公开exports解析 |
@@ -35,3 +35,6 @@ package.json只声明包元数据、公开入口、构建命令及仓库已有�
 | include | 仅包含src下ts、d.ts和vue文件，编译输出由宿主负责 |
 
 业务审批设计从真实目录的outcomes展示全部必需结果（含声明的WITHDRAWN），新建草稿默认引用该契约，历史草稿不静默修复。要求撤回时必须显式配置撤回入口和结果。发布前调用原validate接口展示完整问题，实际publish仍在后端事务中校验。页面业务选择与高级模式共享契约检查；绑定页面展开流程下拉时刷新候选而不清空草稿。
+
+
+审批摘要正文由 `ApprovalSummaryDescription` 统一渲染。现有工作台容器可展示纯文本，表格、段落和内联强调需要 Markdown 解析；渲染继续使用 Element Plus 主题变量。markdown-it 自带类型声明，使用 MIT 许可证。关闭 HTML、图片、链接和自动链接，无外部资源请求。普通文本模板按原路径展示，标题保持纯文本。

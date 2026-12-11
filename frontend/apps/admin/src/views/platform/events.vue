@@ -450,6 +450,16 @@ onBeforeUnmount(() => { listRequest?.abort(); topologyRequest?.abort(); detailRe
                     <div><strong>{{ t("eventWorkbench.expectedEffect") }}</strong><div>{{ t("eventWorkbench." + (route.effect || "unknownEffect")) }}</div></div>
                   </div>
                 </el-card>
+                <el-descriptions v-if="route.connector?.protocol" class="event-connector" :column="1" border :title="t('eventWorkbench.connectorTitle')">
+                  <el-descriptions-item :label="t('eventWorkbench.protocol')">{{route.connector.protocol}}</el-descriptions-item>
+                  <el-descriptions-item :label="t('eventWorkbench.timeoutMillis')">{{route.connector.timeoutMillis}}</el-descriptions-item>
+                  <el-descriptions-item :label="t('eventWorkbench.writeAttempts')">{{route.connector.attempts}}</el-descriptions-item>
+                  <el-descriptions-item :label="t('eventWorkbench.reconciliation')">
+                    <el-tag :type="route.connector.reconciliationRequired?'warning':'info'">
+                      {{t(route.connector.reconciliationRequired?'eventWorkbench.needsCheck':'eventWorkbench.noPending')}}
+                    </el-tag>
+                  </el-descriptions-item>
+                </el-descriptions>
                 <el-collapse class="event-subscription-audit">
                   <el-collapse-item :title="t('eventWorkbench.technicalDetails')">
                     <dl class="event-detail-grid">
@@ -853,6 +863,7 @@ onBeforeUnmount(() => { listRequest?.abort(); topologyRequest?.abort(); detailRe
   background: var(--el-color-primary-light-9);
 }
 
+.event-connector,
 .event-subscription-audit {
   grid-column: 1 / -1;
 }

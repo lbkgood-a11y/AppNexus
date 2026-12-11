@@ -6,14 +6,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 新租户开通字典预置；复用V102不可变标准清单，不调用历史JDBC迁移助手。 */
+/** 新租户开通字典预置；复用V102清单补齐共享目录以外的旧字典。 */
 @Component
 public class MyBatisDictionaryProvisioning {
     private final DictionaryProvisioningMapper mapper;
     /** @param mapper 与租户开通事务共用连接的固定Mapper */
     public MyBatisDictionaryProvisioning(DictionaryProvisioningMapper mapper){this.mapper=mapper;}
     /**
-     * 按稳定标识补齐标准配置，失败与租户、首位成员及授权一起回滚。
+     * 按稳定标识补齐旧标准字典，失败与租户、首位成员及授权一起回滚。
      * @param tenant 新开通可信租户UUID，禁止从普通业务参数指定其他租户
      * @param actor 真实开通账号UUID；系统执行允许null，不伪造账号
      */

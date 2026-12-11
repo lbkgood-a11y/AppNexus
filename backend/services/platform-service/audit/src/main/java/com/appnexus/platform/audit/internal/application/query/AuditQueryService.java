@@ -36,21 +36,22 @@ public final class AuditQueryService implements AuditQueries {
      * @param size   每页 1–100，缺省入口 20
      * @return 脱敏元数据摘要，不含联系方式、姓名或业务原值
      */
-    public Page platform(UUID actor, UUID tenant, int page, int size) {
+    public Page platformSearch(UUID actor, UUID tenant, int page, int size, Criteria criteria) {
         if (!platform.isAdministrator(actor))
             throw denied();
         boolean hidden = fields.restrictions(AccessAuthorization.Subject.platform(actor), "audit.platform")
                 .containsKey("target");
         if (tenant != null)
-            return query(tenant, page, size, hidden);
+            return query(tenant, page, size, hidden, criteria);
         validate(page, size);
-        var items = mapper.platform(size, (long) (page - 1) * size).stream().map(row -> entry(row, "platform", hidden))
+        Criteria filter = validateCriteria(criteria);
+        var items = mapper.platform(size, (long) (page - 1) * size, filter).stream().map(row -> entry(row, (String) row.get("source"), hidden))
                 .toList();
-        return new Page(items, mapper.platformCount(), page, size);
+        return new Page(items, mapper.platformCount(filter), page, size);
     }
 
     /** 当前租户授权管理员查询，不能传入目标租户覆盖可信上下文。 */
-    public Page tenant(VerifiedTenantContext context, int page, int size) {
+    public Page tenant(VerifiedTenantContext context, int page, int size, String traceId) {
         if (context == null
                 || tenants.available(context.accountId()).stream()
                         .noneMatch(value -> value.tenantId().equals(context.tenantId())
@@ -62,17 +63,18 @@ public final class AuditQueryService implements AuditQueries {
             throw denied();
         var subject = AccessAuthorization.Subject.tenant(context.accountId(), context.tenantId(), context.memberId());
         return query(context.tenantId(), page, size,
-                fields.restrictions(subject, "audit.tenant").containsKey("target"));
+                fields.restrictions(subject, "audit.tenant").containsKey("target"), Criteria.traceOnly(traceId));
     }
 
     /** 固定 UNION 白名单，不接收自由表名、排序、过滤 SQL；每个分支独立绑定同一可信租户。 */
-    private Page query(UUID tenant, int page, int size, boolean hidden) {
+    private Page query(UUID tenant, int page, int size, boolean hidden, Criteria criteria) {
         validate(page, size);
         String id = tenant.toString();
+        Criteria filter = validateCriteria(criteria);
         return new Page(
-                mapper.tenant(id, size, (long) (page - 1) * size).stream()
+                mapper.tenant(id, size, (long) (page - 1) * size, filter).stream()
                         .map(row -> entry(row, (String) row.get("source"), hidden)).toList(),
-                mapper.tenantCount(id), page, size);
+                mapper.tenantCount(id, filter), page, size);
     }
 
     /** 固定查询别名转UTC摘要；NULL历史值保持未知，不生成敏感正文。 */
@@ -81,7 +83,28 @@ public final class AuditQueryService implements AuditQueries {
         Instant occurred = (Instant) at;
         return new Entry(source, Objects.toString(row.get("event_id"), null), (String) row.get("actor"),
                 (String) row.get("action"), hidden ? null : (String) row.get("target"), (String) row.get("trace_id"),
-                row.get("status") == null ? null : ((Number) row.get("status")).intValue(), occurred);
+                row.get("status") == null ? null : ((Number) row.get("status")).intValue(),
+                row.get("response_time_ms") == null ? null : ((Number) row.get("response_time_ms")).longValue(), occurred,
+                (String) row.get("outcome"), (String) row.get("reason_code"));
+    }
+
+    /** 筛选值仅匹配授权摘要字段，拒绝不支持的结果枚举和倒置时间范围。 */
+    private Criteria validateCriteria(Criteria query) {
+        if (query.from() != null && query.until() != null && !query.from().isBefore(query.until())
+                || query.eventActor() != null && !query.eventActor().matches("[A-Za-z0-9._:@-]{1,100}")
+                || query.action() != null && !query.action().matches("[A-Za-z0-9._:@-]{1,96}")
+                || query.outcome() != null && !Set.of("COMMITTED","PERMISSION_DENIED","BUSINESS_FAILURE",
+                    "EXECUTION_EXCEPTION","RESPONDED","CALL_FAILED","PENDING").contains(query.outcome()))
+            throw new Rejection(400,"INVALID_AUDIT_QUERY");
+        return new Criteria(trace(query.traceId()),query.from(),query.until(),query.eventActor(),query.action(),query.outcome());
+    }
+
+    /** 校验后规范化，避免模糊匹配和全零标识。缺省沿用原分页。 */
+    private String trace(String value) {
+        if (value == null) return null;
+        if (!value.matches("[0-9a-fA-F]{32}") || value.equals("0".repeat(32)))
+            throw new Rejection(400, "INVALID_AUDIT_QUERY");
+        return value.toLowerCase(Locale.ROOT);
     }
 
     private void validate(int page, int size) {

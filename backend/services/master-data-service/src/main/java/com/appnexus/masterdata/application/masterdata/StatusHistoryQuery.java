@@ -12,13 +12,17 @@ import java.util.UUID;
 /** 复用对象当前准入查询后读取最小启停历史；查询和权限验证在同一个读事务执行。 */
 public final class StatusHistoryQuery {
     private final MasterDataManagement records;
+    private final com.appnexus.masterdata.organization.PersonManagement persons;
     private final AccessAuthorization access;
     private final RecordTransaction transaction;
     private final StatusHistoryRepository history;
 
-    public StatusHistoryQuery(MasterDataManagement records, AccessAuthorization access,
+    /** @param persons 人员原读取用例，按当前主体及记录范围验证档案可见性 */
+    public StatusHistoryQuery(MasterDataManagement records, com.appnexus.masterdata.organization.PersonManagement persons,
+                              AccessAuthorization access,
                               RecordTransaction transaction, StatusHistoryRepository history) {
         this.records = records;
+        this.persons = persons;
         this.access = access;
         this.transaction = transaction;
         this.history = history;
@@ -45,6 +49,7 @@ public final class StatusHistoryQuery {
         }
         if (page < 1 || size < 1 || size > 100) throw new Rejection(400, "MASTER_DATA_INVALID");
         return transaction.execute(() -> {
+            if (subject == Subject.PERSON && !persons.names(context, java.util.List.of(id)).containsKey(id)) throw denied();
             if (subject.kind != null && records.list(context, subject.kind, "", null, 1, 1, id, "").rows()
                     .stream().noneMatch(row -> id.equals(row.id()))) throw denied();
             // 商品目录各固定子资源的读取范围是当前租户；查询同时绑定租户及固定子资源。

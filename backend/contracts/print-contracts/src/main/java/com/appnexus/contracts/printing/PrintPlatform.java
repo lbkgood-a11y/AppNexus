@@ -2,6 +2,10 @@ package com.appnexus.contracts.printing;
 
 /** 平台权限桥接；打印服务每次操作复核有效成员与显式权限，模板或设备归属不能扩大权限。 */
 public interface PrintPlatform {
+  /** 对原场景加锁前，签发与当前事务及场景主键绑定的只读许可。 */
+  default void authorizeSceneLock(PrintContext context,String id){throw new SecurityException("PRINT_ACCESS_DENIED");}
+  /** 替换模板或修改契约前校验同租户所有引用，不向调用方泄露引用来源。 */
+  default boolean sceneReferenced(PrintContext context,String code){throw new SecurityException("PRINT_REFERENCE_CHECK_UNAVAILABLE");}
   /** 已认证代理的固定租户及服务身份，只含公开元数据，不能由客户端自报覆盖。 */
   default java.util.Map<String,String> agentIdentity(PrintContext context){throw new SecurityException("PRINT_AGENT_IDENTITY_UNAVAILABLE");}
   /** @param context 可信代理上下文 @param site 已校验站点 @param agent 已校验上报码 */

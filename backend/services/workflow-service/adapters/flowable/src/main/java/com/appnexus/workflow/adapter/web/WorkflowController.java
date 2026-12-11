@@ -243,15 +243,15 @@ public final class WorkflowController {
   private Object reply(Supplier<Object> action) {
     try {
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.get());
-    } catch(com.appnexus.contracts.data.DataContract.Violation e){return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("status",400,"code",e.getMessage(),"field",e.path()));}
-    catch (WorkflowRejection e) {
-      return problem(e.status(), e.code());
-    } catch (SecurityException e) {
+    } catch(com.appnexus.contracts.data.DataContract.Violation failure){throw failure;}
+    catch (SecurityException e) {
       return problem(403, "BUSINESS_ACCESS_DENIED");
     } catch (org.springframework.dao.DuplicateKeyException e) {
       return problem(409, "WORKFLOW_DUPLICATE");
     } catch (IllegalArgumentException | NullPointerException e) {
       return problem(400, "WORKFLOW_INPUT_INVALID");
+    } catch (org.springframework.dao.PessimisticLockingFailureException conflict) {
+      return problem(409, "WORKFLOW_WRITE_CONFLICT");
     }
   }
 

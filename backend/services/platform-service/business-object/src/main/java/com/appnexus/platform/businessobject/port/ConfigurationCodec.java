@@ -33,4 +33,7 @@ public interface ConfigurationCodec {
    * @return 与既有持久化协议一致的 JSON；失败向上传播使事务回滚
    */
   String encode(Object snapshot);
+
+  /** 从服务器校验过的不可变版本读取条件及映射，不允许损坏快照静默降级。 */
+  com.appnexus.platform.businessobject.BusinessObjectManagement.OperationPlan operationPlan(Object snapshot);
 }

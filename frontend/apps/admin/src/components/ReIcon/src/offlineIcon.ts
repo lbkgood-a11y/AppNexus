@@ -70,10 +70,16 @@ import RiLayoutGridLine from "~icons/ri/layout-grid-line?raw";
 import RiBarcodeLine from "~icons/ri/barcode-line?raw";
 import RiAttachmentLine from "~icons/ri/attachment-line?raw";
 import RiHistoryLine from "~icons/ri/history-line?raw";
+import RiShieldCheckLine from "~icons/ri/shield-check-line?raw";
+import RiTranslate2 from "~icons/ri/translate-2?raw";
 import RiFolderLine from "~icons/ri/folder-line?raw";
 import RiArchiveLine from "~icons/ri/archive-line?raw";
 
 const icons = [
+  // 审计中心使用盾牌勾选；旧导航中的 translate-line 是本地翻译图标的兼容别名。
+  ["ri/shield-check-line", RiShieldCheckLine],
+  ["ri/translate-2", RiTranslate2],
+  ["ri/translate-line", RiTranslate2],
   // 附件、事件、入仓目录与库存使用导航配置中的本地 Remix 图标。
   ["ri/attachment-line", RiAttachmentLine],
   ["ri/history-line", RiHistoryLine],

@@ -292,6 +292,23 @@ platform:
   tagline: 让协作更简单
   description: 统一入口，连接每一份工作。
   continue: 进入管理控制台
+auditCenter:
+  title: "审计中心"
+  platformScope: "当前查询范围：平台"
+  tenant: "目标租户"
+  tenantPlaceholder: "搜索租户名称或输入 UUID"
+  tenantScope: "当前查询范围：租户 {tenantId}"
+  dates: "发生日期"
+  from: "起始日期"
+  until: "结束日期"
+  actor: "操作者 ID / 客户端 ID"
+  actionCode: "操作码"
+  allOutcomes: "全部结果"
+  detail: "查看详情"
+  copyTrace: "复制追踪标识"
+  copied: "已复制追踪标识"
+  copyFailed: "无法复制，请手动选择并复制追踪标识"
+
 account:
   acceptInvitation: 接受租户邀请
   invitationId: 邀请标识
@@ -302,8 +319,64 @@ account:
   auditHint: 有当前租户时仅查询本租户摘要，无租户时查询平台操作。需要对应管理权限，不返回密码、Token、联系方式或业务原值。
   auditSource: 来源
   auditActor: 操作者标识
-  auditTarget: 目标标识
+  auditTarget: "关联对象 ID / 编码"
+  auditAction: "页面 / 操作"
+  auditUnknownAction: "未识别操作（{code}）"
+  auditActions:
+    USER_CREATED: "账号管理 · 新建账号"
+    USER_PROFILE_UPDATED: "账号管理 · 编辑账号资料"
+    USER_ENABLED: "账号管理 · 启用账号"
+    USER_DISABLED: "账号管理 · 停用账号"
+    USER_SESSIONS_REVOKED: "账号管理 · 撤销登录会话"
+    PASSWORD_RECOVERY_ISSUED: "账号管理 · 发起密码找回"
+    PLATFORM_INITIALIZED: "系统启动 · 初始化平台"
+    TENANT_CREATED: "租户管理 · 新建租户"
+    TENANT_UPDATED: "租户管理 · 编辑租户"
+    TENANT_ENABLED: "租户管理 · 启用租户"
+    TENANT_DISABLED: "租户管理 · 停用租户"
+    MEMBER_ADDED: "租户管理 · 添加成员"
+    MEMBER_REMOVED: "租户管理 · 移除成员"
+    MEMBER_REJOINED: "租户管理 · 重新添加成员"
+    MEMBER_ENABLED: "租户管理 · 启用成员"
+    MEMBER_DISABLED: "租户管理 · 停用成员"
+    DICTIONARY_CREATED: "字典管理 · 新建字典"
+    DICTIONARY_UPDATED: "字典管理 · 编辑字典"
+    DICTIONARY_DELETED: "字典管理 · 删除字典"
+    ITEM_CREATED: "字典管理 · 新建字典项"
+    ITEM_UPDATED: "字典管理 · 编辑字典项"
+    ITEM_DELETED: "字典管理 · 删除字典项"
+    PARAMETER_UPDATED: "租户参数 · 保存参数"
+    TenantParameter_save: "租户参数 · 保存参数"
+    ACCOUNT_ROLES_REPLACED: "账号管理 · 保存平台角色分配"
+    Account_rolesReplace: "账号管理 · 保存平台角色分配"
+    MEMBER_ROLES_REPLACED: "成员授权 · 保存租户角色分配"
+    TenantMember_rolesReplace: "成员授权 · 保存租户角色分配"
+    TenantMember_rolesReplaceManaged: "租户管理 · 代管成员角色分配"
+    EVENT_SUBSCRIPTION_PAUSED: "事件工作台 · 暂停事件订阅"
+    EVENT_SUBSCRIPTION_RESUMED: "事件工作台 · 恢复事件订阅"
+    EVENT_DELIVERY_RETRIED: "事件工作台 · 重试单次投递"
+    MEMBER_INVITED: "租户管理 · 邀请成员"
+    INVITATION_ACCEPTED: "个人中心 · 接受租户邀请"
+    INVITATION_REVOKED: "租户管理 · 撤销成员邀请"
+    OUTBOX_RETRIED: "事件工作台 · 重试事件投递"
+    dictionaries_items_read: "合作方 API · 读取字典项"
+    dictionary_references: "合作方 API · 处理字典项引用"
+    partner_unknown: "合作方 API · 未识别的调用"
   auditTrace: 追踪标识
+  auditSearch: 查询
+  auditTenantId: "目标租户 UUID"
+  auditHttpStatus: "HTTP 状态"
+  auditRequestFailed: "调用失败"
+  auditResponded: "已响应"
+  auditOutcome: "结果"
+  auditPending: "结果未确认"
+  auditCommitted: "已提交"
+  auditPermissionDenied: "权限拒绝"
+  auditBusinessFailure: "业务失败"
+  auditExecutionException: "执行异常"
+  auditReasonCode: "原因码"
+  auditResponseTime: "API 响应耗时"
+  auditMilliseconds: "{value} 毫秒"
   tenantParameterScope: 当前租户范围内生效，由有权限的租户管理员维护，同一租户成员共用；切换租户后使用目标租户参数。
   tenantParameters: 租户系统参数
   parameters:
@@ -388,6 +461,23 @@ account:
   forbidden: 操作未获允许或安全凭证已失效，请刷新页面后重试
   rateLimited: 操作过于频繁，请稍后重试
   unavailable: 服务暂时不可用，请稍后重试
+  unavailableWithReference: "服务暂时不可用。错误编号 {traceId}"
+  errorReference: 错误编号 {traceId}
+  invalidRequest: 请求参数无效，请检查后重试
+  invalidDisplayName: "显示名称须为 1 至 {maxLength} 个字符，且不能包含控制字符"
+  validation:
+    INVALID_EMAIL: 邮箱格式不正确
+    INVALID_PHONE: 手机号须使用 E.164 格式
+    CONTACT_ALREADY_USED: 邮箱或手机号已被其他账号使用
+    ACCOUNT_CHANGED: 账号状态已变化，请重新登录后重试
+    CURRENT_PASSWORD_INVALID: 当前密码不正确
+    PASSWORD_POLICY: 新密码须为 12 至 128 个字符，且不能使用当前密码或常见弱密码
+    CREDENTIALS_CHANGED: 凭据已变化，请重新登录后重试
+    INVALID_AUDIT_QUERY: 审计查询参数不正确
+    PARAMETER_CHANGED: 参数已被修改，请重新读取
+    INVALID_PARAMETER: 参数未登记或取值无效
+    MEMBERSHIP_EXISTS: 账号已有成员身份
+    INVALID_POLICY_TEMPLATE: 策略模板不可访问或参数无效
   requestFailed: 请求失败，请重试
   back: 返回首页
   personalInfo: 个人信息
@@ -506,6 +596,13 @@ tenant:
   operation: 操作
   enter: 进入
 organization:
+  errors:
+    ORGANIZATION_CHANGED: 组织数据已变化，请重新加载后重试
+    ORGANIZATION_STATE_CONFLICT: 当前组织状态不允许该操作
+    ORGANIZATION_OBJECT_NOT_FOUND: 组织对象不存在或不可访问
+    ORGANIZATION_CODE_CONFLICT: 组织编码或关系已经存在
+    ORGANIZATION_REFERENCE_CONFLICT: 组织数据仍被引用或关联状态已变化
+    INVALID_ORGANIZATION_INPUT: 组织参数、层级或任职信息不符合要求
   person: "人员"
   structure: 组织结构
   assignmentManagement: 任职管理
@@ -533,6 +630,8 @@ organization:
   noEndDate: 长期有效
   createType: 新建组织类型
   createTreeUnit: 新建组织节点
+  createRootUnit: 新建顶级组织
+  enableTypeFirst: 请先在「组织类型」中新建或启用一个组织类型。
   createChildUnit: 新建下级组织
   parent: 上级组织
   tenantRoot: 租户根节点
@@ -562,6 +661,7 @@ organization:
   invalidRelation: 请选择关系类型及两个不同的有效组织
   relationTypesUnavailable: 组织关系类型暂不可用，请确认字典服务已升级并重试
   invalidAssignment: 请选择成员和岗位，并确保结束时间晚于开始时间
+  disableBlocked: "组织仍在使用，无法停用。下级 {children}、关系 {relations}、岗位 {positions}、有效任职 {activeAssignments}、负责人 {leaders}。"
   impactSummary: 下级 {children}、关系 {relations}、岗位 {positions}、有效任职
     {activeAssignments}、负责人 {leaders}。确认停用？
   typeDialog: 组织类型
@@ -654,6 +754,9 @@ administration:
   createUser: 创建用户
   editUser: 编辑用户
   createTenant: 创建租户
+  creatingTenant: 正在创建租户并初始化默认数据…
+  tenantCreationUncertain: 暂未收到创建结果。「确认创建结果」会沿用原请求，已创建时返回原租户，未创建时继续创建。
+  checkTenantCreation: 确认创建结果
   editTenant: 编辑租户
   removeMember: 移除成员
   removed: 已移除
@@ -770,6 +873,10 @@ welcome:
   description: 从左侧导航进入平台、租户和组织管理功能。
   empty: 选择一个业务模块开始工作
 dictionary:
+  moreActions: "更多操作"
+  platformTitle: "平台业务字典"
+  platformSubtitle: "维护共享字典与基础项，租户扩展由各租户维护。"
+  renameBaseItem: "修改默认名称"
   typeQuery: 字典类型查询
   typeQueryPlaceholder: 名称、编码或说明
   noMatchingTypes: 没有匹配的字典类型
@@ -867,6 +974,7 @@ roleManagement:
     sortRequired: 请输入排序值
   errors:
     ROLE_MANAGEMENT_DENIED: 无角色管理权限
+    PERMISSION_SCOPE_MISMATCH: 所选数据范围与当前角色权限不匹配，请重新读取并检查授权配置
     ROLE_CODE_ALREADY_EXISTS: 角色编码已存在且不能复用
     ROLE_VERSION_CONFLICT: 角色已被其他管理员修改，请刷新后重试
     ROLE_SYSTEM_DELETE_FORBIDDEN: 系统角色不能删除
@@ -1139,6 +1247,28 @@ workflow:
   disable: 停用
   design: 设计
   process: 办理
+  approvalSummarySettings: 审批摘要
+  clearApprovalSummary: 清除审批摘要
+  approvalSummaryMarkdown: "使用 Markdown"
+  approvalSummaryMarkdownHint: "支持分段、强调、列表和表格。明细占位符请单独成行。"
+  approvalSummaryTitle: 审批摘要标题
+  approvalSummaryDescription: 审批摘要描述
+  approvalSummaryBusinessFields: "有原单读取权限且版本一致时可使用业务字段 {fields}"
+  approvalSummaryHint: "支持 {id}（单据标识）和 {type}（对象类型），留空使用默认展示。"
+  approvalHistory: 审批历史
+  approvalProgress: 审批流程
+  taskBasicInfo: 审批基本信息
+  taskDescription: 审批描述
+  taskDescriptionEmpty: 此待办暂无审批描述
+  viewBusinessDocument: 查看业务单据
+  startedAt: 发起时间
+  currentNode: 当前节点
+  commentPlaceholder: 请输入办理意见
+  approvalRecords: 审批记录
+  approvalSequence: 序号
+  approvalSubmitted: 流程已提交
+  approvalProcessedAt: 处理时间
+  initiator: 发起人
   history: 执行历史
   tasks: 人工任务
   deliveries: 结果交付
@@ -1237,6 +1367,7 @@ workflow:
     WITHDRAWN: 流程已撤回
   codes:
     NUMERIC_FIELD_REQUIRED: 数值比较必须选择本单据的数值字段
+    APPROVAL_SUMMARY_INVALID: 摘要模板的流程类型、占位符或长度无效。
     BUSINESS_PROFILE_MISMATCH: 流程对象或用途与业务入口契约不一致
     BUSINESS_MATCH_FORBIDDEN: 请在业务绑定中配置匹配条件，业务审批流程不得自带匹配条件
     BUSINESS_OUTCOME_REQUIRED: 请为该审批结果选择业务处理动作
@@ -1269,6 +1400,7 @@ workflow:
     EDGE_INVALID: 连接的来源或目标节点不存在，或连接指向自身。
     ENTRY_CAPABILITY_UNAVAILABLE: 请配置可用的单据接入能力。
     EXECUTION_UNAVAILABLE: 业务服务暂不可用，将按策略重试。
+    WORKFLOW_WRITE_CONFLICT: 工作流正在处理并发更新，请重试此操作。
     FLOW_MATCH_CONFLICT: 匹配到多个流程，请管理员检查适用条件。
     WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: 请配置必须经过人工审核的租户用户审批流程。
     WORKFLOW_ACCOUNT_APPROVER_REQUIRED: 请选择其他有效租户用户担任审批人。
@@ -1492,6 +1624,7 @@ printing:
     PRINT_DEVICE_DISABLED: 所选设备已停用，请选择其他设备。
     PRINT_DEVICE_REQUIRED: 请选择用于执行任务的站点设备。
     PRINT_INPUT_INVALID: 请检查必填项和参数格式。
+    PRINT_IDENTIFIER_INVALID: 打印记录标识无效，请检查后重试。
     PRINT_DESIGNER_NOT_READY: 设计器尚未加载完成，请稍候再保存。
   title: 打印管理
   templates: 打印模板
@@ -1688,6 +1821,518 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  configSummary:
+    PASSED: "通过"
+    FAILED: "未通过"
+    PENDING_CONFIGURATION: "待配置"
+    NOT_APPLICABLE: "不适用"
+    UNCHECKED: "未检查"
+    noApplicable: "无适用检查项"
+    excluded: "{count} 项不适用，不计入通过率"
+    more: "{items} 等 {count} 个操作"
+    bindingVersion: "绑定发布版本"
+    platform: "平台状态"
+    title: "配置状态"
+    details: "配置明细"
+    fields: "补充字段"
+    coding: "编码规则绑定"
+    bindings: "操作绑定（当前草稿）"
+    arrival: "到场联动"
+    parallel: "条件与并行"
+    creation: "同步创建"
+    loading: "读取中"
+    failed: "读取失败"
+    unknown: "尚未核实"
+    configured: "已配置"
+    empty: "未配置"
+    enabled: "已启用"
+    disabled: "已停用"
+    partial: "部分启用"
+    modified: "未保存"
+    unnamed: "未命名"
+    none: "未保存草稿"
+    unpublished: "未发布"
+    pending: "待发布变更"
+    failedItems: "检查未通过的操作"
+    view: "查看详情"
+    result: "已通过 {passed} / {total} 项"
+    branches: "{count} 个分支"
+  journey:
+    BulkInboundQualityOrder: "待质检任务"
+    BulkWarehouseReceiptOrder: "收货准备待办"
+    BulkInboundMeteringOrder: "待计量任务"
+    sample_taskNo: "作业号"
+    sample_templateCode: "模板编码"
+    sample_qualityStrategy: "质量策略"
+    prepare: "生成待办"
+    mapHelp: "选用文本扩展字段。模板填写 UUID，身份填写业务代码。留空时现场选择，来源主键不能覆盖。"
+    onSiteInput: "现场选择"
+    fixedNotice: "来源通知单由系统关联"
+    mapArrival: "入库作业字段映射"
+    area: "工作台视图"
+    scenarios: "场景配置"
+    definition: "业务配置"
+    review: "检查与发布"
+    tracking: "运行追踪"
+    scene: "选择场景"
+    canvas: "配置关系"
+    simulate: "模拟运行"
+    check: "检查发布"
+    business: "业务协作"
+    resources: "数据关系"
+    downstream: "下游编排"
+    reset: "复位"
+    expand: "展开"
+    restore: "显示配置"
+    actionLine: "业务动作"
+    refLine: "关联引用"
+    drag: "点击节点配置，拖动手柄调整位置"
+    tap: "点击节点查看配置"
+    fields: "声明字段"
+    main: "主单"
+    lines: "通知明细"
+    driver: "司机信息"
+    coding: "单号规则"
+    access: "统一权限"
+    policy: "功能、数据与字段"
+    workflow: "审批流程"
+    binding: "操作绑定"
+    unbound: "请先补全操作绑定"
+    bindings: "{count} 条绑定"
+    submit: "提交"
+    issued: "自动签发"
+    frozen: "冻结内容生效"
+    cancelled: "取消通知"
+    end: "停止后续操作"
+    approved: "批准"
+    rejected: "驳回"
+    arrival: "现场到场"
+    onsite: "确认到场"
+    task: "入库作业单"
+    sourceId: "引用来源通知"
+    OFF: "未启用"
+    ON: "手动登记"
+    AUTO: "保存日期后建单"
+    create: "新增"
+    update: "修改"
+    setStatus: "启停"
+    branch: "配置分支"
+    startBranch: "添加第一个目标"
+    level: "级别"
+    join: "全部成功后汇聚"
+    creation: "同步创建"
+    parallel: "条件与并行"
+    sync: "同一事务"
+    async: "提交后"
+    branches: "当前分支"
+    chooseTarget: "请选择目标并完成映射"
+    operations: "业务操作"
+    changeScene: "返回配置"
+    back: "返回画布"
+    nextSimulation: "下一步 · 模拟运行"
+    nextCheck: "下一步 · 检查发布"
+    addNode: "＋ 添加节点"
+    connectNode: "连接"
+    cancelNode: "移除"
+    wireHelp: "从蓝色来源拖到目标，或点击连接。仅修改草稿，到场默认手动执行。"
+    releaseAll: "统一发布"
+    releaseStopped: "请求或回读异常，请刷新核对版本，勿重复提交。"
+    doneJob: "已生效"
+    fixDraft: "请检查全部触发器的条件和映射。"
+    openBoard: "打开关系画布"
+    reviewHint: "同一对象所有触发器和配置一次提交，任何一项失败均由服务端回滚。业务执行仍需独立授权。"
+    locate: "去处理"
+    unpublished: "存在未发布的规则"
+    simulationOnly: "仅在本页推演当前配置，不创建单据、不触发流程。示例请勿输入个人信息。授权、版本与业务约束以服务端实际执行为准。"
+    denied: "模拟无权，停止执行"
+    needValues: "请补全示例字段"
+    noMatch: "本级没有命中分支，链路结束"
+    fault: "模拟重试耗尽"
+    stopped: "后续级别停止"
+    undo: "尝试停用新建目标"
+    multiple: "命中多条绑定，请检查条件"
+    outcomes: "流程回执"
+    waiting: "未触发到场建单"
+    missingDate: "请选择实际到场日期字段"
+    subjectToChecks: "实际登记需校验身份、模板和权限"
+    invalidNumber: "请核对数字格式和字段类型"
+    sample_code: "示例编码"
+    sample_name: "示例名称"
+    sample_enabled: "启用状态"
+    sample_capacity: "示例库容（吨）"
+    example: "输入测试值"
+    failBranch: "模拟此分支失败"
+    normal: "正常办理"
+    simulateDeny: "模拟权限拒绝"
+    run: "开始预演"
+    try: "选择测试条件，查看执行路径"
+    noSimulation: "本对象未声明可预演操作"
+  guide:
+    capabilitySearch: 搜索操作、服务、契约或引用
+    noMatchingCapabilities: 没有匹配的能力，请调整搜索条件
+    capabilityServices:
+      WORKFLOW: 审批流程
+      PRINT: 打印输出
+      CODING: 编码规则
+    modelFieldName: 字段名称
+    modelSearch: 搜索字段名称、标识、类型或单位
+    noMatchingFields: 没有匹配的字段，请调整搜索条件
+    readinessTitle: 接入检查
+    noReadiness: 暂无接入检查结果
+    proposalTitle: 开发提案
+    reviewOnly: 仅供评审
+    extensionPlaceholder: 输入拟新增的字段键
+    targetAction: 目标操作
+    proposalPreview: 提案预览
+    copyProposal: 复制提案
+    proposalCopied: 已复制提案
+    proposalCopyFailed: 无法复制，请选中预览内容手动复制。
+    lifecycleOutcomes: 回执与业务终态
+    lifecycleSearch: 搜索操作、能力引用、回执或终态
+    stateMissing: 未声明
+    noOutcomes: 当前对象未声明回执结果
+    noMatchingOutcomes: 没有匹配的回执，请调整搜索条件
+    contractSearch: 搜索操作、契约、权限或能力
+    noContractCapabilities: 此操作未声明关联能力
+    resourceCode: 资源编码
+    noScopeFields: 数据范围条件字段：未声明
+    entrySearch: 搜索名称、路径或接口
+    entryEndpoint: 页面路径 / 业务处理接口
+    declaredOnly: 仅声明
+    entryDetails: 详情
+    entryTitle: 页面入口详情
+    grantTenant: 授权租户
+    grantHint: 授权后，指定租户可配置此业务对象。
+    noGrantCandidates: 暂无可授权的租户
+    cancelGrant: 取消
+    objectInfo: 对象信息
+    grantsSummary: 管理租户的对象配置权
+    entriesSummary: 核对页面与接口，按需启停
+    accessSummary: 查看操作范围与字段保护
+    definitionSummary: 查看触发来源、输入与回执
+    grantsTitle: 租户授权
+    entriesTitle: 页面入口
+    accessTitle: 权限声明
+    definitionTitle: 操作契约
+    overview: 概览
+    section0: 常用管理
+    section1: 对象定义
+    section2: 权限与开发
+    statistics: 对象统计
+    count_model: 事实字段
+    count_operations: 操作契约
+    count_governance: 已授权租户
+    count_pages: 已启用入口
+    open: "进入工作台"
+    advanced: "更多对象定义"
+    metadata: "查看编码、版本和声明统计"
+    review: "开发提案（仅供评审，不会生效）"
+    technical: "查看接口和权限标识"
+    saveDraft: "保存绑定草稿"
+    publishBinding: "保存并发布绑定"
+    workflow: "关联审批流程"
+    workflowAction: "配置审批"
+    firstWorkflow: "先添加绑定，再选流程中心已发布的版本。提交单据时按此绑定发起审批。"
+    binding: "设置操作、审批或打印"
+    bindingAction: "配置绑定"
+    firstBinding: "选择一个业务操作，再关联它支持的服务。"
+    bound: "当前有 {count} 条绑定，已发布版本为 {version}。保存草稿不会改变线上行为。"
+    workflowSteps: "① 添加或选择绑定　② 选择已发布的流程版本　③ 保存并发布绑定。审批人和流转条件在流程中心维护。"
+    bindingSteps: "① 添加绑定　② 选择操作和服务　③ 选定具体版本或场景，保存并发布。"
+    arrival: "从通知单登记到场"
+    arrivalAction: "设置到场登记"
+    arrivalHint: "选择手动登记或保存到场日期后自动建单。需要入库作业授权。"
+    arrivalSteps: "① 选触发方式并应用　② 按单号查找已批准的通知　③ 读取原单，确认实际到场后登记。"
+    parallel: "按条件执行多个操作"
+    parallelAction: "编排操作"
+    parallelHint: "适合需要分支、分级执行或失败补偿的场景。来源先提交，各目标独立处理。"
+    parallelSteps: "① 选择触发操作　② 添加分支并映射字段　③ 发布当前操作规则。需要一起回滚时请用同步创建。"
+    creation: "新增时同步创建另一条记录"
+    creationAction: "设置同步创建"
+    creationHint: "适合新增时联动一个目标。任一步失败，来源和目标一起回滚。"
+    creationSteps: "① 选择目标　② 核对字段和编码后缀　③ 发布创建规则。不要在并行规则中重复创建同一目标。"
+    needsTarget: "暂无可用目标。请平台管理员先启用兼容对象，并授权给当前租户。"
+    coding: "设置单号生成规则"
+    codingAction: "关联编码规则"
+    codingHint: "选择需要自动编号的字段，关联编码规则并保存。编码配置单独生效。"
+    fields: "查看字段或添加补充信息"
+    fieldsAction: "管理字段"
+    fieldsHint: "标准字段只读。需要补充信息时，登记字段名称、类型和唯一键。"
+    access: "核对数据和字段权限"
+    accessAction: "查看权限"
+    accessHint: "查看哪些数据受控。分配角色及设置隐藏、脱敏规则请前往权限管理。"
+    diagnose: "检查为什么没有生效"
+    diagnoseAction: "检查配置"
+    diagnoseHint: "查看对象启用、页面入口和绑定发布状态。"
+    history: "查看执行结果"
+    historyAction: "查看运行记录"
+    historyHint: "查看发布版本、分支执行结果和链路追踪。"
+    grants: "管理租户授权"
+    grantsHint: "决定哪些租户可以配置这个对象。"
+    grantsAction: "管理授权"
+    entries: "管理页面入口"
+    entriesHint: "核对已登记的页面与接口，按需启用或停用。"
+    entriesAction: "查看入口"
+    definition: "查看操作契约"
+    definitionHint: "查看操作的触发方式、输入和返回结果。"
+    definitionAction: "查看契约"
+    noActions: "此对象暂未开放可执行配置。可在字段管理和权限声明中查看现有能力。"
+  parallel:
+    taskNo: "作业号"
+    templateCode: "模板编码"
+    qualityStrategy: "质量策略"
+    prepare: "生成待办"
+    arrival: "到场作业创建后"
+    reference: "待办引用"
+    executionAccess: "发布需具备来源和目标的配置管理权。到场办理人需要车次登记权及命中分支的 {operation} 权限。投递时重新检查委托人权限和数据范围。采样和计量登记另行授权。"
+    duplicateTask: "同一作业每类只允许一个待办"
+    prepareHint: "到场建单后并行生成命中的待办。仅映射待办引用，采样与计量仍须现场登记。"
+    attemptHistory: "投递明细与审计"
+    stage: "执行级别"
+    gap: "从第一级开始连续编排，不能跳级。"
+    join: "上一等级命中分支全部成功后执行"
+    compensation: "异常补偿"
+    undo: "失败时停用本次新建的记录"
+    undoHint: "任一级失败并结束重试后，尝试停用本批次勾选的新增记录。版本冲突或权限不足时转人工，不会删除记录。"
+    trace: "链路追踪"
+    parent: "父事件"
+    batch: "批次"
+    pending: "当前级待完成"
+    noTrace: "没有可查看的链路节点"
+    title: "操作编排 · 并行分支"
+    dirty: "未发布修改"
+    boundary: "同级命中分支并行，全部成功后进入下一级。未命中时停止。同步创建规则仍独立生效，避免重复配置。"
+    create: "新增"
+    update: "修改"
+    setStatus: "启停"
+    active: "已启用"
+    inactive: "未启用"
+    fanout: "并行执行命中分支"
+    add: "添加分支"
+    remove: "移除此分支"
+    slot: "关联键（跨操作使用同一键）"
+    test: "条件字段或分支类型"
+    ALWAYS: "无条件"
+    ELSE: "其他均不满足时"
+    operator: "运算符"
+    expected: "比较值"
+    EQ: "等于"
+    NE: "不等于"
+    GE: "大于等于"
+    GT: "大于"
+    LE: "小于等于"
+    LT: "小于"
+    STARTS_WITH: "开头为"
+    target: "目标对象"
+    action: "目标操作"
+    linked: "仅操作该来源记录、关联键和目标对象此前创建的记录。缺少关联或目标已被独立修改时跳过。"
+    from: "来源字段或固定布尔值"
+    to: "目标字段"
+    stop: "停用当前操作规则"
+    publish: "发布当前操作规则"
+    confirm: "新规则将接收后续操作，旧版本排队任务会取消。确认发布？"
+    stopHint: "确认停用？已提交的目标记录不会撤销。"
+    saved: "操作规则已更新"
+    discard: "刷新会丢弃各操作未发布的分支，是否继续？"
+    selectTarget: "请重新选择可用的目标操作及版本。"
+    invalidSlot: "关联键必须唯一，以小写字母开头，限 32 位小写字母、数字或下划线。"
+    invalidElse: "每一级只能有一个默认分支。"
+    invalidCondition: "请完整填写条件，并核对比较值的类型。"
+    invalidCode: "同一目标的创建分支必须使用不同的合法编码后缀。"
+    invalidMapping: "请完成必填映射，至少选择一个目标字段。"
+    sourceOp: "来源操作"
+    branchKey: "关联键"
+    targetType: "目标对象"
+    targetOp: "目标操作"
+    resultCode: "执行结果"
+    attempts: "投递次数"
+    eventId: "事件标识"
+    revision: "规则版本"
+  creation:
+    title: "创建事件编排"
+    enabled: "生效中"
+    disabled: "未启用"
+    draft: "未发布修改"
+    event: "来源创建成功"
+    mapping: "字段映射"
+    target: "自动创建目标"
+    source: "来源字段"
+    destination: "目标字段"
+    boundary: "仅在新增时触发。按实际操作者授权执行，目标失败时整条创建链回滚。每个来源只使用最新发布版本。"
+    choose: "选择目标对象和创建操作"
+    noTargets: "没有符合契约且已启用并授权的目标对象。"
+    codeSuffix: "目标编码后缀"
+    nameSuffix: "目标名称后缀"
+    invalid: "检查必填映射与编码后缀。后缀限 16 位字母、数字、点、短横线或下划线。"
+    publish: "发布创建规则"
+    stop: "停用创建规则"
+    confirm: "发布后，新建来源记录将自动创建目标。不会重放历史数据。"
+    stopHint: "停用后不再触发后续创建，历史记录保留。"
+    published: "创建规则已发布"
+    stopped: "创建规则已停用"
+    discard: "重新读取将放弃未发布的映射修改，是否继续？"
+  runtime:
+    recordTask: "查找通知单并办理"
+    number: "入仓通知单号"
+    numberHint: "输入单号或部分单号后查询"
+    chooseNotice: "选择通知单（最多显示 20 条）"
+    noNotice: "未找到可访问的通知单，请检查单号和权限。"
+    advancedId: "已有内部 ID？直接输入"
+    approved: "已批准的入仓通知"
+    confirmArrival: "现场确认到场信息"
+    task: "创建入库作业"
+    triggerMode: "触发方式"
+    OFF: "停用"
+    ON: "手动执行"
+    AUTO: "保存后自动执行"
+    active: "当前生效"
+    event: "首次保存实际到场日期"
+    dateHint: "请选择已登记的日期字段"
+    autoHint: "选择日期字段后，首次保存时必须确认真实到场、模板和身份。来源通知 ID 固定传入目标。创建失败时日期一并回滚。"
+    apply: "应用编排"
+    applyHint: "变更将立即作用于此租户后续操作。已保存的日期不会追溯执行。"
+    autoSave: "保存到场日期并自动建单"
+    HIDDEN: "字段已隐藏"
+    MASKED: "字段已脱敏，禁止修改"
+    READ_ONLY: "字段只读"
+    fields: "已登记的补充字段"
+    link: "跨对象执行编排"
+    policy: "扩展字段在权限中心按角色配置。多个角色取最严格限制，隐藏、脱敏和只读均禁止修改。"
+    logs: "最近 50 条协作运行结果"
+    key: "字段键（ext_ 开头）"
+    add: "登记字段"
+    boundary: "字段定义登记后不可覆盖。仅支持非敏感补充属性，不改写原单。数值最多 18 位整数和 6 位小数，日期为 YYYY-MM-DD。"
+    unsupported: "此对象没有已开放的协作目标"
+    on: "启用手动关联"
+    off: "停用手动关联"
+    source: "来源通知单 UUID"
+    read: "查看通知单并办理"
+    searchNotice: "查询单号"
+    value: "非敏感补充值"
+    saveValue: "保存补充属性"
+    template: "到场作业模板"
+    identity: "到场身份"
+    identifier: "车辆或临时标识"
+    PLATED: "有牌车辆"
+    UNPLATED: "无牌车辆"
+    OTHER: "非车辆到场"
+    execute: "登记到场并创建入库作业"
+    confirm: "请确认已实际到场。本次将真实创建入库作业，来源通知单为"
+    created: "已登记作业，标识为"
+    createdAt: "执行时间"
+    requestId: "请求标识"
+    targetOperation: "目标操作"
+    revision: "关联版本"
+    resultCode: "结果"
+  studio:
+    title: "对象定义工作台"
+    group0: "常用任务"
+    group1: "权限与检查"
+    group2: "开发治理"
+    declaration: "从这里开始"
+    model: "数据模型"
+    relations: "对象关系"
+    operations: "功能与操作"
+    lifecycle: "生命周期"
+    dataAccess: "权限声明"
+    capabilities: "能力关联"
+    configuration: "业务编排"
+    pages: "页面与交互"
+    checks: "开发与检查"
+    governance: "发布与治理"
+    back: "返回目录"
+    unsaved: "业务绑定未保存"
+    extension: "扩展字段键提案"
+    proposal: "临时提案仅供人工与 AI 评审，可在开发与检查中复制。不会保存、发布或调用目标操作。"
+    scope: "管理域"
+    resource: "资源标识"
+    parentResource: "父资源"
+    target: "选择关联对象"
+    mapping: "设计结果映射"
+    operation: "来源操作"
+    reference: "能力引用"
+    result: "回执结果"
+    state: "业务终态"
+    lifecycleHint: "仅展示已声明的结果，未提供终态的操作不推断状态转换。"
+    operationId: "操作标识"
+    pagePath: "页面路径"
+    method: "请求方法"
+    apiPath: "接口路径"
+    revision: "绑定修订号"
+    publishHint: "保存和发布仅作用于下方业务绑定。编码单独保存，流程由工作流中心维护。"
+    source: "来源字段"
+    destination: "目标字段"
+    discard: "离开将丢弃未保存的绑定或临时提案，是否继续？"
+    duplicate: "扩展字段与已声明的字段重名"
+    review: "扩展字段需要评估数据契约和字段保护"
+    incomplete: "请完整选择回执、目标操作及映射字段"
+    mismatch: "来源与目标字段的声明类型不一致"
+    unverified: "目录不代表调用授权。目标命令输入、授权及运行接入尚未验证。"
+  impact:
+    title: "已保存的编排依赖与版本影响"
+    hint: "按触发器、方案版本、分支和目标匹配最近 50 条可见运行记录。版本一致不代表已授权或执行成功。"
+    trigger: "触发器"
+    revision: "方案版本"
+    slot: "分支"
+    stage: "阶段"
+    target: "目标操作"
+    targetVersion: "引用版本"
+    currentVersion: "当前版本"
+    disabled: "方案已停用"
+    unavailable: "目标不可用"
+    versionChanged: "对象版本变化"
+    actionChanged: "操作不可用"
+    compatible: "声明匹配"
+    latest: "最近结果"
+  registry:
+    matched: "实例版本匹配"
+    renderer: "渲染服务"
+    title: "能力目录"
+    hint: "展示当前服务端实际装配和可见引用。装配状态不代表租户授权或专业实例可用性。"
+    state: "实现装配"
+    INSTALLED: "已装配"
+    UNAVAILABLE: "未装配"
+    UNKNOWN: "状态未知"
+    RETIRED: "已退役"
+    unbound: "无可见引用"
+  relation:
+    links: 跨对象关系
+    resources: 资源层级
+    searchLinks: 搜索对象、关系或授权操作
+    searchResources: 搜索资源名称、标识或管理域
+    emptyLinks: 当前对象暂无可见的跨对象关系
+    emptyResources: 当前对象暂无可见的资源声明
+    source: 来源
+    target: 目标
+    TENANT: 租户
+    PLATFORM: 平台
+    edge: "来源 → 目标及版本"
+    kind: "关系、基数与必选性"
+    key: "关联键来源"
+    operation: "授权操作"
+    owner: "写入责任"
+    withdrawal: "撤销策略"
+    REFERENCE: "引用"
+    DERIVED: "派生"
+    CONTAINS: "包含"
+    ONE: "一个"
+    ZERO_OR_ONE: "零或一个"
+    MANY: "多个"
+    required: "必选"
+    optional: "可选"
+    RESTRICT: "阻止解除"
+    KEEP_HISTORY: "保留历史"
+    EXPLICIT_REVERSAL: "显式冲销"
+    traceId: "输入完整链路 UUID 查询历史记录"
+    receipts: "已授权的专业回执"
+    WORKFLOW: "审批回执"
+    PRINT: "打印作业"
+    EVENT: "事件投递"
+  directorySearch: "按操作、契约、使用方或实例搜索"
+  directoryConsumers: "可见引用操作及对象版本"
+  directoryInstances: "当前配置引用（含草稿）"
+  directoryMissing: "未匹配可用版本"
+  directoryDisabled: "已停用"
   capabilityOverview: 通用能力
   capabilityOverviewHint: 查看可关联流程、打印场景或编码规则的能力。直接执行业务的能力可在交互契约展开行查看。
   noConfigurableCapabilities: 此对象未声明可配置的通用能力
@@ -1804,6 +2449,7 @@ businessObject:
   checks:
     TYPE_ENABLED: 平台类型启用
     PAGE_RELATION: 页面操作关联
+    COMMAND_UNAVAILABLE: "类型化命令执行器未接通"
     PUBLISHED_BINDING: 已发布行为策略
     WORKFLOW_VERSION: 兼容流程版本
     PRINT_SCENE: 兼容打印场景
@@ -2044,10 +2690,10 @@ printWorkbench:
     horizontal: "垂直居中"
 
 # 主数据五类档案页面文案；不包含权限或业务配置。
-masterData: {"title": "主数据管理", "person": "人员管理", "partner": "客商管理", "warehouse": "仓库管理", "country-region": "国别地区", "product": "商品管理", "description": "统一维护当前租户的基础档案，按独立权限管理资料和启停状态。", "keyword": "关键词", "code": "编码", "name": "名称", "status": "状态", "all": "全部", "enabled": "启用", "disabled": "停用", "search": "查询", "reset": "重置", "create": "新增", "edit": "编辑", "enable": "启用", "disable": "停用", "actions": "操作", "save": "保存", "cancel": "取消", "saved": "保存成功", "statusSaved": "状态已更新", "required": "请填写此字段", "codeRule": "编码须为 1–64 位字母、数字、点、下划线或短横线", "countryRule": "请填写两位大写字母代码", "alpha3Rule": "请填写三位大写字母代码", "numericRule": "请填写三位数字代码", "emailRule": "请填写有效邮箱", "noPermission": "没有查看此类档案的权限", "unavailable": "数据暂不可用，请重试", "retry": "重新加载", "empty": "暂无符合条件的档案", "confirmDisable": "停用“{name}”后将不再用于新增业务引用，历史资料保留。", "confirmEnable": "启用“{name}”后可重新用于业务选择。", "confirmTitle": "变更档案状态", "codeHint": "创建后编码不可修改；同一租户同类档案内唯一。", "scopeHint": "客商按归属组织执行数据权限；其他档案按各自已接入的权限规则管理。", "countryHint": "选择上级洲后维护国别节点；允许自定义编码，也可检索标准编码填充资料。已有编码不可修改，标准三字码与数字码须匹配，数字码保留前导零。", "personHint": "业务人员档案独立于登录账号和组织任职，不授予登录或业务权限。", "fields": {"englishName": "英文名称", "phone": "联系电话", "email": "电子邮箱", "partnerType": "客商类型", "creditCode": "统一社会信用代码", "contactName": "联系人", "address": "地址", "alpha3Code": "三位字母代码", "numericCode": "三位数字代码", "specification": "规格型号", "unit": "基本单位", "barcode": "条码", "countryCode": "所属国别编码", "subdivisionType": "区划类型", "parentCode": "上级标准编码", "areaType": "库区类型", "capacity": "库容（吨）", "remarks": "备注"}, "partnerTypes": {"CUSTOMER": "客户", "SUPPLIER": "供应商", "BOTH": "客户及供应商"}, "codes": {"DATA_FIELD_WRITE_DENIED": "当前字段受只读或脱敏限制，不能修改或通过删除明细清除。", "PARTNER_ORGANIZATION_REQUIRED": "请选择客商归属组织。", "MASTER_DATA_DENIED": "没有此类主数据的操作权限。", "MASTER_DATA_INPUT_INVALID": "档案字段不符合要求，请检查编码、名称及必填字段。", "MASTER_DATA_CODE_CONFLICT": "该编码已存在，请核实是否已创建。", "MASTER_DATA_CHANGED": "档案已变化或当前不可访问，请保留输入并重新加载后核实。", "STORAGE_ACTIVE_CHILDREN": "请先停用所有启用的下级库区或库位。"}, "subdivision": "行政区划", "selectGeography": "检索标准编码", "geographyUnavailable": "标准编码目录未加载，请重新加载；若持续失败，请确认后端已更新并重启。", "storage-area": "库区管理", "storage-location": "库位管理"}
+masterData: {"recordVersion": "版本", "title": "主数据管理", "person": "人员管理", "partner": "客商管理", "warehouse": "仓库管理", "country-region": "国别地区", "product": "商品管理", "description": "统一维护当前租户的基础档案，按独立权限管理资料和启停状态。", "keyword": "关键词", "code": "编码", "name": "名称", "status": "状态", "all": "全部", "enabled": "启用", "disabled": "停用", "search": "查询", "reset": "重置", "create": "新增", "edit": "编辑", "enable": "启用", "disable": "停用", "actions": "操作", "save": "保存", "cancel": "取消", "saved": "保存成功", "statusSaved": "状态已更新", "required": "请填写此字段", "codeRule": "编码须为 1–64 位字母、数字、点、下划线或短横线", "countryRule": "请填写两位大写字母代码", "alpha3Rule": "请填写三位大写字母代码", "numericRule": "请填写三位数字代码", "emailRule": "请填写有效邮箱", "noPermission": "没有查看此类档案的权限", "unavailable": "数据暂不可用，请重试", "retry": "重新加载", "empty": "暂无符合条件的档案", "confirmDisable": "停用“{name}”后将不再用于新增业务引用，历史资料保留。", "confirmEnable": "启用“{name}”后可重新用于业务选择。", "confirmTitle": "变更档案状态", "codeHint": "创建后编码不可修改；同一租户同类档案内唯一。", "scopeHint": "客商按归属组织执行数据权限；其他档案按各自已接入的权限规则管理。", "countryHint": "选择上级洲后维护国别节点；允许自定义编码，也可检索标准编码填充资料。已有编码不可修改，标准三字码与数字码须匹配，数字码保留前导零。", "personHint": "业务人员档案独立于登录账号和组织任职，不授予登录或业务权限。", "fields": {"englishName": "英文名称", "phone": "联系电话", "email": "电子邮箱", "partnerType": "客商类型", "creditCode": "统一社会信用代码", "contactName": "联系人", "address": "地址", "alpha3Code": "三位字母代码", "numericCode": "三位数字代码", "specification": "规格型号", "unit": "基本单位", "barcode": "条码", "countryCode": "所属国别编码", "subdivisionType": "区划类型", "parentCode": "上级标准编码", "areaType": "库区类型", "capacity": "库容（吨）", "remarks": "备注"}, "partnerTypes": {"CUSTOMER": "客户", "SUPPLIER": "供应商", "BOTH": "客户及供应商"}, "codes": {"DATA_FIELD_WRITE_DENIED": "当前字段受只读或脱敏限制，不能修改或通过删除明细清除。", "PARTNER_ORGANIZATION_REQUIRED": "请选择客商归属组织。", "MASTER_DATA_DENIED": "没有此类主数据的操作权限。", "MASTER_DATA_INPUT_INVALID": "档案字段不符合要求，请检查编码、名称及必填字段。", "MASTER_DATA_CODE_CONFLICT": "该编码已存在，请核实是否已创建。", "MASTER_DATA_CHANGED": "档案已变化或当前不可访问，请保留输入并重新加载后核实。", "STORAGE_ACTIVE_CHILDREN": "请先停用所有启用的下级库区或库位。"}, "subdivision": "行政区划", "selectGeography": "检索标准编码", "geographyUnavailable": "标准编码目录未加载，请重新加载；若持续失败，请确认后端已更新并重启。", "storage-area": "库区管理", "storage-location": "库位管理"}
 
 # 人员档案字段、明细及多对多关联文案；不包含配置或真实人员数据。
-personnel: {"view": "查看", "title": "人员档案", "basic": "基本信息", "system": "系统信息", "code": "人员编码", "name": "中文名", "createdName": "创建人", "createdAt": "创建时间", "updatedName": "修改人", "updatedAt": "修改时间", "unknownHistory": "历史数据未记录", "back": "返回列表", "new": "新增人员", "details": "档案详情", "assignments": "关联租户账号", "organizationId": "组织", "positionId": "岗位", "memberId": "租户账号", "organizationName": "所属组织", "userName": "关联用户", "active": "关联有效", "inactive": "关联已失效", "addDetail": "新增明细", "editDetail": "编辑明细", "deleteDetail": "删除明细", "addAssignment": "关联账号", "editAssignment": "修改账号关联", "unassign": "解除关联", "confirmDelete": "删除此条“{section}”明细？此操作不会删除人员档案。", "confirmUnassign": "解除与“{name}”的关联？该用户将不能通过此关联代表该人员。", "dirty": "基础资料尚未保存，请先保存或返回放弃修改，再维护明细和关联。", "saveFirst": "保存人员档案后可维护明细和组织用户关联。", "discard": "有未保存的修改，是否放弃并返回列表？", "discardAction": "放弃修改", "reloadWarning": "重新加载将丢弃当前未保存的输入，是否继续？", "assignmentHint": "从当前租户有效账号选择关联。账号与组织没有直接关系；组织及岗位属于人员。关联不增加业务权限。", "organizationHint": "人员的有效组织归属与岗位任职是业务组织的唯一来源，主组织与任职有效期分别维护。", "required": "请填写必填字段", "dateRange": "结束日期不能早于开始日期", "birthFuture": "出生日期不能晚于今天", "status": "启停状态", "employmentStatus": "在职状态", "retry": "重新加载", "readOnly": "只读档案", "saved": "保存成功", "all": "全部", "enabled": "启用", "disabled": "停用", "latestLoadFailed": "保存已成功，但最新详情读取失败。请重新加载核实，勿重复提交。", "fields": {"englishName": "英文名", "gender": "性别", "birthDate": "出生日期", "ethnicity": "民族", "nativePlace": "籍贯", "politicalStatus": "政治面貌", "identityType": "证件类型", "identityNumber": "证件号码", "phone": "联系电话", "email": "电子邮箱", "workNature": "工作性质", "bloodType": "血型", "emergencyContact": "紧急联系人", "emergencyPhone": "紧急联系电话", "maritalStatus": "婚姻状况", "hobbies": "爱好特长", "skillLevel": "工作技能等级", "educationLevel": "最高学历", "employmentStatus": "人员在职状态", "remarks": "备注", "certificateType": "证书类型", "certificateNumber": "证书号", "certificateStatus": "证书状态", "passedOn": "通过时间", "startsOn": "有效时间（始）", "endsOn": "有效时间（终）", "trainingName": "培训名称", "provider": "培训机构", "result": "培训结果", "awardName": "奖项名称", "issuer": "颁发/处理单位", "awardedOn": "获奖日期", "contactType": "联系类型", "contactValue": "联系内容", "addressType": "地址类型", "countryRegion": "国别地区", "province": "省/州", "city": "城市", "address": "详细地址", "postalCode": "邮政编码", "employer": "工作单位", "department": "部门", "jobTitle": "职位", "recordType": "奖惩类型", "reason": "事由", "recordedOn": "奖惩日期", "school": "学校", "major": "专业", "degree": "学位", "isPrimary": "主组织", "enabled": "关系启用"}, "sections": {"organizations": "所属组织", "positions": "所在岗位", "certificates": "资格证书", "training": "培训信息", "awards": "获奖信息", "contacts": "联系方式", "addresses": "联系地址", "workHistory": "工作履历", "rewardsPenalties": "奖惩信息", "education": "教育履历"}, "choices": {"MALE": "男", "FEMALE": "女", "OTHER": "其他", "UNDISCLOSED": "未说明", "NATIONAL_ID": "居民身份证", "PASSPORT": "护照", "FULL_TIME": "全职", "PART_TIME": "兼职", "CONTRACT": "合同工", "INTERN": "实习", "A": "A 型", "B": "B 型", "AB": "AB 型", "O": "O 型", "UNKNOWN": "未知", "SINGLE": "未婚", "MARRIED": "已婚", "DIVORCED": "离异", "WIDOWED": "丧偶", "ACTIVE": "在职", "PROBATION": "试用", "LEAVE": "离职", "RETIRED": "退休", "VALID": "有效", "EXPIRED": "过期", "REVOKED": "撤销", "PENDING": "待确认", "REWARD": "奖励", "PENALTY": "处罚", "PRIMARY": "小学", "JUNIOR_HIGH": "初中", "SENIOR_HIGH": "高中", "VOCATIONAL": "中专/技校", "ASSOCIATE": "大专", "BACHELOR": "本科", "MASTER": "硕士", "DOCTOR": "博士", "JUNIOR": "初级", "INTERMEDIATE": "中级", "SENIOR": "高级", "TECHNICIAN": "技师", "SENIOR_TECHNICIAN": "高级技师", "true": "是", "false": "否"}, "codes": {"PERSON_NOT_FOUND": "人员不存在或当前不可访问。", "PERSON_USER_UNAVAILABLE": "账号在当前租户已不可用，请重新选择。", "PERSON_USER_DUPLICATE": "此组织、用户与人员的关联已存在。", "PERSON_ORGANIZATION_UNAVAILABLE": "组织或岗位已停用或不属于当前租户，请重新选择。", "PERSON_CONTEXT_REQUIRED": "请选择当前有效的人员身份与业务组织。"}, "profileDetails": "详细信息", "collapseDetails": "收起详细信息", "expandDetails": "展开详细信息"}
+personnel: {"invalidRemarks": "最多输入 500 个字符，不能包含制表符、换行等控制字符。", "view": "查看", "title": "人员档案", "basic": "基本信息", "system": "系统信息", "code": "人员编码", "name": "中文名", "createdName": "创建人", "createdAt": "创建时间", "updatedName": "修改人", "updatedAt": "修改时间", "unknownHistory": "历史数据未记录", "back": "返回列表", "new": "新增人员", "details": "档案详情", "assignments": "关联租户账号", "organizationId": "组织", "positionId": "岗位", "memberId": "租户账号", "organizationName": "所属组织", "userName": "关联用户", "active": "关联有效", "inactive": "关联已失效", "addDetail": "新增明细", "editDetail": "编辑明细", "deleteDetail": "删除明细", "addAssignment": "关联账号", "editAssignment": "修改账号关联", "unassign": "解除关联", "confirmDelete": "删除此条“{section}”明细？此操作不会删除人员档案。", "confirmUnassign": "解除与“{name}”的关联？该用户将不能通过此关联代表该人员。", "dirty": "基础资料尚未保存，请先保存或返回放弃修改，再维护明细和关联。", "saveFirst": "保存人员档案后可维护明细和组织用户关联。", "discard": "有未保存的修改，是否放弃并返回列表？", "discardAction": "放弃修改", "reloadWarning": "重新加载将丢弃当前未保存的输入，是否继续？", "assignmentHint": "从当前租户有效账号选择关联。账号与组织没有直接关系；组织及岗位属于人员。关联不增加业务权限。", "organizationHint": "人员的有效组织归属与岗位任职是业务组织的唯一来源，主组织与任职有效期分别维护。", "required": "请填写必填字段", "dateRange": "结束日期不能早于开始日期", "birthFuture": "出生日期不能晚于今天", "status": "启停状态", "employmentStatus": "在职状态", "retry": "重新加载", "readOnly": "只读档案", "saved": "保存成功", "all": "全部", "enabled": "启用", "disabled": "停用", "latestLoadFailed": "保存已成功，但最新详情读取失败。请重新加载核实，勿重复提交。", "fields": {"englishName": "英文名", "gender": "性别", "birthDate": "出生日期", "ethnicity": "民族", "nativePlace": "籍贯", "politicalStatus": "政治面貌", "identityType": "证件类型", "identityNumber": "证件号码", "phone": "联系电话", "email": "电子邮箱", "workNature": "工作性质", "bloodType": "血型", "emergencyContact": "紧急联系人", "emergencyPhone": "紧急联系电话", "maritalStatus": "婚姻状况", "hobbies": "爱好特长", "skillLevel": "工作技能等级", "educationLevel": "最高学历", "employmentStatus": "人员在职状态", "remarks": "备注", "certificateType": "证书类型", "certificateNumber": "证书号", "certificateStatus": "证书状态", "passedOn": "通过时间", "startsOn": "有效时间（始）", "endsOn": "有效时间（终）", "trainingName": "培训名称", "provider": "培训机构", "result": "培训结果", "awardName": "奖项名称", "issuer": "颁发/处理单位", "awardedOn": "获奖日期", "contactType": "联系类型", "contactValue": "联系内容", "addressType": "地址类型", "countryRegion": "国别地区", "province": "省/州", "city": "城市", "address": "详细地址", "postalCode": "邮政编码", "employer": "工作单位", "department": "部门", "jobTitle": "职位", "recordType": "奖惩类型", "reason": "事由", "recordedOn": "奖惩日期", "school": "学校", "major": "专业", "degree": "学位", "isPrimary": "主组织", "enabled": "关系启用"}, "sections": {"organizations": "所属组织", "positions": "所在岗位", "certificates": "资格证书", "training": "培训信息", "awards": "获奖信息", "contacts": "联系方式", "addresses": "联系地址", "workHistory": "工作履历", "rewardsPenalties": "奖惩信息", "education": "教育履历"}, "choices": {"MALE": "男", "FEMALE": "女", "OTHER": "其他", "UNDISCLOSED": "未说明", "NATIONAL_ID": "居民身份证", "PASSPORT": "护照", "FULL_TIME": "全职", "PART_TIME": "兼职", "CONTRACT": "合同工", "INTERN": "实习", "A": "A 型", "B": "B 型", "AB": "AB 型", "O": "O 型", "UNKNOWN": "未知", "SINGLE": "未婚", "MARRIED": "已婚", "DIVORCED": "离异", "WIDOWED": "丧偶", "ACTIVE": "在职", "PROBATION": "试用", "LEAVE": "离职", "RETIRED": "退休", "VALID": "有效", "EXPIRED": "过期", "REVOKED": "撤销", "PENDING": "待确认", "REWARD": "奖励", "PENALTY": "处罚", "PRIMARY": "小学", "JUNIOR_HIGH": "初中", "SENIOR_HIGH": "高中", "VOCATIONAL": "中专/技校", "ASSOCIATE": "大专", "BACHELOR": "本科", "MASTER": "硕士", "DOCTOR": "博士", "JUNIOR": "初级", "INTERMEDIATE": "中级", "SENIOR": "高级", "TECHNICIAN": "技师", "SENIOR_TECHNICIAN": "高级技师", "true": "是", "false": "否"}, "codes": {"PERSON_NOT_FOUND": "人员不存在或当前不可访问。", "PERSON_USER_UNAVAILABLE": "账号在当前租户已不可用，请重新选择。", "PERSON_USER_DUPLICATE": "此组织、用户与人员的关联已存在。", "PERSON_ORGANIZATION_UNAVAILABLE": "组织或岗位已停用或不属于当前租户，请重新选择。", "PERSON_CONTEXT_REQUIRED": "请选择当前有效的人员身份与业务组织。"}, "profileDetails": "详细信息", "collapseDetails": "收起详细信息", "expandDetails": "展开详细信息"}
 
 # 人员身份模型：组织任职使用人员，不再使用账号成员。
 identityModel: {"person": "人员", "select": "选择人员身份", "none": "未选择人员身份", "empty": "当前账号没有可用人员与组织，请联系管理员关联。"}
@@ -2253,6 +2899,7 @@ productMeasurement:
   PACKAGING: "固定包装"
   MEASURED: "实测"
 productCatalog:
+  invalidTemplateSelection: "请替换或清除已停用或退役的模板版本。"
   defaultSPEC: "默认规格轴模板"
   defaultSKU: "默认普通货号模板"
   defaultBATCH: "默认批次模板"
@@ -2549,6 +3196,7 @@ productApproval:
   hint: "完整商品提交后冻结依据，使用现有流程工作台办理或撤回。最终批准后仍需有权人员显式启用；修改后须重新审核。未配置审批流程或缺有效任职组织时不能提交。"
 
 coding:
+  duplicateRuleKey: "该规则标识已存在。修改标识，或为原规则新建版本。"
   ruleSearch: "规则标识或名称"
   saveBinding: "保存绑定"
   saveBindingHint: "编码绑定单独保存后生效，不需要业务绑定的保存或发布。规则固定版本，首次发号后字段与规则引用冻结。"
@@ -2676,6 +3324,7 @@ inventoryOverview:
 inboundNotice: {"driverName": "司机姓名", "driverPhone": "联系电话", "driverIdNumber": "证件号", "sku": "货号（SKU）", "approvedQuantityHint": "限制此明细分批入库的累计实收数量，按库存单位计算，超过上限时拒绝确认。", "applyLine": "应用明细", "removeLineConfirm": "从当前入仓通知草稿移除这条明细？", "appointmentNo": "业务单号（选填）", "appointmentNoPlaceholder": "预约单号或其他上游单号", "plannedConveyance": "车船号", "plannedConveyancePlaceholder": "车牌号或船号", "contractNo": "合同号", "issuedAt": "签发时间", "expectedArrivalAt": "预计到货时间", "noticeNo": "入仓通知单号", "noticeNoPlaceholder": "留空自动生成", "remark": "备注", "line": "明细", "removeLine": "删除明细", "addLine": "添加明细", "plannedQuantity": "计划量", "approvedQuantity": "批准上限", "receivedQuantity": "已实收量", "arrivalBatchNo": "到货批次号", "receiptBatchNo": "实收批次号", "requiredNumber": "请输入有效的入仓通知单号。", "lineId": "明细标识", "identityKind": "品规类型", "productVersion": "商品版本", "flowVersion": "流程版本", "locationId": "库位标识", "operations": "操作", "lines": "通知明细", "custodies": "分批接管记录", "takeCustody": "登记接管", "receive": "确认实收", "states": {"PENDING_APPROVAL": "待审批", "REJECTED": "已驳回", "DRAFT": "草稿", "ISSUED": "已签发", "RECEIVING": "接收中", "COMPLETED": "已完成", "CLOSED": "已关闭", "CANCELLED": "已撤销"}}
 
 attachments:
+  uploaderIdHint: "请输入上传人账号 ID（UUID）。"
   policies: 附件配置
   ledger: 附件管理
   upload: 上传附件
@@ -2724,6 +3373,13 @@ eventWorkbench:
   tenantScope: 租户级事件
   unknownEvent: 未登记显示名称的事件
   unknownConsumer: 未登记显示名称的订阅
+  connectorTitle: "出站连接协议"
+  protocol: "签名协议与版本"
+  timeoutMillis: "连接或读取超时（毫秒）"
+  writeAttempts: "每次消费最多写请求数"
+  reconciliation: "当前实例对账"
+  needsCheck: "结果未知，需对账"
+  noPending: "无待核验请求"
   unknownExecutor: 未登记显示名称的执行器
   unknownFailure: 执行异常，详情见技术信息
   typeCode: 事件类型编码
@@ -2734,12 +3390,15 @@ eventWorkbench:
   eventNames:
     INBOUND_RECEIPT_POSTED: 入库收货已过账
     INBOUND_QUALITY_DECIDED: 入库质检已判定
+    OBJECT_ACTION: 业务操作分支
     AUTHORITY_INVALIDATED: 权限变更已生效
     INTEGRATION_AUTHORITY_CHANGED: 接口客户端权限已变更
   consumerNames:
+    isolated-receipt-v1: "隔离收货回执"
     inbound-batch-quality: 入库批次质检
     authority-invalidation: 权限变更回执
   executorNames:
+    isolated-receipt-v1: "回环签名投递"
     inbound-batch-quality: 批次质检更新
     authority-invalidation: 权限事件处理
   failureNames:
@@ -2761,6 +3420,7 @@ eventWorkbench:
   eventGroups:
     INBOUND_RECEIPT_POSTED: 仓储管理
     INBOUND_QUALITY_DECIDED: 仓储管理
+    OBJECT_ACTION: 业务对象
     AUTHORITY_INVALIDATED: 权限管理
     INTEGRATION_AUTHORITY_CHANGED: 权限管理
   readMessages: 查看该类型消息
@@ -2780,6 +3440,7 @@ eventWorkbench:
   filterDelivery: 按消费者筛选时间线
   postReceipt: 入库收货过账
   decideQuality: 确认入库质检判定
+  objectAction: 业务操作提交
   batchQualityProjection: 更新入库批次质检投影
   authorityChanges: 权限配置变更
   integrationChanges: 接口客户端权限变更
@@ -2844,4 +3505,317 @@ loginWarehouse:
   title: 选择登录仓库
   empty: 没有可选的启用仓库
   confirm: 确认仓库
-  authorizePersonnel: 仓库人员授权
+
+errorMessages:
+  catalog: 全局异常目录
+  confirmDiscard: 放弃未保存的草稿修改？
+  module: 模块
+  languageRelease: 多语言发布
+  catalogOnly: 未接入在线编辑
+  unknown: 待登记
+  noParameters: 无参数
+  owner: 归属
+  category: 类别
+  notPublished: 尚未发布
+  owners:
+    identity: 账号与身份
+    organization: 主数据与组织
+  categories:
+    INVALID_REQUEST: 请求无效
+    CONFLICT: 并发冲突
+    AUTHENTICATION_REQUIRED: 需要认证
+    ACCESS_DENIED: 授权拒绝
+    RESOURCE_UNAVAILABLE: 资源不可用
+    BUSINESS_REJECTED: 业务拒绝
+    RATE_LIMITED: 请求限流
+    EXECUTION_CONTRACT: 执行契约违反
+    SYSTEM_FAILURE: 系统故障
+    DEPENDENCY_UNAVAILABLE: 依赖暂不可用
+  code: 错误码
+  chinese: 简体中文
+  english: 英文
+  parameters: 允许的参数
+  save: 保存草稿
+  preview: 预览
+  publish: 发布
+  rollback: 回滚
+  confirmPublish: 发布已保存的中英文草稿？
+  confirmRollback: 恢复该历史版本并立即生效？
+  saved: 草稿已保存
+  published: 文案已发布
+  history: 发布历史
+  version: 版本
+  actor: 操作者
+  publishedAt: 发布时间
+  actions: 操作
+  active: 生效中
+  errors:
+    AUDIT_QUERY_DENIED: "当前操作未获授权。"
+    AUTHORIZATION_MANAGEMENT_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_ACCESS_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_APPROVAL_UNSUPPORTED: "当前操作未获授权。"
+    BUSINESS_OBJECT_COMMAND_UNAVAILABLE: "当前操作未获授权。"
+    BUSINESS_OBJECT_CONFIGURATION_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_DATA_ACCESS_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_DIRECT_UNSUPPORTED: "当前操作未获授权。"
+    BUSINESS_OBJECT_FIELD_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_FIELD_UNDECLARED: "当前操作未获授权。"
+    BUSINESS_OBJECT_INPUT_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_OPERATION_API_ONLY: "当前操作未获授权。"
+    BUSINESS_OBJECT_OPERATION_UNAVAILABLE: "当前操作未获授权。"
+    BUSINESS_OBJECT_PLATFORM_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RECORD_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RESOLUTION_DENIED: "当前操作未获授权。"
+    BUSINESS_OBJECT_RESULT_UNDECLARED: "当前操作未获授权。"
+    CODING_ACCESS_DENIED: "当前操作未获授权。"
+    CODING_UNAVAILABLE: "当前操作未获授权。"
+    DATA_FIELD_WRITE_DENIED: "当前操作未获授权。"
+    DICTIONARY_MANAGEMENT_DENIED: "当前操作未获授权。"
+    ERROR_MESSAGE_ACCESS_DENIED: "当前操作未获授权。"
+    MASTER_DATA_DENIED: "当前操作未获授权。"
+    NAVIGATION_DENIED: "当前操作未获授权。"
+    ORGANIZATION_CREATE_SCOPE_REQUIRED: "当前操作未获授权。"
+    ORGANIZATION_DATA_ACCESS_DENIED: "当前操作未获授权。"
+    PARAMETER_MANAGEMENT_DENIED: "当前操作未获授权。"
+    PARTNER_SCOPE_REQUIRED: "当前操作未获授权。"
+    PLATFORM_DENIED: "当前操作未获授权。"
+    PRINT_ACCESS_DENIED: "当前操作未获授权。"
+    ROLE_MANAGEMENT_DENIED: "当前操作未获授权。"
+    TENANT_UNAVAILABLE: "当前操作未获授权。"
+    ERROR_MESSAGE_CHANGED: "文案版本已变化，请刷新后重试。"
+    ERROR_MESSAGE_INVALID: "请检查文案内容、占位符和版本。"
+    INVALID_CLIENT_AUTHORITY: "客户端授权已失效。"
+    MFA_CHALLENGE_INVALID: "验证信息无效或已失效，请重新验证。"
+    PASSWORD_RECOVERY_INVALID: "恢复信息无效或已失效。"
+    PERSON_CONTEXT_INVALID: "请重新选择有效的人员身份。"
+    PERSON_CONTEXT_REQUIRED: "请先选择有效的人员身份。"
+    BUSINESS_ACCESS_DENIED: "当前操作未获授权。"
+    CALLBACK_DENIED: "当前操作未获授权。"
+    INBOUND_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_DOCUMENT_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_EXECUTION_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_FIELD_DENIED: "当前操作未获授权。"
+    INBOUND_METER_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_QUEUE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_RECEIPT_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SAMPLE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SITE_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_SITE_COMMAND_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_LIST_ACCESS_DENIED: "当前操作未获授权。"
+    INBOUND_TASK_VEHICLE_FIELD_FORBIDDEN: "当前操作未获授权。"
+    INBOUND_TEMPLATE_ACCESS_DENIED: "当前操作未获授权。"
+    INSTANCE_DENIED: "当前操作未获授权。"
+    MEMBER_NOT_ACTIVE: "当前操作未获授权。"
+    OUTBOUND_ACCESS_DENIED: "当前操作未获授权。"
+    TASK_ASSIGNMENT_EXPIRED: "当前操作未获授权。"
+    TASK_DENIED: "当前操作未获授权。"
+    WITHDRAWAL_DENIED: "当前操作未获授权。"
+    WORKFLOW_DENIED: "当前操作未获授权。"
+    AMAP_KEY_DENIED: "当前地图请求未获授权。"
+    AMAP_PROXY_BUSY: "地图请求过于频繁，请稍后再试。"
+    AUTHENTICATION_REQUIRED: "请登录后继续。"
+    BEARER_REQUIRED: "请使用已认证的客户端访问此接口。"
+    CONTEXT_UNAVAILABLE: "当前工作上下文暂不可用，请稍后重试。"
+    HTTP_ACCESS_DENIED: "当前请求未获授权。"
+    HTTP_AUTHENTICATION_REQUIRED: "请登录后继续。"
+    HTTP_RATE_LIMITED: "请求过于频繁，请稍后再试。"
+    HTTP_SERVICE_UNAVAILABLE: "服务暂不可用，请稍后重试。"
+    MFA_STEP_UP_REQUIRED: "请先完成安全验证。"
+    MFA_UNAVAILABLE: "安全验证服务暂不可用，请稍后重试。"
+    SERVICE_OPERATION_NOT_AUTHORIZED: "当前操作未获授权。"
+    SESSION_EXPIRED: "登录已失效，请重新登录。"
+    TENANT_CONTEXT_CHANGED: "租户上下文已变化，请刷新后重试。"
+    TENANT_REQUIRED: "请先选择有效租户。"
+    SESSION_NOT_FOUND: "会话不存在或已失效。"
+    INVALID_TENANT_CONTEXT: "请检查租户上下文参数。"
+    HTTP_INVALID_REQUEST: "请检查请求内容。"
+    HTTP_RESOURCE_UNAVAILABLE: "请求的资源当前不可用。"
+    AMAP_PROXY_NOT_CONFIGURED: "地图服务当前不可用。"
+    AMAP_RESPONSE_INVALID: "地图服务返回了无法处理的结果。"
+    AMAP_UPSTREAM_UNAVAILABLE: "地图服务暂时无法响应，请稍后重试。"
+    AMAP_WEB_KEY_NOT_CONFIGURED: "网页地图当前不可用。"
+    BUSINESS_OBJECT_BINDINGS_UNAVAILABLE: "流程的业务对象绑定暂不可用。"
+    BUSINESS_OBJECT_DRIVER_UNAVAILABLE: "此业务操作所需的执行服务暂不可用。"
+    INBOUND_SITE_CHANNEL_DISABLED: "当前站点的入库指令通道未启用。"
+    INBOUND_SITE_CHANNEL_UNAVAILABLE: "入库指令通道暂不可用，请稍后重试。"
+    OBJECT_DIAGNOSTIC_UNAVAILABLE: "业务对象检查服务暂不可用。"
+    INTERACTION_TRIGGER_UNSUPPORTED: "此业务操作不支持所选交互触发方式。"
+    PARTNER_UNAVAILABLE: "集成服务暂不可用，请稍后重试。"
+    BUSINESS_OBJECT_ACTION_INVALID: "请检查业务对象操作配置。"
+    BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED: "请先配置此操作的审批契约。"
+    BUSINESS_OBJECT_APPROVAL_REQUIRED: "此操作需要审批，请先完成审批。"
+    BUSINESS_OBJECT_BASIS_INVALID: "请检查业务对象依据数据。"
+    BUSINESS_OBJECT_COMMAND_INVALID: "请检查业务对象命令参数。"
+    BUSINESS_OBJECT_COMMAND_REQUIRED: "请提供此操作所需的命令数据。"
+    BUSINESS_OBJECT_DIRECT_FLOW_INVALID: "请检查直接执行与流程配置。"
+    BUSINESS_OBJECT_FIELD_INVALID: "请检查业务对象字段配置。"
+    BUSINESS_OBJECT_INPUT_INVALID: "请检查业务对象请求内容。"
+    BUSINESS_OBJECT_OPERATION_INVALID: "请检查业务对象操作标识。"
+    BUSINESS_OBJECT_PRINT_CONTRACT_MISMATCH: "打印契约与业务对象数据不匹配。"
+    BUSINESS_OBJECT_REQUEST_KEY_REQUIRED: "请提供有效的业务操作请求标识。"
+    BUSINESS_OBJECT_RESOLUTION_MISMATCH: "当前解析结果与业务操作配置不匹配。"
+    BUSINESS_OBJECT_SERVICE_UNDECLARED: "此操作所需的服务尚未声明。"
+    BUSINESS_OBJECT_STATE_CONFLICT: "业务记录状态已变化，请刷新后重试。"
+    BUSINESS_OBJECT_TENANT_UNAVAILABLE: "当前操作所需的租户不可用。"
+    BUSINESS_OBJECT_TYPE_UNAVAILABLE: "业务对象类型当前不可用。"
+    BUSINESS_OBJECT_VERSION_INVALID: "请检查业务记录版本。"
+    BUSINESS_CONFIRMATION_REQUIRED: "业务操作仍待确认，请完成确认后重试。"
+    CALLBACK_CONFLICT: "回调与已处理的结果冲突。"
+    CALLBACK_NOT_WAITING: "流程当前未等待此回调。"
+    CAPABILITY_UNAVAILABLE: "流程所需的业务能力当前不可用。"
+    BUSINESS_OBJECT_BINDING_REQUIRED: "此流程操作需要先绑定业务对象。"
+    IDEMPOTENCY_CONFLICT: "同一幂等键已用于不同的请求。"
+    IDEMPOTENCY_KEY_REQUIRED: "请提供符合接口要求的幂等键。"
+    CURRENT_SESSION: "请使用退出登录结束当前会话。"
+    PRINT_JSON_TOO_LARGE: "打印数据超过大小限制。"
+    ATTACHMENT_CONFLICT: "附件状态冲突，请刷新后重试。"
+    ATTACHMENT_NOT_FOUND: "附件当前不可下载。"
+    ATTACHMENT_POLICY_CHANGED: "附件规则已变更，请刷新后再修改。"
+    INVALID_ATTACHMENT: "请检查附件及上传参数。"
+    INVALID_ATTACHMENT_FILTER: "请检查附件筛选条件。"
+    INVALID_ATTACHMENT_POLICY: "请检查附件规则的状态、大小限制和版本。"
+    DELIVERY_NOT_RETRYABLE: "投递当前不可重试。"
+    EVENT_NOT_FOUND: "事件不可用，请刷新列表。"
+    INVALID_EVENT_FILTER: "请检查事件筛选条件。"
+    INVALID_RETRY_REASON: "请输入 1–200 字符的重试原因。"
+    INVALID_SUBSCRIPTION_STATE: "请选择目标状态并输入 1–200 字符的操作原因。"
+    SUBSCRIPTION_NOT_MANAGEABLE: "订阅当前不可执行此操作。"
+    TASK_NOT_MANUAL: "任务当前不处于人工处理状态。"
+    INVALID_AUTHORIZATION_INPUT: "请检查授权配置参数。"
+    INVALID_OBJECT_DIAGNOSTIC_INPUT: "请检查业务对象标识和诊断参数。"
+    OBJECT_NOT_ACCESSIBLE: "记录当前不可查看。"
+    INVALID_PAGINATION: "分页参数超出允许范围。"
+    INVITATION_INVALID: "邀请不可用，请核对当前账号或重新获取邀请。"
+    INTEGRATION_CHANGED: "集成客户端已变化，请刷新。"
+    INVALID_INTEGRATION_INPUT: "请检查集成参数和租户状态。"
+    DICTIONARY_ITEM_UNAVAILABLE: "字典项当前不可用。"
+    REFERENCE_NOT_FOUND: "引用登记当前不可用。"
+    INVALID_PARTNER_INPUT: "请检查引用登记参数。"
+    INVALID_PARTNER_QUERY: "请检查字典查询参数。"
+    AMAP_REQUEST_INVALID: "请检查地图请求参数。"
+    PRODUCT_RUNTIME_INPUT_UNDECLARED: "商品操作包含未声明的输入。"
+    SECRET_ROTATION_ACTIVE: "密钥轮换的过渡窗口尚未结束。"
+    PRINT_BUSINESS_OBJECT_NOT_FOUND: "打印所需的业务对象不可用。"
+    PRINT_DEVICE_NOT_FOUND: "打印设备不可用，请刷新设备列表。"
+    PRINT_DOCUMENT_NOT_FOUND: "打印单据不可用，请刷新后重试。"
+    PRINT_IDEMPOTENCY_CONFLICT: "此请求标识已用于不同的打印内容。"
+    PRINT_JOB_NOT_FOUND: "打印任务不可用，请刷新任务列表。"
+    PRINT_JSON_INVALID: "请检查打印数据的 JSON 格式。"
+    PRINT_JSON_OBJECT_REQUIRED: "打印配置应填写为 JSON 对象。"
+    PRINT_JSON_TOO_DEEP: "打印配置的嵌套层级超出限制。"
+    PRINT_OUTPUT_NOT_FOUND: "打印结果不可用，请刷新后重试。"
+    PRINT_PDF_INVALID: "无法使用此 PDF，请核对文件格式及内容。"
+    PRINT_PREVIEW_NOT_READY: "打印预览尚不可用，请刷新状态。"
+    PRINT_RECEIPT_STATE_INVALID: "打印回执状态无效，请核对。"
+    PRINT_REPRINT_REASON_REQUIRED: "请填写有效的重打原因。"
+    PRINT_SCENE_TEMPLATE_INVALID: "打印场景与所选模板不匹配。"
+    PRINT_SCENE_UNAVAILABLE: "当前打印场景不可用，请检查配置。"
+    PRINT_TEMPLATE_NOT_PUBLISHED: "所选模板未发布或未启用。"
+    PRINT_USE_SCENE_REQUIRED: "请选择已配置的打印场景。"
+    INVALID_CODE: "编码格式不符合要求，请核对。"
+    INVALID_NAME: "名称格式或长度不符合要求。"
+    INVALID_ORGANIZATION_NAME: "组织名称不能为空白，长度须为 1 至 100 个字符。"
+    MASTER_DATA_CHANGED: "主数据已变化，请重新加载后重试。"
+    MASTER_DATA_CODE_CONFLICT: "主数据编码冲突，请检查现有记录。"
+    MASTER_DATA_INPUT_INVALID: "请检查主数据输入及查询参数。"
+    MASTER_DATA_INVALID: "请检查主数据请求参数。"
+    ORGANIZATION_COMMAND_INVALID: "请检查组织操作参数。"
+    ORGANIZATION_HAS_MEMBERS: "请先解除成员的组织归属后再删除。"
+    ORGANIZATION_NOT_FOUND: "组织单元不可用，请重新加载。"
+    PARTNER_ORGANIZATION_REQUIRED: "请先选择客商归属组织。"
+    PERSON_NOT_FOUND: "人员档案不可用，请刷新。"
+    PERSON_ORGANIZATION_UNAVAILABLE: "当前人员归属组织不可用，请重新选择。"
+    PERSON_USER_DUPLICATE: "此人员与账号的关联已存在。"
+    PERSON_USER_UNAVAILABLE: "所选账号当前不可用于人员关联。"
+    PRODUCT_ORGANIZATION_REQUIRED: "请先选择商品归属组织。"
+    PRODUCT_V1_CHANGED: "商品记录已变化，请重新加载。"
+    PRODUCT_V1_CONFLICT: "商品数据约束冲突，请核对当前记录。"
+    PRODUCT_V1_INPUT_INVALID: "请检查商品录入内容。"
+    STORAGE_ACTIVE_CHILDREN: "仍有启用的下级库区或库位，请先处理。"
+    INBOUND_RECEIPT_DEDUCTION_EVIDENCE_REQUIRED: "请补充扣量凭据后保存。"
+    INBOUND_RECEIPT_DEDUCTION_INVALID: "请核对入库扣量。"
+    INBOUND_RECEIPT_DRAFT_DUPLICATE: "入库草稿已存在，请查看现有草稿。"
+    INBOUND_RECEIPT_DRAFT_INPUT_INVALID: "请检查入库草稿参数。"
+    INBOUND_RECEIPT_DRAFT_SNAPSHOT_CONFLICT: "入库草稿依据已变化，请刷新后重试。"
+    INBOUND_RECEIPT_DRAFT_STATE_CONFLICT: "当前草稿状态不允许此操作。"
+    INBOUND_RECEIPT_DRAFT_VERSION_CONFLICT: "入库草稿已被修改，请重新加载。"
+    INBOUND_RECEIPT_NOTICE_LIMIT_OR_UNIT_CONFLICT: "请核对通知剩余可收量及计量单位。"
+    INBOUND_RECEIPT_POSTABLE_DRAFT_REQUIRED: "请先准备可过账的入库草稿。"
+    INBOUND_RECEIPT_POST_DUPLICATE: "该入库单已有过账记录，请先核对。"
+    INBOUND_RECEIPT_POST_QUOTA_CONFLICT: "可收量已变化，请核对通知后再过账。"
+    INBOUND_RECEIPT_POST_UNIT_CONFLICT: "商品基本单位已变化，请核对后再过账。"
+    INBOUND_RECEIPT_REOPEN_SOURCE_CONFLICT: "重开草稿的原记录不再匹配，请刷新。"
+    INBOUND_RECEIPT_REVERSAL_CONFLICT: "当前入库单无法冲销，请核对状态。"
+    INBOUND_RECEIPT_STOCK_NOT_REVERSIBLE: "当前库存记录不满足冲销条件。"
+    INBOUND_RECEIPT_WAREHOUSE_MISMATCH: "入库仓库与通知要求不一致。"
+    INBOUND_REQUEST_CONFLICT: "同一请求标识已用于不同的入仓内容。"
+    INBOUND_SAMPLE_IDENTIFIER_CONFLICT: "采样标识已使用，请检查现有样品。"
+    INBOUND_SAMPLE_INPUT_INVALID: "请检查采样记录的输入。"
+    INBOUND_SAMPLE_STATE_CONFLICT: "当前场景状态不允许登记样品。"
+    INBOUND_SAMPLE_VERSION_CONFLICT: "采样记录已变化，请重新加载。"
+    INBOUND_SCALE_INPUT_INVALID: "请检查地磅称重参数。"
+    INBOUND_SCALE_TICKET_CONFLICT: "磅单与已有计量记录冲突，请核对。"
+    INBOUND_SITE_COMMAND_CONFLICT: "站点命令与已登记的动作不一致。"
+    INBOUND_SITE_COMMAND_INVALID: "请检查站点命令参数。"
+    INBOUND_STATE_CONFLICT: "入仓通知当前状态不允许此操作。"
+    INBOUND_STEEL_ATTACHMENTS_INVALID: "请检查钢材验收附件及其归属。"
+    INBOUND_STEEL_INSPECTION_INPUT_INVALID: "请检查钢材验收录入内容。"
+    INBOUND_STEEL_INSPECTION_STATE_CONFLICT: "当前状态不能执行钢材验收。"
+    INBOUND_STEEL_INSPECTION_VERSION_CONFLICT: "钢材验收记录已变化，请重新加载。"
+    INBOUND_STEEL_LPN_ALREADY_IN_STOCK: "该载具标识已在库存中，请核对。"
+    INBOUND_STEEL_MEASUREMENT_INPUT_INVALID: "请检查钢材计量录入内容。"
+    INBOUND_STEEL_MEASUREMENT_INVALID_OR_VARIANCE_EXCEEDED: "请核对计量值及允许的重量偏差。"
+    INBOUND_STEEL_METER_GATE_REQUIRED: "请先完成钢材计量核验。"
+    INBOUND_STEEL_METER_OR_TICKET_CONFLICT: "钢材计量记录或磅单已占用，请核对。"
+    INBOUND_STEEL_RECEIPT_INPUT_INVALID: "请检查钢材入库草稿内容。"
+    INBOUND_STEEL_THEORETICAL_WEIGHT_CONFLICT: "理论重量与已确认计量记录不一致。"
+    INBOUND_TASK_ID_INVALID: "入仓任务标识格式无效。"
+    INBOUND_TASK_INPUT_INVALID: "请检查入仓任务录入内容。"
+    INBOUND_TASK_LIST_FILTER_INVALID: "请检查入仓任务查询条件。"
+    INBOUND_TASK_NOTICE_CLOSED: "当前通知已不可用于新建入仓任务。"
+    INBOUND_TASK_NOTICE_NOT_FOUND: "入仓任务的通知不可用，请刷新。"
+    INBOUND_TASK_NOT_FOUND: "入仓任务不可用，请刷新列表。"
+    INBOUND_TASK_REQUEST_CONFLICT: "同一请求标识已用于不同的任务内容。"
+    INBOUND_TASK_TEMPLATE_AMBIGUOUS: "匹配到多个任务模板，请检查配置。"
+    INBOUND_TASK_TEMPLATE_CHANGED: "任务模板已变化，请刷新后重试。"
+    INBOUND_TASK_TEMPLATE_REQUIRED: "请先选择或配置入仓任务模板。"
+    INBOUND_TASK_TEMPLATE_UNAVAILABLE: "当前入仓任务模板不可用。"
+    INBOUND_TEMPLATE_CONFIG_INVALID: "请检查入仓模板配置。"
+    INBOUND_TEMPLATE_NOT_FOUND: "入仓模板不可用，请刷新。"
+    INBOUND_TEMPLATE_VERSION_CONFLICT: "入仓模板已变化，请重新加载。"
+    INBOUND_VERSION_CONFLICT: "入仓通知已变化，请重新加载后重试。"
+    OUTBOUND_INPUT_INVALID: "请检查库存或出库查询参数。"
+    OUTBOUND_WEIGHT_UNIT_REQUIRED: "请为此操作选择有效的重量单位。"
+    INBOUND_APPROVAL_NOT_FOUND: "审批记录不可用，请刷新后重试。"
+    INBOUND_APPROVAL_REQUIRED: "请先完成入仓审批，再继续办理。"
+    INBOUND_DOCUMENT_FILTER_INVALID: "请检查入仓单据的查询条件。"
+    INBOUND_DOCUMENT_NOT_FOUND: "入仓单据不可用，请刷新列表。"
+    INBOUND_EXECUTION_IDEMPOTENCY_CONFLICT: "此请求标识已用于其他入仓操作，请核对处理结果。"
+    INBOUND_EXECUTION_INPUT_INVALID: "请检查入仓执行参数。"
+    INBOUND_EXECUTION_STATE_CONFLICT: "当前入仓状态不能执行此操作。"
+    INBOUND_EXECUTION_VERSION_CONFLICT: "入仓记录已变化，请重新加载后重试。"
+    INBOUND_INPUT_INVALID: "请检查入仓通知的填写内容。"
+    INBOUND_LAB_FIELDS_UNAVAILABLE: "当前化验字段不可用，请刷新后重试。"
+    INBOUND_LAB_INPUT_INVALID: "请检查化验录入内容。"
+    INBOUND_LAB_METRICS_INVALID: "请核对化验指标及其取值。"
+    INBOUND_LAB_STATE_CONFLICT: "当前化验状态不能执行此操作。"
+    INBOUND_LAB_TEMPLATE_UNAVAILABLE: "当前化验模板不可用，请刷新并检查配置。"
+    INBOUND_LAB_VERSION_CONFLICT: "化验记录已变化，请重新加载。"
+    INBOUND_METER_IDENTIFIER_CONFLICT: "计量标识已使用，请检查现有记录。"
+    INBOUND_METER_INPUT_INVALID: "请检查计量记录及外部标识。"
+    INBOUND_METER_METHOD_DENIED: "当前任务不适用该计量方式。"
+    INBOUND_METER_STATE_CONFLICT: "当前计量状态不能执行此操作。"
+    INBOUND_METER_VERSION_CONFLICT: "计量记录已变化，请重新加载后重试。"
+    INBOUND_NOTICE_LINE_NOT_FOUND: "入仓通知明细不可用，请刷新通知。"
+    INBOUND_POSTED_CONTENT_CONFLICT: "已过账内容不支持此修改，请核对已处理记录。"
+    INBOUND_QUEUE_LIMIT_INVALID: "工作台查询条数超出允许范围。"
+    INBOUND_SITE_COMMAND_NOT_FOUND: "站点任务命令不可用，请刷新任务。"
+    INBOUND_SITE_TASK_INACTIVE: "当前站点任务已不处于可执行状态。"
+    INVENTORY_SNAPSHOT_UNAVAILABLE: "库存快照不可用。"
+    SCHEDULED_TASK_INVALID: "任务配置无效或已无可用触发时间。"
+    SCHEDULED_TASK_MISSING: "定时任务或所选目录项不存在。"
+    SCHEDULED_TASK_CONFLICT: "任务已被修改，请重新加载后重试。"
+    SCHEDULED_TASK_CATALOG_INVALID: "目录配置无效。"
+    SCHEDULED_TASK_CATALOG_MISSING: "目录项或开放租户不存在。"
+    SCHEDULED_TASK_CATALOG_CONFLICT: "目录编码重复或修订号已变化，请刷新后重试。"

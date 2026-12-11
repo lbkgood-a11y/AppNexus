@@ -62,8 +62,7 @@ public class PrintRuntimeService implements com.appnexus.printing.api.PrintRunti
       @Override public Map<String,Object> result(PrintContext context,String target){return template(context,target);}
     },platform);
     var input=d==null?null:new com.appnexus.printing.application.TemplateEditingPort.Draft(d.code(),d.name(),d.category(),d.dataContract(),d.revision());
-    try{return service.save(c,id,input);}
-    catch(com.appnexus.contracts.printing.PrintRejection error){throw new PrintRejection(error.code(),error.status());}
+    return service.save(c,id,input);
   });}
 
   public Map<String,Object> template(PrintContext c,String id) {
@@ -100,8 +99,7 @@ public class PrintRuntimeService implements com.appnexus.printing.api.PrintRunti
       }
       @Override public Map<String,Object> result(PrintContext context,String template){return templateWithPermission(context,template,"print.template:publish");}
     },platform);
-    try{return service.publish(c,id,revision);}
-    catch(com.appnexus.contracts.printing.PrintRejection error){throw new PrintRejection(error.code(),error.status());}
+    return service.publish(c,id,revision);
   });}
 
   public List<Map<String,Object>> versions(PrintContext c,String id) {
@@ -213,8 +211,7 @@ public class PrintRuntimeService implements com.appnexus.printing.api.PrintRunti
   
   public Map<String,Object> receipt(PrintContext c,String id,Receipt receipt) {return transaction.required(()->{
     // 显式事务输出端口包裹整个回执用例及结果读取，不依赖Spring代理自调用。
-    try{receipts.accept(c,id,receipt==null?null:receipt.state(),receipt==null?null:receipt.agent(),()->content.object(receipt.result()));}
-    catch(com.appnexus.contracts.printing.PrintRejection error){throw new PrintRejection(error.code(),error.status());}
+    receipts.accept(c,id,receipt==null?null:receipt.state(),receipt==null?null:receipt.agent(),()->content.object(receipt.result()));
     return job(c,id,"print.agent:operate");
   });}
 

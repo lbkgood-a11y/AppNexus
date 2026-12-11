@@ -11,5 +11,5 @@ public interface PolicyTemplates {
  /** @param context 可信管理域 @param role 当前目标角色 @param template 同域模板 @param version 目标角色当前CAS @param reason 1至500字符变更原因 @return 正式授权执行器保存结果 */
  RolePermissionManagement.AuthorizationAssignment apply(RoleManagement.Context context,UUID role,UUID template,long version,String reason);
  /** 原稳定业务拒绝，由API层映射HTTP。 */
- final class Rejection extends RuntimeException {public Rejection(){super("INVALID_POLICY_TEMPLATE");}}
+ final class Rejection extends com.appnexus.error.ProtocolRejection {public Rejection(){super("INVALID_POLICY_TEMPLATE",400);}}
 }

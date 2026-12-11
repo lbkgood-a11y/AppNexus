@@ -109,9 +109,13 @@ const loadParents:LoadFunction=async(node,resolve,reject)=>{
     const options=entries.map(entry=>({code:entry.code,value:entry.code,label:entry.hierarchyCode+' · '+entry.name,hierarchyCode:entry.hierarchyCode}));
     const cache=new Map(parentCache.value.map(entry=>[entry.code,entry]));
     for(const entry of options)cache.set(entry.code,entry);parentCache.value=[...cache.values()];
-    resolve(entries.map(entry=>({...entry,value:entry.code,label:entry.hierarchyCode+' · '+entry.name,disabled:entry.code===draft.code||(props.kind==="country-region"?!entry.code.startsWith("continent:"):entry.code.startsWith("continent:"))})));
+    resolve(entries.map(entry=>({...entry,value:entry.code,label:entry.hierarchyCode+' · '+entry.name,disabled:entry.code===draft.code||!canSelectGeographyParent(entry.code)})));
   }catch(cause){reject();await setErrorFeedback(error,props.errorText(cause));}
 };
+/** 仅将可选层级用作新建记录的默认上级。 */
+function canSelectGeographyParent(code: string) {
+  return !!code && (props.kind === "country-region" ? code.startsWith("continent:") : !code.startsWith("continent:"));
+}
 /** 切换父级仅修改草稿；所属国别由服务端父链推导，不接受客户端指定归属。 */
 function changeParent(value:string){
   parentLabel.value=parentCache.value.find(item=>item.value===value)?.label??value;
@@ -243,10 +247,10 @@ function edit(row?:MasterDataRow,mode:"view"|"edit"="edit"){
   draft.attributes=Object.fromEntries(fields.value.map(key=>[key,row?.attributes[key]??""]));
   if(isGeography.value){
     // 编辑严格取本条记录的直属上级；仅新增沿用左树上下文，避免从其他分支编辑时错挂节点。
-    const parentCode=row?(row.attributes.parentCode||(props.kind==="subdivision"?row.attributes.countryCode:row.attributes.parentHierarchyCode?"continent:"+row.attributes.parentHierarchyCode:"")):treeScope.value;
+    const parentCode=row?(row.attributes.parentCode||(props.kind==="subdivision"?row.attributes.countryCode:row.attributes.parentHierarchyCode?"continent:"+row.attributes.parentHierarchyCode:"")) : (canSelectGeographyParent(treeScope.value) ? treeScope.value : "");
     const parentNode=treeRef.value?.getNode(parentCode)?.data;
     const parentHierarchyCode=row?.attributes.parentHierarchyCode??parentNode?.hierarchyCode??"";
-    const parentName=row?.attributes.parentName||parentNode?.name||(!row?treeScopeName.value:"");
+    const parentName=row?.attributes.parentName||parentNode?.name||(!row && parentCode ? treeScopeName.value : "");
     draft.attributes.parentCode=parentCode;
     parentLabel.value=[parentHierarchyCode||parentCode,parentName].filter(Boolean).join(" · ");
     parentCache.value=parentCode?[{code:parentCode,value:parentCode,label:parentLabel.value,hierarchyCode:parentHierarchyCode}]:[];

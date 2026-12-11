@@ -33,7 +33,7 @@ public final class AccountStatusFilter extends OncePerRequestFilter {
                 String path=request.getRequestURI().substring(request.getContextPath().length());
                 if(path.startsWith("/api/printing/agent/")||path.startsWith("/api/printing/external/")
                     ||path.equals("/api/business-objects/integration/resolutions")&&request.getMethod().equals("POST"))chain.doFilter(request, response);
-                else response.setStatus(401);
+                else reject(request,response,401,"AUTHENTICATION_REQUIRED");
                 return;
             }
             // OIDC 签发要求真实认证因子的时间。旧会话或 BFF 身份没有该证据时重新认证，
@@ -64,12 +64,20 @@ public final class AccountStatusFilter extends OncePerRequestFilter {
                         Long.valueOf(account.version()).equals(session.getAttribute(CredentialSession.VERSION))));
             }
             catch (IllegalArgumentException invalid) { active = false; }
-            catch (org.springframework.dao.DataAccessException unavailable) { response.setStatus(503); return; }
+            catch (org.springframework.dao.DataAccessException unavailable) { reject(request,response,503,"HTTP_SERVICE_UNAVAILABLE"); return; }
             if (!active) {
                 new SecurityContextLogoutHandler().logout(request, response, auth);
-                response.setStatus(401); return;
+                reject(request,response,401,"SESSION_EXPIRED"); return;
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /** OAuth 授权和用户信息端点沿用协议状态；第一方 API 可消费稳定错误码。 */
+    private static void reject(HttpServletRequest request, HttpServletResponse response, int status, String code)
+            throws IOException {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.startsWith("/api/") || path.startsWith("/bff/")) SecurityProblem.write(response,status,code);
+        else response.setStatus(status);
     }
 }

@@ -48,9 +48,14 @@ public class PrintSceneService implements com.appnexus.printing.api.PrintSceneMa
     if(d==null||!PrintRules.validCode(d.code())||d.name()==null||d.name().isBlank()||d.name().length()>128||d.copies()<1||d.copies()>99)bad();
     // 场景编码是外部系统的稳定入口；行锁保护检查与保存，不能仅靠页面只读防止改码。
     if(id!=null){
+      platform.authorizeSceneLock(c,uuid(id));
       var existing=statements.lockScene(c.tenantId(),uuid(id));
       if(existing.isEmpty())throw new PrintRejection("PRINT_SCENE_CONFLICT",409);
       if(!d.code().equals(existing.getFirst().get("code")))throw new PrintRejection("PRINT_SCENE_CODE_IMMUTABLE",409);
+      // 即时停印必须始终可用，停用保留原绑定与历史；在用场景不能被替换成另一契约或模板。
+      if((!Objects.equals(d.contract(),existing.getFirst().get("data_contract"))
+          ||!uuid(d.templateId()).equalsIgnoreCase(Objects.toString(existing.getFirst().get("bound_template"),"")))
+          &&platform.sceneReferenced(c,d.code()))throw new PrintRejection("PRINT_SCENE_IN_USE",409);
     }
     contract(c,d.contract());
     var templates=statements.sceneTemplate(c.tenantId(),uuid(d.templateId()));

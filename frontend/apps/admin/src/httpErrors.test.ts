@@ -1,5 +1,6 @@
 import Axios, { AxiosError, CanceledError } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
+const language = vi.hoisted(() => ({ value: "zh" }));
 const transport = vi.hoisted(() => ({ request: vi.fn(), finish: vi.fn(), clearSession: vi.fn() }));
 // 请求模块在导入时注册浏览器事件；本组仅验证协议，使用最小事件宿主。
 vi.hoisted(() => { vi.stubGlobal("window", new EventTarget()); });
@@ -7,7 +8,7 @@ vi.mock("axios", async importOriginal => {
   const original = await importOriginal<typeof import("axios")>();
   return { ...original, default: { ...original.default, create: () => ({ request: transport.request }) } };
 });
-vi.mock("@/plugins/i18n", () => ({ i18n: { global: { t: (key: string) => key, te: () => false } } }));
+vi.mock("@/plugins/i18n", () => ({ i18n: { global: { locale: language, t: (key: string) => key, te: (key: string) => key === "dataContractErrors.DATA_FIELD_TYPE_INVALID" } } }));
 vi.mock("@/utils/tenantContext", async () => {
   const { shallowRef } = await import("vue");
   return { currentTenant: shallowRef(), beginTenantWrite: () => transport.finish, reloadTenant: vi.fn() };
@@ -37,10 +38,98 @@ describe("请求异常协议边界", () => {
     await expect(http.request("get", "/api/acceptance")).rejects.toBe(unavailable);
     expect(transport.request).toHaveBeenCalledTimes(1);
   });
-  afterEach(() => { currentTenant.value = undefined; vi.clearAllMocks(); });
+  afterEach(() => { language.value = "zh"; currentTenant.value = undefined; vi.clearAllMocks(); });
   it.each([[403, "account.forbidden"], [429, "account.rateLimited"], [503, "account.unavailable"]])("HTTP %s 映射受控文案", (status, key) => {
     expect(requestErrorMessage(failure(status as number))).toBe(key);
   });
+  it("未知错误码使用通用提示，忽略响应中的原始说明", () => {
+    const error = failure(400, "UNKNOWN_DOMAIN_FAILURE");
+    if (error.response) error.response.data = { code: "UNKNOWN_DOMAIN_FAILURE", detail: "internal SQL" };
+    expect(requestErrorMessage(error)).toBe("account.requestFailed");
+  });
+
+  it("按错误定义检验多语言参数，拒绝非法类型", () => {
+    const error = failure(400, "INVALID_DISPLAY_NAME");
+    if (error.response) error.response.data = { code: "INVALID_DISPLAY_NAME", params: { maxLength: 100 } };
+    expect(requestErrorMessage(error)).toBe("account.invalidDisplayName");
+    if (error.response) error.response.data = { code: "INVALID_DISPLAY_NAME", params: { maxLength: "100" } };
+    expect(requestErrorMessage(error)).toBe("account.invalidRequest");
+  });
+
+  it("使用已发布双语文案，并在模板不安全或不兼容时回退", () => {
+    const error = failure(400, "INVALID_DISPLAY_NAME");
+    const response = error.response!;
+    response.data = { code: "INVALID_DISPLAY_NAME", params: { maxLength: 100 },
+      messages: { zh: "名称上限 {maxLength}", en: "Name limit {maxLength}" } };
+    expect(requestErrorMessage(error)).toBe("名称上限 100");
+    language.value = "en";
+    expect(requestErrorMessage(error)).toBe("Name limit 100");
+    response.data = { code: "INVALID_DISPLAY_NAME", params: { maxLength: 100 },
+      messages: { zh: "名称上限 {maxLength}", en: "<i>{maxLength}</i>" } };
+    expect(requestErrorMessage(error)).toBe("account.invalidDisplayName");
+  });
+
+  it("已迁移的普通业务码使用在线文案，字段和权限错误保留原提示优先级", () => {
+    const error = failure(400, "INVALID_EMAIL");
+    error.response!.data = { code: "INVALID_EMAIL", messages: { zh: "核对邮箱", en: "Check your email" } };
+    expect(requestErrorMessage(error)).toBe("核对邮箱");
+    language.value = "en";
+    expect(requestErrorMessage(error)).toBe("Check your email");
+    const denied = failure(403, "INVALID_EMAIL");
+    denied.response!.data = error.response!.data;
+    expect(requestErrorMessage(denied)).toBe("account.forbidden");
+    error.response!.data = { code: "INVALID_EMAIL", messages: { zh: "核对邮箱", en: "Missing {parameter}" } };
+    expect(requestErrorMessage(error)).toBe("account.requestFailed");
+  });
+
+  it.each<[number, string]>([[403, "HTTP_ACCESS_DENIED"], [429, "HTTP_RATE_LIMITED"], [401, "SESSION_EXPIRED"]])(
+    "安全状态 %s 保留会话处理并消费对应响应文案", (status, code) => {
+      const response = failure(status, code);
+      response.response!.data = { status, code, messages: { zh: "安全提示", en: "Security notice" } };
+      language.value = "en";
+      expect(requestErrorMessage(response)).toBe(status === 401 ? "" : "Security notice");
+    }
+  );
+  it("PDF 下载失败仍解析现有 ProblemDetail 和已发布文案", async () => {
+    const error = failure(404, "PRINT_PDF_NOT_FOUND");
+    error.response!.data = new Blob([JSON.stringify({ code: "PRINT_PDF_NOT_FOUND",
+      messages: { zh: "请刷新打印任务", en: "Refresh the print job" } })], { type: "application/problem+json" });
+    transport.request.mockRejectedValueOnce(error);
+    await expect(http.request("get", "/api/printing/jobs/example/pdf", { responseType: "blob" })).rejects.toBe(error);
+    expect(requestErrorMessage(error)).toBe("请刷新打印任务");
+  });
+
+  it("数据契约错误在线文案保留原受控字段路径", () => {
+    const error = failure(400, "DATA_FIELD_TYPE_INVALID");
+    error.response!.data = { code: "DATA_FIELD_TYPE_INVALID", field: "lines[0].quantity",
+      messages: { zh: "请核对字段类型", en: "Check the field type" } };
+    expect(requestErrorMessage(error)).toBe("请核对字段类型 (lines[0].quantity)");
+    error.response!.data = { ...error.response!.data as object, field: "<script>" };
+    expect(requestErrorMessage(error)).toBe("请核对字段类型");
+  });
+
+  it("已登记的依赖不可用文案保留受控关联编号", () => {
+    const error = failure(503, "PRINT_STORAGE_UNAVAILABLE");
+    error.response!.data = { code: "PRINT_STORAGE_UNAVAILABLE",
+      traceId: "e0373124-a175-4dff-acbb-6b5b0370714e",
+      messages: { zh: "打印暂时不可用", en: "Printing is temporarily unavailable" } };
+    expect(requestErrorMessage(error)).toBe("打印暂时不可用 · account.errorReference");
+    error.response!.data = { ...error.response!.data as object, traceId: "internal-stack" };
+    expect(requestErrorMessage(error)).toBe("打印暂时不可用");
+    error.response!.data = { ...error.response!.data as object, messages: { zh: "<b>错误</b>" } };
+    expect(requestErrorMessage(error)).toBe("account.unavailable");
+  });
+
+  it("系统故障只显示通过格式校验的关联编号", () => {
+    const error = failure(500, "HTTP_SYSTEM_FAILURE");
+    if (error.response) error.response.data = { traceId: "f81d4fae-7dec-49e0-a765-00a0c91e6bf6" };
+    expect(requestErrorMessage(error)).toBe("account.unavailableWithReference");
+    if (error.response) error.response.data = { traceId: "f81d4fae7dec49e0a76500a0c91e6bf6" };
+    expect(requestErrorMessage(error)).toBe("account.unavailableWithReference");
+    if (error.response) error.response.data = { traceId: "untrusted" };
+    expect(requestErrorMessage(error)).toBe("account.unavailable");
+  });
+
   it("取消静默，401交由会话，MFA保留专用引导", () => {
     expect(requestErrorMessage(new CanceledError())).toBe("");
     expect(requestErrorMessage(failure(401))).toBe("");

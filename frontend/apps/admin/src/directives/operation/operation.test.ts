@@ -8,7 +8,7 @@ vi.mock("@/utils/tenantContext", async () => {
   state.tenant = shallowRef();
   return { currentTenant: state.tenant };
 });
-import { operation, setOperationRefreshSeconds } from "./index";
+import { canPublishOperation, operation, setOperationRefreshSeconds } from "./index";
 
 let release: (() => void) | undefined;
 /** 无浏览器凭据或真实 API 的指令生命周期验证，重点检查默认拒绝和撤权后响应。 */
@@ -137,4 +137,18 @@ it("refreshes same-tenant version changes without accepting the old failure", as
   reject(new Error("old version")); await settle();
   expect(element.style.display).toBe("");
   expect(state.request).toHaveBeenCalledTimes(2);
+});
+
+/** 组合发布不能将按钮的任一授权误当成全体授权。 */
+it("checks every publication dependency and rejects stale tenant decisions", async () => {
+  vi.stubGlobal("location", { hash: "#/business-objects/workbench", pathname: "/" });
+  state.tenant.value = { tenantId: "a", version: 1 };
+  state.request.mockResolvedValue(["BusinessObject.publishCreation"]);
+  mount("BusinessObject.publishCreation|BusinessObject.publishOperations");
+  expect(canPublishOperation("BusinessObject.publishCreation")).toBe(false);
+  await settle();
+  expect(canPublishOperation("BusinessObject.publishCreation")).toBe(true);
+  expect(canPublishOperation("BusinessObject.publishOperations")).toBe(false);
+  state.tenant.value = { tenantId: "b", version: 2 };
+  expect(canPublishOperation("BusinessObject.publishCreation")).toBe(false);
 });

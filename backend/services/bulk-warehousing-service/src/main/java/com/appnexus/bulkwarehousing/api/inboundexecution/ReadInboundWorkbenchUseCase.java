@@ -44,7 +44,8 @@ public interface ReadInboundWorkbenchUseCase {
     enum Stage { WAIT_QUALITY, WAIT_GROSS, UNLOADING, WAIT_TARE, WAIT_RECEIPT }
 
     /** 不含可反查供货或车辆身份的作业队列投影。 */
-    record QueueItem(UUID taskId, String taskNo, Stage stage, Instant stageStartedAt) {}
+    record QueueItem(UUID taskId, String taskNo, Stage stage, Instant stageStartedAt,
+                     String qualityPending,String meterPending,String receiptPending,TaskAudit qualityAudit,TaskAudit meterAudit,TaskAudit receiptAudit) {}
 
     /** 计数覆盖相同授权范围内的完整有效队列，与所选页签和分页游标无关。 */
     record QueuePage(List<QueueItem> rows, Map<Stage, Long> counts, UUID nextAfterId) {}

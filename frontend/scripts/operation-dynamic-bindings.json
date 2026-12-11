@@ -56,7 +56,9 @@
       "BulkWarehouseStockBalance.list_inbound_notices",
       "BulkWarehouseStockBalance.read_document"
     ],
-    "sources": ["frontend/apps/admin/src/views/warehousing/documents.vue"],
+    "sources": [
+      "frontend/apps/admin/src/views/warehousing/documents.vue"
+    ],
     "reason": "依固定路由选择实际读取操作，服务端按原接口逐次准入及核对范围。"
   },
   {
@@ -827,5 +829,17 @@
       "frontend/apps/admin/src/views/warehousing/inbound-workbench.vue"
     ],
     "reason": "已有入库单走详情读取，缺少入库单时执行工作台草稿生成。"
+  },
+  {
+    "file": "frontend/modules/business-object/src/BusinessObjectManagement.vue",
+    "expression": "platform?'BusinessObject.capabilities':'BusinessObject.tenantCapabilities'",
+    "operations": [
+      "BusinessObject.capabilities",
+      "BusinessObject.tenantCapabilities"
+    ],
+    "sources": [
+      "backend/services/platform-service/adapters/platform-api/src/main/java/com/appnexus/platform/managementapi/businessobject/BusinessObjectController.java"
+    ],
+    "reason": "同一按钮在平台模式读取平台能力目录，在租户模式读取本租户能力目录，对应后端独立的准入。"
   }
 ]

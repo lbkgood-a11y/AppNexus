@@ -1,4 +1,5 @@
 package com.appnexus.platform.persistence;
+import com.appnexus.error.AppException;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import com.appnexus.persistence.mybatis.*;
 import java.sql.Connection;
@@ -8,12 +9,14 @@ import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.plugin.*;
 import org.apache.ibatis.reflection.SystemMetaObject;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.request.*;
+import com.appnexus.platform.persistence.platformscope.DeclarationReferenceMapper;
 
 /**
  * 单表 SQL 执行门禁：仅允许租户 Mapper 中显式声明的固定语句形状。
  * 不尝试用正则改写任意 SQL；联表、子查询、批处理、动态 SQL 及租户列更新默认拒绝。
- * 当前请求属性由安全过滤器建立；后台任务尚无受控上下文入口，默认拒绝。
+ * HTTP 请求属性由安全过滤器建立。后台只读聚合须由语句显式声明并绑定到调度事务。
  */
 @Component
 @Intercepts({
@@ -22,6 +25,47 @@ import org.springframework.web.context.request.*;
  @Signature(type=org.apache.ibatis.executor.Executor.class,method="query",args={org.apache.ibatis.mapping.MappedStatement.class,Object.class,org.apache.ibatis.session.RowBounds.class,org.apache.ibatis.session.ResultHandler.class})
 })
 public final class TenantSqlInterceptor implements Interceptor {
+    /** 固定声明或 SQL 绑定的内部诊断原因；不得用于判断调用者是否有权限。 */
+    private enum ScopeFailure {
+        UNSUPPORTED_EXECUTOR,
+        EXPLICIT_BATCH_FLUSH,
+        AGGREGATE_STATEMENT_OUTSIDE_ALLOWLIST,
+        INVALID_AGGREGATE_TABLE_ALLOWLIST,
+        AGGREGATE_SQL_PARSE_FAILED,
+        AGGREGATE_TABLE_OUTSIDE_ALLOWLIST,
+        AGGREGATE_TENANT_BINDING_MISSING,
+        PLATFORM_ALLOWLIST_MISSING,
+        PLATFORM_SQL_PARSE_FAILED,
+        PLATFORM_TABLE_OUTSIDE_ALLOWLIST,
+        DECLARATION_SCAN_REQUIRES_STARTUP_TRANSACTION,
+        SCOPE_DECLARATION_MISSING,
+        INVALID_TENANT_TABLE_DECLARATION,
+        UNSUPPORTED_TENANT_SQL_SHAPE,
+        TENANT_BINDING_MISSING,
+        INVALID_READ_FALLBACK_DECLARATION,
+        PREDICATE_PLAN_MISSING,
+        PREDICATE_RESOURCE_MISMATCH,
+        READ_FALLBACK_PERMISSION_MISMATCH,
+        PREDICATE_ACTION_MISMATCH,
+        SERVICE_KEY_BINDING_MISSING,
+        PREDICATE_SQL_FRAGMENT_MISSING,
+        PREDICATE_PARAMETER_BINDING_MISSING,
+        SCOPE_PLACEHOLDER_NOT_EXPANDED,
+        INVALID_SERVICE_OPERATION_DECLARATION,
+        SERVICE_TENANT_BINDING_MISSING,
+        SERVICE_READ_REQUIRES_SELECT,
+        INVALID_CATALOG_PUBLICATION_DECLARATION,
+        INVALID_OPERATION_PERMISSIONS_DECLARATION,
+        READ_FALLBACK_RECORD_BINDING_MISSING,
+        CONFLICTING_PARENT_KEY_AND_TARGET
+    }
+
+    private static final AppException.Definition SCOPE_CONTRACT = new AppException.Definition(
+        "PERSISTENCE_SCOPE_CONTRACT_VIOLATION", AppException.Kind.EXECUTION_CONTRACT, Map.of());
+
+    private static final AppException.Definition SQL_PLAN_REQUIRED = new AppException.Definition(
+        "SCOPED_SQL_PLAN_REQUIRED", AppException.Kind.EXECUTION_CONTRACT, Map.of());
+
     private final com.appnexus.platform.authorization.ScopedWriteGate scopedWrites;
     private final org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.authorization.AccessAuthorization> authorization;
     private final org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.audit.RecordAuditActor> auditActor;
@@ -48,11 +92,27 @@ public final class TenantSqlInterceptor implements Interceptor {
     private void verifyGuard(GuardedScope guard,BoundSql sql,boolean select){
         var parameters=SystemMetaObject.forObject(sql.getParameterObject());
         if(!guard.when().isEmpty()&&!guard.whenValue().equals(String.valueOf(parameters.getValue(guard.when()))))return;
+        if(guard.publishedErrorMessageRead()){
+            String expected = """
+                SELECT current_revision.text_zh zh,current_revision.text_en en
+                FROM (
+                    SELECT contract,text_zh,text_en FROM platform_error_message_revision
+                    WHERE error_code=? ORDER BY version DESC LIMIT 1
+                ) current_revision WHERE current_revision.contract=?
+                """;
+            var bindings=sql.getParameterMappings().stream().map(mapping->mapping.getProperty()).toList();
+            if(!select || !sql.getSql().strip().replaceAll("\\s+"," ").equals(expected.strip().replaceAll("\\s+"," "))
+                    || !bindings.equals(List.of("code","contract"))){
+                throw new SecurityException("PUBLISHED_MESSAGE_SQL_INVALID");
+            }
+            return;
+        }
         if(!guard.platformActor().isEmpty()){
             String path=guard.platformActor();
-            var trustedActor = guard.platformUpdate() ? auditActor.getIfAvailable() : null;
-            boolean writeAllowed=guard.platformUpdate() && !select
-                && sql.getSql().stripLeading().toUpperCase(Locale.ROOT).startsWith("UPDATE ")
+            var trustedActor = (guard.platformUpdate() || guard.platformInsert()) ? auditActor.getIfAvailable() : null;
+            boolean writeAllowed=!select
+                && ((guard.platformUpdate() && sql.getSql().stripLeading().toUpperCase(Locale.ROOT).startsWith("UPDATE "))
+                    || (guard.platformInsert() && sql.getSql().stripLeading().toUpperCase(Locale.ROOT).startsWith("INSERT ")))
                 && org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()
                 && !org.springframework.transaction.support.TransactionSynchronizationManager.isCurrentTransactionReadOnly()
                 && trustedActor!=null
@@ -61,8 +121,13 @@ public final class TenantSqlInterceptor implements Interceptor {
                 ||sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(path)))
                 throw new SecurityException("PLATFORM_SQL_PERMISSION_REQUIRED");
             var actor=scopeTenant(parameters.getValue(path));
+            var subject=com.appnexus.platform.authorization.AccessAuthorization.Subject.platform(actor);
             if(!authorization.getObject().hasPermission(
-                com.appnexus.platform.authorization.AccessAuthorization.Subject.platform(actor),guard.platformPermission()))
+                subject,guard.platformPermission()))
+                throw new SecurityException("PLATFORM_SQL_PERMISSION_REQUIRED");
+            if(!select && ((guard.platformInsert() && guard.platformWritePermissions().length==0)
+                || (guard.platformWritePermissions().length>0 && Arrays.stream(guard.platformWritePermissions())
+                    .noneMatch(permission->authorization.getObject().hasPermission(subject,permission)))))
                 throw new SecurityException("PLATFORM_SQL_PERMISSION_REQUIRED");
             return;
         }
@@ -75,45 +140,57 @@ public final class TenantSqlInterceptor implements Interceptor {
         if(readFallback){
             if(!select||!binding.isEmpty()||guard.recordId().isEmpty()||!guard.target().isEmpty()||guard.parentKey().length>0
                 ||!guard.serviceOperation().isEmpty()||!guard.catalogPublication().isEmpty()||guard.operationPermissions().length>0)
-                throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_READ_FALLBACK_DECLARATION, null);
             if(parameters.getValue(guard.readFallback())!=null)binding=guard.readFallback();
         }
         if(!binding.isEmpty()){
             if(!(parameters.getValue(binding) instanceof com.appnexus.platform.authorization.RowAccessControl.Predicate predicate)
-                ||predicate.plan()==null||!guard.resource().equals(predicate.plan().resource())
-                ||!sameScopeTenant(parameters.getValue(guard.tenant()),predicate.plan().subject().tenantId())
-                ||!sql.getSql().contains(ScopedSql.fragment(predicate.sql())))throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+                ||predicate.plan()==null)
+                throw AppException.contract(SQL_PLAN_REQUIRED, ScopeFailure.PREDICATE_PLAN_MISSING, null);
             var subject=predicate.plan().subject();
-            if(readFallback&&!predicate.plan().permissionCode().equals(guard.resource()+":read"))
+            // 跨主体或跨租户仍使用原拒绝，只有可信主体下的声明不匹配进入契约诊断。
+            if(!sameScopeTenant(parameters.getValue(guard.tenant()),subject.tenantId()))
                 throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+            var attributes = RequestContextHolder.getRequestAttributes();
+            var context = attributes instanceof ServletRequestAttributes request
+                    && request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext verified
+                ? verified : TransactionalScheduledTenantReadScope.currentSubject();
+            if(context != null && (!context.accountId().equals(subject.accountId())
+                    || !context.memberId().equals(subject.memberId()) || !context.tenantId().equals(subject.tenantId())))
+                throw new SecurityException("SCOPED_SQL_SUBJECT_MISMATCH");
+            if(!guard.resource().equals(predicate.plan().resource()))
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PREDICATE_RESOURCE_MISMATCH, null);
+            if(!sql.getSql().contains(ScopedSql.fragment(predicate.sql())))
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PREDICATE_SQL_FRAGMENT_MISSING, null);
+            if(readFallback&&!predicate.plan().permissionCode().equals(guard.resource()+":read"))
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.READ_FALLBACK_PERMISSION_MISMATCH, null);
             if(!readFallback&&guard.actions().length>0&&Arrays.stream(guard.actions()).noneMatch(action->
-                predicate.plan().permissionCode().equals(guard.resource()+":"+action)))throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
-            if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
-                &&request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context
-                &&(!context.accountId().equals(subject.accountId())||!context.memberId().equals(subject.memberId())
-                ||!context.tenantId().equals(subject.tenantId())))throw new SecurityException("SCOPED_SQL_SUBJECT_MISMATCH");
+                predicate.plan().permissionCode().equals(guard.resource()+":"+action)))
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PREDICATE_ACTION_MISMATCH, null);
             for(int i=0;i<predicate.parameters().size();i++){
                 String expected=binding+".parameters["+i+"]";
                 if(sql.getParameterMappings().stream().noneMatch(parameter->parameter.getProperty().equals(expected)))
-                    throw new SecurityException("SCOPED_SQL_BINDING_REQUIRED");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PREDICATE_PARAMETER_BINDING_MISSING, null);
             }
         }else{
             var tenant=scopeTenant(parameters.getValue(guard.tenant()));
             if(!guard.serviceOperation().isEmpty()){
                 if(guard.serviceKeys().length==0||guard.operationPermissions().length>0
                     ||!guard.catalogPublication().isEmpty()||!guard.recordId().isEmpty()
-                    ||!guard.target().isEmpty()||guard.parentKey().length>0
-                    ||sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(guard.tenant())))
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    ||!guard.target().isEmpty()||guard.parentKey().length>0)
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_SERVICE_OPERATION_DECLARATION, null);
+                if(sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(guard.tenant())))
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SERVICE_TENANT_BINDING_MISSING, null);
                 var keys=new ArrayList<String>();
                 for(String path:guard.serviceKeys()){
-                    if(!(parameters.getValue(path) instanceof String key)
-                        ||sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(path)))
+                    if(sql.getParameterMappings().stream().noneMatch(param->param.getProperty().equals(path)))
+                        throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SERVICE_KEY_BINDING_MISSING, null);
+                    if(!(parameters.getValue(path) instanceof String key))
                         throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
                     keys.add(key);
                 }
                 if (guard.serviceRead()) {
-                    if (!select) throw new SecurityException("SCOPED_SQL_PLAN_REQUIRED");
+                    if (!select) throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SERVICE_READ_REQUIRES_SELECT, null);
                     scopedWrites.requireServiceRead(tenant,guard.serviceOperation(),keys);
                 } else {
                     scopedWrites.requireServiceOperation(tenant,guard.serviceOperation(),keys);
@@ -123,21 +200,21 @@ public final class TenantSqlInterceptor implements Interceptor {
             if(!guard.catalogPublication().isEmpty()){
                 if(guard.operationPermissions().length>0||!guard.recordId().isEmpty()
                     ||!guard.target().isEmpty()||guard.parentKey().length>0)
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_CATALOG_PUBLICATION_DECLARATION, null);
                 scopedWrites.requireCatalogPublication(tenant,guard.catalogPublication());
                 return;
             }
             if(guard.operationPermissions().length>0){
                 if(!guard.recordId().isEmpty()||!guard.target().isEmpty()||guard.parentKey().length>0)
-                    throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_OPERATION_PERMISSIONS_DECLARATION, null);
                 scopedWrites.requireOperation(tenant,guard.operationPermissions());
                 return;
             }
             if(readFallback&&sql.getParameterMappings().stream().noneMatch(p->p.getProperty().equals(guard.recordId())))
-                throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.READ_FALLBACK_RECORD_BINDING_MISSING, null);
             var record=UUID.fromString(String.valueOf(parameters.getValue(guard.recordId())));
             if(guard.parentKey().length>0){
-                if(!guard.target().isEmpty())throw new SecurityException("SCOPED_WRITE_PLAN_REQUIRED");
+                if(!guard.target().isEmpty())throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.CONFLICTING_PARENT_KEY_AND_TARGET, null);
                 var parentKeys=new ArrayList<String>();
                 for(String path:guard.parentKey()){
                     if(!(parameters.getValue(path) instanceof String key))
@@ -189,17 +266,48 @@ public final class TenantSqlInterceptor implements Interceptor {
         return expected.toString().equals(String.valueOf(parameter));
     }
 
+    private static List<String> scheduledReadAuthorities(Class<?> mapper, String statementName) {
+        return Arrays.stream(mapper.getMethods()).filter(method -> method.getName().equals(statementName))
+            .map(method -> method.getAnnotation(ScheduledTenantRead.class)).filter(Objects::nonNull)
+            .map(ScheduledTenantRead::value).distinct().toList();
+    }
+
+    private void verifyScheduledQuery(org.apache.ibatis.mapping.MappedStatement statement, Object parameters)
+            throws ClassNotFoundException {
+        var id = statement.getId();
+        var split = id.lastIndexOf('.');
+        var mapper = Class.forName(id.substring(0, split));
+        if (!mapper.isAnnotationPresent(TenantAggregateScoped.class)) return;
+        var authorities = scheduledReadAuthorities(mapper, id.substring(split + 1));
+        if (authorities.isEmpty()) return;
+        var context = authorities.size() == 1 ? TransactionalScheduledTenantReadScope.current(authorities.getFirst()) : null;
+        if (context == null) throw new IllegalStateException("Verified tenant context required");
+        if (!(parameters instanceof Map<?,?> map) || !(map.get("__verifiedTenant") instanceof byte[] tenant)
+                || !sameScopeTenant(tenant, context.tenantId())) {
+            throw new SecurityException("Mapper tenant does not match verified context");
+        }
+    }
+
     @Override public Object intercept(Invocation invocation) throws Throwable {
         if (invocation.getTarget() instanceof org.apache.ibatis.executor.Executor) {
             Object executor=invocation.getTarget();
             var executorMeta=SystemMetaObject.forObject(executor);
             if(executor instanceof org.apache.ibatis.executor.CachingExecutor) executor=executorMeta.getValue("delegate");
             if(!(executor instanceof org.apache.ibatis.executor.SimpleExecutor))
-                throw new IllegalStateException("Only SIMPLE executor is supported");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.UNSUPPORTED_EXECUTOR, null);
             if(invocation.getMethod().getName().equals("update") && invocation.getArgs().length > 0 &&
                 invocation.getArgs()[0] instanceof org.apache.ibatis.mapping.MappedStatement mapped &&
                 mapped.getSqlCommandType() == org.apache.ibatis.mapping.SqlCommandType.FLUSH)
-                throw new IllegalStateException("Explicit batch flush is not supported");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.EXPLICIT_BATCH_FLUSH, null);
+            if (invocation.getMethod().getName().equals("update")
+                    && TransactionalScheduledTenantReadScope.currentSubject() != null) {
+                throw new SecurityException("SCHEDULED_TENANT_READ_ONLY");
+            }
+            if (invocation.getMethod().getName().equals("query") && RequestContextHolder.getRequestAttributes() == null
+                    && invocation.getArgs()[0] instanceof org.apache.ibatis.mapping.MappedStatement mapped) {
+                // Executor 阶段先校验，防止事务内 Mapper 缓存复用已经退出的后台读取范围。
+                verifyScheduledQuery(mapped, invocation.getArgs()[1]);
+            }
             return invocation.proceed();
         }
         var handler=(StatementHandler)invocation.getTarget();
@@ -207,11 +315,21 @@ public final class TenantSqlInterceptor implements Interceptor {
         var statement=(org.apache.ibatis.mapping.MappedStatement)meta.getValue("delegate.mappedStatement");
         String namespace=statement.getId().substring(0,statement.getId().lastIndexOf('.'));
         Class<?> mapper=Class.forName(namespace);
+        // 启动核对读取跨租户配置。只接受组合应用指定的只读事务，HTTP 请求不能进入。
+        if (mapper == DeclarationReferenceMapper.class &&
+            (statement.getSqlCommandType() != org.apache.ibatis.mapping.SqlCommandType.SELECT
+                || !handler.getBoundSql().getParameterMappings().isEmpty()
+                || RequestContextHolder.getRequestAttributes() != null
+                || !TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                || !"businessObjectDeclarationScan".equals(TransactionSynchronizationManager.getCurrentTransactionName()))) {
+            throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.DECLARATION_SCAN_REQUIRES_STARTUP_TRANSACTION, null);
+        }
         var declaration=mapper.getAnnotation(TenantScoped.class);
         var aggregate=mapper.getAnnotation(TenantAggregateScoped.class);
         // 未展开的范围位置表明当前会话未装配公共查询驱动，避免把它当普通 SQL 注释执行。
         if(handler.getBoundSql().getSql().contains("/*appnexus-bind:"))
-            throw new SecurityException("SCOPED_SQL_BINDING_REQUIRED");
+            throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SCOPE_PLACEHOLDER_NOT_EXPANDED, null);
         verifyScope(mapper,statement.getId(),handler.getBoundSql(),
             statement.getSqlCommandType()==org.apache.ibatis.mapping.SqlCommandType.SELECT);
         var sql=handler.getBoundSql().getSql();
@@ -219,25 +337,34 @@ public final class TenantSqlInterceptor implements Interceptor {
         if(declaration==null && aggregate!=null) {
             String statementName=statement.getId().substring(statement.getId().lastIndexOf('.')+1);
             if(!Set.of(aggregate.statements()).contains(statementName))
-                throw new IllegalStateException("Tenant aggregate statement outside reviewed allowlist");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_STATEMENT_OUTSIDE_ALLOWLIST, null);
             var allowed=Arrays.stream(aggregate.tables()).map(value->value.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
             if(allowed.isEmpty() || allowed.stream().anyMatch(value->!value.matches("[a-z][a-z0-9_]*")))
-                throw new IllegalStateException("Invalid tenant aggregate table allowlist");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_AGGREGATE_TABLE_ALLOWLIST, null);
             Set<String> referenced;
             try { referenced=net.sf.jsqlparser.util.TablesNamesFinder.findTables(normalized).stream()
                 .map(value->value.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet()); }
             catch(net.sf.jsqlparser.JSQLParserException unsupported) {
-                throw new IllegalStateException("Tenant aggregate SQL cannot be safely parsed",unsupported);
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_SQL_PARSE_FAILED, unsupported);
             }
             if(referenced.isEmpty() || !allowed.containsAll(referenced))
-                throw new IllegalStateException("Tenant aggregate SQL table outside allowlist");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_TABLE_OUTSIDE_ALLOWLIST, null);
             var attributes=RequestContextHolder.getRequestAttributes();
-            if(!(attributes instanceof ServletRequestAttributes request) ||
-                !(request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))
-                throw new IllegalStateException("Verified tenant context required");
+            VerifiedTenantContext context = null;
+            if (attributes instanceof ServletRequestAttributes request
+                    && request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext verified) {
+                context = verified;
+            } else if (attributes == null && aggregate.requireTenantMatch()
+                    && statement.getSqlCommandType() == org.apache.ibatis.mapping.SqlCommandType.SELECT) {
+                var authorities = scheduledReadAuthorities(mapper, statementName);
+                if (authorities.size() == 1) {
+                    context = TransactionalScheduledTenantReadScope.current(authorities.getFirst());
+                }
+            }
+            if (context == null) throw new IllegalStateException("Verified tenant context required");
             BoundSql boundSql=handler.getBoundSql();
             if(boundSql.getParameterMappings().stream().noneMatch(mapping->mapping.getProperty().equals("__verifiedTenant")))
-                throw new IllegalStateException("Tenant aggregate binding missing");
+                throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.AGGREGATE_TENANT_BINDING_MISSING, null);
             byte[] trustedTenant=java.nio.ByteBuffer.allocate(16)
                 .putLong(context.tenantId().getMostSignificantBits()).putLong(context.tenantId().getLeastSignificantBits()).array();
             // 已迁移业务端口传递的是可信租户；不允许以A的业务权限执行B上下文重新绑定后的查询。
@@ -253,7 +380,7 @@ public final class TenantSqlInterceptor implements Interceptor {
             var platform = mapper.getAnnotation(PlatformScoped.class);
             if(platform != null) {
                 var allowed = Set.of(platform.tables());
-                if(allowed.isEmpty()) throw new IllegalStateException("Platform mapper table allowlist required");
+                if(allowed.isEmpty()) throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PLATFORM_ALLOWLIST_MISSING, null);
                 // 仅编码 Mapper 的固定数据库时钟可不访问表；不允许任意常量查询、会话变量或客户端 SQL。
                 if(statement.getId().equals("com.appnexus.platform.persistence.businessobject.coding.CodingMapper.now")
                     &&statement.getSqlCommandType()==org.apache.ibatis.mapping.SqlCommandType.SELECT
@@ -263,20 +390,20 @@ public final class TenantSqlInterceptor implements Interceptor {
                 try { referenced = net.sf.jsqlparser.util.TablesNamesFinder.findTables(normalized).stream()
                     .map(name -> name.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet()); }
                 catch (net.sf.jsqlparser.JSQLParserException unsupported) {
-                    throw new IllegalStateException("Platform SQL cannot be safely parsed", unsupported);
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PLATFORM_SQL_PARSE_FAILED, unsupported);
                 }
                 if(referenced.isEmpty() || !allowed.containsAll(referenced))
-                    throw new IllegalStateException("Platform SQL table outside allowlist");
+                    throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.PLATFORM_TABLE_OUTSIDE_ALLOWLIST, null);
                 return invocation.proceed();
             }
-            throw new IllegalStateException("Mapper scope declaration required");
+            throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.SCOPE_DECLARATION_MISSING, null);
         }
         var attributes=RequestContextHolder.getRequestAttributes();
         if(!(attributes instanceof ServletRequestAttributes request) ||
             !(request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))
             throw new IllegalStateException("Verified tenant context required");
         String table=declaration.table();
-        if(!table.matches("[a-z][a-z0-9_]*")) throw new IllegalStateException("Invalid tenant table declaration");
+        if(!table.matches("[a-z][a-z0-9_]*")) throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.INVALID_TENANT_TABLE_DECLARATION, null);
         BoundSql boundSql=handler.getBoundSql();
         // 固定形状与占位符数量完全一致才执行，OR/UNION/注释/联表等不能夹带进入。
         var allowed=Set.of(
@@ -290,13 +417,13 @@ public final class TenantSqlInterceptor implements Interceptor {
             "update "+table+" set value = ? where tenant_id = ? and id = ?",
             "delete from "+table+" where tenant_id = ? and id = uuid_to_bin(?)",
             "delete from "+table+" where tenant_id = ? and id = ?");
-        if(!allowed.contains(normalized)) throw new IllegalStateException("Unsupported tenant SQL shape");
+        if(!allowed.contains(normalized)) throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.UNSUPPORTED_TENANT_SQL_SHAPE, null);
         var mappings=boundSql.getParameterMappings();
         int tenantIndex=normalized.startsWith("update")?1:0;
         int expected=normalized.startsWith("select") && normalized.endsWith("order by name") ? 1 :
             (normalized.startsWith("insert")||normalized.startsWith("update")?3:2);
         if(mappings.size()!=expected || !mappings.get(tenantIndex).getProperty().equals("__verifiedTenant"))
-            throw new IllegalStateException("Tenant binding missing");
+            throw AppException.contract(SCOPE_CONTRACT, ScopeFailure.TENANT_BINDING_MISSING, null);
         // additionalParameter 优先于客户端参数对象，不能从请求体覆盖租户条件。
         boundSql.setAdditionalParameter("__verifiedTenant",java.nio.ByteBuffer.allocate(16)
             .putLong(context.tenantId().getMostSignificantBits()).putLong(context.tenantId().getLeastSignificantBits()).array());

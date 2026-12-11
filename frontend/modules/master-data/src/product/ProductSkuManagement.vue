@@ -178,7 +178,8 @@ async function openBatchTemplate(row: Record<string, any>){
     }
    }
   }
-  if(detail.value?.id!==row.id||product.value?.id!==parent.id)return;
+  if(product.value?.id!==parent.id || structure.value?.version!==version ||
+    !allRows.value.some(item=>item.id===row.id && item.version===row.version))return;
   const current=row.batchTemplateVersionId;
   if(current&&!choices.some(choice=>choice.id===current)){
    choices.push({id:current,label:t("productSku.currentBatchUnavailable"),disabled:true});

@@ -240,6 +240,7 @@ onMounted(load);
 </el-form-item><div v-else class="detail-readonly-field"><span>{{t('productV1.categoryId')}}</span><strong>{{record?.categoryConfiguration?.path||config?.path||'—'}}</strong></div>
 <el-form-item v-if="editing&&structureEditable" :label="t('productV1.categoryConfigId')">
 <el-select :model-value="draft.configId" clearable :disabled="busy||!draft.categoryId" @visible-change="v=>v&&loadConfigurations()" @update:model-value="chooseConfiguration">
+<el-option v-if="config && !configurations.some(row=>row.id===config?.id)" :key="config.id" :value="config.id" :label="'r'+config.revision+' / '+config.path"/>
 <el-option v-for="row in configurations" :key="row.id" :value="row.id" :label="'r'+row.revision+' / '+row.path"/>
 <template #footer><el-pagination :current-page="configurationPage" :page-size="20" :total="configurationTotal" small layout="prev,next" @current-change="loadConfigurations"/></template>
 </el-select>

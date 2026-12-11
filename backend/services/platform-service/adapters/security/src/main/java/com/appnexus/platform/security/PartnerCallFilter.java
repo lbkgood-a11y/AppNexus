@@ -25,7 +25,8 @@ public final class PartnerCallFilter extends OncePerRequestFilter {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         if(!(auth instanceof BearerTokenAuthentication bearer)||auth.getAuthorities().stream().noneMatch(value->value.getAuthority().equals("PARTNER_CLIENT"))){chain.doFilter(request,response);return;}
         String client=(String)bearer.getTokenAttributes().get("clientId"),tenant=(String)bearer.getTokenAttributes().get("tenantId");
-        String trace=UUID.randomUUID().toString().replace("-","");response.setHeader("X-Trace-Id",trace);org.slf4j.MDC.put("traceId",trace);
+        // 组合应用在安全链前已设定服务端关联标识，不读取客户端自报的 X-Trace-Id。
+        String trace=Objects.requireNonNull(response.getHeader("X-Trace-Id"));
         String path=request.getRequestURI().substring(request.getContextPath().length());
         String operation=path.startsWith("/v1/dictionaries/")?"dictionaries.items:read":path.startsWith("/v1/dictionary-item-references")?"dictionary.references":"partner.unknown";
         Long auditId;
@@ -34,11 +35,10 @@ public final class PartnerCallFilter extends OncePerRequestFilter {
             var beginning=new PartnerClientAuthorityMapper.Start(tenant,client,operation,trace);statements.start(beginning);
             auditId=Objects.requireNonNull(beginning.getId());
             Long count=redis.execute(COUNT,List.of("appnexus:partner:rate:"+client));
-            if(count==null||count>60){response.setStatus(count==null?503:429);response.setHeader("Retry-After","60");}
+            if(count==null||count>60){response.setHeader("Retry-After","60");SecurityProblem.write(response,count==null?503:429,count==null?"HTTP_SERVICE_UNAVAILABLE":"HTTP_RATE_LIMITED");}
             else chain.doFilter(request,response);
             statements.statement1(response.getStatus(),auditId);
             org.slf4j.LoggerFactory.getLogger(getClass()).info("partner call completed client={} operation={} status={}",client,operation,response.getStatus());
-        }catch(org.springframework.dao.DataAccessException unavailable){if(response.isCommitted())throw unavailable;response.resetBuffer();response.setStatus(503);}
-        finally{org.slf4j.MDC.remove("traceId");}
+        }catch(org.springframework.dao.DataAccessException unavailable){if(response.isCommitted())throw unavailable;SecurityProblem.write(response,503,"HTTP_SERVICE_UNAVAILABLE");}
     }
 }

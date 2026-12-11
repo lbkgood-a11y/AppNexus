@@ -6,7 +6,8 @@ import com.appnexus.masterdata.api.product.ProductMainData.*;
 import com.appnexus.masterdata.api.product.ProductStructureData.*;
 import com.appnexus.masterdata.api.masterdata.MasterData;
 import com.appnexus.masterdata.api.product.*;
-import com.appnexus.contracts.operation.*;import com.appnexus.masterdata.api.masterdata.MasterData.Rejection;import com.appnexus.platform.tenant.VerifiedTenantContext;import jakarta.servlet.http.HttpServletRequest;import org.springframework.web.bind.annotation.*;import static com.appnexus.masterdata.api.product.ProductCommandData.*;
+import com.appnexus.contracts.operation.*;import com.appnexus.masterdata.api.masterdata.MasterData.Rejection;import com.appnexus.platform.tenant.VerifiedTenantContext;import com.appnexus.contracts.operation.RecordAuditNames;
+import jakarta.servlet.http.HttpServletRequest;import org.springframework.web.bind.annotation.*;import static com.appnexus.masterdata.api.product.ProductCommandData.*;
 /** 商品主档固定接口；不暴露规格、SKU、图片和下游业务能力。 */
 @RestController @RequestMapping("/api/master-data/product")
 public final class ProductController {
@@ -24,8 +25,10 @@ public final class ProductController {
  /** @param keyword 编码或名称的字面包含查询，最多200字符；默认空，不改变现有两个筛选项。 */
  @RecordAuditSource(table="md_product_v1",path="rows") @GetMapping @OperationBinding(id="Product.list",reference=true) public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String name,@RequestParam(defaultValue="") String code,@RequestParam(required=false) String categoryId,@RequestParam(required=false) String form,@RequestParam(required=false) String status,@RequestParam(defaultValue="false") boolean archived,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String configId,@RequestParam(required=false) String attributeFilters,@RequestParam(defaultValue="false") boolean includeDescendants,@RequestParam(defaultValue="") String keyword){return service.list(ctx(r),name,code,categoryId,form,status,archived,page,size,configId,attributeFilters,includeDescendants,keyword);}
  /** 创建只建DRAFT，编码/名称必填；已填属性必须合法，缺必填仅阻断后续独立启用。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PostMapping @OperationBinding(id="Product.create",reference=true) public Object create(HttpServletRequest r,@RequestBody Input i){return service.create(ctx(r),i);}
  /** 状态命令必须当前version；启用重验完整性，LEGACY_PENDING不得直接启用。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PutMapping("/{id}/status") @OperationBinding(id="Product.setStatus",reference=true) public Object status(HttpServletRequest r,@PathVariable String id,@RequestBody Status i){return service.updateStatus(ctx(r),id,i);}
 
  /** 已授权完整详情；只读用户无需编辑权。 */
@@ -36,14 +39,17 @@ public final class ProductController {
  @OperationBinding(id="Product.read",reference=true)
  public Object read(HttpServletRequest r,@PathVariable String id){return service.read(ctx(r),id);}
  /** 普通修改不接收结构字段；使用父商品CAS。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PutMapping("/{id}")
  @OperationBinding(id="Product.update",reference=true)
  public Object update(HttpServletRequest r,@PathVariable String id,@RequestBody Update input){return service.update(ctx(r),id,input);}
  /** 草稿人工归档，保留编码与历史。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PutMapping("/{id}/draft-archive")
  @OperationBinding(id="Product.archiveDraft",reference=true)
  public Object archive(HttpServletRequest r,@PathVariable String id,@RequestBody Version input){return service.archive(ctx(r),id,input,true);}
  /** 恢复原草稿，不自动升级配置。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PutMapping("/{id}/draft-restore")
  @OperationBinding(id="Product.restoreDraft",reference=true)
  public Object restore(HttpServletRequest r,@PathVariable String id,@RequestBody Version input){return service.archive(ctx(r),id,input,false);}
@@ -76,6 +82,7 @@ public final class ProductController {
  public Object configurations(HttpServletRequest r,@PathVariable String id,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size){return service.configurations(ctx(r),id,page,size);}
 
  /** 仅确认旧规格事实，保留原文，后续完整结构迁移仍独立执行。 */
+ @RecordAuditNames(paths={"audit"}, writeResponse=true)
  @PutMapping("/{id}/legacy-specification-review")
  @OperationBinding(id="Product.reviewLegacySpecification",reference=true)
  public Object reviewLegacy(HttpServletRequest r,@PathVariable String id,@RequestBody LegacyReview review){return service.reviewLegacySpecification(ctx(r),id,review);}

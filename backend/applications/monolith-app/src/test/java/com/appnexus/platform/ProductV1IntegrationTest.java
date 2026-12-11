@@ -458,6 +458,16 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
   String imageProduct=(String)products.create(admin,new com.appnexus.masterdata.api.product.ProductMainData.Input("HTTP-IMAGE","图片接口",null,null,null,null,null,null,null,null,null,null,organization)).get("id");
   var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
   assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/product/"+imageProduct+"/images?version=0").cookie(cookie).contentType("image/png").content(bytes.toByteArray())).andReturn().getResponse().getStatus()).isEqualTo(403);
+  String auditProduct=(String)products.create(admin,new com.appnexus.masterdata.api.product.ProductMainData.Input(
+      "HTTP-AUDIT","审计响应",null,category.id(),config.id(),"SERVICE",null,null,null,null,null,null,organization)).get("id");
+  var auditWrite=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/master-data/product/"+auditProduct+"/status")
+      .cookie(cookie).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+      .contentType("application/json").content(json.writeValueAsString(Map.of("status","ENABLED","version",0))))
+      .andReturn().getResponse();
+  assertThat(auditWrite.getStatus()).isEqualTo(200);
+  var writtenAudit=json.readTree(auditWrite.getContentAsString()).path("audit");
+  assertThat(writtenAudit.path("createdByName").asText()).isEqualTo("商品测试成员");
+  assertThat(writtenAudit.path("updatedByName").asText()).isEqualTo("商品测试成员");
   var uploaded=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/product/"+imageProduct+"/images?version=0").cookie(cookie).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("image/png").content(bytes.toByteArray())).andReturn().getResponse();assertThat(uploaded.getStatus()).isEqualTo(200);String image=json.readTree(uploaded.getContentAsString()).path("id").asText();
   var imageRead=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/product/"+imageProduct+"/images/"+image+"/content").cookie(cookie)).andReturn().getResponse();assertThat(imageRead.getStatus()).isEqualTo(200);assertThat(imageRead.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");assertThat(imageRead.getHeader("Cache-Control")).contains("no-store");assertThat(imageRead.getContentAsByteArray()).isNotEmpty();
   var detail=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/product/"+id).cookie(cookie)).andReturn().getResponse();

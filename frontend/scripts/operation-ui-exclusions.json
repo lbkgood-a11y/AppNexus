@@ -1,5 +1,65 @@
 [
   {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(i)\",null,null,\"{{i+1}} {{tr(key)}}\"]",
+    "reason": "仅切换向导步骤，不调用业务命令。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"navigate(item.key)\",null,null,\"{{tr('locate')}}\"]",
+    "reason": "定位未配置项目，实际修改仍走原有表单鉴权。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(0)\",null,null,\"{{tr('changeScene')}}\"]",
+    "reason": "当前详情内场景导航，不能发布或提交业务记录。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(1)\",null,null,\"{{tr('back')}}\"]",
+    "reason": "当前详情内场景导航，不能发布或提交业务记录。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(2)\",null,null,\"{{tr('nextSimulation')}}\"]",
+    "reason": "当前详情内场景导航，不能发布或提交业务记录。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(3)\",null,null,\"{{tr('nextCheck')}}\"]",
+    "reason": "当前详情内场景导航，不能发布或提交业务记录。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"reset\",null,null,\"{{tr('reset')}}\"]",
+    "reason": "重置本地节点坐标。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"emit('expand')\",null,null,\"{{tr(expanded?'restore':'expand')}}\"]",
+    "reason": "切换本地画布宽度。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"emit('pick',n)\",null,null,\"{{n.label}} {{n.hint}}\"]",
+    "reason": "只选择已有关系并显示配置区，节点不能执行操作。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/ScenarioPreview.vue\",\"el-button\",\"preview\",null,null,\"{{tr('run')}}\"]",
+    "reason": "仅运行内存条件和映射推演，无后端或执行器调用。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/OperationPlanEditor.vue\",\"el-button\",\"selected=i\",null,null,\"{{b.slot}} · {{condition(b)}} ↓ {{b.target}}.{{b.action}}\"]",
+    "reason": "仅选中本地分支，展示其条件及映射。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/OperationPlanEditor.vue\",\"el-button\",\"addBranch()\",null,null,\"＋ {{tr('add')}}\"]",
+    "reason": "仅为未发布草稿增加本地分支，不发起网络请求。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/OperationPlanEditor.vue\",\"el-button\",\"removeBranch\",null,null,\"{{tr('remove')}}\"]",
+    "reason": "仅从当前草稿移除分支，发布和停用另行验证统一权限。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = true\",null,null,\"{{ t(\\\"workflow.flowSettings\\\") }}\"]",
+    "reason": "仅打开当前流程的摘要设置弹窗，不发起请求。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"model.approvalSummary = null\",null,null,\"{{ t(\\\"workflow.clearApprovalSummary\\\") }}\"]",
+    "reason": "仅清除本地草稿中的摘要，持久化仍走已有流程保存权限。"
+  },
+  {
     "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"deadlineDay = deadlineDay === day.key ? '' : day.key\",null,null,\"{{ day.label }} {{ day.day }}\"]",
     "reason": "待办日历只按日期筛选已有授权记录的展示，不提交服务端命令。"
   },
@@ -23,10 +83,10 @@
     "key": "[\"frontend/infra/ui/src/PageHeader.vue\",\"el-button\",\"emit('back')\",null,null,\"\"]",
     "reason": "详情页返回图标仅委托调用页处理导航及未保存提示，不提交业务操作。"
   },
-{
-  "key": "[\"frontend/apps/admin/src/views/warehousing/documents.vue\",\"el-button\",\"backToList\",null,null,\"{{ t(\\\"partner.back\\\") }}\"]",
-  "reason": "返回通知列表只改变本地路由，列表读取继续由原统一操作授权。"
-},
+  {
+    "key": "[\"frontend/apps/admin/src/views/warehousing/documents.vue\",\"el-button\",\"backToList\",null,null,\"{{ t(\\\"partner.back\\\") }}\"]",
+    "reason": "返回通知列表只改变本地路由，列表读取继续由原统一操作授权。"
+  },
   {
     "key": "[\"frontend/modules/master-data/src/product/ProductEditor.vue\",\"el-button\",\"skuTemplateDialog=false\",null,null,\"{{t('masterData.cancel')}}\"]",
     "reason": "关闭商品 SKU 属性模板编辑弹窗，未提交业务数据。"
@@ -1016,8 +1076,20 @@
     "reason": "关闭编码规则草稿弹窗，仅改变本地显示状态，不调用 API 或执行业务写入"
   },
   {
-    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"detailTab=row.service==='CODING'?'coding':'configuration'\",null,null,\"{{t('businessObject.configureCapability')}}\"]",
-    "reason": "通用能力概览切换到既有配置页签，仅改变本地展示，不发出保存或发布请求；实际维护操作仍使用原对象操作准入。"
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"detailTab=item\",null,null,\"{{t('businessObject.studio.'+item)}}\"]",
+    "reason": "左侧分区导航，只切换当前视图。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"detailTab=key\",null,null,\"{{ key==='model'?selected.fields.length:key==='operations'?selected.operations.length:capabilityRows.length }}\"]",
+    "reason": "从声明统计跳转到当前对象对应分区。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"navigate(key)\",null,null,\"{{guide(key+'Action')}}\"]",
+    "reason": "首屏任务只切换已装配分区，实际写入使用原权限操作。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"navigate(onlyWorkflow?'workflow':'binding')\",null,null,\"{{t('businessObject.configureCapability')}}\"]",
+    "reason": "仅导航到审批或业务绑定编辑区，不执行保存或发布。"
   },
   {
     "key": "[\"frontend/apps/admin/src/layout/components/lay-setting/index.vue\",\"el-button\",\"scrollToPreferenceSection(section)\",null,null,\"{{ section.label }}\"]",
@@ -1150,5 +1222,61 @@
   {
     "key": "[\"frontend/modules/authorization/src/MemberGrantEditor.vue\",\"el-button\",\"addMemberOverride(item.id)\",null,null,\"{{ t('authorizationCenter.createObjectOverride') }}\"]",
     "reason": "仅编辑成员分支范围草稿，保存时经过现有成员授权操作。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"goStep(1)\",null,null,\"{{tr('openBoard')}}\"]",
+    "reason": "仅打开画布，不提交配置。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"pending=candidate\",null,null,\"{{tr('addNode')}}\"]",
+    "reason": "仅添加本地待连接节点。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"connect\",null,null,\"{{tr('connectNode')}} · {{pending}}\"]",
+    "reason": "仅组装目录内草稿，发布通过原授权接口执行。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/RelationCanvas.vue\",\"el-button\",\"pending=''\",null,null,\"{{tr('cancelNode')}}\"]",
+    "reason": "仅移除未连接节点。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"registryOpen=false;registryRows=[];registrySearch=''\",null,null,\"{{t('businessObject.studio.back')}}\"]",
+    "reason": "返回对象目录，仅清空本地能力列表和筛选条件。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"objectInfoOpen=true\",null,null,\"{{guide('objectInfo')}}\"]",
+    "reason": "打开已加载对象的只读信息弹窗。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"detailTab=item\",null,null,\"{{platform || item==='declaration' ? catalogLabel(item) : t('businessObject.studio.'+item)}}\"]",
+    "reason": "切换详情导航，子视图按原授权读取接口加载。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"changeSurface('review')\",null,null,\"{{tr('review')}}\"]",
+    "reason": "切换到发布检查工作区，实际发布由独立授权按钮执行。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"openConfiguration(row)\",null,null,\"{{statusText('view')}}\"]",
+    "reason": "切换到选定配置区和编辑模式，实际保存由独立授权按钮执行。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"openOverviewDetail(item.key)\",null,null,\"{{item.count}} {{item.label}}\"]",
+    "reason": "从统计项跳转至相应详情区，读取沿用各区原授权入口。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"entryDetail=row\",null,null,\"{{guide('entryDetails')}}\"]",
+    "reason": "显示已加载的页面入口详情。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"copyProposal\",null,null,\"{{guide('copyProposal')}}\"]",
+    "reason": "将用户主动选择的当前只读提案复制至本地剪贴板，不提交或执行提案。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectManagement.vue\",\"el-button\",\"grantDialog=false\",null,null,\"{{guide('cancelGrant')}}\"]",
+    "reason": "关闭授权确认界面，不提交授权。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/OperationPlanEditor.vue\",\"el-button\",\"addBranch()\",null,null,\"=(data.maxBranches??8)||!available.length\\\" @click=\\\"addBranch()\\\">＋ {{tr('add')}}\"]",
+    "reason": "添加未保存的本地分支草稿，实际持久化由原授权保存入口执行。"
   }
 ]

@@ -79,6 +79,52 @@ public final class WarehouseBalanceService implements WarehouseBalances,DataAcce
     }
   }
 
+  /** {@inheritDoc} */
+  @Override public List<InventoryTotal> summarize(VerifiedTenantContext context, UUID warehouseId) {
+    if (warehouseId == null) throw invalid();
+    var plan = requireAccess(context, OVERVIEW_PERMISSION, RESOURCE);
+    if (!plan.fields().isEmpty()) throw denied();
+    return authorized(plan, () -> {
+      var warehouseKey = new ReferenceNames.Key(ACTIVE_WAREHOUSE, warehouseId.toString());
+      if (ReferenceNames.resolveKeys(overviewReferences, context, List.of(warehouseKey)).get(warehouseKey) == null) {
+        throw denied();
+      }
+      var referenceNames = new HashMap<ReferenceNames.Key, String>();
+      var totals = new java.util.TreeMap<InventoryGroup, InventoryTotal>(
+          java.util.Comparator.comparing(InventoryGroup::productId).thenComparing(InventoryGroup::unitId));
+      var filter = new OverviewFilter(warehouseId.toString(), null, null);
+      String cursor = null;
+      int batchSize = 100;
+      while (true) {
+        var rows = balances.overview(context, filter, cursor, batchSize);
+        ReferenceNames.resolve(overviewReferences, context, rows, OVERVIEW_NAMES, referenceNames);
+        for (var row : rows) {
+          // 同一个仓库的日快照只能有一份。授权不完整时拒绝采集，
+          // 避免把部分数据写成整仓结果，也避免由另一主体重放时泄露结果。
+          if (!overviewVisible(referenceNames, row)) throw denied();
+          var group = new InventoryGroup(UUID.fromString(row.productId()), UUID.fromString(row.unitId()));
+          var previous = totals.get(group);
+          var total = previous == null
+              ? new InventoryTotal(group.productId(), group.unitId(), row.onHand(), row.pending())
+              : new InventoryTotal(group.productId(), group.unitId(),
+                  previous.onHand().add(row.onHand()), previous.pending().add(row.pending()));
+          totals.put(group, total);
+        }
+        if (rows.size() < batchSize) return List.copyOf(totals.values());
+        cursor = rows.getLast().receiptId();
+      }
+    });
+  }
+
+  private record InventoryGroup(UUID productId, UUID unitId) {}
+
+  private static boolean overviewVisible(java.util.Map<ReferenceNames.Key, String> names, OverviewSlice row) {
+    return overviewName(names, WAREHOUSE, row.warehouseId()) != null
+        && overviewName(names, PARTNER, row.ownerId()) != null
+        && overviewName(names, PRODUCT, row.productId()) != null
+        && overviewName(names, PRODUCT_UNIT, row.unitId()) != null;
+  }
+
   /** 库存响应的名称契约；只有规格和 SKU 对应身份才声明子结构引用。 */
   private static final List<ReferenceNames.Field<OverviewSlice>> OVERVIEW_NAMES=List.of(
       new ReferenceNames.Field<>(WAREHOUSE,OverviewSlice::warehouseId),

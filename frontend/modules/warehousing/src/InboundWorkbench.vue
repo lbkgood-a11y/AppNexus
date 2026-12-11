@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { FloatingError, ManagedDialog } from "@appnexus/ui";
+import { FloatingError, ManagedDialog, RecordAuditDetails } from "@appnexus/ui";
 import { newWeighTicket, normalizedWeighTicket, workbenchStages, type InboundQueueItem, type InboundWorkbenchApi, type InboundWorkbenchDetail,
   type UnloadingOutcome, type WeighTicket, type WorkbenchNumberOperation, type WorkbenchStage } from "./inboundWorkbench";
 import { workbenchMessages } from "./inboundWorkbenchMessages";
@@ -397,6 +397,14 @@ onUnmounted(() => {
                 :aria-label="row.taskNo ? `${label('viewTask')} ${row.taskNo}` : label('viewTask')"
                 :aria-pressed="selected === row.taskId" @click="loadDetail(row.taskId)">{{ label("viewTask") }}</el-button>
             </div>
+            <div v-if="row.qualityPending||row.meterPending||row.receiptPending" class="preparation-list">
+              <el-tag v-if="row.qualityPending" type="warning">{{label('qualityPending')}} · {{row.qualityPending}}</el-tag>
+              <RecordAuditDetails v-if="row.qualityAudit" :audit="row.qualityAudit"/>
+              <el-tag v-if="row.meterPending" type="info">{{label('meterPending')}} · {{row.meterPending}}</el-tag>
+              <RecordAuditDetails v-if="row.meterAudit" :audit="row.meterAudit"/>
+              <el-tag v-if="row.receiptPending" type="info">{{label('receiptPending')}} · {{row.receiptPending}}</el-tag>
+              <RecordAuditDetails v-if="row.receiptAudit" :audit="row.receiptAudit"/>
+            </div>
             <div class="queue-item-meta">
               <el-tag size="small" effect="plain">{{ label(row.stage) }}</el-tag>
               <small>{{ waitText(row) }}</small>
@@ -593,6 +601,10 @@ onUnmounted(() => {
   border-radius: var(--el-border-radius-base);
   overflow-wrap: anywhere;
 }
+/* 长作业号不得撑开队列列宽；沿用全局区块间距和状态标签。 */
+.preparation-list { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:var(--app-section-gap); }
+.preparation-list > .el-tag { justify-self:start; max-width:100%; height:auto; min-height:var(--el-component-size-small); white-space:normal; }
+.preparation-list :deep(.el-tag__content) { min-width:0; overflow-wrap:anywhere; }
 .queue-item-selected { border-color: var(--el-color-primary); }
 .queue-item-heading, .queue-item-meta {
   display: flex;

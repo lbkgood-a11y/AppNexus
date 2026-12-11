@@ -21,8 +21,13 @@ public final class DataGrantPolicySupport {
         }
     }
 
-    /** 历史 NULL 表示没有默认范围，损坏的策略不能按空配置处理。 */
-    static Map<String, RolePermissionManagement.ObjectScope> decodeObjectScopes(Object value) {
+    /**
+     * 解析授权管理与启动核对共用的对象默认范围。
+     * @param value 数据库 JSON 文本，历史 NULL 表示没有默认范围
+     * @return 按主资源键索引的不可变范围
+     * @throws IllegalStateException 存量策略无法按原协议解析
+     */
+    public static Map<String, RolePermissionManagement.ObjectScope> decodeObjectScopes(Object value) {
         if (value == null) return Map.of();
         try {
             return Map.copyOf(JSON.readValue(value.toString(),

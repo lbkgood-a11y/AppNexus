@@ -96,17 +96,15 @@ public final class InboundQualityOrderController {
         throw new Rejection(403, "INBOUND_SAMPLE_ACCESS_DENIED");
     }
 
-    /** @param rejection 稳定业务错误 @return 不含请求原文的问题详情 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> sampleRejected(Rejection rejection) {
-        var detail = ProblemDetail.forStatus(rejection.status());
-        detail.setProperty("code", rejection.getMessage());
-        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
-    }
-
     /** @return 统一准入失败 */
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> sampleForbidden() {
         return sampleRejected(new Rejection(403, "INBOUND_SAMPLE_ACCESS_DENIED"));
+    }
+
+    private ResponseEntity<ProblemDetail> sampleRejected(Rejection rejection) {
+        var detail = ProblemDetail.forStatus(rejection.status());
+        detail.setProperty("code", rejection.getMessage());
+        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
     }
 }

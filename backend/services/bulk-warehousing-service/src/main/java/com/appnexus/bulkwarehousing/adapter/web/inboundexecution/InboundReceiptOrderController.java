@@ -7,7 +7,6 @@ import com.appnexus.bulkwarehousing.api.inboundexecution.PostInboundReceiptUseCa
 import com.appnexus.bulkwarehousing.api.inboundexecution.ReverseInboundReceiptUseCase;
 import com.appnexus.bulkwarehousing.api.inboundexecution.OpenInboundReceiptUseCase;
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
-import com.appnexus.masterdata.api.masterdata.MasterData;
 import com.appnexus.contracts.operation.OperationBinding;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -155,20 +154,6 @@ public final class InboundReceiptOrderController {
     }
     private static Rejection steelDraftInvalid(){return new Rejection(400,"INBOUND_STEEL_RECEIPT_INPUT_INVALID");}
 
-    /** @param rejection 稳定业务拒绝 @return 问题详情，不回显原值 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejectedDraft(Rejection rejection) {
-        var detail = ProblemDetail.forStatus(rejection.status());
-        detail.setProperty("code", rejection.getMessage());
-        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
-    }
-
-    /** @param rejection 主数据稳定拒绝 @return 主数据范围受限或引用无效 */
-    @ExceptionHandler(MasterData.Rejection.class)
-    public ResponseEntity<ProblemDetail> rejectedReference(MasterData.Rejection rejection) {
-        return rejectedDraft(new Rejection(rejection.status, rejection.getMessage()));
-    }
-
     /** @return 统一授权拒绝 */
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> forbiddenDraft() {
@@ -179,5 +164,11 @@ public final class InboundReceiptOrderController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ProblemDetail> invalidDraft() {
         return rejectedDraft(new Rejection(400, "INBOUND_RECEIPT_DRAFT_INPUT_INVALID"));
+    }
+
+    private ResponseEntity<ProblemDetail> rejectedDraft(Rejection rejection) {
+        var detail = ProblemDetail.forStatus(rejection.status());
+        detail.setProperty("code", rejection.getMessage());
+        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
     }
 }

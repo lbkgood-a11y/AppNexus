@@ -32,6 +32,13 @@ public final class WorkflowPlatformBridge implements WorkflowPlatform {
     this.tenants = tenants;
     this.mapper = mapper;this.routing=routing;this.fields=fields;
   }
+  /** {@inheritDoc} */
+  @Override public boolean definitionReferenced(WorkflowContext c,String definition){
+    writes.authorizeServiceRead(UUID.fromString(c.tenantId()),"workflow:publish",List.of(definition),
+        ()->allowed(c,"workflow:publish"));
+    return mapper.workflowReference(c.tenantId(),definition)!=null;
+  }
+
   /** 复核工作台视图权限，并以可信账号和视图绑定统一只读许可。 */
   @Override public void authorizeWorkbenchRead(WorkflowContext c, String view) {
     writes.authorizeServiceRead(UUID.fromString(c.tenantId()), "workflow.task:workbench_read",

@@ -10,4 +10,6 @@ public interface TenantDirectory {
    * @return 是否存在；不隐式要求启用，保持原配置授权语义
    */
   boolean exists(UUID tenant);
+  /** 仅供已授权后台操作核对实时租户状态。未接入的适配器默认拒绝。 */
+  default boolean enabled(UUID tenant){return false;}
 }

@@ -44,10 +44,11 @@ public final class LoginAttemptFilter extends OncePerRequestFilter {
             long address = redis.execute(COUNT, List.of("appnexus:login:ip:" + hash(ip)), "60");
             long pair = redis.execute(COUNT, List.of("appnexus:login:pair:" + hash(ip + ":" + username)), "60");
             if (address > perAddress || pair > perAccountAddress) {
-                response.setStatus(429); response.setHeader("Retry-After", "60"); return;
+                response.setHeader("Retry-After", "60");
+                SecurityProblem.write(response,429,"HTTP_RATE_LIMITED"); return;
             }
         } catch (org.springframework.dao.DataAccessException unavailable) {
-            response.setStatus(503); return;
+            SecurityProblem.write(response,503,"HTTP_SERVICE_UNAVAILABLE"); return;
         }
         chain.doFilter(request, response);
     }

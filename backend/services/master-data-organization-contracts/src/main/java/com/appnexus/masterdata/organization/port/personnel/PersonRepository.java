@@ -33,7 +33,15 @@ public interface PersonRepository {
 
   int update( String tenant, String id, Input input, Map<String,String> values);
  
-  int status( String tenant, String id, boolean enabled, long version);
+  /**
+   * 更新同一事务内已加锁档案的状态，实际状态变化时追加历史。
+   * @param context 可信租户及操作者
+   * @param id 已受控加锁的人员 UUID
+   * @param enabled 目标启用状态
+   * @param version 期望的记录版本
+   * @return 成功更新的行数
+   */
+  int status(VerifiedTenantContext context, String id, boolean enabled, long version);
  
   List<Map<String,String>> previous( String tenant, String id);
  

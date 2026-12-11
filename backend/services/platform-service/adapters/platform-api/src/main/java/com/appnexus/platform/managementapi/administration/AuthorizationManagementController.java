@@ -66,7 +66,7 @@ public class AuthorizationManagementController {
   @GetMapping("/bff/platform/field-policy-metadata") ResponseEntity<List<FieldSecurity.Descriptor>> platformFields(Authentication a,@RequestParam(defaultValue="PLATFORM") PermissionCatalog.ScopeType scopeType){return ok(()->{subjectRoles.accountRoles(actor(a),actor(a));return fieldCatalog.list(scopeType);});}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="PermissionCatalog.fieldsTenant", reference=true, enforceDeclaredPermission=true)
-  @GetMapping("/api/access/field-policy-metadata") ResponseEntity<List<FieldSecurity.Descriptor>> tenantFields(Authentication a,HttpServletRequest r){return ok(()->{var c=tenant(a,r);subjectRoles.memberRoles(c,c.actorMemberId());return fieldCatalog.list(PermissionCatalog.ScopeType.TENANT);});}
+  @GetMapping("/api/access/field-policy-metadata") ResponseEntity<List<FieldSecurity.Descriptor>> tenantFields(Authentication a,HttpServletRequest r){return ok(()->{var c=tenant(a,r);subjectRoles.memberRoles(c,c.actorMemberId());return rolePermissions.fieldMetadata(c);});}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="PermissionCatalog.scopesPlatform", reference=true, enforceDeclaredPermission=true)
   @GetMapping("/bff/platform/data-policy-metadata") ResponseEntity<List<DataPolicyMetadataCatalog.ScopeSupport>> platformDataPolicyMetadata(Authentication a,@RequestParam(defaultValue="PLATFORM") PermissionCatalog.ScopeType scopeType){return ok(()->{subjectRoles.accountRoles(actor(a),actor(a));return dataPolicyMetadata.list(scopeType);});}

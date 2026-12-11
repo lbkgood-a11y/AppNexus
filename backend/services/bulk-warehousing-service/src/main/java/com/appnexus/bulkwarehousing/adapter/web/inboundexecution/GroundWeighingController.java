@@ -82,17 +82,15 @@ public final class GroundWeighingController {
         throw new Rejection(403,"INBOUND_METER_ACCESS_DENIED");
     }
 
-    /** @param rejection 稳定错误 @return 不返回凭证内容的问题详情 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejectGroundWeighing(Rejection rejection) {
-        var detail=ProblemDetail.forStatus(rejection.status());
-        detail.setProperty("code",rejection.getMessage());
-        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
-    }
-
     /** @return 统一准入拒绝 */
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> forbiddenGroundWeighing() {
         return rejectGroundWeighing(new Rejection(403,"INBOUND_METER_ACCESS_DENIED"));
+    }
+
+    private ResponseEntity<ProblemDetail> rejectGroundWeighing(Rejection rejection) {
+        var detail=ProblemDetail.forStatus(rejection.status());
+        detail.setProperty("code",rejection.getMessage());
+        return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);
     }
 }

@@ -4,6 +4,8 @@ import static com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.workflow.WorkflowContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import com.appnexus.platform.businessobject.BusinessObjectManagement.Attribute;
+import com.appnexus.platform.businessobject.BusinessObjectManagement.Extension;
 import java.util.function.Supplier;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -12,7 +14,18 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public final class BusinessObjectController {
   private final com.appnexus.platform.businessobject.BusinessObjectManagement service;
-  public BusinessObjectController(com.appnexus.platform.businessobject.BusinessObjectManagement service) {this.service=service;}
+  private final com.appnexus.platform.businessobject.CapabilityRegistry capabilities;
+  /** @param service 统一对象管理入口 @param capabilities 受信能力装配目录 */
+  public BusinessObjectController(com.appnexus.platform.businessobject.BusinessObjectManagement service,
+      com.appnexus.platform.businessobject.CapabilityRegistry capabilities){this.service=service;this.capabilities=capabilities;}
+  /** 平台只读装配目录，可查看尚无引用的专业能力，不能读取租户业务数据。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.capabilities",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/bff/platform/business-objects/capabilities")
+  public Object capabilities(HttpServletRequest r){return reply(()->capabilities.list(context(r,true),true));}
+  /** 当前租户只返回可见对象实际引用的专业能力。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.tenantCapabilities",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/capabilities")
+  public Object tenantCapabilities(HttpServletRequest r){return reply(()->capabilities.list(context(r,false),false));}
   /** 目录激活参数；revision 为读取的非负版本，enabled 显式提交。 */
   public record State(long revision, boolean enabled) {}
   /** 草稿参数；revision 首次为 -1，后续为读取值，bindings 必须非空。 */
@@ -107,4 +120,84 @@ public final class BusinessObjectController {
     catch(IllegalArgumentException|NullPointerException e){return problem(400,"BUSINESS_OBJECT_INPUT_INVALID");}
   }
   private Object problem(int status,String code){return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(Map.of("status",status,"code",code));}
+
+  /** 只允许可信会话中的账号、租户、人员和组织，用户不得覆盖。 */
+  private Context ctx(HttpServletRequest r){
+    if(!(r.getAttribute(WorkflowContext.class.getName()) instanceof WorkflowContext c))throw new SecurityException();
+    return new Context(c.tenantId(),c.actorId(),c.requestId(),c.personId(),c.organizationId());
+  }
+  /** revision 为已读的协作开关修订号，command 包含稳定 UUID 请求键。 */
+  public record Execution(long revision,LinkInput command){}
+  /** 读取扩展及运行日志，统一配置权限不替代实际记录和目标操作授权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.studio",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/{type}/studio")
+  public Object studio(HttpServletRequest r,@PathVariable String type){return reply(()->service.studio(ctx(r),type));}
+  /** 维护扩展与协作开关，统一配置权限不替代实际记录和目标操作授权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.configureStudio",reference=true,enforceDeclaredPermission=true)
+  @PutMapping("/api/business-objects/{type}/studio")
+  public Object configureStudio(HttpServletRequest r,@PathVariable String type,@RequestBody Extension input){return reply(()->{service.configureStudio(ctx(r),type,input);return Map.of();});}
+  /** 读取原单补充属性，统一配置权限不替代实际记录和目标操作授权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.recordOptions",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/{type}/studio/{record}")
+  public Object recordOptions(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record){return reply(()->service.recordOptions(ctx(r),type,record));}
+  /** 保存原单补充属性，统一配置权限不替代实际记录和目标操作授权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.saveAttribute",reference=true,enforceDeclaredPermission=true)
+  @PutMapping("/api/business-objects/{type}/studio/{record}")
+  public Object saveAttribute(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Attribute input){return reply(()->{var task=service.saveAttribute(ctx(r),type,record,input);return task==null?Map.of():Map.of("taskId",task);});}
+  /** 执行跨对象协作，统一配置权限不替代实际记录和目标操作授权。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.runLink",reference=true,enforceDeclaredPermission=true)
+  @PostMapping("/api/business-objects/{type}/studio/{record}/runs")
+  public Object runLink(HttpServletRequest r,@PathVariable String type,@PathVariable UUID record,@RequestBody Execution input){return reply(()->service.runLink(ctx(r),type,record,input.revision(),input.command()));}
+
+  /** 读取本租户可以组合的创建事件和目标，不返回业务原文。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.creationPlan",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/{type}/creation-plan")
+  public Object creationPlan(HttpServletRequest r,@PathVariable String type){return reply(()->service.creationPlan(ctx(r),type));}
+
+  /** 停用只需当前版本和显式的 false。发布必须提供双端版本，禁止缺省值隐式停用。 */
+  public record CreationRequest(Long revision,Boolean enabled,String target,Integer sourceVersion,Integer targetVersion,
+                                Map<String,String> mapping,String codeSuffix,String nameSuffix){
+    /** @return 受控的内部发布指令；停用时服务端只使用已保存快照 */
+    com.appnexus.platform.businessobject.BusinessObjectManagement.CreationRule rule(){
+      if(revision==null||enabled==null||enabled&&(sourceVersion==null||targetVersion==null))
+        throw new Rejection(400,"BUSINESS_OBJECT_INPUT_INVALID");
+      return new com.appnexus.platform.businessobject.BusinessObjectManagement.CreationRule(
+          revision,enabled,target,enabled?sourceVersion:0,enabled?targetVersion:0,mapping,codeSuffix,nameSuffix);
+    }
+  }
+  /** 仅允许发布已声明映射，真实执行时仍独立验证实际操作者。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.publishCreation",reference=true,enforceDeclaredPermission=true)
+  @PutMapping("/api/business-objects/{type}/creation-plan")
+  public Object publishCreation(HttpServletRequest r,@PathVariable String type,
+      @RequestBody CreationRequest request){
+    return reply(()->{service.publishCreation(ctx(r),type,request.rule());return Map.of();});
+  }
+
+  /** 租户配置人员读取已开放的操作及脱敏执行状态。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.operationPlans",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/{type}/operation-plans")
+  public Object operationPlans(HttpServletRequest r,@PathVariable String type){return reply(()->service.operationPlans(ctx(r),type));}
+
+  /** 原子发布入口仅接收配置，身份和租户从可信会话取得。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.release",reference=true,enforceDeclaredPermission=true)
+  @PutMapping("/api/business-objects/{type}/release")
+  public Object release(HttpServletRequest r,@PathVariable String type,
+      @RequestBody com.appnexus.platform.businessobject.BusinessObjectManagement.Release input){
+    return reply(()->{service.release(ctx(r),type,input);return Map.of();});
+  }
+
+  /** 每个来源操作按独立修订号发布，不能从浏览器直接执行分支。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.publishOperations",reference=true,enforceDeclaredPermission=true)
+  @PutMapping("/api/business-objects/{type}/operation-plans")
+  public Object publishOperations(HttpServletRequest r,@PathVariable String type,
+      @RequestBody com.appnexus.platform.businessobject.BusinessObjectManagement.OperationPlan plan){
+    return reply(()->{service.publishOperations(ctx(r),type,plan);return Map.of();});
+  }
+
+  /** 仅返回当前租户有权管理的对象对应的节点摘要，不提供原单数据。 */
+  @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.traceOperations",reference=true,enforceDeclaredPermission=true)
+  @GetMapping("/api/business-objects/{type}/operation-plans/traces/{trace}")
+  public Object traceOperations(HttpServletRequest r,@PathVariable String type,@PathVariable UUID trace){
+    return reply(()->service.traceOperations(ctx(r),type,trace));
+  }
 }

@@ -37,8 +37,6 @@ public final class NavigationPages {
             warehouseDocument("inbound-templates","入库品类模板","Inbound commodity templates","warehousing.commoditytemplate:list"),
             new Page("warehousing/inventory-overview","/warehousing/inventory-overview","库存总览","Inventory overview",
                 MenuManagement.Scope.TENANT,"warehousing.coil.stockbalance:read_overview",Gate.PERMISSION),
-            tenant("warehousing/personnel-authorization","/warehousing/personnel-authorization","仓库人员授权",
-                "Warehouse personnel authorization","access.tenant.role:grant"),
             new Page("master-data/country-region","/master-data/country-region","国别地区","Countries and regions",MenuManagement.Scope.TENANT,"masterdata.countryregion:read",Gate.PERMISSION),
             new Page("master-data/subdivision","/master-data/subdivision","行政区划","Subdivisions",MenuManagement.Scope.TENANT,"masterdata.subdivision:read",Gate.PERMISSION),
             new Page("master-data/product-sku","/master-data/product-sku","商品明细管理","Product SKUs",MenuManagement.Scope.TENANT,"masterdata.product:read",Gate.PERMISSION),
@@ -57,6 +55,10 @@ public final class NavigationPages {
             platform("platform/users","/platform/users","账号管理","Accounts","identity.account:read"),
             platform("platform/features","/platform/features","功能清单","Feature catalog","configuration.menu:read"),
             tenant("configuration/attachment-policies","/configuration/attachment-policies","附件配置","Attachment settings","configuration.tenantattachmentpolicy:read"),
+            platform("platform/error-messages","/platform/error-messages","异常文案","Error messages","platform.errormessage:read"),
+            platform("platform/dictionaries","/platform/dictionaries","业务字典","Business dictionaries","platform.dictionary:read"),
+            platform("platform/audits","/platform/audits","审计中心","Audit center","audit.entry:read"),
+            platform("platform/scheduled-catalog","/platform/scheduled-catalog","任务目录","Task catalog","platform.scheduledcatalog:read"),
             platform("platform/events","/platform/events","事件工作台","Event workbench","platform.task:read"),
             tenant("configuration/attachments","/configuration/attachments","附件管理","Attachments","configuration.attachment:ledger"),
             platform("platform/menus","/platform/menus","菜单管理","Menus","configuration.menu:read"),
@@ -66,6 +68,7 @@ public final class NavigationPages {
             tenant("roles/index","/access/roles","租户角色","Tenant roles","access.tenant.role:read"),
             tenant("roles/authorization","/access/authorization","授权中心","Authorization","access.tenant.role:grant"),
             new Page("configuration/coding-rules","/configuration/coding-rules","编码规则","Coding rules",MenuManagement.Scope.TENANT,"coding.rule:manage",Gate.PERMISSION),
+            new Page("configuration/scheduled-tasks","/configuration/scheduled-tasks","定时任务","Scheduled tasks",MenuManagement.Scope.TENANT,"configuration.scheduledtask:read",Gate.PERMISSION),
             new Page("configuration/parameters","/configuration/parameters","租户参数","Tenant parameters",MenuManagement.Scope.TENANT,"configuration.parameter:save",Gate.PERMISSION),
             new Page("configuration/dictionaries","/configuration/dictionaries","业务字典","Dictionaries",MenuManagement.Scope.TENANT,"configuration.dictionary:read",Gate.PERMISSION)
         );

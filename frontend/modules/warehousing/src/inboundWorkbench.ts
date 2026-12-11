@@ -6,6 +6,14 @@ export type WorkbenchStage = (typeof workbenchStages)[number];
 /** 创建或完成作业时由服务器推进行版本和阶段。 */
 export interface InboundQueueItem {
   taskNo?: string;
+  /** 仅显示由到场分支产生且尚无现场登记的待办引用。 */
+  qualityPending?:string;
+  meterPending?:string;
+  /** 收货草稿出现后不再返回待办及其审计信息。 */
+  receiptPending?:string;
+  receiptAudit?:{createdBy:string|null;createdAt:string;updatedBy:string|null;updatedAt:string};
+  qualityAudit?:{createdBy:string|null;createdAt:string;updatedBy:string|null;updatedAt:string};
+  meterAudit?:{createdBy:string|null;createdAt:string;updatedBy:string|null;updatedAt:string};
   taskId: string;
   stage: WorkbenchStage;
   stageStartedAt: string | null;

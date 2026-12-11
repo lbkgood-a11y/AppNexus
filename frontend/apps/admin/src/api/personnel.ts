@@ -3,7 +3,10 @@ import type {PersonnelApi} from "@appnexus/master-data/organization";
 /** 固定已发布人员 HTTP 路径；入口归并不更改已有权限和可信身份契约。 */
 const path=(_kind:"person",id?:string)=>"/api/master-data/person"+(id?"/"+encodeURIComponent(id):"");
 /** 逐次读取 CSRF，保留人员版本校验，不自动重放写入。 */
-async function mutate<T>(method:"post"|"put"|"delete",url:string,data:object):Promise<T>{const csrf=await http.request<{headerName:string;token:string}>("get","/bff/csrf");return http.request<T>(method,url,{data,headers:{[csrf.headerName]:csrf.token}});}
+async function mutate<T>(method:"post"|"put"|"delete",url:string,data:object):Promise<T>{const csrf=await http.request<{headerName:string;token:string}>("get","/bff/csrf");const result=await http.request<T>(method,url,{data,headers:{[csrf.headerName]:csrf.token}});
+  // 写入提交后复核当前身份，避免已解除关联的请求头继续使用。
+  window.dispatchEvent(new Event("appnexus:personnel-changed"));
+  return result;}
 /** 人员专用真实 API；ID 与固定分类经路径编码，不从客户端接收租户、操作者或权限码。 */
 export const personnelApi:PersonnelApi={
   fieldRestrictions:()=>http.request("get",path("person")+"/field-restrictions"),

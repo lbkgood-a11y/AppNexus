@@ -126,4 +126,7 @@ public interface RolePermissionManagement {
     AuthorizationAssignment replaceAuthorization(RoleManagement.Context context, UUID roleId,
         long expectedRoleVersion, Set<UUID> permissionIds, Set<DataPolicy> overrides,
         Set<FieldSecurity.Policy> fieldPolicies, java.util.Map<String,ObjectScope> objectScopes, String reason);
+
+    /** 管理员读取本租户静态和扩展字段，用于统一授权中心及策略写前校验。 */
+    java.util.List<FieldSecurity.Descriptor> fieldMetadata(RoleManagement.Context context);
 }

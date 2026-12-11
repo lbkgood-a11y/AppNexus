@@ -57,6 +57,7 @@ const rules=computed<FormRules>(()=>({
  code:[{required:true,message:t("personnel.required"),trigger:"blur"},{pattern:/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,message:t("masterData.codeRule"),trigger:"blur"}],
  name:[{required:true,whitespace:true,message:t("personnel.required"),trigger:"blur"}],
  "attributes.employmentStatus":[{required:true,message:t("personnel.required"),trigger:"change"}],
+ "attributes.remarks":[{max:500,pattern:/^[^\x00-\x1f\x7f-\x9f]*$/,message:t("personnel.invalidRemarks"),trigger:"blur"}],
  "attributes.email":[{type:"email",message:t("masterData.emailRule"),trigger:"blur"}]
 }));
 const detailRules=computed<FormRules>(()=>Object.fromEntries((isAssignment.value?["memberId"]:[...(section.value?.required??[])]).map(key=>[key,[{required:true,whitespace:true,message:t("personnel.required"),trigger:"change"}]])));

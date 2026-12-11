@@ -61,12 +61,12 @@ public final class PersonData {
   /** 服务端分页结果；total 为相同租户、权限和筛选条件下的真实总数。 */
   public record Page(List<Row> rows,long total) {}
   /** 稳定业务拒绝，不向客户端回显 SQL、联系方式或异常原文。 */
-  public static final class Rejection extends RuntimeException {
+  public static final class Rejection extends com.appnexus.error.ProtocolRejection {
     /** 对应 HTTP 状态码。 */
     public final int status;
     /**
    * @param status HTTP 状态码
    * @param code 公开稳定错误码 */
-    public Rejection(int status,String code) { super(code);this.status=status; }
+    public Rejection(int status,String code) { super(code,status);this.status=status; }
   }
 }

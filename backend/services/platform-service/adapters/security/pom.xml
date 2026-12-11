@@ -8,6 +8,8 @@
   </parent>
   <artifactId>platform-security-adapter</artifactId>
   <dependencies>
+    <!-- Outbox 消费诊断读取公共结构化错误标识。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>error-model</artifactId><version>${project.version}</version></dependency>
     <!-- 安全适配器固定Mapper仅共享中立范围元数据，不依赖平台存储实现。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>mybatis-scope</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.mybatis.spring.boot</groupId><artifactId>mybatis-spring-boot-starter</artifactId><version>${mybatis-spring-boot.version}</version></dependency>

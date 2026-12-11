@@ -94,6 +94,20 @@ public final class OperationRegistry implements com.appnexus.platform.configurat
   for(var provider:providers){
    var descriptor=provider.descriptor();
    for(var operation:descriptor.operations()){
+    // 仅登记真实 RecordLink 指向的后台目标。事件入口不生成菜单、HTTP 映射或页面权限。
+    if(operation.interaction().trigger()==com.appnexus.contracts.businessobject.InteractionContract.Trigger.BUSINESS_EVENT
+        && providers.stream().map(p->p.recordLink()).filter(com.appnexus.contracts.businessobject.BusinessObjects.PreparationLink.class::isInstance)
+          .map(com.appnexus.contracts.businessobject.BusinessObjects.PreparationLink.class::cast)
+          .anyMatch(link->operation.operationCode().equals(link.preparationTargets().get(descriptor.objectType())))){
+      if(!declaredRoutes(operation).isEmpty()||result.containsKey(operation.operationId())
+          ||!operation.supportedServices().isEmpty()||operation.permissionCode().isBlank())
+        throw new IllegalStateException("OBJECT_EVENT_ENTRY_INVALID:"+operation.operationId());
+      result.put(operation.operationId(),new Definition(operation.operationId(),descriptor.objectType(),
+          operation.operationCode(),List.of(),operation.nameZh(),operation.nameEn(),List.of(operation.permissionCode()),
+          "仅限可信对象事件投递，按委托主体重验权限和目标范围",List.of("EVENT OBJECT_ACTION"),
+          OperationBinding.Eligibility.PERMISSION));
+      continue;
+    }
     if(result.containsKey(operation.operationId()))continue;
     var page=operation.pageOperation();
     if(page==null||!"POST".equals(page.method())||!"/api/business-object-executions".equals(page.apiPath())||operation.supportedServices().isEmpty())continue;

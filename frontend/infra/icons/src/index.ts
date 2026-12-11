@@ -61,6 +61,7 @@ import Send from "~icons/ri/send-plane-line";
 import Undo from "~icons/ri/arrow-go-back-line";
 import Redo from "~icons/ri/arrow-go-forward-line";
 import Link from "~icons/ri/link";
+import ExternalLink from "~icons/ri/external-link-line";
 import Stop from "~icons/ri/stop-circle-line";
 import Lightning from "~icons/ri/flashlight-line";
 import Branch from "~icons/ri/git-branch-line";
@@ -79,7 +80,8 @@ export const platformIcons = {
   close: Close, cursor: Cursor, hand: Hand,
   save: Save, send: Send, undo: Undo, redo: Redo, link: Link, stop: Stop, lightning: Lightning, branch: Branch, merge: Merge, workflow: Workflow, briefcase: Briefcase,
   alignLeft: AlignLeft, alignRight: AlignRight, alignTop: AlignTop, alignBottom: AlignBottom,
-  alignHorizontalCenter: AlignHorizontalCenter, alignVerticalCenter: AlignVerticalCenter
+  alignHorizontalCenter: AlignHorizontalCenter, alignVerticalCenter: AlignVerticalCenter,
+  externalLink: ExternalLink
 } as const;
 
 /** 平台图标名称；业务模块使用语义名称，不依赖后台模板内部的 ReIcon 实现。 */

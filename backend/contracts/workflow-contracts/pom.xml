@@ -6,4 +6,7 @@
   <artifactId>workflow-contracts</artifactId>
 
 
-<dependencies><dependency><groupId>com.appnexus</groupId><artifactId>data-contracts</artifactId><version>${project.version}</version></dependency></dependencies></project>
+<dependencies>
+  <!-- 已发布的领域拒绝复用无框架异常模型，保留原状态与公开码。 -->
+  <dependency><groupId>com.appnexus</groupId><artifactId>error-model</artifactId><version>${project.version}</version></dependency>
+  <dependency><groupId>com.appnexus</groupId><artifactId>data-contracts</artifactId><version>${project.version}</version></dependency></dependencies></project>

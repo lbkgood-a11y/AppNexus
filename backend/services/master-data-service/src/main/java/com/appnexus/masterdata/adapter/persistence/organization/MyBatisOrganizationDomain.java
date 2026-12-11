@@ -1,4 +1,5 @@
 package com.appnexus.masterdata.adapter.persistence.organization;
+import com.appnexus.error.AppException;
 import com.appnexus.masterdata.organization.OrganizationStructure;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import java.nio.ByteBuffer; import java.sql.Timestamp; import java.time.Instant; import java.util.*;
@@ -7,6 +8,8 @@ import org.springframework.stereotype.Repository; import org.springframework.tra
 @Repository public class MyBatisOrganizationDomain implements OrganizationStructure, com.appnexus.platform.authorization.DataAccessDeclaration.Executor {
  /** @return 组织领域实际执行统一租户及适用组织范围的资源 */
  @Override public java.util.Set<String> enforcedResources(){return java.util.Set.of("organization.type","organization.relation","organization.position", "organization.assignment");}
+ /** 组织写入影响行数为零时的稳定并发错误码。 */
+ private static final AppException.Definition ORGANIZATION_CHANGED = com.appnexus.platform.configuration.ErrorMessageManagement.ORGANIZATION_CHANGED;
  private final OrganizationDomainMapper mapper;
  private final com.appnexus.masterdata.organization.PersonnelCatalog persons;
  private final com.appnexus.platform.authorization.AccessPlanning planning;
@@ -106,7 +109,7 @@ import org.springframework.stereotype.Repository; import org.springframework.tra
  private void requireOrganization(com.appnexus.platform.authorization.AccessPlan access,UUID id){if(!rows.allowsOrganization(access,id))throw new SecurityException("ORGANIZATION_DATA_ACCESS_DENIED");}
  private static Position position(Map<String,Object> r){return new Position(id(r,"id"),id(r,"organizationId"),s(r,"code"),s(r,"name"),b(r,"enabled"),n(r,"version"));}
  private static Assignment assignment(Map<String,Object> r){return new Assignment(id(r,"id"),id(r,"personId"),id(r,"positionId"),instant(r,"startsAt"),nullableInstant(r,"endsAt"),b(r,"enabled"),n(r,"version"));}
- private VerifiedTenantContext context(){var attributes=RequestContextHolder.getRequestAttributes();if(!(attributes instanceof ServletRequestAttributes request)||!(request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext c))throw new SecurityException("Verified tenant context required");return c;} private IllegalStateException conflict(){return new IllegalStateException("CONCURRENT_MODIFICATION");} private NoSuchElementException missing(){return new NoSuchElementException("ORGANIZATION_OBJECT_NOT_FOUND");}
+ private VerifiedTenantContext context(){var attributes=RequestContextHolder.getRequestAttributes();if(!(attributes instanceof ServletRequestAttributes request)||!(request.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext c))throw new SecurityException("Verified tenant context required");return c;} private AppException conflict(){return AppException.of(ORGANIZATION_CHANGED,Map.of());} private NoSuchElementException missing(){return new NoSuchElementException("ORGANIZATION_OBJECT_NOT_FOUND");}
  private byte[] tenant(){var a=RequestContextHolder.getRequestAttributes();if(!(a instanceof ServletRequestAttributes s)||!(s.getRequest().getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext c))throw new IllegalStateException("Verified tenant context required");return ByteBuffer.allocate(16).putLong(c.tenantId().getMostSignificantBits()).putLong(c.tenantId().getLeastSignificantBits()).array();}
  private static String s(Map<String,Object> r,String k){return String.valueOf(r.get(k));} private static UUID id(Map<String,Object> r,String k){return UUID.fromString(s(r,k));} private static UUID nullableId(Map<String,Object> r,String k){return r.get(k)==null?null:id(r,k);} private static long n(Map<String,Object> r,String k){return ((Number)r.get(k)).longValue();} private static int i(Map<String,Object> r,String k){return ((Number)r.get(k)).intValue();} private static boolean b(Map<String,Object> r,String k){Object v=r.get(k);return Boolean.TRUE.equals(v)||(v instanceof Number x&&x.intValue()!=0);} private static String text(UUID id){return id==null?null:id.toString();} private static Instant instant(Map<String,Object> r,String k){Object v=r.get(k);return v instanceof Timestamp t?t.toInstant():(Instant)v;} private static Instant nullableInstant(Map<String,Object> r,String k){return r.get(k)==null?null:instant(r,k);}
 }

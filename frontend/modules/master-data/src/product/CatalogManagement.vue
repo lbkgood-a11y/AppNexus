@@ -48,7 +48,7 @@ const groups=ref<CatalogRow[]>([]),units=ref<CatalogRow[]>([]),groupOpen=ref(fal
 const templateItems=ref<Array<{attributeId:string;revisionId:string;groupCode:string;groupName:string;required:boolean;searchable:boolean;allowCustom:boolean;sortOrder:number;label:string}>>([]);
 const editingVersion=ref<string>();
 const initialOptions=ref([{code:"",label:""}]);
-const candidates=ref<CatalogRow[]>([]),revisionOptions=ref<CatalogVersion[]>([]),templateOptions=ref<Array<CatalogVersion&{purpose:string;label:string}>>([]);
+const candidates=ref<CatalogRow[]>([]),revisionOptions=ref<CatalogVersion[]>([]),templateOptions=ref<Array<CatalogVersion&{purpose:string;label:string;disabled:boolean}>>([]);
 const draft=reactive({options:initialOptions,code:"",name:"",dimensionCode:"",precisionScale:0,parentId:null as string|null,purpose:"BASIC",dataType:"TEXT",unitId:null as string|null,numericScale:0,revisionId:"",attributeId:"",required:false,allowCustom:false,searchable:false,min:"",max:"",minLength:null as number|null,maxLength:null as number|null,minItems:null as number|null,maxItems:null as number|null,minDate:"",maxDate:"",groupId:null as string|null,serviceUnitRequired:false,BASIC:null as string|null,QUALITY:null as string|null,EXTENSION:null as string|null,SPEC:null as string|null,SKU:null as string|null,BATCH:null as string|null});
 /** 固定操作语义映射；只选择实际Controller声明，不拼权限码或不完整操作名。 */
 const operationMap={
@@ -253,8 +253,20 @@ async function edit(which:typeof mode.value,row?:CatalogRow){
  if(which==="config"){
  if(row?.currentConfigId){const old=await props.api.configuration(row.id,row.currentConfigId);draft.BASIC=old.templates.BASIC;draft.QUALITY=old.templates.QUALITY;draft.EXTENSION=old.templates.EXTENSION;draft.SPEC=old.templates.SPEC;draft.SKU=old.templates.SKU??null;draft.BATCH=old.templates.BATCH??null;draft.serviceUnitRequired=old.serviceUnitRequired;}
  templateOptions.value=[];
- const templates=(await props.api.list("template",{keyword:"",page:1,size:100})).rows;
- for(const item of templates){for(const v of await props.api.versions("template",item.id))if(v.state==="PUBLISHED")templateOptions.value.push({...v,purpose:item.purpose??"",label:item.code+" / "+v.versionNo});}
+ for(let page=1;;page++){
+  const result=await props.api.list("template",{keyword:"",page,size:100});
+  for(const item of result.rows){
+   const purpose=templatePurposes.find(value=>value===item.purpose);
+   if(!purpose || (!item.enabled && !draft[purpose]))continue;
+   for(const version of await props.api.versions("template",item.id)){
+    const disabled=!item.enabled || version.state!=="PUBLISHED";
+    if(!disabled || version.id===draft[purpose]){
+     templateOptions.value.push({...version,purpose,label:item.code+" / "+version.versionNo,disabled});
+    }
+   }
+  }
+  if(!result.rows.length || page*100>=result.total)break;
+ }
  }
 dialog.value=true;
  }catch(e){await setErrorFeedback(error,props.errorText(e));}
@@ -268,6 +280,11 @@ const loadParents:LoadFunction=async(node,resolve)=>{try{const rows:CatalogRow[]
 async function save(){
  if(busy.value||!await form.value?.validate().catch(()=>false))return;
  if(mode.value==="version"&&!templateItems.value.length){await setErrorFeedback(error,t("productCatalog.addItemFirst"));return;}
+ if(mode.value==="config" && templatePurposes.some(purpose=>draft[purpose] &&
+   !templateOptions.value.some(option=>option.id===draft[purpose] && !option.disabled))){
+  await setErrorFeedback(error,t("productCatalog.invalidTemplateSelection"));
+  return;
+ }
  if(mode.value==="config"){try{await ElMessageBox.confirm(t("productCatalog.publishWarning"),title.value,{confirmButtonText:t("productCatalog.publish"),cancelButtonText:t("masterData.cancel")});}catch{return;}}
  busy.value=true;
  try{
@@ -409,7 +426,7 @@ onMounted(load);
      :label="t(purpose === 'SKU' || purpose === 'BATCH' || purpose === 'SPEC' ? 'productCatalog.default'+purpose : 'productCatalog.'+purpose)">
      <el-select v-model="draft[purpose]" clearable @clear="draft[purpose]=null">
        <el-option v-for="option in templateOptions.filter(row=>row.purpose===purpose)" :key="option.id"
-         :value="option.id" :label="option.label"/>
+         :value="option.id" :label="option.label" :disabled="option.disabled"/>
      </el-select>
    </el-form-item>
    <el-checkbox v-model="draft.serviceUnitRequired">{{t('productCatalog.serviceUnitRequired')}}</el-checkbox>

@@ -23,6 +23,79 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
     @Autowired com.appnexus.platform.configuration.BusinessValueCatalog catalog;
     @Autowired com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
 
+    /** 平台目录从版本化资源一次性初始化，且系统预置无虚构的操作账号。 */
+    @Test void platformCatalogUsesVersionedDefaults() {
+        var expected = StandardDictionaryDefaults.entries().stream()
+            .map(entry -> List.of(entry.dictionaryCode(), entry.code(), entry.value(), entry.name()))
+            .toList();
+        var actual = jdbc.query("""
+            SELECT d.code dictionary_code, i.code, i.item_value, i.name
+            FROM platform_dictionary d
+            JOIN platform_dictionary_item i ON i.dictionary_id=d.id
+            WHERE d.code NOT IN ('common_status','menu_type','role_scope_type','role_type',
+                'organization_relation_type','organization_capability')
+            """, (row, index) -> List.of(row.getString("dictionary_code"), row.getString("code"),
+                row.getString("item_value"), row.getString("name")));
+        assertThat(actual).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(jdbc.queryForList("""
+            SELECT i.item_value FROM platform_dictionary d
+            JOIN platform_dictionary_item i ON i.dictionary_id=d.id
+            WHERE d.code='organization_relation_type'
+            """, String.class)).containsExactlyInAnyOrder("BUSINESS_OWNERSHIP", "FINANCIAL_OWNERSHIP");
+        assertThat(jdbc.queryForObject("""
+            SELECT COUNT(*) FROM platform_dictionary_item
+            WHERE created_by IS NOT NULL OR updated_by IS NOT NULL
+            """, Integer.class)).isZero();
+    }
+
+    /** 真实 MySQL 迁移回填旧项、引用和名称覆盖；同值异码时拒绝整个回填。 */
+    @Test void sharedBackfillPreservesLegacyIdentityAndRejectsAmbiguousValue() {
+        try (var scratch = startMySql()) {
+            String url=scratch.getJdbcUrl()+"?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
+            var source=new org.springframework.jdbc.datasource.DriverManagerDataSource(url,scratch.getUsername(),scratch.getPassword());
+            org.flywaydb.core.Flyway.configure().dataSource(source).target("241").load().migrate();
+            var isolated=new JdbcTemplate(source);
+            new TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(source)).executeWithoutResult(transaction -> {
+                String tenant=UUID.randomUUID().toString(), dictionary=UUID.randomUUID().toString();
+                String item=UUID.randomUUID().toString();
+                isolated.update("INSERT INTO platform_tenant(id,name) VALUES(UUID_TO_BIN(?),'共享字典存量样本')",tenant);
+                isolated.update("INSERT INTO tenant_dictionary(id,tenant_id,code,name) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'partner_nature','客商性质')",dictionary,tenant);
+                isolated.update("""
+                    INSERT INTO tenant_dictionary_item(id,tenant_id,dictionary_id,code,item_value,name)
+                    VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),UUID_TO_BIN(?),'private','PRIVATE','存量名称覆盖')
+                    """,item,tenant,dictionary);
+                isolated.update("""
+                    INSERT INTO tenant_dictionary_item_reference(tenant_id,item_id,consumer,reference_key)
+                    VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'dictionary_test','legacy-reference')
+                    """,tenant,item);
+                var connection=org.springframework.jdbc.datasource.DataSourceUtils.getConnection(isolated.getDataSource());
+                var context=new org.flywaydb.core.api.migration.Context() {
+                    @Override public java.sql.Connection getConnection() { return connection; }
+                    @Override public org.flywaydb.core.api.configuration.Configuration getConfiguration() { return null; }
+                };
+                var migration=new db.migration.V242__backfill_shared_dictionary_links();
+                isolated.update("UPDATE tenant_dictionary_item SET code='conflict' WHERE id=UUID_TO_BIN(?)",item);
+                assertThatThrownBy(() -> migration.migrate(context)).isInstanceOf(java.sql.SQLException.class)
+                    .hasMessage("PLATFORM_DICTIONARY_ITEM_CONFLICT");
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?)",
+                    Integer.class,tenant)).isEqualTo(1);
+                isolated.update("UPDATE tenant_dictionary_item SET code='private' WHERE id=UUID_TO_BIN(?)",item);
+                assertThatCode(() -> migration.migrate(context)).doesNotThrowAnyException();
+                assertThat(isolated.queryForMap("""
+                    SELECT BIN_TO_UUID(i.id) id, i.platform_name_override, i.name, p.code
+                    FROM tenant_dictionary_item i JOIN platform_dictionary_item p ON p.id=i.platform_item_id
+                    WHERE i.id=UUID_TO_BIN(?)
+                    """,item)).containsEntry("id",item).containsEntry("platform_name_override","存量名称覆盖")
+                        .containsEntry("name","存量名称覆盖").containsEntry("code","private");
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary_item_reference WHERE item_id=UUID_TO_BIN(?)",
+                    Integer.class,item)).isEqualTo(1);
+                assertThat(isolated.queryForObject("SELECT COUNT(*) FROM tenant_dictionary WHERE tenant_id=UUID_TO_BIN(?)",
+                    Integer.class,tenant)).isGreaterThan(1);
+                transaction.setRollbackOnly();
+            });
+        }
+    }
+
     /** 旧版本资源保持不变，用旧初始化器构造真实升级前状态。 */
     private UUID oldTenant() {
         UUID tenant = UUID.randomUUID();
@@ -133,6 +206,34 @@ class DictionaryStandardIntegrationTest extends DatabaseTestSupport {
                 .hasMessageContaining("历史字典项不符合统一标准");
             dictionaries.updateItem(context, dictionary.id(), UUID.fromString(legacy),
                 new DictionaryManagement.UpdateItem(null, "可维护历史名称", null, DictionaryManagement.Status.DISABLED, 1, 0));
+            var platformDictionary = dictionaries.dictionaries(context).stream()
+                .filter(row -> row.code().equals("partner_nature")).findFirst().orElseThrow();
+            var base = dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "seed_fixture", "SEED_FIXTURE", "基础项", null, 5));
+            jdbc.update("""
+                UPDATE tenant_dictionary_item SET platform_item_id=(
+                    SELECT pi.id FROM platform_dictionary_item pi
+                    JOIN platform_dictionary pd ON pd.id=pi.dictionary_id
+                    WHERE pd.code='partner_nature' AND pi.code='private'
+                ), code='private', item_value='PRIVATE' WHERE id=UUID_TO_BIN(?)
+                """, base.id().toString());
+            assertThatThrownBy(() -> dictionaries.updateItem(context, platformDictionary.id(), base.id(),
+                new DictionaryManagement.UpdateItem(null, "拒绝修改排序", null, DictionaryManagement.Status.ENABLED, 6, 0)))
+                .hasMessageContaining("仅允许覆盖显示名称");
+            assertThatThrownBy(() -> dictionaries.deleteItem(context, platformDictionary.id(), base.id(), 0))
+                .hasMessageContaining("仅允许覆盖显示名称");
+            assertThatThrownBy(() -> dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "tenant_option", "STATE_OWNED", "冲突标识", null, 10)))
+                .hasMessageContaining("已被平台占用");
+            var renamed = dictionaries.updateItem(context, platformDictionary.id(), base.id(),
+                new DictionaryManagement.UpdateItem(null, "租户显示名称", null, DictionaryManagement.Status.ENABLED, 5, 0));
+            assertThat(renamed.value()).isEqualTo("PRIVATE");
+            assertThat(renamed.version()).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT platform_name_override FROM tenant_dictionary_item WHERE id=UUID_TO_BIN(?)",
+                String.class, base.id().toString())).isEqualTo("租户显示名称");
+            var extension = dictionaries.createItem(context, platformDictionary.id(),
+                new DictionaryManagement.CreateItem(null, "tenant_option", "TENANT_OPTION", "租户扩展", null, 10));
+            assertThat(extension.value()).isEqualTo("TENANT_OPTION");
         } finally {
             org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         }

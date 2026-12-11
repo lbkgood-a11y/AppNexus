@@ -14,6 +14,12 @@ import java.util.Set;
 public final class InboundMeteringOrderDeclaration implements Provider {
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
+        // 到场事件只允许生成待办，不提供页面入口或现场凭证写入权。
+        var preparation = new Operation("prepare","生成待计量任务","Prepare metering task",
+                "warehousing.inboundmetering:prepare","BulkInboundMeteringOrder.prepare",null,List.of(),
+                new com.appnexus.contracts.businessobject.InteractionContract("BulkInboundMeteringOrder.prepare",1,
+                        "BulkInboundMeteringOrder","prepare","生成待计量任务","Prepare metering task",
+                        com.appnexus.contracts.businessobject.InteractionContract.Trigger.BUSINESS_EVENT,List.of()));
         var operation = DedicatedOperations.operation("BulkInboundMeteringOrder", "register_external",
                 "确认外部计量", "Register external inbound measurement", RegisterExternalMeasurementUseCase.PERMISSION,
                 InboundWorkbenchPageOperations.entry("POST","/api/bulk-inbound-metering-orders:register-external"),
@@ -43,10 +49,10 @@ public final class InboundMeteringOrderDeclaration implements Provider {
                 1, Category.TRANSACTION, List.of(new Field("meteringNo", "计量单编码", "Metering order number",
                         "TEXT", "", false),new Field("grossMeteringNo","毛重开立计量单编码","Gross metering order number",
                         "TEXT","",false),new Field("steelMeteringNo","钢铁计量单编码","Steel metering number","TEXT","",false)),
-                List.of(operation,gross,tare,steel,card,list,read),
+                List.of(preparation,operation,gross,tare,steel,card,list,read),
                 new DataAccess("TENANT", List.of(new DataResource(RegisterExternalMeasurementUseCase.RESOURCE, "",
                         "入库计量单", "Inbound metering order", List.of())),
-                        Map.of("register_external", Set.of("ALL"), "record_gross",Set.of("ALL"),
+                        Map.of("prepare",Set.of("ALL"),"register_external", Set.of("ALL"), "record_gross",Set.of("ALL"),
                                 "record_tare",Set.of("ALL"),"confirm_steel",Set.of("ALL"),"read_workbench_meter",Set.of("ALL"),"list_documents",Set.of("ALL"),"read_document",Set.of("ALL"))),
                 List.of(new CodingField("meteringNo", "register_external", 64),
                         new CodingField("grossMeteringNo","record_gross",64),new CodingField("steelMeteringNo","confirm_steel",64)));

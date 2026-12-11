@@ -39,6 +39,11 @@ public interface PersonRecordMapper {
  /** 独立启停操作及原版本校验。 */
  @GuardedScope(resource="masterdata.person",tenant="tenant",recordId="id",actions="set_status")
  @Update("UPDATE md_person SET enabled=#{enabled},version=version+1 WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id=UUID_TO_BIN(#{id}) AND version=#{version}") int status(@Param("tenant") String tenant,@Param("id") String id,@Param("enabled") boolean enabled,@Param("version") long version);
+ /** 只允许持有 set_status 写许可的同事务调用读取旧启用状态。 */
+ @GuardedScope(resource="masterdata.person",tenant="tenant",recordId="id",actions="set_status")
+ @Select("SELECT enabled FROM md_person WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id=UUID_TO_BIN(#{id})")
+ Boolean statusBeforeWrite(@Param("tenant") String tenant,@Param("id") String id);
+
  /** 原主档值仅用于受控修改合并及字典引用校验。 */
  @GuardedScope(resource="masterdata.person",tenant="tenant",recordId="id",actions="update")
  @Select("SELECT english_name englishName,phone phone,email email,gender gender,birth_date birthDate,ethnicity ethnicity,native_place nativePlace,political_status politicalStatus,identity_type identityType,identity_number identityNumber,work_nature workNature,blood_type bloodType,emergency_contact emergencyContact,emergency_phone emergencyPhone,marital_status maritalStatus,hobbies hobbies,skill_level skillLevel,education_level educationLevel,employment_status employmentStatus,remarks remarks FROM md_person WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id=UUID_TO_BIN(#{id})") List<Map<String,String>> previous(@Param("tenant") String tenant,@Param("id") String id);

@@ -181,9 +181,8 @@ public final class InboundDocumentQueryController {
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ProblemDetail> forbidden(){return rejected(new Rejection(403,"INBOUND_DOCUMENT_ACCESS_DENIED"));}
 
-    /** @param rejection 稳定错误 @return 不含请求原值的失败体 */
-    @ExceptionHandler(Rejection.class)
-    public ResponseEntity<ProblemDetail> rejected(Rejection rejection) {
+
+    private ResponseEntity<ProblemDetail> rejected(Rejection rejection) {
         var detail=ProblemDetail.forStatus(rejection.status());
         detail.setProperty("code",rejection.getMessage());
         return ResponseEntity.status(rejection.status()).cacheControl(CacheControl.noStore()).body(detail);

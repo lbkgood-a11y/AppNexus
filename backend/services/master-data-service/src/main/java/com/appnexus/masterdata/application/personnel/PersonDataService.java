@@ -140,7 +140,7 @@ public final class PersonDataService implements com.appnexus.masterdata.organiza
     if(input==null||input.enabled()==null||input.version()<0)throw invalid();
     transaction.run(()->{
       mapper.lockForWrite(c,id,"set_status");
-      if(mapper.status(c.tenantId().toString(),id,input.enabled(),input.version())!=1)
+      if(mapper.status(c,id,input.enabled(),input.version())!=1)
         throw new Rejection(409,"MASTER_DATA_CHANGED");
       audit(c,kind,id);
     });

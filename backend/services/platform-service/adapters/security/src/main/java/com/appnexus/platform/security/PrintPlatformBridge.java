@@ -18,6 +18,17 @@ public final class PrintPlatformBridge implements PrintPlatform {
   private final RegisteredClientRepository clients;
   private final com.appnexus.platform.authorization.ScopedWriteGate writes;
   public PrintPlatformBridge(AccessAuthorization access,TenantAccess tenants,IntegrationClients integrations,RegisteredClientRepository clients,CapabilityDirectoryMapper mapper,com.appnexus.platform.authorization.ScopedWriteGate writes){this.access=access;this.tenants=tenants;this.integrations=integrations;this.clients=clients;this.mapper=mapper;this.writes=writes;}
+  /** {@inheritDoc} */
+  @Override public void authorizeSceneLock(PrintContext c,String id){
+    writes.authorizeServiceRead(UUID.fromString(c.tenantId()),"print.template:publish",java.util.List.of(id),
+        ()->allowed(c,"print.template:publish"));
+  }
+  /** {@inheritDoc} */
+  @Override public boolean sceneReferenced(PrintContext c,String code){
+    writes.authorizeServiceRead(UUID.fromString(c.tenantId()),"print.template:publish",java.util.List.of(code),
+        ()->allowed(c,"print.template:publish"));
+    return mapper.printReference(c.tenantId(),code)!=null;
+  }
   @Override public java.util.Map<String,String> agentIdentity(PrintContext c){
     if(!allowed(c,"print.agent:operate"))throw new SecurityException("PRINT_ACCESS_DENIED");
     String name=mapper.tenantName(c.tenantId());

@@ -18,10 +18,62 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 
 /** 真实 Token 端点验证服务主体、固定租户、权限版本、密钥轮换和接口面隔离。 */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class IntegrationClientTest extends DatabaseTestSupport {
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
+
+    /** 通过真实 Tomcat 和 OAuth 端点验证访问日志和合作方数据库审计的关联契约。 */
+    @Test void correlatesOrdinaryAndPartnerHttpRequests() throws Exception {
+        UUID tenant = tenant();
+        dictionary(tenant, "TRACE_FIXTURE");
+        var partner = clients.create(actor, tenant, "Trace test", Set.of("dictionaries:read"));
+        try (var http = java.net.http.HttpClient.newHttpClient()) {
+            var origin = java.net.URI.create("http://localhost:" + port);
+            var ordinary = http.send(java.net.http.HttpRequest.newBuilder(origin.resolve("/api/tenants"))
+                .header("X-Trace-Id", "forged").GET().build(),
+                java.net.http.HttpResponse.BodyHandlers.discarding());
+            assertThat(ordinary.statusCode()).isEqualTo(401);
+            String ordinaryTrace = ordinary.headers().firstValue("X-Trace-Id").orElseThrow();
+            assertThat(ordinaryTrace).matches("[a-f0-9]{32}");
+
+            String basic = Base64.getEncoder().encodeToString((partner.client().id() + ":" + partner.secret())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            var tokenResponse = http.send(java.net.http.HttpRequest.newBuilder(origin.resolve("/oauth2/token"))
+                .header("Authorization", "Basic " + basic)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(
+                    "grant_type=client_credentials&scope=dictionaries%3Aread")).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(tokenResponse.statusCode()).isEqualTo(200);
+            String bearer = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(tokenResponse.body()).get("access_token").asString();
+            var result = http.send(java.net.http.HttpRequest.newBuilder(origin.resolve("/v1/dictionaries/sample/items"))
+                .header("Authorization", "Bearer " + bearer).GET().build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(result.statusCode()).isEqualTo(200);
+            String partnerTrace = result.headers().firstValue("X-Trace-Id").orElseThrow();
+            assertThat(partnerTrace).matches("[a-f0-9]{32}").isNotEqualTo(ordinaryTrace);
+            assertThat(result.body()).contains("TRACE_FIXTURE");
+            assertThat(jdbc.queryForObject(
+                "SELECT trace_id FROM integration_call_audit WHERE client_id=? AND status=200",
+                String.class, partner.client().id())).isEqualTo(partnerTrace);
+            mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+                    .param("tenantId",tenant.toString()).param("traceId",partnerTrace))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].actor").value(partner.client().id()))
+                .andExpect(jsonPath("$.items[0].action").value("dictionaries.items:read"))
+                .andExpect(jsonPath("$.items[0].status").value(200))
+                .andExpect(jsonPath("$.items[0].responseTimeMs").isNumber());
+            mvc.perform(get("/bff/platform/audits").with(authenticated(actor.toString(),0))
+                    .param("tenantId",tenant().toString()).param("traceId",partnerTrace))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.items").isEmpty());
+            System.out.printf("OTEL_HTTP_EVIDENCE ordinary=%s partner=%s%n", ordinaryTrace, partnerTrace);
+        }
+    }
+
     @Autowired IntegrationClients clients;
     @Autowired PartnerReferenceMapper referenceMapper;
     @Autowired MyBatisPlatformAdministration administration;

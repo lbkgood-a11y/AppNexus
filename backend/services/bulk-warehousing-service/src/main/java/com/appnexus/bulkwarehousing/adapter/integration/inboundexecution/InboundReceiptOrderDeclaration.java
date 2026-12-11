@@ -16,6 +16,12 @@ import java.util.Set;
 public final class InboundReceiptOrderDeclaration implements Provider {
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
+        // 收货准备仅供受信到场事件调用，不关联现场 HTTP 操作。
+        var preparation=new Operation("prepare","生成收货准备待办","Prepare receipt","warehousing.receipt:prepare",
+                "BulkWarehouseReceiptOrder.prepare",null,List.of(),
+                new com.appnexus.contracts.businessobject.InteractionContract("BulkWarehouseReceiptOrder.prepare",1,
+                        "BulkWarehouseReceiptOrder","prepare","生成收货准备待办","Prepare receipt",
+                        com.appnexus.contracts.businessobject.InteractionContract.Trigger.BUSINESS_EVENT,List.of()));
         var open=DedicatedOperations.operation("BulkWarehouseReceiptOrder","open_draft",
                 "打开入库单草稿","Open receipt draft",OpenInboundReceiptUseCase.PERMISSION,
                 InboundWorkbenchPageOperations.entry("POST",OpenInboundReceiptUseCase.PATH));
@@ -45,10 +51,10 @@ public final class InboundReceiptOrderDeclaration implements Provider {
         return new Descriptor("BulkWarehouseReceiptOrder", "入库单", "Receipt order", "bulk-warehousing",
                 1, Category.TRANSACTION, List.of(new Field("receiptNo", "入库单编码", "Receipt number",
                         "TEXT", "", false),new Field("steelReceiptNo","钢铁入库单号","Steel receipt number","TEXT","",false)),
-                List.of(operation, post, reverse, steel, card,list,read,open),
+                List.of(preparation, operation, post, reverse, steel, card,list,read,open),
                 new DataAccess("TENANT", List.of(new DataResource(CreateBulkReceiptDraftUseCase.RESOURCE, "",
                         "入库单", "Receipt order", List.of())),
-                        Map.of("create_bulk_draft", Set.of("ALL"), "post", Set.of("ALL"), "reverse", Set.of("ALL"),
+                        Map.of("prepare",Set.of("ALL"),"create_bulk_draft", Set.of("ALL"), "post", Set.of("ALL"), "reverse", Set.of("ALL"),
                                 "create_steel_draft",Set.of("ALL"),"read_workbench_receipt",Set.of("ALL"),"list_documents",Set.of("ALL"),
                                 "read_document",Set.of("ALL"),"open_draft",Set.of("ALL"))),
                 List.of(new CodingField("receiptNo", "create_bulk_draft", 64),new CodingField("steelReceiptNo","create_steel_draft",64)));

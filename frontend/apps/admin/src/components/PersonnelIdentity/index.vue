@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref,watch} from "vue";
+import {computed,onMounted,onUnmounted,ref,watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {ElMessageBox} from "element-plus";
 import {http,requestErrorMessage} from "@/utils/http";
@@ -11,12 +11,16 @@ const {t}=useI18n();const open=ref(false),loading=ref(false),busy=ref(false),ite
 /** 按人员去重；同一人员的多个组织仍须明确选择，不能自动合并业务范围。 */
 const singlePerson=computed(()=>items.value.length>0&&items.value.every(item=>item.personId===items.value[0].personId));
 const singleIdentity=computed(()=>items.value.length===1);
+const identityRevision=ref(0);
+function refreshIdentity(){identityRevision.value++;}
+onMounted(()=>window.addEventListener("appnexus:personnel-changed",refreshIdentity));
+onUnmounted(()=>window.removeEventListener("appnexus:personnel-changed",refreshIdentity));
 const label=computed(()=>selected.value?selected.value.personName+" / "+selected.value.organizationName:t("identityModel.none"));
 /**
  * 租户变化后读取服务端身份；唯一人员与组织自动确认，多候选保留显式选择。
  * 失效回调丢弃旧租户响应，自动确认失败不发布客户端身份，后端继续默认拒绝。
  */
-watch(()=>currentTenant.value?.tenantId,async(tenantId,_previous,onCleanup)=>{
+watch([()=>currentTenant.value?.tenantId,identityRevision],async([tenantId],previous,onCleanup)=>{
  let stale=false;onCleanup(()=>{stale=true;});
  selected.value=undefined;window.dispatchEvent(new CustomEvent("appnexus:person-selected",{detail:undefined}));
  items.value=[];value.value="";open.value=false;
@@ -27,7 +31,7 @@ watch(()=>currentTenant.value?.tenantId,async(tenantId,_previous,onCleanup)=>{
   if(stale)return;
   items.value=all;
   let identity=all.find(item=>item.personId===current?.personId&&item.organizationId===current?.organizationId);
-  if(!identity&&all.length===1){
+  if(!identity&&all.length===1 && tenantId!==previous?.[0]){
    let locked=false;
    try{
     beginTenantSwitch();locked=true;
@@ -42,7 +46,7 @@ watch(()=>currentTenant.value?.tenantId,async(tenantId,_previous,onCleanup)=>{
   window.dispatchEvent(new CustomEvent("appnexus:person-selected",{detail:identity}));
  }catch(e){if(!stale)await setErrorFeedback(error,requestErrorMessage(e));}
  finally{if(!stale)loading.value=false;}
-},{immediate:true});
+},{immediate:true,flush:"sync"});
 /** 只读加载自身有效身份；关系撤销后不能沿用旧候选项。 */
 async function show(){open.value=true;value.value="";loading.value=true;const tenantId=currentTenant.value?.tenantId;try{const all=await http.request<Identity[]>("get","/api/master-data/person/my-identities");if(tenantId!==currentTenant.value?.tenantId)return;items.value=all;const index=all.findIndex(item=>item.personId===selected.value?.personId&&item.organizationId===selected.value?.organizationId);value.value=index>=0?String(index):all.length===1?"0":"";}catch(e){items.value=[];await setErrorFeedback(error,requestErrorMessage(e));}finally{loading.value=false;}}
 /** 切换前提示未保存内容，等待在途写结束；服务端选定后重建内容区，不合并人员组织或权限。 */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SearchPanel from "../SearchPanel.vue";
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppIcon } from "@appnexus/icons";
 
@@ -27,6 +27,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ "update:collapsed": [value: boolean] }>();
 defineSlots<{ navigation?: () => unknown; treeHeader?: () => unknown; tree: () => unknown; header?: () => unknown; search?: () => unknown; toolbar?: () => unknown; table: () => unknown; pagination?: () => unknown; feedback?: () => unknown }>();
 const { t } = useI18n();
+const treePanelId = useId();
+const treeToggleLabel = computed(() => t(props.collapsed ? "management.expandTree" : "management.collapseTree"));
 const style = computed(() => ({ "--tree-panel-width": props.treeWidth === undefined ? "var(--app-category-width, 220px)" : `${Math.min(360, Math.max(220, props.treeWidth))}px` }));
 </script>
 
@@ -42,18 +44,18 @@ const style = computed(() => ({ "--tree-panel-width": props.treeWidth === undefi
         <aside class="tree-list-template__aside">
           <header class="tree-list-template__tree-header">
             <div v-show="!collapsed" class="tree-list-template__tree-heading"><slot name="treeHeader" /></div>
-            <!-- 保留按钮的原生键盘激活，提示组件不拦截 Enter 和空格。 -->
-            <el-tooltip :content="t(collapsed ? 'management.expandTree' : 'management.collapseTree')" :trigger-keys="[]" placement="right">
-              <el-button text class="tree-list-template__toggle" :aria-label="t(collapsed ? 'management.expandTree' : 'management.collapseTree')" :aria-expanded="!collapsed" @click="emit('update:collapsed', !collapsed)">
-                <AppIcon :name="collapsed ? 'expandPanel' : 'collapsePanel'" :size="18" />
-              </el-button>
-            </el-tooltip>
+            <!-- 在按钮上保留树的展开状态，避免提示浮层接管 aria-expanded。 -->
+            <el-button text class="tree-list-template__toggle" :title="treeToggleLabel"
+              :aria-label="treeToggleLabel" :aria-expanded="String(!collapsed)" :aria-controls="treePanelId"
+              @click="emit('update:collapsed', !collapsed)">
+              <AppIcon :name="collapsed ? 'expandPanel' : 'collapsePanel'" :size="18" />
+            </el-button>
           </header>
           <el-button v-if="collapsed && treeLabel" text class="tree-list-template__identity" :aria-label="`${t('management.expandTree')}：${treeLabel}`" @click="emit('update:collapsed', false)">
             <AppIcon name="organization" :size="18" />
             <span>{{ treeLabel }}</span>
           </el-button>
-          <div v-show="!collapsed" class="tree-list-template__tree"><slot v-if="treeReady" name="tree" /></div>
+          <div v-show="!collapsed" :id="treePanelId" class="tree-list-template__tree"><slot v-if="treeReady" name="tree" /></div>
         </aside>
         <main class="tree-list-template__content">
           <header v-if="$slots.header" class="tree-list-template__header"><slot name="header" /></header>

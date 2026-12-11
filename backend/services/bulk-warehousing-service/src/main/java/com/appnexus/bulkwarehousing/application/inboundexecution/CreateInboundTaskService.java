@@ -44,6 +44,12 @@ public final class CreateInboundTaskService implements CreateInboundTaskUseCase 
 
     /** {@inheritDoc} */
     @Override public InboundArrivalTask create(VerifiedTenantContext subject, UUID noticeId, InboundArrivalCommand input) {
+        return create(subject,noticeId,input,id->{});
+    }
+
+    /** {@inheritDoc} */
+    @Override public InboundArrivalTask create(VerifiedTenantContext subject,UUID noticeId,InboundArrivalCommand input,
+                                               java.util.function.Consumer<UUID> onCreated){
         var plan = require(subject);
         var command = normalized(input);
         if (!allowedIdentities(plan).contains(command.identity())) {
@@ -80,6 +86,7 @@ public final class CreateInboundTaskService implements CreateInboundTaskUseCase 
             var id = command.requestId();
             var task = new InboundArrivalTask(id, "T-" + id.toString().replace("-", ""), "WORKING", stage);
             store.insert(tenant, noticeId, template.id(), subject.accountId(), command, task);
+            onCreated.accept(id);
             return task;
         });
     }
@@ -112,6 +119,39 @@ public final class CreateInboundTaskService implements CreateInboundTaskUseCase 
         var notice = store.notice(tenant, id, lock);
         if (notice == null) throw new Rejection(404, "INBOUND_TASK_NOTICE_NOT_FOUND");
         return notice;
+    }
+
+    /** {@inheritDoc} */
+    @Override public UUID sourceNotice(VerifiedTenantContext subject,UUID task){
+        return store.transaction(require(subject),()->store.sourceNotice(subject.tenantId(),task));
+    }
+
+    /** {@inheritDoc} */
+    @Override public java.util.Map<String,String> facts(VerifiedTenantContext subject,UUID task){
+        return store.transaction(require(subject),()->store.facts(subject.tenantId(),task));
+    }
+
+    /** {@inheritDoc} */
+    @Override public void prepare(VerifiedTenantContext subject,UUID task,UUID job,String kind,String reference){
+        if(kind==null||reference==null||reference.isBlank()||reference.length()>128)
+            throw new Rejection(400,"INBOUND_TASK_REQUEST_CONFLICT");
+        var taskPlan=require(subject);
+        // 消费时重建目标范围，禁止凭登记车次或现场登记权限生成待办。
+        String resource=switch(kind){
+            case "QUALITY" -> "warehousing.inboundquality";
+            case "METER" -> "warehousing.inboundmetering";
+            case "RECEIPT" -> "warehousing.receipt";
+            default -> throw new Rejection(400,"INBOUND_TASK_REQUEST_CONFLICT");
+        };
+        var target=access.plan(taskPlan.subject(),resource+":prepare",resource);
+        if(!target.tenantWide()||!taskPlan.subject().equals(target.subject())
+                ||!(resource+":prepare").equals(target.permissionCode()))
+            throw new Rejection(403,"INBOUND_TASK_ACCESS_DENIED");
+        store.transaction(taskPlan,()->{
+            if(!facts(subject,task).containsValue(reference))throw new Rejection(409,"INBOUND_TASK_REQUEST_CONFLICT");
+            store.prepare(subject.tenantId(),task,job,kind,reference,subject.accountId());
+            return null;
+        });
     }
 
     private AccessPlan require(VerifiedTenantContext context) {

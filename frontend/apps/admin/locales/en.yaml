@@ -294,6 +294,23 @@ platform:
   tagline: Better together.
   description: One workspace for everything you do.
   continue: Open management console
+auditCenter:
+  title: "Audit center"
+  platformScope: "Current scope: Platform"
+  tenant: "Target tenant"
+  tenantPlaceholder: "Search tenant names or enter a UUID"
+  tenantScope: "Current scope: Tenant {tenantId}"
+  dates: "Event dates"
+  from: "Start date"
+  until: "End date"
+  actor: "Actor ID / Client ID"
+  actionCode: "Action code"
+  allOutcomes: "All outcomes"
+  detail: "View details"
+  copyTrace: "Copy trace ID"
+  copied: "Trace ID copied"
+  copyFailed: "Copy failed. Select and copy the trace ID."
+
 account:
   acceptInvitation: Accept tenant invitation
   invitationId: Invitation ID
@@ -307,8 +324,64 @@ account:
     contact details and raw business values.
   auditSource: Source
   auditActor: Actor ID
-  auditTarget: Target ID
+  auditTarget: "Related record ID / Code"
+  auditAction: "Page / Action"
+  auditUnknownAction: "Unrecognized action ({code})"
+  auditActions:
+    USER_CREATED: "Accounts · Create account"
+    USER_PROFILE_UPDATED: "Accounts · Edit account profile"
+    USER_ENABLED: "Accounts · Enable account"
+    USER_DISABLED: "Accounts · Disable account"
+    USER_SESSIONS_REVOKED: "Accounts · Revoke sessions"
+    PASSWORD_RECOVERY_ISSUED: "Accounts · Start password recovery"
+    PLATFORM_INITIALIZED: "System startup · Initialize platform"
+    TENANT_CREATED: "Tenants · Create tenant"
+    TENANT_UPDATED: "Tenants · Edit tenant"
+    TENANT_ENABLED: "Tenants · Enable tenant"
+    TENANT_DISABLED: "Tenants · Disable tenant"
+    MEMBER_ADDED: "Tenants · Add member"
+    MEMBER_REMOVED: "Tenants · Remove member"
+    MEMBER_REJOINED: "Tenants · Restore membership"
+    MEMBER_ENABLED: "Tenants · Enable member"
+    MEMBER_DISABLED: "Tenants · Disable member"
+    DICTIONARY_CREATED: "Dictionaries · Create dictionary"
+    DICTIONARY_UPDATED: "Dictionaries · Edit dictionary"
+    DICTIONARY_DELETED: "Dictionaries · Delete dictionary"
+    ITEM_CREATED: "Dictionaries · Create item"
+    ITEM_UPDATED: "Dictionaries · Edit item"
+    ITEM_DELETED: "Dictionaries · Delete item"
+    PARAMETER_UPDATED: "Tenant parameters · Save parameter"
+    TenantParameter_save: "Tenant parameters · Save parameter"
+    ACCOUNT_ROLES_REPLACED: "Accounts · Save platform role assignments"
+    Account_rolesReplace: "Accounts · Save platform role assignments"
+    MEMBER_ROLES_REPLACED: "Member authorization · Save tenant role assignments"
+    TenantMember_rolesReplace: "Member authorization · Save tenant role assignments"
+    TenantMember_rolesReplaceManaged: "Tenants · Manage member role assignments"
+    EVENT_SUBSCRIPTION_PAUSED: "Event workbench · Pause subscription"
+    EVENT_SUBSCRIPTION_RESUMED: "Event workbench · Resume subscription"
+    EVENT_DELIVERY_RETRIED: "Event workbench · Retry single delivery"
+    MEMBER_INVITED: "Tenants · Invite member"
+    INVITATION_ACCEPTED: "Account center · Accept tenant invitation"
+    INVITATION_REVOKED: "Tenants · Revoke member invitation"
+    OUTBOX_RETRIED: "Event workbench · Retry event delivery"
+    dictionaries_items_read: "Partner API · Read dictionary items"
+    dictionary_references: "Partner API · Process dictionary item references"
+    partner_unknown: "Partner API · Unrecognized call"
   auditTrace: Trace ID
+  auditSearch: Search
+  auditTenantId: "Target tenant UUID"
+  auditHttpStatus: "HTTP status"
+  auditRequestFailed: "Call failed"
+  auditResponded: "Responded"
+  auditOutcome: "Outcome"
+  auditPending: "Outcome unconfirmed"
+  auditCommitted: "Committed"
+  auditPermissionDenied: "Permission denied"
+  auditBusinessFailure: "Business failure"
+  auditExecutionException: "Execution exception"
+  auditReasonCode: "Reason code"
+  auditResponseTime: "API response time"
+  auditMilliseconds: "{value} ms"
   tenantParameterScope: Applies to all members of the current tenant. Authorized tenant administrators maintain these values. Switching tenants loads the target tenant settings.
   tenantParameters: Tenant system parameters
   parameters:
@@ -416,6 +489,23 @@ account:
   forbidden: Operation denied or security credentials expired. Refresh and try again.
   rateLimited: Too many attempts. Please try again later.
   unavailable: Service is temporarily unavailable. Please try again later.
+  unavailableWithReference: "Service unavailable. Error reference {traceId}"
+  errorReference: Error reference {traceId}
+  invalidRequest: Check the request parameters and try again.
+  invalidDisplayName: "Use 1 to {maxLength} characters for the display name and omit control characters."
+  validation:
+    INVALID_EMAIL: Enter a valid email address.
+    INVALID_PHONE: Use E.164 format for the phone number.
+    CONTACT_ALREADY_USED: The email address or phone number is already in use.
+    ACCOUNT_CHANGED: The account state changed. Sign in again and retry.
+    CURRENT_PASSWORD_INVALID: The current password is incorrect.
+    PASSWORD_POLICY: Use 12 to 128 characters and avoid reusing the current password or a commonly used weak password.
+    CREDENTIALS_CHANGED: Your credentials changed. Sign in again and retry.
+    INVALID_AUDIT_QUERY: Check the audit query parameters.
+    PARAMETER_CHANGED: The parameter changed. Reload it and try again.
+    INVALID_PARAMETER: The parameter is unavailable or its value is invalid.
+    MEMBERSHIP_EXISTS: The account already has a membership.
+    INVALID_POLICY_TEMPLATE: The policy template is unavailable or its parameters are invalid.
   requestFailed: Request failed. Please try again.
   back: Back to home
   personalInfo: Personal information
@@ -541,6 +631,13 @@ tenant:
   operation: Action
   enter: Enter
 organization:
+  errors:
+    ORGANIZATION_CHANGED: Organization data changed. Reload it and try again.
+    ORGANIZATION_STATE_CONFLICT: The current organization state does not allow this operation.
+    ORGANIZATION_OBJECT_NOT_FOUND: The organization record is unavailable.
+    ORGANIZATION_CODE_CONFLICT: The organization code or relationship already exists.
+    ORGANIZATION_REFERENCE_CONFLICT: The organization record is in use or its relationships have changed.
+    INVALID_ORGANIZATION_INPUT: Check the organization, hierarchy, or appointment information.
   person: "Person"
   structure: Organization structure
   assignmentManagement: Assignment management
@@ -568,6 +665,8 @@ organization:
   noEndDate: No end date
   createType: Create organization type
   createTreeUnit: Create organization node
+  createRootUnit: Create top-level organization
+  enableTypeFirst: Create or enable an organization type in Organization Types first.
   createChildUnit: Create child organization
   parent: Parent organization
   tenantRoot: Tenant root
@@ -600,6 +699,7 @@ organization:
   relationTypesUnavailable: Organization relation types are unavailable. Verify
     that the dictionary service is up to date and retry.
   invalidAssignment: Select a member and position, and ensure the end time is after the start time
+  disableBlocked: "This organization is still in use. Children {children}, relations {relations}, positions {positions}, active assignments {activeAssignments}, leaders {leaders}."
   impactSummary: Children {children}, relations {relations}, positions
     {positions}, active assignments {activeAssignments}, leaders {leaders}.
     Disable?
@@ -709,6 +809,9 @@ administration:
   createUser: Create user
   editUser: Edit user
   createTenant: Create tenant
+  creatingTenant: Creating the tenant and initializing defaults…
+  tenantCreationUncertain: The creation result is unknown. Confirming reuses the original request and returns the existing tenant or completes its creation.
+  checkTenantCreation: Confirm creation result
   editTenant: Edit tenant
   removeMember: Remove member
   removed: Removed
@@ -843,6 +946,10 @@ welcome:
   description: Use the navigation to open platform, tenant and organization management.
   empty: Choose a business module to get started
 dictionary:
+  moreActions: "More actions"
+  platformTitle: "Platform business dictionaries"
+  platformSubtitle: "Manage shared dictionaries and base items. Tenant extensions are maintained in each tenant."
+  renameBaseItem: "Edit default name"
   typeQuery: Search dictionaries
   typeQueryPlaceholder: Name, code, or description
   noMatchingTypes: No matching dictionaries
@@ -945,6 +1052,7 @@ roleManagement:
     sortRequired: Enter a sort order.
   errors:
     ROLE_MANAGEMENT_DENIED: You do not have permission to manage roles.
+    PERMISSION_SCOPE_MISMATCH: The selected data scopes do not match the current role permissions. Reload the role and review the selections.
     ROLE_CODE_ALREADY_EXISTS: The role code already exists and cannot be reused.
     ROLE_VERSION_CONFLICT: Another administrator changed this role. Reload and retry.
     ROLE_SYSTEM_DELETE_FORBIDDEN: System roles cannot be deleted.
@@ -1231,6 +1339,28 @@ workflow:
   disable: Disable
   design: Design
   process: Process
+  approvalSummarySettings: Approval summary
+  clearApprovalSummary: Clear approval summary
+  approvalSummaryMarkdown: "Use Markdown"
+  approvalSummaryMarkdownHint: "Supports paragraphs, emphasis, lists and tables. Put detail placeholders on their own line."
+  approvalSummaryTitle: Approval summary title
+  approvalSummaryDescription: Approval summary description
+  approvalSummaryBusinessFields: "Available with document read access and a matching version: {fields}"
+  approvalSummaryHint: "Use {id} or {type}. Leave empty for the default display."
+  approvalHistory: Approval history
+  approvalProgress: Approval progress
+  taskBasicInfo: Basic approval information
+  taskDescription: Approval description
+  taskDescriptionEmpty: No approval description is available for this task.
+  viewBusinessDocument: View business document
+  startedAt: Started at
+  currentNode: Current step
+  commentPlaceholder: Enter a comment
+  approvalRecords: Approval records
+  approvalSequence: No.
+  approvalSubmitted: Workflow submitted
+  approvalProcessedAt: Processed at
+  initiator: Initiator
   history: History
   tasks: Human tasks
   deliveries: Deliveries
@@ -1329,6 +1459,7 @@ workflow:
     WITHDRAWN: Workflow withdrawn
   codes:
     NUMERIC_FIELD_REQUIRED: Select a numeric field from this document for numeric comparisons
+    APPROVAL_SUMMARY_INVALID: Invalid approval summary workflow type, placeholder, or length.
     BUSINESS_PROFILE_MISMATCH: The object or purpose does not match the business entry contract
     BUSINESS_MATCH_FORBIDDEN: Configure matching conditions in business bindings rather than the approval workflow
     BUSINESS_OUTCOME_REQUIRED: Select a business action for this approval outcome
@@ -1361,6 +1492,7 @@ workflow:
     EDGE_INVALID: Edge invalid.
     ENTRY_CAPABILITY_UNAVAILABLE: Select an available document capability.
     EXECUTION_UNAVAILABLE: Execution unavailable.
+    WORKFLOW_WRITE_CONFLICT: The workflow is handling a concurrent update. Try the operation again.
     FLOW_MATCH_CONFLICT: Multiple workflows match. Review matching rules.
     WORKFLOW_ACCOUNT_APPROVAL_REQUIRED: Configure an approval workflow that requires review by tenant users.
     WORKFLOW_ACCOUNT_APPROVER_REQUIRED: Select another active tenant user as approver.
@@ -1599,6 +1731,7 @@ printing:
     PRINT_DEVICE_DISABLED: The selected device is disabled. Choose another device.
     PRINT_DEVICE_REQUIRED: Select a site device to execute the job.
     PRINT_INPUT_INVALID: Check required fields and parameter formats.
+    PRINT_IDENTIFIER_INVALID: The print record identifier is invalid. Check it and try again.
     PRINT_DESIGNER_NOT_READY: Wait for the designer to finish loading before saving.
   title: Print management
   templates: Print templates
@@ -1797,6 +1930,518 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  configSummary:
+    PASSED: "Passed"
+    FAILED: "Failed"
+    PENDING_CONFIGURATION: "Configuration required"
+    NOT_APPLICABLE: "Not applicable"
+    UNCHECKED: "Unchecked"
+    noApplicable: "No applicable checks"
+    excluded: "{count} not applicable, excluded from total"
+    more: "{items} ({count} operations in total)"
+    bindingVersion: "Published binding version"
+    platform: "Platform status"
+    title: "Configuration status"
+    details: "Configuration details"
+    fields: "Additional fields"
+    coding: "Numbering rules"
+    bindings: "Operation bindings (current draft)"
+    arrival: "Arrival link"
+    parallel: "Conditional and parallel actions"
+    creation: "Synchronized creation"
+    loading: "Loading"
+    failed: "Read failed"
+    unknown: "Not verified"
+    configured: "Configured"
+    empty: "Not configured"
+    enabled: "Enabled"
+    disabled: "Disabled"
+    partial: "Partially enabled"
+    modified: "Unsaved"
+    unnamed: "Unnamed"
+    none: "No saved draft"
+    unpublished: "Unpublished"
+    pending: "Pending changes"
+    failedItems: "Operations with failed checks"
+    view: "View details"
+    result: "{passed} of {total} checks passed"
+    branches: "Branches: {count}"
+  journey:
+    BulkInboundQualityOrder: "Inspection task"
+    BulkWarehouseReceiptOrder: "Receipt preparation task"
+    BulkInboundMeteringOrder: "Measurement task"
+    sample_taskNo: "Task number"
+    sample_templateCode: "Template code"
+    sample_qualityStrategy: "Quality policy"
+    prepare: "Prepare task"
+    mapHelp: "Map text fields containing template UUID or identity code. Leave empty for on-site selection."
+    onSiteInput: "Select on site"
+    fixedNotice: "Source notice is fixed"
+    mapArrival: "Task mapping"
+    area: "Workbench view"
+    scenarios: "Scenarios"
+    definition: "Business configuration"
+    review: "Review and publish"
+    tracking: "Execution history"
+    scene: "Choose scenario"
+    canvas: "Configure links"
+    simulate: "Simulate"
+    check: "Review"
+    business: "Business links"
+    resources: "Data relationships"
+    downstream: "Downstream"
+    reset: "Reset"
+    expand: "Expand"
+    restore: "Show settings"
+    actionLine: "Action"
+    refLine: "Reference"
+    drag: "Select a node to configure it. Drag its handle to move it."
+    tap: "Select a node to configure it"
+    fields: "Declared fields"
+    main: "Header"
+    lines: "Notice lines"
+    driver: "Driver details"
+    coding: "Numbering"
+    access: "Access"
+    policy: "Actions, records and fields"
+    workflow: "Approval"
+    binding: "Operation bindings"
+    unbound: "Complete the operation bindings first"
+    bindings: "{count} bindings"
+    submit: "Submit"
+    issued: "Issue notice"
+    frozen: "Frozen data applies"
+    cancelled: "Cancel notice"
+    end: "Stop"
+    approved: "Approve"
+    rejected: "Reject"
+    arrival: "Arrival"
+    onsite: "Arrival confirmed"
+    task: "Inbound task"
+    sourceId: "Source notice"
+    OFF: "Disabled"
+    ON: "Manual"
+    AUTO: "Create on date entry"
+    create: "Create"
+    update: "Update"
+    setStatus: "Change status"
+    branch: "Configure branches"
+    startBranch: "Add the first target"
+    level: "Stage"
+    join: "Join successful branches"
+    creation: "Synchronous creation"
+    parallel: "Conditional branches"
+    sync: "Atomic"
+    async: "After commit"
+    branches: "Branches"
+    chooseTarget: "Select a target and complete the mapping"
+    operations: "Operations"
+    changeScene: "Back to configuration"
+    back: "Back to canvas"
+    nextSimulation: "Next · Simulate"
+    nextCheck: "Next · Review"
+    addNode: "Add node"
+    connectNode: "Connect"
+    cancelNode: "Remove"
+    wireHelp: "Drag the source to the target or click Connect. Draft only. Arrival defaults to manual."
+    releaseAll: "Publish changes"
+    releaseStopped: "Request or reload failed. Verify versions before retrying."
+    doneJob: "Applied"
+    fixDraft: "Check conditions and mappings for all triggers."
+    openBoard: "Open canvas"
+    reviewHint: "All changes for this object commit in one transaction or roll back together. Runtime access is checked separately."
+    locate: "Resolve"
+    unpublished: "Unpublished changes"
+    simulationOnly: "Local simulation only. It never starts a workflow or writes records. Use non-personal samples. Actual permissions, versions and business checks apply at runtime."
+    denied: "Access denied in simulation"
+    needValues: "Complete the sample values"
+    noMatch: "No matches. Execution ends."
+    fault: "Simulated retries exhausted"
+    stopped: "Later stages stopped"
+    undo: "Attempt to disable created targets"
+    multiple: "Multiple bindings matched. Review conditions."
+    outcomes: "Workflow outcome"
+    waiting: "No arrival task triggered"
+    missingDate: "Select the actual arrival date field"
+    subjectToChecks: "Requires identity, template and access checks"
+    invalidNumber: "Check numbers and field types"
+    sample_code: "Sample code"
+    sample_name: "Sample name"
+    sample_enabled: "Enabled"
+    sample_capacity: "Sample capacity (tonnes)"
+    example: "Enter a sample"
+    failBranch: "Simulate failure of"
+    normal: "No failure"
+    simulateDeny: "Simulate denied access"
+    run: "Run simulation"
+    try: "Choose conditions and run a simulation"
+    noSimulation: "No operation available for simulation"
+  guide:
+    capabilitySearch: Search operations, services or references
+    noMatchingCapabilities: No matching capabilities. Try another search.
+    capabilityServices:
+      WORKFLOW: Workflow
+      PRINT: Printing
+      CODING: Numbering
+    modelFieldName: Field name
+    modelSearch: Search by name, key, type or unit
+    noMatchingFields: No matching fields. Try another search.
+    readinessTitle: Readiness checks
+    noReadiness: No readiness results available
+    proposalTitle: Development proposal
+    reviewOnly: Review only
+    extensionPlaceholder: Enter a proposed field key
+    targetAction: Target operation
+    proposalPreview: Proposal preview
+    copyProposal: Copy proposal
+    proposalCopied: Proposal copied
+    proposalCopyFailed: Select the preview text and copy it manually.
+    lifecycleOutcomes: Outcomes and final states
+    lifecycleSearch: Search operations, references, outcomes or states
+    stateMissing: Not declared
+    noOutcomes: No outcomes declared for this object
+    noMatchingOutcomes: No matching outcomes. Try another search.
+    contractSearch: Search operations, contracts, permissions or capabilities
+    noContractCapabilities: No capabilities declared for this operation
+    resourceCode: Resource code
+    noScopeFields: Data scope condition fields not declared
+    entrySearch: Search by name, path or API
+    entryEndpoint: Page path / API endpoint
+    declaredOnly: Declared only
+    entryDetails: Details
+    entryTitle: Page entry details
+    grantTenant: Authorize tenant
+    grantHint: Authorized tenants can configure this business object.
+    noGrantCandidates: No tenants available for authorization
+    cancelGrant: Cancel
+    objectInfo: Object information
+    grantsSummary: Manage tenant configuration rights
+    entriesSummary: Review pages and APIs and control availability
+    accessSummary: Review operation scopes and field protection
+    definitionSummary: Review triggers, inputs and outcomes
+    grantsTitle: Tenant grants
+    entriesTitle: Page entries
+    accessTitle: Permission declarations
+    definitionTitle: Operation contracts
+    overview: Overview
+    section0: Management
+    section1: Object definition
+    section2: Permissions and development
+    statistics: Object statistics
+    count_model: Fact fields
+    count_operations: Operation contracts
+    count_governance: Authorized tenants
+    count_pages: Enabled entries
+    open: "Open workbench"
+    advanced: "More definitions"
+    metadata: "View identifiers, version and declaration counts"
+    review: "Developer proposals (review only)"
+    technical: "View endpoint and permission details"
+    saveDraft: "Save binding draft"
+    publishBinding: "Save and publish bindings"
+    workflow: "Connect an approval workflow"
+    workflowAction: "Set up approval"
+    firstWorkflow: "Add a binding and select a published workflow version to use on submission."
+    binding: "Configure actions, approval or printing"
+    bindingAction: "Edit bindings"
+    firstBinding: "Choose an operation and link one of its supported services."
+    bound: "{count} bindings. Published version {version}. Saving a draft does not change live behavior."
+    workflowSteps: "1. Add or select a binding. 2. Choose a published workflow version. 3. Save and publish. Manage approvers in the workflow center."
+    bindingSteps: "1. Add a binding. 2. Select the operation and service. 3. Choose the version or scene and publish."
+    arrival: "Register an arrival"
+    arrivalAction: "Configure arrivals"
+    arrivalHint: "Choose manual registration or create a task when the arrival date is saved. Inbound task access is required."
+    arrivalSteps: "1. Apply a trigger. 2. Find the approved notice by number. 3. Load the notice and confirm arrival."
+    parallel: "Run conditional actions"
+    parallelAction: "Design actions"
+    parallelHint: "For conditional branches, stages or compensation. Targets run independently after the source commits."
+    parallelSteps: "1. Choose a trigger. 2. Add branches and map fields. 3. Publish. Use synchronous creation for atomic changes."
+    creation: "Create a related record"
+    creationAction: "Set up creation"
+    creationHint: "Create one related record. If any step fails, all changes roll back."
+    creationSteps: "1. Choose the destination. 2. Check mappings and suffixes. 3. Publish. Avoid duplicate parallel rules."
+    needsTarget: "No target available. Ask the platform administrator to enable and grant a compatible object."
+    coding: "Set up numbering"
+    codingAction: "Link numbering"
+    codingHint: "Choose a field, link a numbering rule and save it separately."
+    fields: "Review or extend fields"
+    fieldsAction: "Manage fields"
+    fieldsHint: "Standard fields are read-only. Register a key, type and name to add a supplemental field."
+    access: "Review access"
+    accessAction: "View access"
+    accessHint: "Inspect protected data. Assign roles and restrictions in access management."
+    diagnose: "Diagnose configuration"
+    diagnoseAction: "Check configuration"
+    diagnoseHint: "Check activation, entry availability and publication."
+    history: "Review executions"
+    historyAction: "View runs"
+    historyHint: "Inspect published versions, branch outcomes and traces."
+    grants: "Manage tenant grants"
+    grantsHint: "Choose which tenants can configure this object."
+    grantsAction: "Manage grants"
+    entries: "Manage page entries"
+    entriesHint: "Review registered pages and manage their availability."
+    entriesAction: "View entries"
+    definition: "Inspect operations"
+    definitionHint: "See triggers, inputs and outcomes."
+    definitionAction: "View operations"
+    noActions: "No executable configuration is available. Review fields and access declarations."
+  parallel:
+    taskNo: "Task number"
+    templateCode: "Template code"
+    qualityStrategy: "Quality policy"
+    prepare: "Prepare task"
+    arrival: "After arrival registration"
+    reference: "Task reference"
+    executionAccess: "Publishing requires configuration access to the source and targets. The arrival operator needs vehicle registration access and {operation} for this matching branch. Delivery rechecks the delegating user’s access and data scope. Sampling and metering require separate grants."
+    duplicateTask: "One task per target"
+    prepareHint: "Matching tasks run in parallel after registration. Sampling and measurement still require on-site confirmation."
+    attemptHistory: "Delivery attempts and audit"
+    stage: "Stage"
+    gap: "Start at stage 1 and do not skip stages."
+    join: "Wait for every matched branch in the preceding stage"
+    compensation: "Compensation"
+    undo: "Disable the newly created record on failure"
+    undoHint: "On terminal failure, disable opted-in records created in this batch. Conflicts or denied access require review. Records are never deleted."
+    trace: "Trace"
+    parent: "Parent"
+    batch: "Batch"
+    pending: "Pending in current stage"
+    noTrace: "No visible trace nodes"
+    title: "Operation orchestration"
+    dirty: "Unpublished changes"
+    boundary: "Matching branches run in parallel. All must succeed to advance. No match stops the chain. Synchronous creation rules remain independent."
+    create: "Create"
+    update: "Update"
+    setStatus: "Change status"
+    active: "Active"
+    inactive: "Inactive"
+    fanout: "Run all matching branches"
+    add: "Add branch"
+    remove: "Remove branch"
+    slot: "Link key shared across operations"
+    test: "Condition or branch type"
+    ALWAYS: "Always"
+    ELSE: "Otherwise"
+    operator: "Operator"
+    expected: "Compare with"
+    EQ: "Equals"
+    NE: "Not equal"
+    GE: "At least"
+    GT: "Greater than"
+    LE: "At most"
+    LT: "Less than"
+    STARTS_WITH: "Starts with"
+    target: "Target object"
+    action: "Target operation"
+    linked: "Only a record created for this source, link key and target can be changed. Missing links or modified records are skipped."
+    from: "Source or boolean constant"
+    to: "Target field"
+    stop: "Disable current rule"
+    publish: "Publish current rule"
+    confirm: "Publish this revision and cancel pending tasks from older revisions?"
+    stopHint: "Disable the rule? Completed targets remain unchanged."
+    saved: "Operation rule updated"
+    discard: "Discard unpublished changes for all operations?"
+    selectTarget: "Select an available target and version."
+    invalidSlot: "Link keys must be unique. Start with a lowercase letter and use up to 32 lowercase letters, digits or underscores."
+    invalidElse: "Only one fallback branch is allowed per stage."
+    invalidCondition: "Check the condition and value type."
+    invalidCode: "Create branches for one target require distinct valid code suffixes."
+    invalidMapping: "Complete required mappings and select at least one field."
+    sourceOp: "Source operation"
+    branchKey: "Link key"
+    targetType: "Target"
+    targetOp: "Action"
+    resultCode: "Result"
+    attempts: "Attempts"
+    eventId: "Event ID"
+    revision: "Revision"
+  creation:
+    title: "Creation event rules"
+    enabled: "Active"
+    disabled: "Inactive"
+    draft: "Unpublished changes"
+    event: "Source created"
+    mapping: "Field mapping"
+    target: "Create target"
+    source: "Source field"
+    destination: "Target field"
+    boundary: "Runs on creation under the acting user's permissions. A failure rolls back the chain. Only the latest published version applies."
+    choose: "Select a target creation operation"
+    noTargets: "No compatible enabled target is granted to this tenant."
+    codeSuffix: "Code suffix"
+    nameSuffix: "Name suffix"
+    invalid: "Check required mappings and suffix. Use up to 16 letters, digits, dots, hyphens or underscores."
+    publish: "Publish creation rule"
+    stop: "Disable creation rule"
+    confirm: "New source records will automatically create targets. Existing records are not replayed."
+    stopHint: "Stop future triggers and retain historical records."
+    published: "Creation rule published"
+    stopped: "Creation rule disabled"
+    discard: "Reload and discard unpublished mappings?"
+  runtime:
+    recordTask: "Find and process a notice"
+    number: "Notice number"
+    numberHint: "Enter a full or partial number"
+    chooseNotice: "Select a notice (up to 20 matches)"
+    noNotice: "No accessible notice found. Check the number and permissions."
+    advancedId: "Enter an internal ID instead"
+    approved: "Approved inbound notice"
+    confirmArrival: "Confirm actual arrival"
+    task: "Create inbound task"
+    triggerMode: "Trigger"
+    OFF: "Disabled"
+    ON: "Manual"
+    AUTO: "Automatic on save"
+    active: "Active"
+    event: "First save of the actual arrival date"
+    dateHint: "Select a registered date field"
+    autoHint: "The first save requires a confirmed arrival, template and identity. The notice ID is passed to the task. Failure rolls back the date."
+    apply: "Apply orchestration"
+    applyHint: "Changes apply immediately to future actions in this tenant. Existing dates are not replayed."
+    autoSave: "Save arrival date and create task"
+    HIDDEN: "Hidden"
+    MASKED: "Masked and locked"
+    READ_ONLY: "Read only"
+    fields: "Registered supplemental fields"
+    link: "Cross-object orchestration"
+    policy: "Configure supplemental fields by role in the authorization center. The strictest restriction applies. Hidden, masked and read-only fields cannot be edited."
+    logs: "Latest 50 execution results"
+    key: "Key (ext_ prefix)"
+    add: "Register field"
+    boundary: "Definitions are immutable. Use non-sensitive values only. The original document is unchanged. Numbers allow 18 integer and 6 decimal digits. Dates use YYYY-MM-DD."
+    unsupported: "No executable link is declared."
+    on: "Enable manual link"
+    off: "Disable manual link"
+    source: "Source notice UUID"
+    read: "Open notice"
+    searchNotice: "Find notice"
+    value: "Non-sensitive supplemental value"
+    saveValue: "Save supplemental value"
+    template: "Arrival template"
+    identity: "Arrival identity"
+    identifier: "Vehicle or temporary identifier"
+    PLATED: "Registered vehicle"
+    UNPLATED: "Unregistered vehicle"
+    OTHER: "Non-vehicle arrival"
+    execute: "Register arrival and create task"
+    confirm: "Confirm actual arrival. This creates a real inbound task for notice"
+    created: "Task registered"
+    createdAt: "Executed at"
+    requestId: "Request ID"
+    targetOperation: "Target operation"
+    revision: "Link revision"
+    resultCode: "Result"
+  studio:
+    title: "Object workbench"
+    group0: "Common tasks"
+    group1: "Access and checks"
+    group2: "Governance"
+    declaration: "Start here"
+    model: "Data model"
+    relations: "Relationships"
+    operations: "Operations"
+    lifecycle: "Lifecycle"
+    dataAccess: "Access declaration"
+    capabilities: "Capabilities"
+    configuration: "Orchestration"
+    pages: "Pages and APIs"
+    checks: "Development checks"
+    governance: "Release governance"
+    back: "Back to catalog"
+    unsaved: "Unsaved bindings"
+    extension: "Proposed field key"
+    proposal: "Temporary proposals are for human and AI review. Copy them from Development checks. They are never saved, published or executed."
+    scope: "Domain"
+    resource: "Resource"
+    parentResource: "Parent resource"
+    target: "Select related object"
+    mapping: "Design outcome mapping"
+    operation: "Source operation"
+    reference: "Capability reference"
+    result: "Outcome"
+    state: "Final state"
+    lifecycleHint: "Only declared outcomes are shown. Undeclared transitions are not inferred."
+    operationId: "Operation ID"
+    pagePath: "Page path"
+    method: "HTTP method"
+    apiPath: "API path"
+    revision: "Binding revision"
+    publishHint: "Save and publish apply only to business bindings. Encoders are saved separately. Workflows are managed in the workflow center."
+    source: "Source field"
+    destination: "Target field"
+    discard: "Discard unsaved bindings or temporary proposals?"
+    duplicate: "The field key is already declared."
+    review: "Review the data contract and field protection for the proposed field."
+    incomplete: "Select an outcome, a target operation and both fields."
+    mismatch: "The declared field types do not match."
+    unverified: "Catalog visibility does not grant execution rights. Target inputs, authorization and runtime integration are unverified."
+  impact:
+    title: "Saved dependencies and version impact"
+    hint: "Matches trigger, plan revision, branch and target within the latest 50 visible runs. Matching versions do not imply authorization or success."
+    trigger: "Trigger"
+    revision: "Plan revision"
+    slot: "Branch"
+    stage: "Stage"
+    target: "Target operation"
+    targetVersion: "Referenced version"
+    currentVersion: "Current version"
+    disabled: "Disabled plan"
+    unavailable: "Unavailable target"
+    versionChanged: "Version changed"
+    actionChanged: "Unavailable action"
+    compatible: "Matching declaration"
+    latest: "Latest result"
+  registry:
+    matched: "Matching instance"
+    renderer: "Renderer"
+    title: "Capability directory"
+    hint: "Registered ports and visible consumers. Registration does not establish access or instance health."
+    state: "Implementation"
+    INSTALLED: "Installed"
+    UNAVAILABLE: "Unavailable"
+    UNKNOWN: "Unknown"
+    RETIRED: "Retired"
+    unbound: "No visible references"
+  relation:
+    links: Object links
+    resources: Resource hierarchy
+    searchLinks: Search objects, links or operations
+    searchResources: Search resources, IDs or scopes
+    emptyLinks: No visible links for this object
+    emptyResources: No visible resources for this object
+    source: Source
+    target: Target
+    TENANT: Tenant
+    PLATFORM: Platform
+    edge: "Source → target and versions"
+    kind: "Relationship and cardinality"
+    key: "Key source"
+    operation: "Authorized operation"
+    owner: "Write owner"
+    withdrawal: "Withdrawal"
+    REFERENCE: "Reference"
+    DERIVED: "Derived"
+    CONTAINS: "Contains"
+    ONE: "One"
+    ZERO_OR_ONE: "Zero or one"
+    MANY: "Many"
+    required: "Required"
+    optional: "Optional"
+    RESTRICT: "Restricted"
+    KEEP_HISTORY: "Keep history"
+    EXPLICIT_REVERSAL: "Explicit reversal"
+    traceId: "Enter a complete trace UUID to find older runs"
+    receipts: "Authorized service receipts"
+    WORKFLOW: "Workflow"
+    PRINT: "Print job"
+    EVENT: "Event delivery"
+  directorySearch: "Search operations, contracts, consumers or instances"
+  directoryConsumers: "Visible operations and object versions"
+  directoryInstances: "Current references including drafts"
+  directoryMissing: "No matching option"
+  directoryDisabled: "Disabled"
   capabilityOverview: Shared capabilities
   capabilityOverviewHint: View capabilities that can be linked to workflows, print scenes, or coding rules. Expand an interaction contract to see direct business capabilities.
   noConfigurableCapabilities: This object has no configurable shared capabilities
@@ -1913,6 +2558,7 @@ businessObject:
   checks:
     TYPE_ENABLED: Type Enabled
     PAGE_RELATION: Page Relation
+    COMMAND_UNAVAILABLE: "Typed command handler unavailable"
     PUBLISHED_BINDING: Published Binding
     WORKFLOW_VERSION: Workflow Version
     PRINT_SCENE: Print Scene
@@ -2153,10 +2799,10 @@ printWorkbench:
     horizontal: "Center vertically"
 
 # 主数据五类档案页面文案；不包含权限或业务配置。
-masterData: {"title": "Master data", "person": "Personnel", "partner": "Business partners", "warehouse": "Warehouses", "country-region": "Countries and regions", "product": "Products", "description": "Maintain tenant master records with separate permissions for editing and status changes.", "keyword": "Keyword", "code": "Code", "name": "Name", "status": "Status", "all": "All", "enabled": "Enabled", "disabled": "Disabled", "search": "Search", "reset": "Reset", "create": "Create", "edit": "Edit", "enable": "Enable", "disable": "Disable", "actions": "Actions", "save": "Save", "cancel": "Cancel", "saved": "Saved successfully", "statusSaved": "Status updated", "required": "This field is required", "codeRule": "Use 1–64 letters, numbers, dots, underscores or hyphens", "countryRule": "Enter a two-letter uppercase code", "alpha3Rule": "Enter a three-letter uppercase code", "numericRule": "Enter a three-digit code", "emailRule": "Enter a valid email address", "noPermission": "You do not have permission to view these records", "unavailable": "Data is unavailable. Please retry.", "retry": "Reload", "empty": "No matching records", "confirmDisable": "Disable “{name}” for new business references? Historical records are retained.", "confirmEnable": "Enable “{name}” for business selection?", "confirmTitle": "Change record status", "codeHint": "Codes cannot change after creation and must be unique within this tenant and record type.", "scopeHint": "Tenant public records only. Company usage, company attributes and system extensions are maintained separately.", "countryHint": "Select a parent continent and enter a custom country code, or search standard codes to fill details. Codes cannot change after creation. Standard alpha-3 and numeric codes must match; leading zeros are preserved.", "personHint": "Personnel records are separate from login accounts and organization assignments and do not grant access.", "fields": {"englishName": "English name", "phone": "Phone", "email": "Email", "partnerType": "Partner type", "creditCode": "Registration number", "contactName": "Contact", "address": "Address", "alpha3Code": "Alpha-3 code", "numericCode": "Numeric code", "specification": "Specification", "unit": "Base unit", "barcode": "Barcode", "countryCode": "Country code", "subdivisionType": "Subdivision type", "parentCode": "Parent ISO code", "areaType": "Area type", "capacity": "Capacity (tonnes)", "remarks": "Remarks"}, "partnerTypes": {"CUSTOMER": "Customer", "SUPPLIER": "Supplier", "BOTH": "Customer and supplier"}, "codes": {"DATA_FIELD_WRITE_DENIED": "A protected field cannot be changed or cleared by deleting its detail row.", "PARTNER_ORGANIZATION_REQUIRED": "Select the owning organization.", "MASTER_DATA_DENIED": "You do not have permission for this master data operation.", "MASTER_DATA_INPUT_INVALID": "Check the code, name and required fields.", "MASTER_DATA_CODE_CONFLICT": "This code already exists. Check whether the record was already created.", "MASTER_DATA_CHANGED": "The record has changed or is unavailable. Keep your input and reload to verify.", "STORAGE_ACTIVE_CHILDREN": "Disable all active child areas or locations first."}, "subdivision": "Administrative subdivisions", "selectGeography": "Search standard codes", "geographyUnavailable": "Standard codes are unavailable. Reload; if this persists, update and restart the backend.", "storage-area": "Storage areas", "storage-location": "Storage locations"}
+masterData: {"recordVersion": "Version", "title": "Master data", "person": "Personnel", "partner": "Business partners", "warehouse": "Warehouses", "country-region": "Countries and regions", "product": "Products", "description": "Maintain tenant master records with separate permissions for editing and status changes.", "keyword": "Keyword", "code": "Code", "name": "Name", "status": "Status", "all": "All", "enabled": "Enabled", "disabled": "Disabled", "search": "Search", "reset": "Reset", "create": "Create", "edit": "Edit", "enable": "Enable", "disable": "Disable", "actions": "Actions", "save": "Save", "cancel": "Cancel", "saved": "Saved successfully", "statusSaved": "Status updated", "required": "This field is required", "codeRule": "Use 1–64 letters, numbers, dots, underscores or hyphens", "countryRule": "Enter a two-letter uppercase code", "alpha3Rule": "Enter a three-letter uppercase code", "numericRule": "Enter a three-digit code", "emailRule": "Enter a valid email address", "noPermission": "You do not have permission to view these records", "unavailable": "Data is unavailable. Please retry.", "retry": "Reload", "empty": "No matching records", "confirmDisable": "Disable “{name}” for new business references? Historical records are retained.", "confirmEnable": "Enable “{name}” for business selection?", "confirmTitle": "Change record status", "codeHint": "Codes cannot change after creation and must be unique within this tenant and record type.", "scopeHint": "Tenant public records only. Company usage, company attributes and system extensions are maintained separately.", "countryHint": "Select a parent continent and enter a custom country code, or search standard codes to fill details. Codes cannot change after creation. Standard alpha-3 and numeric codes must match; leading zeros are preserved.", "personHint": "Personnel records are separate from login accounts and organization assignments and do not grant access.", "fields": {"englishName": "English name", "phone": "Phone", "email": "Email", "partnerType": "Partner type", "creditCode": "Registration number", "contactName": "Contact", "address": "Address", "alpha3Code": "Alpha-3 code", "numericCode": "Numeric code", "specification": "Specification", "unit": "Base unit", "barcode": "Barcode", "countryCode": "Country code", "subdivisionType": "Subdivision type", "parentCode": "Parent ISO code", "areaType": "Area type", "capacity": "Capacity (tonnes)", "remarks": "Remarks"}, "partnerTypes": {"CUSTOMER": "Customer", "SUPPLIER": "Supplier", "BOTH": "Customer and supplier"}, "codes": {"DATA_FIELD_WRITE_DENIED": "A protected field cannot be changed or cleared by deleting its detail row.", "PARTNER_ORGANIZATION_REQUIRED": "Select the owning organization.", "MASTER_DATA_DENIED": "You do not have permission for this master data operation.", "MASTER_DATA_INPUT_INVALID": "Check the code, name and required fields.", "MASTER_DATA_CODE_CONFLICT": "This code already exists. Check whether the record was already created.", "MASTER_DATA_CHANGED": "The record has changed or is unavailable. Keep your input and reload to verify.", "STORAGE_ACTIVE_CHILDREN": "Disable all active child areas or locations first."}, "subdivision": "Administrative subdivisions", "selectGeography": "Search standard codes", "geographyUnavailable": "Standard codes are unavailable. Reload; if this persists, update and restart the backend.", "storage-area": "Storage areas", "storage-location": "Storage locations"}
 
 # 人员档案字段、明细及多对多关联文案；不包含配置或真实人员数据。
-personnel: {"view": "View", "title": "Personnel profile", "basic": "Basic information", "system": "System information", "code": "Personnel code", "name": "Chinese name", "createdName": "Created by", "createdAt": "Created at", "updatedName": "Modified by", "updatedAt": "Modified at", "unknownHistory": "Not recorded for historical data", "back": "Back to list", "new": "Create personnel", "details": "Profile details", "assignments": "Linked tenant accounts", "organizationId": "Organization", "positionId": "Position", "memberId": "Tenant account", "organizationName": "Organization", "userName": "Linked user", "active": "Active link", "inactive": "Unavailable link", "addDetail": "Add detail", "editDetail": "Edit detail", "deleteDetail": "Delete detail", "addAssignment": "Link account", "editAssignment": "Edit account link", "unassign": "Remove link", "confirmDelete": "Delete this {section} detail? The personnel record will be retained.", "confirmUnassign": "Remove the link with “{name}”? This user will no longer represent this person through this link.", "dirty": "Save or discard changes to the basic profile before editing details or links.", "saveFirst": "Save the personnel record before adding details or organization users.", "discard": "Discard unsaved changes and return to the list?", "discardAction": "Discard changes", "reloadWarning": "Reloading discards unsaved input. Continue?", "assignmentHint": "Link active accounts in this tenant. Organizations and positions belong to people, not accounts. Links grant no business permissions.", "organizationHint": "Personnel affiliations and appointments are the sole source of business organization. Maintain primary affiliation and validity separately.", "required": "This field is required", "dateRange": "End date cannot precede start date", "birthFuture": "Date of birth cannot be in the future", "status": "Record status", "employmentStatus": "Employment status", "retry": "Reload", "readOnly": "Read-only profile", "saved": "Saved successfully", "all": "All", "enabled": "Enabled", "disabled": "Disabled", "latestLoadFailed": "Saved, but the latest profile could not be loaded. Reload to verify before submitting again.", "fields": {"englishName": "English name", "gender": "Gender", "birthDate": "Date of birth", "ethnicity": "Ethnicity", "nativePlace": "Native place", "politicalStatus": "Political affiliation", "identityType": "Identity document type", "identityNumber": "Identity document number", "phone": "Phone", "email": "Email", "workNature": "Employment type", "bloodType": "Blood type", "emergencyContact": "Emergency contact", "emergencyPhone": "Emergency phone", "maritalStatus": "Marital status", "hobbies": "Interests and skills", "skillLevel": "Skill level", "educationLevel": "Highest education", "employmentStatus": "Employment status", "remarks": "Remarks", "certificateType": "Certificate type", "certificateNumber": "Certificate number", "certificateStatus": "Certificate status", "passedOn": "Passed on", "startsOn": "Start date", "endsOn": "End date", "trainingName": "Training name", "provider": "Provider", "result": "Result", "awardName": "Award", "issuer": "Issuing authority", "awardedOn": "Award date", "contactType": "Contact type", "contactValue": "Contact value", "addressType": "Address type", "countryRegion": "Country or region", "province": "Province or state", "city": "City", "address": "Address", "postalCode": "Postal code", "employer": "Employer", "department": "Department", "jobTitle": "Job title", "recordType": "Record type", "reason": "Reason", "recordedOn": "Record date", "school": "School", "major": "Major", "degree": "Degree", "isPrimary": "Primary organization", "enabled": "Relationship enabled"}, "sections": {"organizations": "Organizations", "positions": "Positions", "certificates": "Certificates", "training": "Training", "awards": "Awards", "contacts": "Contact methods", "addresses": "Addresses", "workHistory": "Work history", "rewardsPenalties": "Rewards and penalties", "education": "Education history"}, "choices": {"MALE": "Male", "FEMALE": "Female", "OTHER": "Other", "UNDISCLOSED": "Undisclosed", "NATIONAL_ID": "National ID", "PASSPORT": "Passport", "FULL_TIME": "Full-time", "PART_TIME": "Part-time", "CONTRACT": "Contract", "INTERN": "Intern", "A": "A", "B": "B", "AB": "AB", "O": "O", "UNKNOWN": "Unknown", "SINGLE": "Single", "MARRIED": "Married", "DIVORCED": "Divorced", "WIDOWED": "Widowed", "ACTIVE": "Employed", "PROBATION": "Probation", "LEAVE": "Left employment", "RETIRED": "Retired", "VALID": "Valid", "EXPIRED": "Expired", "REVOKED": "Revoked", "PENDING": "Pending", "REWARD": "Reward", "PENALTY": "Penalty", "PRIMARY": "Primary school", "JUNIOR_HIGH": "Junior high school", "SENIOR_HIGH": "High school", "VOCATIONAL": "Vocational school", "ASSOCIATE": "Associate degree", "BACHELOR": "Bachelor degree", "MASTER": "Master degree", "DOCTOR": "Doctoral degree", "JUNIOR": "Junior", "INTERMEDIATE": "Intermediate", "SENIOR": "Senior", "TECHNICIAN": "Technician", "SENIOR_TECHNICIAN": "Senior technician", "true": "Yes", "false": "No"}, "codes": {"PERSON_NOT_FOUND": "Personnel record is unavailable.", "PERSON_USER_UNAVAILABLE": "The account is unavailable in this tenant.", "PERSON_USER_DUPLICATE": "This organization and user link already exists.", "PERSON_ORGANIZATION_UNAVAILABLE": "The organization or position is unavailable in this tenant.", "PERSON_CONTEXT_REQUIRED": "Select a valid personnel identity and business organization."}, "profileDetails": "Additional information", "collapseDetails": "Collapse additional information", "expandDetails": "Expand additional information"}
+personnel: {"invalidRemarks": "Enter at most 500 characters without tabs, line breaks or other control characters.", "view": "View", "title": "Personnel profile", "basic": "Basic information", "system": "System information", "code": "Personnel code", "name": "Chinese name", "createdName": "Created by", "createdAt": "Created at", "updatedName": "Modified by", "updatedAt": "Modified at", "unknownHistory": "Not recorded for historical data", "back": "Back to list", "new": "Create personnel", "details": "Profile details", "assignments": "Linked tenant accounts", "organizationId": "Organization", "positionId": "Position", "memberId": "Tenant account", "organizationName": "Organization", "userName": "Linked user", "active": "Active link", "inactive": "Unavailable link", "addDetail": "Add detail", "editDetail": "Edit detail", "deleteDetail": "Delete detail", "addAssignment": "Link account", "editAssignment": "Edit account link", "unassign": "Remove link", "confirmDelete": "Delete this {section} detail? The personnel record will be retained.", "confirmUnassign": "Remove the link with “{name}”? This user will no longer represent this person through this link.", "dirty": "Save or discard changes to the basic profile before editing details or links.", "saveFirst": "Save the personnel record before adding details or organization users.", "discard": "Discard unsaved changes and return to the list?", "discardAction": "Discard changes", "reloadWarning": "Reloading discards unsaved input. Continue?", "assignmentHint": "Link active accounts in this tenant. Organizations and positions belong to people, not accounts. Links grant no business permissions.", "organizationHint": "Personnel affiliations and appointments are the sole source of business organization. Maintain primary affiliation and validity separately.", "required": "This field is required", "dateRange": "End date cannot precede start date", "birthFuture": "Date of birth cannot be in the future", "status": "Record status", "employmentStatus": "Employment status", "retry": "Reload", "readOnly": "Read-only profile", "saved": "Saved successfully", "all": "All", "enabled": "Enabled", "disabled": "Disabled", "latestLoadFailed": "Saved, but the latest profile could not be loaded. Reload to verify before submitting again.", "fields": {"englishName": "English name", "gender": "Gender", "birthDate": "Date of birth", "ethnicity": "Ethnicity", "nativePlace": "Native place", "politicalStatus": "Political affiliation", "identityType": "Identity document type", "identityNumber": "Identity document number", "phone": "Phone", "email": "Email", "workNature": "Employment type", "bloodType": "Blood type", "emergencyContact": "Emergency contact", "emergencyPhone": "Emergency phone", "maritalStatus": "Marital status", "hobbies": "Interests and skills", "skillLevel": "Skill level", "educationLevel": "Highest education", "employmentStatus": "Employment status", "remarks": "Remarks", "certificateType": "Certificate type", "certificateNumber": "Certificate number", "certificateStatus": "Certificate status", "passedOn": "Passed on", "startsOn": "Start date", "endsOn": "End date", "trainingName": "Training name", "provider": "Provider", "result": "Result", "awardName": "Award", "issuer": "Issuing authority", "awardedOn": "Award date", "contactType": "Contact type", "contactValue": "Contact value", "addressType": "Address type", "countryRegion": "Country or region", "province": "Province or state", "city": "City", "address": "Address", "postalCode": "Postal code", "employer": "Employer", "department": "Department", "jobTitle": "Job title", "recordType": "Record type", "reason": "Reason", "recordedOn": "Record date", "school": "School", "major": "Major", "degree": "Degree", "isPrimary": "Primary organization", "enabled": "Relationship enabled"}, "sections": {"organizations": "Organizations", "positions": "Positions", "certificates": "Certificates", "training": "Training", "awards": "Awards", "contacts": "Contact methods", "addresses": "Addresses", "workHistory": "Work history", "rewardsPenalties": "Rewards and penalties", "education": "Education history"}, "choices": {"MALE": "Male", "FEMALE": "Female", "OTHER": "Other", "UNDISCLOSED": "Undisclosed", "NATIONAL_ID": "National ID", "PASSPORT": "Passport", "FULL_TIME": "Full-time", "PART_TIME": "Part-time", "CONTRACT": "Contract", "INTERN": "Intern", "A": "A", "B": "B", "AB": "AB", "O": "O", "UNKNOWN": "Unknown", "SINGLE": "Single", "MARRIED": "Married", "DIVORCED": "Divorced", "WIDOWED": "Widowed", "ACTIVE": "Employed", "PROBATION": "Probation", "LEAVE": "Left employment", "RETIRED": "Retired", "VALID": "Valid", "EXPIRED": "Expired", "REVOKED": "Revoked", "PENDING": "Pending", "REWARD": "Reward", "PENALTY": "Penalty", "PRIMARY": "Primary school", "JUNIOR_HIGH": "Junior high school", "SENIOR_HIGH": "High school", "VOCATIONAL": "Vocational school", "ASSOCIATE": "Associate degree", "BACHELOR": "Bachelor degree", "MASTER": "Master degree", "DOCTOR": "Doctoral degree", "JUNIOR": "Junior", "INTERMEDIATE": "Intermediate", "SENIOR": "Senior", "TECHNICIAN": "Technician", "SENIOR_TECHNICIAN": "Senior technician", "true": "Yes", "false": "No"}, "codes": {"PERSON_NOT_FOUND": "Personnel record is unavailable.", "PERSON_USER_UNAVAILABLE": "The account is unavailable in this tenant.", "PERSON_USER_DUPLICATE": "This organization and user link already exists.", "PERSON_ORGANIZATION_UNAVAILABLE": "The organization or position is unavailable in this tenant.", "PERSON_CONTEXT_REQUIRED": "Select a valid personnel identity and business organization."}, "profileDetails": "Additional information", "collapseDetails": "Collapse additional information", "expandDetails": "Expand additional information"}
 
 # 人员身份模型：组织任职使用人员，不再使用账号成员。
 identityModel: {"person": "Person", "select": "Select personnel identity", "none": "No personnel identity", "empty": "No personnel and organization is available. Contact an administrator."}
@@ -2362,6 +3008,7 @@ productMeasurement:
   PACKAGING: "Fixed packaging"
   MEASURED: "Measured"
 productCatalog:
+  invalidTemplateSelection: "Replace or clear unavailable template versions before publishing."
   defaultSPEC: "Default specification template"
   defaultSKU: "Default SKU template"
   defaultBATCH: "Default batch template"
@@ -2658,6 +3305,7 @@ productApproval:
   hint: "Submitting a complete product freezes its basis. Handle or withdraw it in the existing workflow workbench. Final approval still requires explicit authorized activation; edits require a new review. A configured workflow and an eligible organization are required."
 
 coding:
+  duplicateRuleKey: "This rule identifier already exists. Choose another or add a version to the existing rule."
   ruleSearch: "Rule key or name"
   saveBinding: "Save binding"
   saveBindingHint: "Coding bindings take effect when saved here; business binding publication is separate. The rule version is fixed, and the field and rule reference freeze after the first issue."
@@ -2785,6 +3433,7 @@ inventoryOverview:
 inboundNotice: {"driverName": "Driver name", "driverPhone": "Contact phone", "driverIdNumber": "Identification number", "sku": "SKU", "approvedQuantityHint": "Caps cumulative confirmed receipts across batches in the inventory unit. Confirmation is rejected if it exceeds the limit.", "applyLine": "Apply line", "removeLineConfirm": "Remove this line from the inbound notice draft?", "appointmentNo": "Upstream document number (optional)", "appointmentNoPlaceholder": "Appointment or other upstream document number", "plannedConveyance": "Vehicle plate or vessel number", "plannedConveyancePlaceholder": "Vehicle plate or vessel number", "contractNo": "Contract number", "issuedAt": "Issued at", "expectedArrivalAt": "Expected arrival time", "noticeNo": "Inbound notice number", "noticeNoPlaceholder": "Generated if left blank", "remark": "Notes", "line": "Line", "removeLine": "Remove line", "addLine": "Add line", "plannedQuantity": "Planned quantity", "approvedQuantity": "Approved limit", "receivedQuantity": "Received quantity", "arrivalBatchNo": "Arrival batch number", "receiptBatchNo": "Receipt batch number", "requiredNumber": "Enter a valid inbound notice number.", "lineId": "Notice line ID", "identityKind": "Item type", "productVersion": "Product version", "flowVersion": "Flow version", "locationId": "Location ID", "operations": "Actions", "lines": "Notice lines", "custodies": "Custody batches", "takeCustody": "Record custody", "receive": "Confirm receipt", "states": {"PENDING_APPROVAL": "Pending approval", "REJECTED": "Rejected", "DRAFT": "Draft", "ISSUED": "Issued", "RECEIVING": "Receiving", "COMPLETED": "Completed", "CLOSED": "Closed", "CANCELLED": "Cancelled"}}
 
 attachments:
+  uploaderIdHint: "Enter the uploader account ID (UUID)."
   policies: Attachment policies
   ledger: Attachments
   upload: Upload attachment
@@ -2833,6 +3482,13 @@ eventWorkbench:
   tenantScope: Tenant event
   unknownEvent: Unnamed event type
   unknownConsumer: Unnamed subscription
+  connectorTitle: "Outbound connector"
+  protocol: "Signature protocol and version"
+  timeoutMillis: "Connection or read timeout (ms)"
+  writeAttempts: "Maximum writes per delivery"
+  reconciliation: "Instance reconciliation"
+  needsCheck: "Unconfirmed result"
+  noPending: "No unresolved requests"
   unknownExecutor: Unnamed executor
   unknownFailure: Execution failed. See technical details.
   typeCode: Event type code
@@ -2843,12 +3499,15 @@ eventWorkbench:
   eventNames:
     INBOUND_RECEIPT_POSTED: Inbound receipt posted
     INBOUND_QUALITY_DECIDED: Inbound quality decision recorded
+    OBJECT_ACTION: Business operation branch
     AUTHORITY_INVALIDATED: Authority change applied
     INTEGRATION_AUTHORITY_CHANGED: Integration client authority changed
   consumerNames:
+    isolated-receipt-v1: "Isolated receipt"
     inbound-batch-quality: Inbound batch quality
     authority-invalidation: Authority change receipt
   executorNames:
+    isolated-receipt-v1: "Signed loopback delivery"
     inbound-batch-quality: Batch quality updater
     authority-invalidation: Authority event handler
   failureNames:
@@ -2871,6 +3530,7 @@ eventWorkbench:
   eventGroups:
     INBOUND_RECEIPT_POSTED: Warehouse management
     INBOUND_QUALITY_DECIDED: Warehouse management
+    OBJECT_ACTION: Business objects
     AUTHORITY_INVALIDATED: Permission management
     INTEGRATION_AUTHORITY_CHANGED: Permission management
   refreshTopology: Refresh subscriptions
@@ -2889,6 +3549,7 @@ eventWorkbench:
   filterDelivery: Filter timeline by consumer
   postReceipt: Post inbound receipt
   decideQuality: Decide inbound quality
+  objectAction: Business operation committed
   batchQualityProjection: Update inbound batch quality projection
   authorityChanges: Change authority configuration
   integrationChanges: Change integration client authority
@@ -2953,4 +3614,317 @@ loginWarehouse:
   title: Select login warehouse
   empty: No enabled warehouse is available
   confirm: Confirm warehouse
-  authorizePersonnel: Warehouse personnel authorization
+
+errorMessages:
+  catalog: Global error catalog
+  confirmDiscard: Discard the unsaved draft changes?
+  module: Module
+  languageRelease: Language release
+  catalogOnly: Catalog only
+  unknown: Unregistered
+  noParameters: No parameters
+  owner: Owner
+  category: Category
+  notPublished: Unpublished
+  owners:
+    identity: Account and identity
+    organization: Master data and organization
+  categories:
+    INVALID_REQUEST: Invalid request
+    CONFLICT: Conflict
+    AUTHENTICATION_REQUIRED: Authentication required
+    ACCESS_DENIED: Access denied
+    RESOURCE_UNAVAILABLE: Resource unavailable
+    BUSINESS_REJECTED: Business rule rejected
+    RATE_LIMITED: Rate limited
+    EXECUTION_CONTRACT: Execution contract violation
+    SYSTEM_FAILURE: System failure
+    DEPENDENCY_UNAVAILABLE: Dependency unavailable
+  code: Error code
+  chinese: Simplified Chinese
+  english: English
+  parameters: Allowed parameters
+  save: Save draft
+  preview: Preview
+  publish: Publish
+  rollback: Roll back
+  confirmPublish: Publish the saved Chinese and English draft?
+  confirmRollback: Restore and activate this historical version?
+  saved: Draft saved
+  published: Messages published
+  history: Release history
+  version: Version
+  actor: Published by
+  publishedAt: Published at
+  actions: Actions
+  active: Active
+  errors:
+    AUDIT_QUERY_DENIED: "This operation is not authorized."
+    AUTHORIZATION_MANAGEMENT_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_ACCESS_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_APPROVAL_UNSUPPORTED: "This operation is not authorized."
+    BUSINESS_OBJECT_COMMAND_UNAVAILABLE: "This operation is not authorized."
+    BUSINESS_OBJECT_CONFIGURATION_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_DATA_ACCESS_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_DIRECT_UNSUPPORTED: "This operation is not authorized."
+    BUSINESS_OBJECT_FIELD_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_FIELD_UNDECLARED: "This operation is not authorized."
+    BUSINESS_OBJECT_INPUT_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_OPERATION_API_ONLY: "This operation is not authorized."
+    BUSINESS_OBJECT_OPERATION_UNAVAILABLE: "This operation is not authorized."
+    BUSINESS_OBJECT_PLATFORM_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RECORD_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RESOLUTION_DENIED: "This operation is not authorized."
+    BUSINESS_OBJECT_RESULT_UNDECLARED: "This operation is not authorized."
+    CODING_ACCESS_DENIED: "This operation is not authorized."
+    CODING_UNAVAILABLE: "This operation is not authorized."
+    DATA_FIELD_WRITE_DENIED: "This operation is not authorized."
+    DICTIONARY_MANAGEMENT_DENIED: "This operation is not authorized."
+    ERROR_MESSAGE_ACCESS_DENIED: "This operation is not authorized."
+    MASTER_DATA_DENIED: "This operation is not authorized."
+    NAVIGATION_DENIED: "This operation is not authorized."
+    ORGANIZATION_CREATE_SCOPE_REQUIRED: "This operation is not authorized."
+    ORGANIZATION_DATA_ACCESS_DENIED: "This operation is not authorized."
+    PARAMETER_MANAGEMENT_DENIED: "This operation is not authorized."
+    PARTNER_SCOPE_REQUIRED: "This operation is not authorized."
+    PLATFORM_DENIED: "This operation is not authorized."
+    PRINT_ACCESS_DENIED: "This operation is not authorized."
+    ROLE_MANAGEMENT_DENIED: "This operation is not authorized."
+    TENANT_UNAVAILABLE: "This operation is not authorized."
+    ERROR_MESSAGE_CHANGED: "The message version changed. Refresh and try again."
+    ERROR_MESSAGE_INVALID: "Check the message text, placeholders, and version."
+    INVALID_CLIENT_AUTHORITY: "The client authorization has expired."
+    MFA_CHALLENGE_INVALID: "The verification information is invalid or expired. Verify again."
+    PASSWORD_RECOVERY_INVALID: "The recovery information is invalid or expired."
+    PERSON_CONTEXT_INVALID: "Select a valid personnel identity again."
+    PERSON_CONTEXT_REQUIRED: "Select an available personnel identity first."
+    BUSINESS_ACCESS_DENIED: "This operation is not authorized."
+    CALLBACK_DENIED: "This operation is not authorized."
+    INBOUND_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_DOCUMENT_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_EXECUTION_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_FIELD_DENIED: "This operation is not authorized."
+    INBOUND_METER_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_QUEUE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_RECEIPT_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SAMPLE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SITE_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_SITE_COMMAND_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_LIST_ACCESS_DENIED: "This operation is not authorized."
+    INBOUND_TASK_VEHICLE_FIELD_FORBIDDEN: "This operation is not authorized."
+    INBOUND_TEMPLATE_ACCESS_DENIED: "This operation is not authorized."
+    INSTANCE_DENIED: "This operation is not authorized."
+    MEMBER_NOT_ACTIVE: "This operation is not authorized."
+    OUTBOUND_ACCESS_DENIED: "This operation is not authorized."
+    TASK_ASSIGNMENT_EXPIRED: "This operation is not authorized."
+    TASK_DENIED: "This operation is not authorized."
+    WITHDRAWAL_DENIED: "This operation is not authorized."
+    WORKFLOW_DENIED: "This operation is not authorized."
+    AMAP_KEY_DENIED: "This map request is not authorized."
+    AMAP_PROXY_BUSY: "Too many map requests. Try again later."
+    AUTHENTICATION_REQUIRED: "Sign in to continue."
+    BEARER_REQUIRED: "Use an authenticated client to access this endpoint."
+    CONTEXT_UNAVAILABLE: "The current workspace context is temporarily unavailable. Try again later."
+    HTTP_ACCESS_DENIED: "This request is not authorized."
+    HTTP_AUTHENTICATION_REQUIRED: "Sign in to continue."
+    HTTP_RATE_LIMITED: "Too many requests. Try again later."
+    HTTP_SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Try again later."
+    MFA_STEP_UP_REQUIRED: "Complete security verification first."
+    MFA_UNAVAILABLE: "Security verification is temporarily unavailable. Try again later."
+    SERVICE_OPERATION_NOT_AUTHORIZED: "This operation is not authorized."
+    SESSION_EXPIRED: "Your session has expired. Sign in again."
+    TENANT_CONTEXT_CHANGED: "The tenant context changed. Refresh and try again."
+    TENANT_REQUIRED: "Select an available tenant first."
+    SESSION_NOT_FOUND: "The session is no longer available."
+    INVALID_TENANT_CONTEXT: "Check the tenant context parameters."
+    HTTP_INVALID_REQUEST: "Check the request content."
+    HTTP_RESOURCE_UNAVAILABLE: "The requested resource is unavailable."
+    AMAP_PROXY_NOT_CONFIGURED: "The map service is currently unavailable."
+    AMAP_RESPONSE_INVALID: "The map service returned a response that could not be processed."
+    AMAP_UPSTREAM_UNAVAILABLE: "The map service is temporarily unavailable. Try again later."
+    AMAP_WEB_KEY_NOT_CONFIGURED: "The web map is currently unavailable."
+    BUSINESS_OBJECT_BINDINGS_UNAVAILABLE: "Workflow business object bindings are temporarily unavailable."
+    BUSINESS_OBJECT_DRIVER_UNAVAILABLE: "The execution service required for this operation is temporarily unavailable."
+    INBOUND_SITE_CHANNEL_DISABLED: "The inbound command channel is disabled for this site."
+    INBOUND_SITE_CHANNEL_UNAVAILABLE: "The inbound command channel is temporarily unavailable. Try again later."
+    OBJECT_DIAGNOSTIC_UNAVAILABLE: "Business object diagnostics are temporarily unavailable."
+    INTERACTION_TRIGGER_UNSUPPORTED: "This business operation does not support the selected interaction trigger."
+    PARTNER_UNAVAILABLE: "The integration service is temporarily unavailable. Try again later."
+    BUSINESS_OBJECT_ACTION_INVALID: "Check the business object action configuration."
+    BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED: "Configure the approval contract for this operation first."
+    BUSINESS_OBJECT_APPROVAL_REQUIRED: "Complete the required approval for this operation."
+    BUSINESS_OBJECT_BASIS_INVALID: "Check the business object basis data."
+    BUSINESS_OBJECT_COMMAND_INVALID: "Check the business object command parameters."
+    BUSINESS_OBJECT_COMMAND_REQUIRED: "Provide the command data required by this operation."
+    BUSINESS_OBJECT_DIRECT_FLOW_INVALID: "Check the direct execution and workflow configuration."
+    BUSINESS_OBJECT_FIELD_INVALID: "Check the business object field configuration."
+    BUSINESS_OBJECT_INPUT_INVALID: "Check the business object request content."
+    BUSINESS_OBJECT_OPERATION_INVALID: "Check the business object operation identifier."
+    BUSINESS_OBJECT_PRINT_CONTRACT_MISMATCH: "The print contract does not match the business object data."
+    BUSINESS_OBJECT_REQUEST_KEY_REQUIRED: "Provide a valid request identifier for the business operation."
+    BUSINESS_OBJECT_RESOLUTION_MISMATCH: "The current resolution does not match the business operation configuration."
+    BUSINESS_OBJECT_SERVICE_UNDECLARED: "The service required by this operation has not been declared."
+    BUSINESS_OBJECT_STATE_CONFLICT: "The business record state changed. Refresh and try again."
+    BUSINESS_OBJECT_TENANT_UNAVAILABLE: "The tenant required by this operation is unavailable."
+    BUSINESS_OBJECT_TYPE_UNAVAILABLE: "The business object type is unavailable."
+    BUSINESS_OBJECT_VERSION_INVALID: "Check the business record version."
+    BUSINESS_CONFIRMATION_REQUIRED: "The business operation is pending confirmation. Complete it before retrying."
+    CALLBACK_CONFLICT: "The callback conflicts with a result already processed."
+    CALLBACK_NOT_WAITING: "The workflow is not waiting for this callback."
+    CAPABILITY_UNAVAILABLE: "The business capability required by the workflow is unavailable."
+    BUSINESS_OBJECT_BINDING_REQUIRED: "This workflow operation requires a business object binding."
+    IDEMPOTENCY_CONFLICT: "The same idempotency key was used for a different request."
+    IDEMPOTENCY_KEY_REQUIRED: "Provide an idempotency key that meets the API requirements."
+    CURRENT_SESSION: "Sign out to end the current session."
+    PRINT_JSON_TOO_LARGE: "The print data exceeds the size limit."
+    ATTACHMENT_CONFLICT: "The attachment state conflicts with this operation. Refresh and try again."
+    ATTACHMENT_NOT_FOUND: "The attachment is unavailable for download."
+    ATTACHMENT_POLICY_CHANGED: "The attachment policy changed. Refresh before editing."
+    INVALID_ATTACHMENT: "Check the attachment and upload parameters."
+    INVALID_ATTACHMENT_FILTER: "Check the attachment filters."
+    INVALID_ATTACHMENT_POLICY: "Check the attachment policy status, size limit, and version."
+    DELIVERY_NOT_RETRYABLE: "The delivery cannot be retried in its current state."
+    EVENT_NOT_FOUND: "The event is unavailable. Refresh the list."
+    INVALID_EVENT_FILTER: "Check the event filters."
+    INVALID_RETRY_REASON: "Enter a retry reason of 1–200 characters."
+    INVALID_SUBSCRIPTION_STATE: "Select the target state and enter a reason of 1–200 characters."
+    SUBSCRIPTION_NOT_MANAGEABLE: "This operation is unavailable for the subscription."
+    TASK_NOT_MANUAL: "The task is not currently awaiting manual handling."
+    INVALID_AUTHORIZATION_INPUT: "Check the authorization settings."
+    INVALID_OBJECT_DIAGNOSTIC_INPUT: "Check the business object identifier and diagnostic parameters."
+    OBJECT_NOT_ACCESSIBLE: "The record is unavailable for viewing."
+    INVALID_PAGINATION: "The pagination parameters are outside the allowed range."
+    INVITATION_INVALID: "The invitation is unavailable. Check the current account or request a new invitation."
+    INTEGRATION_CHANGED: "The integration client changed. Refresh the page."
+    INVALID_INTEGRATION_INPUT: "Check the integration parameters and tenant status."
+    DICTIONARY_ITEM_UNAVAILABLE: "The dictionary item is unavailable."
+    REFERENCE_NOT_FOUND: "The reference registration is unavailable."
+    INVALID_PARTNER_INPUT: "Check the reference registration parameters."
+    INVALID_PARTNER_QUERY: "Check the dictionary query parameters."
+    AMAP_REQUEST_INVALID: "Check the map request parameters."
+    PRODUCT_RUNTIME_INPUT_UNDECLARED: "The product operation contains undeclared input."
+    SECRET_ROTATION_ACTIVE: "The secret rotation transition window is still active."
+    PRINT_BUSINESS_OBJECT_NOT_FOUND: "The business object required for printing is unavailable."
+    PRINT_DEVICE_NOT_FOUND: "The print device is unavailable. Refresh the device list."
+    PRINT_DOCUMENT_NOT_FOUND: "The print document is unavailable. Refresh and try again."
+    PRINT_IDEMPOTENCY_CONFLICT: "This request identifier was used for different print content."
+    PRINT_JOB_NOT_FOUND: "The print job is unavailable. Refresh the job list."
+    PRINT_JSON_INVALID: "Check the print data JSON format."
+    PRINT_JSON_OBJECT_REQUIRED: "The print configuration must be a JSON object."
+    PRINT_JSON_TOO_DEEP: "The print configuration is nested too deeply."
+    PRINT_OUTPUT_NOT_FOUND: "The print output is unavailable. Refresh and try again."
+    PRINT_PDF_INVALID: "This PDF cannot be used. Check its format and contents."
+    PRINT_PREVIEW_NOT_READY: "Print preview is not ready. Refresh its status."
+    PRINT_RECEIPT_STATE_INVALID: "The print receipt state is invalid. Check it."
+    PRINT_REPRINT_REASON_REQUIRED: "Enter a valid reprint reason."
+    PRINT_SCENE_TEMPLATE_INVALID: "The print scene does not match the selected template."
+    PRINT_SCENE_UNAVAILABLE: "The print scene is unavailable. Check the configuration."
+    PRINT_TEMPLATE_NOT_PUBLISHED: "The selected template is unpublished or disabled."
+    PRINT_USE_SCENE_REQUIRED: "Select a configured print scene."
+    INVALID_CODE: "Check the code format."
+    INVALID_NAME: "Check the name format and length."
+    INVALID_ORGANIZATION_NAME: "Use 1 to 100 characters for the organization name."
+    MASTER_DATA_CHANGED: "The master data changed. Reload and try again."
+    MASTER_DATA_CODE_CONFLICT: "The master data code conflicts with an existing record."
+    MASTER_DATA_INPUT_INVALID: "Check the master data input and query parameters."
+    MASTER_DATA_INVALID: "Check the master data request parameters."
+    ORGANIZATION_COMMAND_INVALID: "Check the organization operation parameters."
+    ORGANIZATION_HAS_MEMBERS: "Remove the member assignments before deleting the organization."
+    ORGANIZATION_NOT_FOUND: "The organization unit is unavailable. Reload the list."
+    PARTNER_ORGANIZATION_REQUIRED: "Select the business partner's organization first."
+    PERSON_NOT_FOUND: "The personnel record is unavailable. Refresh the list."
+    PERSON_ORGANIZATION_UNAVAILABLE: "The personnel organization is unavailable. Select another organization."
+    PERSON_USER_DUPLICATE: "This personnel-to-account association already exists."
+    PERSON_USER_UNAVAILABLE: "The selected account is unavailable for this personnel association."
+    PRODUCT_ORGANIZATION_REQUIRED: "Select the product's organization first."
+    PRODUCT_V1_CHANGED: "The product record changed. Reload it."
+    PRODUCT_V1_CONFLICT: "The product data conflicts with an existing constraint. Check the record."
+    PRODUCT_V1_INPUT_INVALID: "Check the product input."
+    STORAGE_ACTIVE_CHILDREN: "Active child areas or locations remain. Handle them first."
+    INBOUND_RECEIPT_DEDUCTION_EVIDENCE_REQUIRED: "Add the deduction evidence before saving."
+    INBOUND_RECEIPT_DEDUCTION_INVALID: "Check the receipt deduction."
+    INBOUND_RECEIPT_DRAFT_DUPLICATE: "A receipt draft already exists. Open the existing draft."
+    INBOUND_RECEIPT_DRAFT_INPUT_INVALID: "Check the receipt draft input."
+    INBOUND_RECEIPT_DRAFT_SNAPSHOT_CONFLICT: "The receipt draft basis changed. Refresh and try again."
+    INBOUND_RECEIPT_DRAFT_STATE_CONFLICT: "The current receipt draft state does not allow this operation."
+    INBOUND_RECEIPT_DRAFT_VERSION_CONFLICT: "The receipt draft changed. Reload it."
+    INBOUND_RECEIPT_NOTICE_LIMIT_OR_UNIT_CONFLICT: "Check the remaining receivable quantity and unit on the notice."
+    INBOUND_RECEIPT_POSTABLE_DRAFT_REQUIRED: "Prepare a postable receipt draft first."
+    INBOUND_RECEIPT_POST_DUPLICATE: "This receipt already has a posting record. Check it first."
+    INBOUND_RECEIPT_POST_QUOTA_CONFLICT: "The receivable quantity changed. Check the notice before posting."
+    INBOUND_RECEIPT_POST_UNIT_CONFLICT: "The item's base unit changed. Check it before posting."
+    INBOUND_RECEIPT_REOPEN_SOURCE_CONFLICT: "The source record no longer matches this reopened draft. Refresh it."
+    INBOUND_RECEIPT_REVERSAL_CONFLICT: "This receipt cannot be reversed in its current state."
+    INBOUND_RECEIPT_STOCK_NOT_REVERSIBLE: "The current stock record cannot be reversed."
+    INBOUND_RECEIPT_WAREHOUSE_MISMATCH: "The receipt warehouse does not match the notice."
+    INBOUND_REQUEST_CONFLICT: "This request identifier has been used for different inbound details."
+    INBOUND_SAMPLE_IDENTIFIER_CONFLICT: "The sample identifier is already in use. Check existing samples."
+    INBOUND_SAMPLE_INPUT_INVALID: "Check the sample record input."
+    INBOUND_SAMPLE_STATE_CONFLICT: "The current state does not allow sample registration."
+    INBOUND_SAMPLE_VERSION_CONFLICT: "The sample record changed. Reload it."
+    INBOUND_SCALE_INPUT_INVALID: "Check the weighbridge inputs."
+    INBOUND_SCALE_TICKET_CONFLICT: "The scale ticket conflicts with an existing measurement. Check it."
+    INBOUND_SITE_COMMAND_CONFLICT: "The site command does not match the registered action."
+    INBOUND_SITE_COMMAND_INVALID: "Check the site command inputs."
+    INBOUND_STATE_CONFLICT: "The current inbound notice state does not allow this operation."
+    INBOUND_STEEL_ATTACHMENTS_INVALID: "Check the steel inspection attachments and their ownership."
+    INBOUND_STEEL_INSPECTION_INPUT_INVALID: "Check the steel inspection input."
+    INBOUND_STEEL_INSPECTION_STATE_CONFLICT: "The current state does not allow steel inspection."
+    INBOUND_STEEL_INSPECTION_VERSION_CONFLICT: "The steel inspection record changed. Reload it."
+    INBOUND_STEEL_LPN_ALREADY_IN_STOCK: "This license plate number is already in stock. Check the existing stock."
+    INBOUND_STEEL_MEASUREMENT_INPUT_INVALID: "Check the steel measurement input."
+    INBOUND_STEEL_MEASUREMENT_INVALID_OR_VARIANCE_EXCEEDED: "Check the measurements and the permitted weight variance."
+    INBOUND_STEEL_METER_GATE_REQUIRED: "Complete the steel measurement verification first."
+    INBOUND_STEEL_METER_OR_TICKET_CONFLICT: "The steel measurement record or scale ticket is already in use. Check it."
+    INBOUND_STEEL_RECEIPT_INPUT_INVALID: "Check the steel receipt draft input."
+    INBOUND_STEEL_THEORETICAL_WEIGHT_CONFLICT: "The theoretical weight does not match the confirmed measurement."
+    INBOUND_TASK_ID_INVALID: "The inbound task identifier is invalid."
+    INBOUND_TASK_INPUT_INVALID: "Check the inbound task input."
+    INBOUND_TASK_LIST_FILTER_INVALID: "Check the inbound task filters."
+    INBOUND_TASK_NOTICE_CLOSED: "This notice is closed to new inbound tasks."
+    INBOUND_TASK_NOTICE_NOT_FOUND: "The inbound task's notice is unavailable. Refresh the page."
+    INBOUND_TASK_NOT_FOUND: "The inbound task is unavailable. Refresh the list."
+    INBOUND_TASK_REQUEST_CONFLICT: "This request identifier has been used for a different task."
+    INBOUND_TASK_TEMPLATE_AMBIGUOUS: "Multiple task templates match. Check the configuration."
+    INBOUND_TASK_TEMPLATE_CHANGED: "The task template changed. Refresh and try again."
+    INBOUND_TASK_TEMPLATE_REQUIRED: "Select or configure an inbound task template first."
+    INBOUND_TASK_TEMPLATE_UNAVAILABLE: "The inbound task template is unavailable."
+    INBOUND_TEMPLATE_CONFIG_INVALID: "Check the inbound template configuration."
+    INBOUND_TEMPLATE_NOT_FOUND: "The inbound template is unavailable. Refresh the page."
+    INBOUND_TEMPLATE_VERSION_CONFLICT: "The inbound template changed. Reload it."
+    INBOUND_VERSION_CONFLICT: "The inbound notice changed. Reload and try again."
+    OUTBOUND_INPUT_INVALID: "Check the stock or outbound query inputs."
+    OUTBOUND_WEIGHT_UNIT_REQUIRED: "Select a valid weight unit for this operation."
+    INBOUND_APPROVAL_NOT_FOUND: "The approval record is unavailable. Refresh and try again."
+    INBOUND_APPROVAL_REQUIRED: "Complete inbound approval before continuing."
+    INBOUND_DOCUMENT_FILTER_INVALID: "Check the inbound document filters."
+    INBOUND_DOCUMENT_NOT_FOUND: "The inbound document is unavailable. Refresh the list."
+    INBOUND_EXECUTION_IDEMPOTENCY_CONFLICT: "This request identifier was used for another inbound operation. Check the result."
+    INBOUND_EXECUTION_INPUT_INVALID: "Check the inbound execution input."
+    INBOUND_EXECUTION_STATE_CONFLICT: "The current inbound state does not allow this operation."
+    INBOUND_EXECUTION_VERSION_CONFLICT: "The inbound record changed. Reload and try again."
+    INBOUND_INPUT_INVALID: "Check the inbound notice details."
+    INBOUND_LAB_FIELDS_UNAVAILABLE: "The lab fields are unavailable. Refresh and try again."
+    INBOUND_LAB_INPUT_INVALID: "Check the lab input."
+    INBOUND_LAB_METRICS_INVALID: "Check the lab metrics and their values."
+    INBOUND_LAB_STATE_CONFLICT: "The current lab state does not allow this operation."
+    INBOUND_LAB_TEMPLATE_UNAVAILABLE: "The lab template is unavailable. Refresh and check the configuration."
+    INBOUND_LAB_VERSION_CONFLICT: "The lab record changed. Reload it."
+    INBOUND_METER_IDENTIFIER_CONFLICT: "The measurement identifier is already in use. Check existing records."
+    INBOUND_METER_INPUT_INVALID: "Check the measurement record and external identifier."
+    INBOUND_METER_METHOD_DENIED: "This measurement method does not apply to the current task."
+    INBOUND_METER_STATE_CONFLICT: "The current measurement state does not allow this operation."
+    INBOUND_METER_VERSION_CONFLICT: "The measurement record changed. Reload and try again."
+    INBOUND_NOTICE_LINE_NOT_FOUND: "The inbound notice line is unavailable. Refresh the notice."
+    INBOUND_POSTED_CONTENT_CONFLICT: "Posted details cannot be changed by this operation. Check the processed record."
+    INBOUND_QUEUE_LIMIT_INVALID: "The workbench result limit is out of range."
+    INBOUND_SITE_COMMAND_NOT_FOUND: "The site task command is unavailable. Refresh the task."
+    INBOUND_SITE_TASK_INACTIVE: "The site task is no longer active."
+    INVENTORY_SNAPSHOT_UNAVAILABLE: "The inventory snapshot is unavailable."
+    SCHEDULED_TASK_INVALID: "The task configuration is invalid or has no upcoming trigger time."
+    SCHEDULED_TASK_MISSING: "The scheduled task or selected catalog entry is unavailable."
+    SCHEDULED_TASK_CONFLICT: "The task changed. Reload and try again."
+    SCHEDULED_TASK_CATALOG_INVALID: "The catalog configuration is invalid."
+    SCHEDULED_TASK_CATALOG_MISSING: "The catalog entry or open tenant is unavailable."
+    SCHEDULED_TASK_CATALOG_CONFLICT: "The catalog code already exists or the revision changed. Refresh and try again."

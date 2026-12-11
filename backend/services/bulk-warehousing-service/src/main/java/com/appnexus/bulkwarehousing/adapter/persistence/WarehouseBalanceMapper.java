@@ -5,6 +5,7 @@ import com.appnexus.bulkwarehousing.api.WarehouseBalances.NoticeFilter;
 import com.appnexus.bulkwarehousing.api.WarehouseBalances.OverviewFilter;
 import com.appnexus.persistence.mybatis.TenantAggregateScoped;
 import com.appnexus.persistence.mybatis.GuardedScope;
+import com.appnexus.persistence.mybatis.ScheduledTenantRead;
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.*;
@@ -22,6 +23,7 @@ public interface WarehouseBalanceMapper {
    * @param afterId 上一条已扫描实收 UUID，缺省从首行开始
    * @param limit 固定批次扫描容量，由应用用例控制
    */
+  @ScheduledTenantRead("system.warehousing.inventorysnapshot:capture")
   @GuardedScope(tenant="__verifiedTenant",operationPermissions=WarehouseBalances.OVERVIEW_PERMISSION)
   @Select("""
       <script>

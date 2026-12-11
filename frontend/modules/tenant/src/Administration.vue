@@ -49,6 +49,7 @@ const formRef=ref<{validate:()=>Promise<boolean>;clearValidate:()=>void}>();
 const options=ref<DirectoryUser[]>([]),searching=ref(false),searchError=ref("");
 const rows=computed<(DirectoryUser|DirectoryTenant|DirectoryMember)[]>(()=>tab.value==='users'?users.value:tab.value==='members'?members.value:tenants.value);
 let request=0,searchRequest=0,creationId="";
+const tenantCreationUncertain=ref(false);
 
 /** 分页请求序号阻止快速切换列表后旧请求覆盖；旧内容刷新失败仍保留。 */
 async function load() {
@@ -84,7 +85,7 @@ async function searchUsers(value="") {
 function open(kind: "user"|"tenant"|"member") {
  inviteInstead.value=false;
  editingUser.value=undefined;editingTenant.value=undefined;Object.assign(form,{username:"",displayName:"",email:"",phoneNumber:"",password:"",name:"",accountId:""});
- creationId=crypto.randomUUID();dialog.value=kind;searchError.value="";
+ creationId=crypto.randomUUID();tenantCreationUncertain.value=false;dialog.value=kind;searchError.value="";
  if(kind!=="user")void searchUsers();
 }
 /** 编辑只维护资料，登录名作为现有审计识别符不在此处变更。 */
@@ -102,16 +103,26 @@ function clearPassword(){form.password="";}
 async function write(action:()=>Promise<unknown>) {
  saving.value=true;error.value="";
  try {await action();ElMessage.success(t('organization.saved'));await load();}
- catch(cause){await setErrorFeedback(error, props.errorText(cause));}
+ catch(cause){
+  if(dialog.value==="tenant" && cause instanceof Error && cause.message==="TENANT_CREATION_UNCERTAIN") {
+   tenantCreationUncertain.value=true;
+  } else await setErrorFeedback(error, props.errorText(cause));
+ }
  finally{saving.value=false;}
 }
 /** 创建租户重试沿用同一 requestId；用户/成员唯一约束阻止重复创建。 */
 async function save() {
+ if(saving.value)return;
  if(!await formRef.value?.validate().catch(()=>false))return;
  await write(async()=>{
   if(dialog.value==="user")await props.api.createUser(form.username,form.displayName,form.email,form.phoneNumber,form.password);
   else if(dialog.value==="userEdit"&&editingUser.value)await props.api.updateUser(editingUser.value.id,form.displayName,form.email,form.phoneNumber);
-  else if(dialog.value==="tenant")await props.api.createTenant(creationId,form.name,form.accountId);
+  else if(dialog.value==="tenant") {
+   const created=await props.api.createTenant(creationId,form.name,form.accountId);
+   tenantCreationUncertain.value=false;
+   // 创建结果可能在现有筛选或分页之外，按返回的租户名称定位刷新。
+   query.value=created.name;submittedQuery.value=created.name;page.value=1;
+  }
   else if(dialog.value==="tenantEdit"&&editingTenant.value)await props.api.updateTenant(editingTenant.value.id,form.name);
   else if(tenant.value){if(inviteInstead.value){const value=await props.api.inviteMember(tenant.value.id,form.accountId);invitation.value={id:value.invitation.id,token:value.token};}else await props.api.addMember(tenant.value.id,form.accountId);}
   dialog.value="";clearPassword();
@@ -184,6 +195,9 @@ onBeforeUnmount(()=>{recoveryTicket.value="";form.password="";invitation.value=u
   </template>
   <ManagedDialog :model-value="Boolean(dialog)" :title="t(dialog==='user'?'administration.createUser':dialog==='userEdit'?'administration.editUser':dialog==='tenantEdit'?'administration.editTenant':dialog==='member'?'administration.addMember':'administration.createTenant')" width="min(560px, calc(100vw - 32px))" :busy="saving" @update:model-value="value=>{if(!value)dialog=''}" @closed="clearPassword">
    <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" class="mb-4" />
+   <p v-if="dialog==='tenant' && saving" role="status">{{t('administration.creatingTenant')}}</p>
+   <el-alert v-else-if="dialog==='tenant' && tenantCreationUncertain" type="warning" :closable="false"
+     :title="t('administration.tenantCreationUncertain')" class="mb-4" />
    <el-form class="business-border-label-form" ref="formRef" :model="form" label-position="top" @submit.prevent="save">
     <template v-if="dialog==='user'||dialog==='userEdit'">
      <el-form-item prop="username" :label="t('administration.username')" :rules="dialog==='user'?[{required:true,pattern:/^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/,message:t('administration.invalidUsername'),trigger:'blur'}]:[]"><el-input v-model="form.username" :disabled="saving||dialog==='userEdit'" :maxlength="100" autocomplete="off" /></el-form-item>
@@ -193,14 +207,14 @@ onBeforeUnmount(()=>{recoveryTicket.value="";form.password="";invitation.value=u
      
      <el-form-item v-if="dialog==='user'" prop="password" :label="t('administration.password')" :rules="[{required:true,min:12,max:128,message:t('administration.invalidPassword'),trigger:'blur'}]"><el-input v-model="form.password" type="password" show-password autocomplete="new-password" :disabled="saving" :maxlength="128" /></el-form-item>
     </template>
-    <el-form-item v-if="dialog==='tenant'||dialog==='tenantEdit'" prop="name" :label="t('tenant.name')" :rules="nameRules"><el-input v-model="form.name" :disabled="saving" :maxlength="100" /></el-form-item>
+    <el-form-item v-if="dialog==='tenant'||dialog==='tenantEdit'" prop="name" :label="t('tenant.name')" :rules="nameRules"><el-input v-model="form.name" :disabled="saving || (dialog==='tenant' && tenantCreationUncertain)" :maxlength="100" /></el-form-item>
     <el-form-item v-if="dialog==='tenant'||dialog==='member'" prop="accountId" :label="t(dialog==='tenant'?'administration.firstAdministrator':'administration.account')" :rules="[{required:true,message:t('administration.chooseAccount'),trigger:'change'}]">
-     <el-select v-model="form.accountId" filterable remote :remote-method="searchUsers" :loading="searching" :disabled="saving" :placeholder="t('administration.chooseAccount')"><el-option v-for="user in options" :key="user.id" :value="user.id" :label="user.displayName+' ('+user.username+')'" /></el-select>
+     <el-select v-model="form.accountId" filterable remote :remote-method="searchUsers" :loading="searching" :disabled="saving || (dialog==='tenant' && tenantCreationUncertain)" :placeholder="t('administration.chooseAccount')"><el-option v-for="user in options" :key="user.id" :value="user.id" :label="user.displayName+' ('+user.username+')'" /></el-select>
     </el-form-item>
     <FloatingError v-if="searchError" :title="searchError" scope="searchError" type="error" :closable="false" />
     <p v-if="dialog==='tenant'" class="mb-4">{{t('administration.firstAdministratorHint')}}</p>
     <el-checkbox v-operation="'TenantInvitation.invite'" v-if="dialog==='member'" v-model="inviteInstead" :disabled="saving">{{t('administration.inviteInstead')}}</el-checkbox>
-    <div class="flex justify-end gap-2"><el-button :disabled="saving" @click="dialog=''">{{t('organization.cancel')}}</el-button><el-button v-operation="dialog==='user'?'Account.create':dialog==='userEdit'?'Account.update':dialog==='tenant'?'Tenant.create':dialog==='tenantEdit'?'Tenant.update':inviteInstead?'TenantInvitation.invite':'TenantMember.createManaged'" type="primary" native-type="submit" :loading="saving">{{t('organization.save')}}</el-button></div>
+    <div class="flex justify-end gap-2"><el-button :disabled="saving" @click="dialog=''">{{t('organization.cancel')}}</el-button><el-button v-operation="dialog==='user'?'Account.create':dialog==='userEdit'?'Account.update':dialog==='tenant'?'Tenant.create':dialog==='tenantEdit'?'Tenant.update':inviteInstead?'TenantInvitation.invite':'TenantMember.createManaged'" type="primary" native-type="submit" :loading="saving">{{t(dialog==='tenant' && tenantCreationUncertain ? 'administration.checkTenantCreation' : 'organization.save')}}</el-button></div>
    </el-form>
   </ManagedDialog>
   <ManagedDialog :model-value="Boolean(recoveryTicket)" :title="t('administration.issueRecovery')" width="min(560px, calc(100vw - 32px))" @update:model-value="value=>{if(!value)recoveryTicket=''}" @closed="recoveryTicket=''">

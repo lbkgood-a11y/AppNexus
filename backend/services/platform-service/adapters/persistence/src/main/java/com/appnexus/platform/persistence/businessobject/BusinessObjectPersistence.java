@@ -36,7 +36,21 @@ public final class BusinessObjectPersistence {
   public static BusinessObjectManagement create(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper, PlatformTransactionManager manager,
       BusinessObjectPlatform platform, Supplier<WorkflowDefinitionCatalog> workflows, List<BusinessObjects.Provider> providers,
       Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing) {
-    return BusinessObjectUseCases.configuration(new com.appnexus.platform.persistence.businessobject.configuration.MyBatisConfigurationStore(mapper),
+    return create(mapper,manager,platform,workflows,providers,printing,null);
+  }
+  /** 生产环境额外注入事务内配置读写许可。 */
+  public static BusinessObjectManagement create(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper, PlatformTransactionManager manager,
+      BusinessObjectPlatform platform, Supplier<WorkflowDefinitionCatalog> workflows, List<BusinessObjects.Provider> providers,
+      Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing, com.appnexus.platform.authorization.ScopedWriteGate gate) {
+    return create(mapper,manager,platform,workflows,providers,printing,gate,null,null);
+  }
+  /** 生产组合应用注入共享可靠事件及调度操作校验，所有目标仍执行原业务鉴权。 */
+  public static BusinessObjectManagement create(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper,
+      PlatformTransactionManager manager,BusinessObjectPlatform platform,Supplier<WorkflowDefinitionCatalog> workflows,
+      List<BusinessObjects.Provider> providers,Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing,
+      com.appnexus.platform.authorization.ScopedWriteGate gate,
+      Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events,BusinessObjects.ScheduledOperations scheduled){
+    return BusinessObjectUseCases.configuration(new com.appnexus.platform.persistence.businessobject.configuration.MyBatisConfigurationStore(mapper,gate,events,scheduled),
         new com.appnexus.platform.persistence.businessobject.configuration.SpringConfigurationTransaction(manager),
         new com.appnexus.platform.persistence.businessobject.configuration.JacksonConfigurationCodec(),platform,workflows,providers,printing);
   }
