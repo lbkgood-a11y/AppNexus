@@ -85,10 +85,11 @@ public interface ConfigurationStore {
   int updateTypeState(boolean enabled, String type, long revision);
   /**
    * 读取对象已配置租户授权，不扩展租户资料权限。
+   * @param actor 已认证平台账号 UUID
    * @param type 已登记业务对象编码
    * @return 授权范围内的原始存储快照或标量；查询不产生写入副作用
    */
-  List<Map<String, Object>> tenantGrants(String type);
+  List<Map<String, Object>> tenantGrants(String actor, String type);
   /**
    * 更新指定租户授权，与审计同事务。
    * @param tenant 已授权可信租户 UUID，不接受客户端覆盖

@@ -1266,5 +1266,21 @@
   {
     "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"goStep(3)\",null,null,\"{{tr('nextCheck')}}\"]",
     "reason": "从模拟预演进入检查与发布视图，纯本地导航"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"auditDetail=selectedCatalogRow?.audit\",null,null,\"{{t('recordAudit.view')}}\"]",
+    "reason": "仅在本地展示当前已获授权的审计信息，不发起请求或修改数据。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessObjectCatalog.vue\",\"el-button\",\"auditDetail=row.audit\",null,null,\"{{t('recordAudit.view')}}\"]",
+    "reason": "仅在本地展示当前已获授权的审计信息，不发起请求或修改数据。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"auditDetail=draftAudit\",null,null,\"{{t('recordAudit.view')}}\"]",
+    "reason": "仅在本地展示当前已获授权的审计信息，不发起请求或修改数据。"
+  },
+  {
+    "key": "[\"frontend/modules/business-object/src/BusinessConfigurationWorkbench.vue\",\"el-button\",\"auditDetail=row.audit\",null,null,\"{{t('recordAudit.view')}}\"]",
+    "reason": "仅在本地展示当前已获授权的审计信息，不发起请求或修改数据。"
   }
 ]

@@ -5,6 +5,31 @@ import java.util.*;
 /** 人员固定类型及公开输入；客户端不能指定表名、租户、操作者或任意扩展字段。 */
 public final class PersonData {
   private PersonData() {}
+  /** 明细分类与固定白名单；业务日期始终 yyyy-MM-dd，不按浏览器时区转换。 */
+  public enum Section {
+    ORGANIZATIONS("organizations",List.of("organizationId","isPrimary","enabled","startsOn","endsOn","remarks"),Set.of("organizationId")),
+    POSITIONS("positions",List.of("organizationId","positionId","enabled","startsOn","endsOn","remarks"),Set.of("organizationId","positionId")),
+    CERTIFICATES("certificates",List.of("certificateType","certificateNumber","certificateStatus","passedOn","startsOn","endsOn","remarks"),Set.of("certificateType","certificateNumber")),
+    TRAINING("training",List.of("trainingName","provider","startsOn","endsOn","result","remarks"),Set.of("trainingName")),
+    AWARDS("awards",List.of("awardName","issuer","awardedOn","remarks"),Set.of("awardName")),
+    CONTACTS("contacts",List.of("contactType","contactValue","remarks"),Set.of("contactType","contactValue")),
+    ADDRESSES("addresses",List.of("addressType","countryRegion","province","city","address","postalCode","remarks"),Set.of("addressType","address")),
+    WORKHISTORY("workHistory",List.of("employer","department","jobTitle","startsOn","endsOn","remarks"),Set.of("employer")),
+    REWARDSPENALTIES("rewardsPenalties",List.of("recordType","reason","issuer","recordedOn","remarks"),Set.of("recordType","reason")),
+    EDUCATION("education",List.of("school","major","educationLevel","degree","startsOn","endsOn","remarks"),Set.of("school"));
+    /** API 分类标识；区分大小写，不能作为 SQL 标识符。 */
+    public final String code;
+    /** 此分类允许保存的固定字段，缺省空文本，每项最多 500 字符。 */
+    public final List<String> fields;
+    /** 此分类必须填写的字段，无缺省值。 */
+    public final Set<String> required;
+    Section(String code,List<String> fields,Set<String> required){this.code=code;this.fields=fields;this.required=required;}
+    /**
+   * @param code 固定分类编码
+   * @return 分类；未知值返回 400，不访问数据库 */
+    public static Section parse(String code){return Arrays.stream(values()).filter(s->s.code.equals(code)).findFirst().orElseThrow(() -> new Rejection(400,"MASTER_DATA_INPUT_INVALID"));}
+  }
+
 
   /**
    * 固定人员类型与字段契约；领域字段均为文本，不携带数据库表列映射。

@@ -32,3 +32,18 @@ export function summarizeChecks(items: ReadinessCheck[]) {
   return { total: applicable.length, passed: applicable.length - outstanding.length,
     excluded: items.length - applicable.length, outstanding };
 }
+
+/**
+ * 只用当前对象的启用状态和候选操作的入口做发布预检。旧版的绑定缺失、版本失效
+ * 不能阻断首次发布或修复，候选审批版本和打印场景由服务端在发布事务内校验。
+ * @param checks 最近成功读取的当前对象检查结果
+ * @param operations 本次拟发布的绑定操作编码，纯编排时为空
+ */
+export function canPublishCandidate(checks: ReadinessCheck[], operations: string[]): boolean {
+  const enabled = checks.filter(item => item.code === 'TYPE_ENABLED');
+  return enabled.length > 0 && enabled.every(item => checkStatus(item) === 'PASSED')
+    && operations.every(code => {
+      const pages = checks.filter(item => item.operationCode === code && item.code === 'PAGE_RELATION');
+      return pages.length > 0 && pages.every(item => ['PASSED', 'NOT_APPLICABLE'].includes(checkStatus(item)));
+    });
+}

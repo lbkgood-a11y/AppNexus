@@ -4,12 +4,12 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import {
-  BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
+  RecordAuditDetails, type RecordAudit, BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
   VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, setErrorFeedback,
   type ManagementColumn
 } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
-import { checkStatus, groupStatus, summarizeChecks, type CheckStatus } from './readiness';
+import { canPublishCandidate, checkStatus, groupStatus, summarizeChecks, type CheckStatus } from './readiness';
 import { capabilityDirectory, instanceReferences } from './capabilityDirectory';
 import { diffBindings } from './bindingDiff';
 import { pageOperations, selectPageOperation, hasPageOperation } from './pageOperation';
@@ -98,6 +98,8 @@ const columns = computed<ManagementColumn[]>(() => [
 
 // 详情状态
 const selected = ref<Descriptor>();
+/** 只读展示当前授权响应内的审计块，不发起账号查询。 */
+const auditDetail = ref<RecordAudit>();
 const dialog = ref(false);
 const revision = ref(-1);
 const published = ref(0);
@@ -128,6 +130,7 @@ const expanded = ref(false);
 const contractDialogOpen = ref(false);
 const contractDialogTab = ref('operations');
 const historyDialogOpen = ref(false);
+const draftAudit = ref<RecordAudit>();
 const showDiffPanel = ref(false);
 const capabilityQuery = ref('');
 const codingFocus = ref('');
@@ -397,8 +400,8 @@ async function restoreSnapshotToDraft(snapshot: PublishedSnapshot) {
 
 // 并发冲突处理
 function isConflictError(cause: unknown): boolean {
-  const text = props.errorText(cause);
-  return text.includes('409') || text.includes('VERSION_CONFLICT') || text.includes('冲突') || text.includes('conflict');
+  const response = (cause as { response?: { status?: number; data?: { code?: string } } } | null)?.response;
+  return response?.status === 409 && response.data?.code === 'BUSINESS_OBJECT_VERSION_CONFLICT';
 }
 async function handleConflict(cause: unknown) {
   if (!selected.value || !isConflictError(cause)) return false;
@@ -576,7 +579,10 @@ const queue = computed(() => {
   if (r?.changed) jobs.push({ label: guide('arrival') + ' · ' + tr(r.mode) + ' ' + r.trigger, codes: ['BusinessObject.configureStudio'], valid: !r.busy && (r.mode !== 'AUTO' || !!r.trigger) });
   return jobs;
 });
+const candidateReady = computed(() => checkState.value === 'loaded'
+  && canPublishCandidate(checks.value, bindings.value.map(binding => binding.operationCode)));
 const readyRelease = computed(() =>
+  checkState.value === 'loaded' && (bindingChanged.value ? candidateReady.value : canPublishCandidate(checks.value, [])) &&
   !!queue.value.length && !!props.allowed?.('BusinessObject.release') && !busy.value
   && queue.value.every(j => j.valid && j.codes.every(k => props.allowed?.(k)))
 );
@@ -663,7 +669,7 @@ async function open(d: Descriptor, force = false) {
       Promise.all(d.operations.filter(a => a.interaction.capabilities.some(c => c.service === 'WORKFLOW'))
         .map(async a => [a.operationCode, await props.api.workflows(d.objectType, a.operationCode)] as const))
     ]);
-    revision.value = config.revision;
+    draftAudit.value = config.audit; revision.value = config.revision;
     published.value = config.publishedVersion;
     bindings.value = config.bindings;
     publishedBindings.value = config.publishedBindings;
@@ -681,7 +687,7 @@ async function open(d: Descriptor, force = false) {
 }
 
 async function save(publishNow = false) {
-  if (!selected.value) return;
+  if (!selected.value || (publishNow && !candidateReady.value)) return;
   for (const b of bindings.value) {
     const form = bindingForms.get(b.id);
     if (form) {
@@ -691,9 +697,11 @@ async function save(publishNow = false) {
   await run(async () => {
     const type = selected.value!.objectType;
     await props.api.save(type, revision.value, bindings.value);
-    if (publishNow) await props.api.publish(type, revision.value + 1);
+    // 保存和单项发布分属两个请求；发布失败后保留已提交的草稿版本，避免重试自冲突。
+    revision.value += 1;
+    if (publishNow) await props.api.publish(type, revision.value);
     const config = await props.api.configuration(type);
-    revision.value = config.revision;
+    draftAudit.value = config.audit; revision.value = config.revision;
     published.value = config.publishedVersion;
     bindings.value = config.bindings;
     publishedBindings.value = config.publishedBindings;
@@ -725,7 +733,7 @@ async function releaseAll() {
     receipt.value = jobs.map(job => tr('doneJob') + ' · ' + job.label);
     if (body.bindings) {
       const config = await props.api.configuration(object.objectType);
-      revision.value = config.revision; published.value = config.publishedVersion;
+      draftAudit.value = config.audit; revision.value = config.revision; published.value = config.publishedVersion;
       bindings.value = config.bindings; publishedBindings.value = config.publishedBindings;
       publishedHistory.value = config.publishedHistory ?? []; baseline.value = JSON.stringify(config.bindings);
     }
@@ -849,6 +857,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
             <el-button :disabled="busy || releasing" @click="openContractReference()">
               <AppIcon name="information" :size="18"/><span>{{t('businessObject.boundary.contractReference')}}</span>
             </el-button>
+            <el-button v-if="draftAudit" link type="primary" @click="auditDetail=draftAudit">{{t('recordAudit.view')}}</el-button>
             <el-button v-if="publishedHistory.length" :disabled="busy || releasing" @click="historyDialogOpen=true">
               {{t('businessObject.boundary.historyTitle')}} ({{publishedHistory.length}})
             </el-button>
@@ -860,7 +869,7 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
             </el-button>
             <template v-if="showBindingActions">
               <el-button v-operation="'BusinessObject.save'" :disabled="releasing || !bindings.length" :loading="busy" @click="save()">{{guide('saveDraft')}}</el-button>
-              <el-button v-operation="'BusinessObject.publish'" type="primary" :disabled="releasing || !bindings.length" :loading="busy" @click="save(true)">{{guide('publishBinding')}}</el-button>
+              <el-button v-operation="'BusinessObject.publish'" type="primary" :disabled="releasing || !bindings.length || !candidateReady" :loading="busy" @click="save(true)">{{guide('publishBinding')}}</el-button>
             </template>
             <el-button v-if="activeTab==='review' && !canvasOpen && !previewOpen && queue.length" v-operation="'BusinessObject.release'"
               type="primary" :loading="releasing" :disabled="busy || !readyRelease || releasing" @click="releaseAll">
@@ -880,6 +889,9 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 
       <template #content>
         <ContractReferenceDialog v-model="contractDialogOpen" :descriptor="selected" :relations="objectRelations" :catalog-rows="rows" :initial-tab="contractDialogTab" />
+        <ManagedDialog :model-value="!!auditDetail" :title="t('recordAudit.title')" @update:model-value="visible => { if (!visible) auditDetail=undefined }">
+          <RecordAuditDetails v-if="auditDetail" :audit="auditDetail" dialog />
+        </ManagedDialog>
         <ManagedDialog v-model="historyDialogOpen" :title="t('businessObject.boundary.historyTitle')" width="min(780px, calc(100vw - 32px))">
           <el-alert type="info" :closable="false" :title="t('businessObject.boundary.historyHint')" class="mb-2" />
           <el-empty v-if="!publishedHistory.length" :description="t('businessObject.boundary.noHistory')" :image-size="48" />
@@ -901,8 +913,9 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
               <template #default="{row}">{{row.bindings.length}}</template>
             </VxeColumn>
             <VxeColumn field="createdAt" :title="t('businessObject.boundary.publishedAt')" min-width="170" />
-            <VxeColumn :title="t('businessObject.operations')" width="130">
+            <VxeColumn :title="t('businessObject.operations')" min-width="220">
               <template #default="{row}">
+                <el-button v-if="row.audit" link type="primary" @click="auditDetail=row.audit">{{t('recordAudit.view')}}</el-button>
                 <el-button link type="primary" :disabled="!row.compatible || busy" @click="restoreSnapshotToDraft(row)">
                   {{t('businessObject.boundary.restoreDraft')}}
                 </el-button>

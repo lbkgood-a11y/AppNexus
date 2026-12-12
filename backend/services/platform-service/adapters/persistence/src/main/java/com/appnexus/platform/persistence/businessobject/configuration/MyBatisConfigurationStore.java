@@ -7,6 +7,20 @@ import java.util.Map;
 /** 固定 SQL 的配置存储适配器；沿用原表、租户条件、行锁、版本及数据库审计约束。 */
 public final class MyBatisConfigurationStore implements ConfigurationStore {
   private final ConfigurationMapper mapper;
+
+  /** 仅对已通过范围校验的查询结果组装审计块，不从请求接收标识或账号。 */
+  private static List<Map<String, Object>> audited(List<Map<String, Object>> rows) {
+    return rows.stream().map(row -> {
+      Map<String, Object> result = new java.util.LinkedHashMap<>(row);
+      var audit = new java.util.LinkedHashMap<String, Object>();
+      for (String key : List.of("createdBy", "createdAt", "updatedBy", "updatedAt")) {
+        Object value = result.remove(key);
+        audit.put(key, value instanceof java.sql.Timestamp time ? time.toInstant().toString() : value);
+      }
+      result.put("audit", audit);
+      return result;
+    }).toList();
+  }
   private static final String DISPATCH="system.businessobject:dispatch";
   private final java.util.function.Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events;
   private final com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations scheduled;
@@ -62,8 +76,8 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
     return mapper.updateTypeState(enabled, type, revision);
   }
   /** {@inheritDoc} */
-  @Override public List<Map<String, Object>> tenantGrants(String type) {
-    return mapper.tenantGrants(type);
+  @Override public List<Map<String, Object>> tenantGrants(String actor, String type) {
+    return audited(mapper.tenantGrants(actor, type));
   }
   /** {@inheritDoc} */
   @Override public int saveTenantGrant(String tenant, String type, boolean enabled) {
@@ -71,7 +85,7 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
   }
   /** {@inheritDoc} */
   @Override public List<Map<String, Object>> configuration(String tenant, String type) {
-    return mapper.configuration(tenant, type);
+    return audited(mapper.configuration(tenant, type));
   }
   /** {@inheritDoc} */
   @Override public int createDraft(String tenant, String type, String draft) {
@@ -103,7 +117,7 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
   }
   /** {@inheritDoc} */
   @Override public List<Map<String, Object>> configurationVersions(String tenant, String type) {
-    return mapper.configurationVersions(tenant, type);
+    return audited(mapper.configurationVersions(tenant, type));
   }
   /** {@inheritDoc} */
   @Override public Integer descriptorVersion(String tenant, String type, Object version) {

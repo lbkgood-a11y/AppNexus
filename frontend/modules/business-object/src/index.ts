@@ -35,6 +35,7 @@ export type GovernanceTier = 'SYSTEM_RESOURCE' | 'BASIC_BUSINESS_OBJECT' | 'CONF
 
 /** 租户不可变历史发布快照，供对比差异与恢复为新草稿（不覆写历史版本）。 */
 export interface PublishedSnapshot {
+  audit?: import("@appnexus/ui").RecordAudit;
   version: number;
   descriptorVersion: number;
   compatible: boolean;
@@ -50,6 +51,7 @@ export interface ObjectFieldModel {
 
 /** 目录列表行投影；governanceTier 与 tenantConfigurable 由服务端依据声明自动推导。 */
 export interface CatalogRow {
+  audit?: import("@appnexus/ui").RecordAudit;
   descriptor: Descriptor;
   enabled: boolean;
   revision: number;
@@ -98,9 +100,9 @@ export interface BusinessObjectApi {
   catalog: () => Promise<CatalogRow[]>;
   activate: (type: string, revision: number, enabled: boolean) => Promise<unknown>;
   tenants: () => Promise<{ id: string; name: string }[]>;
-  grants: (type: string) => Promise<{ tenant_id: string; enabled: boolean }[]>;
+  grants: (type: string) => Promise<{ tenant_id: string; enabled: boolean; audit?: import("@appnexus/ui").RecordAudit }[]>;
   grant: (type: string, tenant: string, enabled: boolean) => Promise<unknown>;
-  configuration: (type: string) => Promise<{ revision: number; publishedVersion: number; bindings: Binding[]; publishedBindings?: Binding[]; publishedHistory?: PublishedSnapshot[] }>;
+  configuration: (type: string) => Promise<{ audit?: import("@appnexus/ui").RecordAudit; revision: number; publishedVersion: number; bindings: Binding[]; publishedBindings?: Binding[]; publishedHistory?: PublishedSnapshot[] }>;
   workflows: (type: string,operationCode:string) => Promise<{ id: string; version: number; name: string }[]>;
   scenes:(type:string,operationCode:string)=>Promise<{id:string;code:string;name:string;dataContract:string}[]>;
   save: (type: string, revision: number, bindings: Binding[]) => Promise<unknown>;

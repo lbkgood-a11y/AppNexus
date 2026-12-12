@@ -5,6 +5,7 @@ import static com.appnexus.contracts.businessobject.BusinessObjects.*;
 import static com.appnexus.platform.businessobject.internal.application.configuration.DeclaredObjectCatalog.fail;
 import static com.appnexus.platform.businessobject.internal.domain.configuration.ConfigurationRules.*;
 import com.appnexus.contracts.workflow.WorkflowDefinitionCatalog;
+import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules;
 import com.appnexus.platform.businessobject.port.*;
 import java.util.*;
 import java.util.function.Supplier;
@@ -75,6 +76,9 @@ final class TenantBindingService {
   Map<String, Object> configuration(Context c, String type) {
     return transaction.call(() -> {
       catalog.manage(c, type);
+      // 草稿与不可变历史共用同一事务、租户和对象键的只读许可。
+      store.authorizeStudio(c.tenantId(), type, null, false,
+          () -> platform.tenantAdministrator(c) && catalog.granted(c.tenantId(), type));
       var rows = store.configuration(c.tenantId(), type);
       if (rows.isEmpty())
         return Map.of("revision", -1, "publishedVersion", 0, "bindings", List.of(),
@@ -82,6 +86,7 @@ final class TenantBindingService {
       var draft = rows.getFirst();
       int version = ((Number) draft.get("published_version")).intValue();
       var result = new LinkedHashMap<String, Object>();
+      if (draft.containsKey("audit")) result.put("audit", draft.get("audit"));
       result.put("revision", draft.get("revision"));
       result.put("publishedVersion", version);
       result.put("bindings", connected(type, codec.bindings(draft.get("draft"))));
@@ -100,8 +105,6 @@ final class TenantBindingService {
 
   /** 读取最近不可变发布快照；历史版本若与当前对象契约不兼容仅标注不兼容，不抛异常阻塞配置页打开。 */
   private List<Map<String, Object>> publishedHistory(Context c, String type) {
-    store.authorizeStudio(c.tenantId(), type, null, false,
-        () -> platform.tenantAdministrator(c) && catalog.granted(c.tenantId(), type));
     int currentContract = catalog.descriptor(type).version();
     var history = new ArrayList<Map<String, Object>>();
     for (var row : store.configurationVersions(c.tenantId(), type)) {
@@ -120,7 +123,9 @@ final class TenantBindingService {
       item.put("version", snapshotVersion);
       item.put("descriptorVersion", contractVersion);
       item.put("compatible", compatible);
-      item.put("createdAt", row.get("createdAt") == null ? "" : row.get("createdAt").toString());
+      var audit = row.get("audit") instanceof Map<?, ?> block ? block : Map.of();
+      item.put("audit", audit);
+      item.put("createdAt", Objects.toString(audit.get("createdAt"), Objects.toString(row.get("createdAt"), "")));
       item.put("bindings", snapshotBindings);
       history.add(Map.copyOf(item));
     }
@@ -131,7 +136,6 @@ final class TenantBindingService {
   void save(Context c, String type, long revision, List<Binding> list) {
     transaction.run(() -> {
       catalog.manage(c, type);
-      if (!catalog.tenantConfigurable(type)) fail(409, "BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
       var normalized = connected(type, list);
       validate(c, type, normalized);
       if (revision == -1) {
@@ -147,13 +151,19 @@ final class TenantBindingService {
   void publish(Context c, String type, long revision) {
     transaction.run(() -> {
       catalog.manage(c, type);
-      if (!catalog.tenantConfigurable(type)) fail(409, "BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
       var rows = store.lockConfiguration(c.tenantId(), type);
       if (rows.isEmpty() || ((Number) rows.getFirst().get("revision")).longValue() != revision)
         fail(409, "BUSINESS_OBJECT_VERSION_CONFLICT");
       var r = rows.getFirst();
       var list = connected(type, codec.bindings(r.get("draft")));
+      // 只校验锁定的候选草稿，旧发布版缺失或已过期不能阻止首次发布和修复。
+      catalog.enabled(type);
       validate(c, type, list);
+      if (list.stream().anyMatch(binding -> "PRINT".equals(binding.service()))) {
+        var port = printing.get();
+        if (port == null || !port.rendererOnline(new com.appnexus.contracts.printing.PrintContext(
+            c.tenantId(), c.actorId(), c.requestId()))) fail(503, "PRINT_UNAVAILABLE");
+      }
       int version = ((Number) r.get("published_version")).intValue() + 1;
       String encoded = codec.encode(list);
       store.appendConfigurationVersion(c.tenantId(), type, version, catalog.descriptor(type).version(), encoded,
@@ -268,7 +278,9 @@ final class TenantBindingService {
         fail(409, "BUSINESS_OBJECT_PAGE_RELATION_DISABLED");
       if (action.interaction().trigger() != InteractionContract.Trigger.USER_ACTION)
         fail(400, "INTERACTION_TRIGGER_UNSUPPORTED");
-      if (!action.supportedServices().contains(b.service()))
+      // 直达命令与专用操作不能借同一对象上的其他可配置能力获得绑定资格。
+      if (!ObjectGovernanceRules.requiresBinding(action, catalog.executionProviders.get(type).commandOperations())
+          || !action.supportedServices().contains(b.service()))
         fail(400, "BUSINESS_OBJECT_ACTION_INVALID");
       if (b.service().equals("PRINT")) {
         if (b.definitionId() != null || b.definitionVersion() != 0

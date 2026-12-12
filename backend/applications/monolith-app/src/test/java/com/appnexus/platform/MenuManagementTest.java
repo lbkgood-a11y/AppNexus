@@ -402,6 +402,7 @@ class MenuManagementTest extends DatabaseTestSupport {
           "warehousing.coil.stockbalance:read_overview","warehousing.inboundtask:read_workbench_queue",
           "warehousing.inboundtask:read_task_list",
           "warehousing.inboundquality:register_sample","warehousing.inboundquality:decide_quality",
+          "warehousing.inboundquality:prepare","warehousing.inboundmetering:prepare","warehousing.receipt:prepare",
           "warehousing.inboundmetering:register_external","warehousing.receipt:create_bulk_draft","warehousing.receipt:post",
           "warehousing.receipt:reverse","warehousing.inboundmetering:record_gross",
           "warehousing.inboundmetering:record_tare","warehousing.inboundtask:confirm_unloading",

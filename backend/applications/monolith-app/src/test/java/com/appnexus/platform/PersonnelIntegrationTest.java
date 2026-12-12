@@ -1,5 +1,4 @@
 package com.appnexus.platform;
-import com.appnexus.masterdata.domain.personnel.PersonnelSchema;
 import com.appnexus.masterdata.organization.PersonnelManagement;
 import com.appnexus.masterdata.organization.PersonManagement;
 import com.appnexus.masterdata.organization.PersonData;
@@ -283,15 +282,15 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     var f=fixture();String id=person(f,"PERSON-1");
     assertThat(master.list(f.admin(),Kind.PERSON,"",null,1,20).rows().getFirst().attributes()).doesNotContainKey("identityNumber");
     var original=personnel.read(f.admin(),id);assertThat(original.audit().createdBy()).isEqualToIgnoringCase(f.admin().accountId().toString());assertThat(original.audit().createdByName()).isEqualTo("人员测试用户");
-    for(var section:PersonnelSchema.Section.values()){
+    for(var section:PersonData.Section.values()){
       var values=new LinkedHashMap<String,String>();
       for(String field:section.required)values.put(field,"测试明细");
       if(section.fields.contains("organizationId"))values.put("organizationId",f.org());
       if(section.fields.contains("positionId"))values.put("positionId",f.position());
-      if(section==PersonnelSchema.Section.CERTIFICATES)values.put("certificateType","VOCATIONAL_QUALIFICATION");
-      if(section==PersonnelSchema.Section.CONTACTS)values.put("contactType","PHONE");
-      if(section==PersonnelSchema.Section.ADDRESSES)values.put("addressType","HOME");
-      if(section==PersonnelSchema.Section.REWARDSPENALTIES)values.put("recordType","REWARD");
+      if(section==PersonData.Section.CERTIFICATES)values.put("certificateType","VOCATIONAL_QUALIFICATION");
+      if(section==PersonData.Section.CONTACTS)values.put("contactType","PHONE");
+      if(section==PersonData.Section.ADDRESSES)values.put("addressType","HOME");
+      if(section==PersonData.Section.REWARDSPENALTIES)values.put("recordType","REWARD");
       if(section.fields.contains("startsOn")){values.put("startsOn","2020-01-01");values.put("endsOn","2021-01-01");}
       String detail=personnel.saveDetail(f.admin(),id,section.code,null,new com.appnexus.masterdata.organization.PersonnelData.DetailInput(version(f,id),values)).get("id");
       assertThat(personnel.read(f.admin(),id).details()).anyMatch(d->d.id().equalsIgnoreCase(detail)&&d.section().equals(section.code));

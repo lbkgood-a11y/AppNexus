@@ -9,6 +9,10 @@ import com.appnexus.persistence.mybatis.PlatformScoped;
 @Mapper
 @PlatformScoped(tables={"platform_outbox","business_object_action_batch","platform_event_delivery_attempt","business_object_operation_plan","business_object_action_job","platform_event_delivery","business_object_creation_plan","business_object_extension","business_object_link_run","business_object_extension_value","business_object_audit","business_object_configuration","business_object_configuration_version","business_object_entry_control_audit","business_object_page_relationships","business_object_resolution","business_object_tenant_grant","business_object_type"})
 public interface ConfigurationMapper extends com.appnexus.platform.authorization.DataAccessDeclaration.Executor {
+  /** 已授权行的只读审计投影。数据库会话统一为 UTC，历史未知值保持空。 */
+  String AUDIT_COLUMNS = "BIN_TO_UUID(created_by) AS createdBy,created_at AS createdAt,"
+      + "BIN_TO_UUID(updated_by) AS updatedBy,updated_at AS updatedAt";
+
  /** @return 由原权限用例和该适配器的固定数据边界共同约束的资源编码 */
  @Override default java.util.Set<String> enforcedResources(){return java.util.Set.of("business.object.catalog", "business.object.configuration");}
   /**
@@ -106,12 +110,14 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
   int updateTypeState(@Param("enabled") boolean enabled, @Param("type") String type, @Param("revision") long revision);
 
   /**
-   * tenantGrants 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。
+   * 查询平台对象的租户授权及只读审计信息，不读取租户配置正文。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一权限门禁核验
    * @param type 已登记业务对象类型编码，不是表名
    * @return 原存储契约定义的查询结果；范围与字段保护由用例执行
    */
-  @Select("SELECT tenant_id,enabled FROM business_object_tenant_grant WHERE object_type=#{type} ORDER BY tenant_id")
-  List<Map<String, Object>> tenantGrants(@Param("type") String type);
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT tenant_id,enabled," + AUDIT_COLUMNS + " FROM business_object_tenant_grant WHERE object_type=#{type} AND #{actor} IS NOT NULL ORDER BY tenant_id")
+  List<Map<String, Object>> tenantGrants(@Param("actor") String actor, @Param("type") String type);
 
   /**
    * saveTenantGrant 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。
@@ -129,7 +135,8 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
    * @param type 已登记业务对象类型编码，不是表名
    * @return 原存储契约定义的查询结果；范围与字段保护由用例执行
    */
-  @Select("SELECT revision,published_version,draft FROM business_object_configuration WHERE tenant_id=#{tenant} AND object_type=#{type}")
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"type"},serviceRead=true)
+  @Select("SELECT revision,published_version,draft," + AUDIT_COLUMNS + " FROM business_object_configuration WHERE tenant_id=#{tenant} AND object_type=#{type}")
   List<Map<String, Object>> configuration(@Param("tenant") String tenant, @Param("type") String type);
 
   /**
@@ -213,7 +220,7 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
    * @return 按版本号倒序的历史快照行
    */
   @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"type"},serviceRead=true)
-  @Select("SELECT version,descriptor_version AS descriptorVersion,bindings,created_at AS createdAt FROM business_object_configuration_version WHERE tenant_id=#{tenant} AND object_type=#{type} ORDER BY version DESC LIMIT 20")
+  @Select("SELECT version,descriptor_version AS descriptorVersion,bindings," + AUDIT_COLUMNS + " FROM business_object_configuration_version WHERE tenant_id=#{tenant} AND object_type=#{type} ORDER BY version DESC LIMIT 20")
   List<Map<String, Object>> configurationVersions(@Param("tenant") String tenant, @Param("type") String type);
 
   /**

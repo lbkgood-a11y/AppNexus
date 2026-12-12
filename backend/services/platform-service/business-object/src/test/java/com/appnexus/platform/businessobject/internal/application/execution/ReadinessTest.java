@@ -22,6 +22,11 @@ class ReadinessTest {
       "action", "", List.of(), Set.of(), "Example", 1);
 
   ReadinessTest() {
+    // 以独立创建能力进入 L3，保留各操作是否需要绑定的原始判断。
+    var creation = mock(CreationPort.class);
+    when(creation.schema()).thenReturn(new CreationSchema(1, Map.of("code", "TEXT"),
+        Map.of("code", "TEXT"), Set.of("code"), "", true));
+    when(provider.creationPort()).thenReturn(creation);
     when(platform.tenantAdministrator(context)).thenReturn(true);
     when(store.tenantGranted("tenant", "Example")).thenReturn(true);
     when(store.typeEnabled("Example")).thenReturn(true);

@@ -176,7 +176,7 @@ final class OrchestrationPlanService {
     if (link == null) throw new Rejection(403, "BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
     int split = link.target().lastIndexOf('.');
     String target = link.target().substring(0, split), code = link.target().substring(split + 1);
-    catalog.manage(c, target);
+    catalog.requireReference(c, target);
     catalog.enabled(target);
     var op = catalog.action(target, code);
     governance.verifyPageOperation(c, target, code, op.operationId());
@@ -423,7 +423,7 @@ final class OrchestrationPlanService {
       if (input.revision() != (old == null ? -1 : old.revision())) fail(409, "BUSINESS_OBJECT_VERSION_CONFLICT");
       if (input.enabled()) {
         validateCreation(type, input);
-        catalog.manage(c, input.target());
+        catalog.requireReference(c, input.target());
         catalog.enabled(type);
         catalog.enabled(input.target());
         governance.verifyPageOperation(c, type, "create", type + ".create");
@@ -695,7 +695,7 @@ final class OrchestrationPlanService {
           publicationTarget(c, type);
           var link = catalog.preparations.get(type);
           for (var b : input.branches()) {
-            catalog.manage(c, b.target());
+            catalog.requireReference(c, b.target());
             catalog.enabled(b.target());
             var code = link.preparationTargets().get(b.target());
             preparationOperation(b.target(), code);
@@ -704,7 +704,7 @@ final class OrchestrationPlanService {
           governance.verifyPageOperation(c, type, input.trigger(), type + "." + input.trigger());
           governance.verifyPageOperation(c, type, "list", type + ".list");
           for (var b : input.branches()) {
-            catalog.manage(c, b.target());
+            catalog.requireReference(c, b.target());
             catalog.enabled(b.target());
             governance.verifyPageOperation(c, b.target(), b.action(), b.target() + "." + b.action());
             governance.verifyPageOperation(c, b.target(), "list", b.target() + ".list");

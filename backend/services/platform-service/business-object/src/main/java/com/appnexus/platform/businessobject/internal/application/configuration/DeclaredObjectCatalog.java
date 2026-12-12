@@ -185,13 +185,19 @@ final class DeclaredObjectCatalog {
     if (!Boolean.TRUE.equals(store.typeEnabled(type))) fail(409, "BUSINESS_OBJECT_TYPE_DISABLED");
   }
 
-  /** 配置资格仅由租户授权决定；类型启停在运行解析/启动时独立检查，允许预先维护未启用类型。 */
+  /** 仅查询历史授权事实，配置主体还须校验层级；停用时仍允许维护草稿。 */
   boolean granted(String tenant, String type) {
     return Boolean.TRUE.equals(store.tenantGranted(tenant, type));
   }
 
-  /** 租户配置准入：系统/引擎资源一律禁止通过租户配置入口读取或修改。 */
+  /** 配置主体限定为已授权 L3，历史授权不能让降级对象继续进入配置接口。 */
   void manage(Context c, String type) {
+    requireReference(c, type);
+    if (!tenantConfigurable(type)) fail(409, "BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
+  }
+
+  /** 编排引用目标仅校验管理身份、非系统域与有效授权，不授予目标配置权。 */
+  void requireReference(Context c, String type) {
     requireManager(c);
     descriptor(type);
     if (tier(type) == GovernanceTier.SYSTEM_RESOURCE || !granted(c.tenantId(), type))

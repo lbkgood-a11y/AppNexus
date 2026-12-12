@@ -119,6 +119,20 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
                         .content("{\"revision\":-1,\"bindings\":[],\"tenantId\":\"" + tenant + "\"}"))
                 .andExpect(status().isBadRequest());
 
+        // 模拟对象降级后仍保留的有效授权。平台可回收，租户不得借旧行使用任何配置入口。
+        jdbc.update("INSERT INTO business_object_tenant_grant(tenant_id,object_type,enabled) VALUES(?, 'ProductCategory',TRUE)",
+                tenant.toString());
+        for (String entry : List.of("configuration", "readiness", "studio", "creation-plan", "operation-plans")) {
+            mvc.perform(get("/api/business-objects/ProductCategory/" + entry).cookie(tenantCookie))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE"));
+        }
+        mvc.perform(put("/bff/platform/business-objects/ProductCategory/grants/" + tenant)
+                        .with(authenticated(admin.toString(), 0)).with(csrf()).contentType("application/json")
+                        .content("{\"revision\":0,\"enabled\":false}"))
+                .andExpect(status().isOk());
+        verifyConfigurationRelease(admin, tenant, owner, tenantCookie);
+
         // Product 越界创建请求（提交未声明的 status 与 tenantId）在 DTO 绑定前即被拦截，数据库零写入。
         mvc.perform(post("/api/master-data/product").cookie(tenantCookie).with(csrf())
                         .contentType("application/json")
@@ -151,6 +165,55 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
                 .andExpect(jsonPath("$.organizationName").value("验收组织"))
                 .andExpect(jsonPath("$.audit.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.tenantId").doesNotExist());
+    }
+
+    /** 通过真实授权和事务验证发布拒绝、联合回滚、不可变历史、审计主体和撤权。 */
+    private void verifyConfigurationRelease(UUID admin, UUID tenant, UUID owner,
+            jakarta.servlet.http.Cookie cookie) throws Exception {
+        String platform = "/bff/platform/business-objects/Product";
+        String path = "/api/business-objects/Product";
+        String grants = platform + "/grants";
+        String draft = path + "/configuration";
+        var binding = Map.of("id", UUID.randomUUID().toString(), "name", "商品查询",
+                "operationCode", "read", "operationId", "Product.read", "service", "BUSINESS",
+                "definitionVersion", 0, "conditions", List.of());
+        String body = json.writeValueAsString(Map.of("revision", -1, "bindings", List.of(binding)));
+        mvc.perform(get(draft).cookie(cookie)).andExpect(status().isForbidden());
+        mvc.perform(put(grants + "/" + tenant).with(authenticated(admin.toString(), 0)).with(csrf())
+                .contentType("application/json").content("{\"revision\":0,\"enabled\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(grants).with(authenticated(admin.toString(), 0))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].audit.createdBy").value(admin.toString()))
+                .andExpect(jsonPath("$[0].audit.updatedAt").isNotEmpty());
+        // 停用期间允许准备草稿；联合发布失败必须连同本次草稿写入一起回滚。
+        mvc.perform(put(path + "/release").cookie(cookie).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_TYPE_DISABLED"));
+        mvc.perform(get(draft).cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(-1));
+        mvc.perform(put(draft).cookie(cookie).with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isOk());
+        mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
+                .content("{\"revision\":0}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_TYPE_DISABLED"));
+        mvc.perform(put(platform + "/state").with(authenticated(admin.toString(), 0)).with(csrf())
+                .contentType("application/json").content("{\"revision\":0,\"enabled\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
+                .content("{\"revision\":0}")).andExpect(status().isOk());
+        mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
+                .content("{\"revision\":0}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_VERSION_CONFLICT"));
+        mvc.perform(get(draft).cookie(cookie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.publishedVersion").value(1))
+                .andExpect(jsonPath("$.audit.createdBy").value(owner.toString()))
+                .andExpect(jsonPath("$.publishedHistory.length()").value(1))
+                .andExpect(jsonPath("$.publishedHistory[0].audit.createdBy").value(owner.toString()))
+                .andExpect(jsonPath("$.publishedHistory[0].audit.updatedBy").value(owner.toString()))
+                .andExpect(jsonPath("$.publishedHistory[0].audit.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.publishedHistory[0].audit.updatedAt").isNotEmpty());
+        mvc.perform(put(grants + "/" + tenant).with(authenticated(admin.toString(), 0)).with(csrf())
+                .contentType("application/json").content("{\"revision\":0,\"enabled\":false}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(draft).cookie(cookie)).andExpect(status().isForbidden());
     }
 
     private void verifyObjectTables(String objectType, List<String> tables) {

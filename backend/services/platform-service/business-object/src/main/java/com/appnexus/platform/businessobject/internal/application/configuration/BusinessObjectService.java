@@ -118,7 +118,6 @@ public final class BusinessObjectService implements BusinessObjectManagement {
   @Override public void release(Context c, String type, Release input) {
     transaction.run(() -> {
       catalog.manage(c, type);
-      if (!catalog.tenantConfigurable(type)) fail(409, "BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
       var plans = input.operations() == null ? List.<OperationPlan>of() : input.operations();
       if (plans.size() > orchestration.sourceTriggers(type).size()
           || plans.stream().anyMatch(p -> p == null || p.trigger() == null || !p.enabled())

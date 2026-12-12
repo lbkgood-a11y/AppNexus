@@ -150,6 +150,13 @@ class ObjectGovernanceTierTest {
         .isInstanceOf(Rejection.class)
         .hasMessage("BUSINESS_OBJECT_CONFIGURATION_DENIED");
 
+    // 有效历史行不授予 L2 读取草稿、诊断或工作台的资格。
+    assertThatThrownBy(() -> service.configuration(tenantCtx, "OrgType"))
+        .isInstanceOf(Rejection.class).hasMessage("BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
+    assertThatThrownBy(() -> service.readiness(tenantCtx, "OrgType"))
+        .isInstanceOf(Rejection.class).hasMessage("BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
+    assertThatThrownBy(() -> service.studio(tenantCtx, "OrgType"))
+        .isInstanceOf(Rejection.class).hasMessage("BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
     // L2 不允许写入保存或发布
     assertThatThrownBy(() -> service.save(tenantCtx, "OrgType", -1, List.of()))
         .isInstanceOf(Rejection.class)
@@ -157,6 +164,35 @@ class ObjectGovernanceTierTest {
     assertThatThrownBy(() -> service.publish(tenantCtx, "OrgType", 0))
         .isInstanceOf(Rejection.class)
         .hasMessage("BUSINESS_OBJECT_NOT_TENANT_CONFIGURABLE");
+  }
+
+  /** 打印场景可选并不代表渲染服务可用。失败不追加快照，恢复后可用同一修订号重试。 */
+  @Test void printPublicationRequiresOnlineRenderer() {
+    var print = new InteractionContract.Capability(InteractionContract.Service.PRINT,
+        InteractionContract.Completion.CONFIRMATION, "print", "", List.of(), Set.of(), "Print", 1);
+    var op = new Operation("print", "打印", "Print", "order:print", "Order.print", page, List.of(),
+        new InteractionContract("Order.print", 1, "Order", "print", "打印", "Print",
+            InteractionContract.Trigger.USER_ACTION, List.of(print)));
+    Provider provider = () -> new Descriptor("Order", "订单", "Order", "sales", 1,
+        Category.TRANSACTION, List.of(), List.of(op));
+    var port = mock(com.appnexus.contracts.printing.BusinessPrinting.class);
+    when(port.scenes(any(), eq("Print"))).thenReturn(List.of(
+        new com.appnexus.contracts.printing.BusinessPrinting.Scene("scene", "order", "订单", "Print")));
+    var service = BusinessObjectUseCases.configuration(store, tx, codec, platform, () -> null,
+        List.of(provider), () -> port);
+    when(store.tenantGranted(TENANT_ID, "Order")).thenReturn(true);
+    when(store.typeEnabled("Order")).thenReturn(true);
+    when(store.lockConfiguration(TENANT_ID, "Order")).thenReturn(
+        List.of(Map.of("revision", 0L, "published_version", 0, "draft", "draft")));
+    when(codec.bindings("draft")).thenReturn(List.of(new Binding(UUID.randomUUID().toString(), "打印",
+        null, 0, List.of(), "print", "PRINT", "Order.print", "order")));
+    when(codec.encode(any())).thenReturn("encoded");
+    assertThatThrownBy(() -> service.publish(tenantCtx, "Order", 0))
+        .isInstanceOf(Rejection.class).hasMessage("PRINT_UNAVAILABLE");
+    verify(store, never()).appendConfigurationVersion(any(), any(), anyInt(), anyInt(), any(), any());
+    when(port.rendererOnline(any())).thenReturn(true);
+    service.publish(tenantCtx, "Order", 0);
+    verify(store).appendConfigurationVersion(TENANT_ID, "Order", 1, 1, "encoded", tenantCtx.actorId());
   }
 
   @Test void configurationReturnsPublishedHistoryWithCompatibilityFlags() {

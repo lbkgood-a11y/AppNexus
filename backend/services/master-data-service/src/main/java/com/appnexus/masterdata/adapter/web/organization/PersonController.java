@@ -149,7 +149,7 @@ public final class PersonController {
     return c;
   }
   private static String detailPrefix(String section){
-    return "detail."+com.appnexus.masterdata.domain.personnel.PersonnelSchema.Section.parse(section).code+".values.";
+    return "detail."+com.appnexus.masterdata.organization.PersonData.Section.parse(section).code+".values.";
   }
   private Map<String,Object> project(String operation,Object row,String prefix){
     return fields.operations().get(operation).project(json.convertValue(row,Map.class),prefix);

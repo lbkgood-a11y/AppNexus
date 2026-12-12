@@ -119,7 +119,7 @@ public final class PersonDeclaration implements Provider {
             readable.add("audit."+key+"ByName");
         }
         var detailInput=new java.util.HashSet<>(Set.of("version"));
-        for(var section:com.appnexus.masterdata.domain.personnel.PersonnelSchema.Section.values()){
+        for(var section:com.appnexus.masterdata.organization.PersonData.Section.values()){
             for(String key:section.fields){
                 String path="detail."+section.code+".values."+key;
                 String source=switch(section.code){

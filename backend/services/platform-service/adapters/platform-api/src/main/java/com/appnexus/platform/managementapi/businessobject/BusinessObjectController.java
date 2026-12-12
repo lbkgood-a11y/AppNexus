@@ -71,6 +71,7 @@ public final class BusinessObjectController {
   /** 类型的租户授权清单。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.grants", reference=true)
   @GetMapping("/bff/platform/business-objects/{type}/grants")
+  @com.appnexus.contracts.operation.RecordAuditNames(paths={"audit"},platform=true)
   public Object grants(HttpServletRequest r,@PathVariable String type) {return reply(()->service.grants(context(r,true),type));}
   /** 授权现有租户；租户存在性由平台公开目录在管理端选取，服务侧仍校验 UUID。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.grant", reference=true)
@@ -92,6 +93,7 @@ public final class BusinessObjectController {
   /** 配置草稿和发布版本。 */
   @com.appnexus.contracts.operation.OperationBinding(id="BusinessObject.configuration", reference=true)
   @GetMapping("/api/business-objects/{type}/configuration")
+  @com.appnexus.contracts.operation.RecordAuditNames(paths={"audit","publishedHistory.audit"})
   public Object configuration(HttpServletRequest r,@PathVariable String type) {return reply(()->service.configuration(context(r,false),type));}
   /**
    * 仅返回当前行为审批契约兼容的发布流程。

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
+  RecordAuditDetails, type RecordAudit, BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
   VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, setErrorFeedback,
   type ManagementColumn
 } from '@appnexus/ui';
@@ -109,6 +109,8 @@ const columns = computed<ManagementColumn[]>(() => [
 
 // 详情状态（4 个清晰的一级顶部页签）
 const selected = ref<Descriptor>();
+/** 只读展示当前授权响应内的审计块，不发起账号查询。 */
+const auditDetail = ref<RecordAudit>();
 const detailOpen = ref(false);
 const activeTab = ref<'governance' | 'model' | 'capabilities' | 'relations'>('governance');
 const tenants = ref<Awaited<ReturnType<BusinessObjectApi['tenants']>>>([]);
@@ -409,6 +411,7 @@ onMounted(load);
       <template #header>
         <PageHeader :title="name(selected)" always-show-title :back-disabled="busy" :back-label="t('businessObject.studio.back')" @back="closeDetail">
           <template #actions>
+            <el-button v-if="selectedCatalogRow?.audit" link type="primary" @click="auditDetail=selectedCatalogRow?.audit">{{t('recordAudit.view')}}</el-button>
             <el-button v-if="selectedCatalogRow" v-operation="'BusinessObject.state'"
               :type="selectedCatalogRow.enabled ? 'danger' : 'primary'" :plain="selectedCatalogRow.enabled"
               :loading="busy" @click="activate(selectedCatalogRow)">
@@ -463,14 +466,15 @@ onMounted(load);
                 </template>
                 <el-alert v-if="!canGrantTenant" type="info" :closable="false" :title="t('businessObject.boundary.grantBlocked.' + selectedTier)" />
                 <VxeTable v-if="activeGrants.length || canGrantTenant" :data="activeGrants" :min-height="0" border="inner" :column-config="{resizable:true}">
-                  <VxeColumn :title="t('businessObject.tenant')" min-width="180" width="54%">
+                  <VxeColumn :title="t('businessObject.tenant')" min-width="180">
                     <template #default="{row}">{{tenants.find(v => v.id === row.tenant_id)?.name || row.tenant_id}}</template>
                   </VxeColumn>
                   <VxeColumn :title="t('businessObject.state')" min-width="100">
                     <template #default><el-tag class="app-status-tag" type="success">{{t('businessObject.enabled')}}</el-tag></template>
                   </VxeColumn>
-                  <VxeColumn :title="t('businessObject.operations')" min-width="120">
+                  <VxeColumn :title="t('businessObject.operations')" min-width="180">
                     <template #default="{row}">
+                      <el-button v-if="row.audit" link type="primary" @click="auditDetail=row.audit">{{t('recordAudit.view')}}</el-button>
                       <el-button v-operation="'BusinessObject.grant'" link type="danger" :disabled="busy" @click="grant(row.tenant_id,false)">{{t('businessObject.revoke')}}</el-button>
                     </template>
                   </VxeColumn>
@@ -618,6 +622,9 @@ onMounted(load);
           </el-tab-pane>
         </el-tabs>
 
+        <ManagedDialog :model-value="!!auditDetail" :title="t('recordAudit.title')" @update:model-value="visible => { if (!visible) auditDetail=undefined }">
+          <RecordAuditDetails v-if="auditDetail" :audit="auditDetail" dialog />
+        </ManagedDialog>
         <ManagedDialog v-if="canGrantTenant" v-model="grantDialog" :title="guide('grantTenant')" width="min(480px, calc(100vw - 32px))" :busy="busy" :close-on-click-modal="false" :close-on-press-escape="!busy">
           <el-form v-if="grantCandidates.length" label-position="top" class="business-border-label-form catalog-grant-dialog" @submit.prevent>
             <el-form-item :label="t('businessObject.tenant')" required>

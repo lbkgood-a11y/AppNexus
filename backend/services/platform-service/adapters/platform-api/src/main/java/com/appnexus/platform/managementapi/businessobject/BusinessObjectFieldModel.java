@@ -47,6 +47,8 @@ final class BusinessObjectFieldModel {
         put(f, "type.objectType", "TEXT", "business_object_type.object_type，业务对象唯一编码");
         put(f, "type.enabled", "BOOLEAN", "business_object_type.enabled，平台目录启用状态");
         put(f, "type.revision", "LONG", "business_object_type.revision，平台启停乐观锁版本");
+        put(f, "type.createdByName", "TEXT", "统一记录审计按授权解析创建账号名称");
+        put(f, "type.updatedByName", "TEXT", "统一记录审计按授权解析修改账号名称");
         audit(f, "type", "business_object_type");
 
         // 2. business_object_tenant_grant（租户对象开放授权）
@@ -54,6 +56,8 @@ final class BusinessObjectFieldModel {
         put(f, "grant.tenantId", "UUID", "business_object_tenant_grant.tenant_id，获授租户 UUID");
         put(f, "grant.objectType", "TEXT", "business_object_tenant_grant.object_type，可配置业务对象编码");
         put(f, "grant.enabled", "BOOLEAN", "business_object_tenant_grant.enabled，租户开放状态");
+        put(f, "grant.createdByName", "TEXT", "统一记录审计按授权解析创建账号名称");
+        put(f, "grant.updatedByName", "TEXT", "统一记录审计按授权解析修改账号名称");
         audit(f, "grant", "business_object_tenant_grant");
 
         // 3. business_object_configuration（租户草稿与生效绑定）
@@ -64,6 +68,8 @@ final class BusinessObjectFieldModel {
         put(f, "config.publishedVersion", "INTEGER", "business_object_configuration.published_version，当前生效版本号");
         put(f, "config.draft", "JSON", "business_object_configuration.draft，当前租户草稿绑定 JSON");
         put(f, "config.published", "JSON", "business_object_configuration.published，当前租户生效绑定 JSON");
+        put(f, "config.createdByName", "TEXT", "统一记录审计按授权解析创建账号名称");
+        put(f, "config.updatedByName", "TEXT", "统一记录审计按授权解析修改账号名称");
         audit(f, "config", "business_object_configuration");
 
         // 4. business_object_configuration_version（不可变历史发布快照）
@@ -74,6 +80,8 @@ final class BusinessObjectFieldModel {
         put(f, "history.descriptorVersion", "INTEGER", "business_object_configuration_version.descriptor_version，发布时契约版本");
         put(f, "history.bindings", "JSON", "business_object_configuration_version.bindings，不可变绑定快照 JSON");
         put(f, "history.actor", "UUID", "business_object_configuration_version.actor，发布操作账号 UUID");
+        put(f, "history.createdByName", "TEXT", "统一记录审计按授权解析创建账号名称");
+        put(f, "history.updatedByName", "TEXT", "统一记录审计按授权解析修改账号名称");
         audit(f, "history", "business_object_configuration_version");
 
         // 5. business_object_resolution（幂等运行解析回执）
@@ -339,18 +347,20 @@ final class BusinessObjectFieldModel {
         ops.put("capabilities", new Access(Set.of("view.capabilityEntry"), Set.of()));
         ops.put("tenantCapabilities", new Access(Set.of("view.capabilityEntry"), Set.of()));
         ops.put("catalog", new Access(Set.of("view.descriptor", "view.relations", "type.enabled", "type.revision",
-                "view.governanceTier", "view.tenantConfigurable", "view.fieldModel",
+                "view.governanceTier", "view.tenantConfigurable", "view.fieldModel", "type.createdByName", "type.updatedByName",
                 "type.createdBy", "type.createdAt", "type.updatedBy", "type.updatedAt"), Set.of()));
         ops.put("state", new Access(Set.of(), Set.of("revision", "enabled")));
-        ops.put("grants", new Access(Set.of("grant.tenantId", "grant.enabled"), Set.of()));
+        ops.put("grants", new Access(Set.of("grant.tenantId", "grant.enabled",
+                "grant.createdBy", "grant.createdAt", "grant.updatedBy", "grant.updatedAt", "grant.createdByName", "grant.updatedByName"), Set.of()));
         ops.put("grant", new Access(Set.of(), Set.of("revision", "enabled")));
         ops.put("tenantCatalog", new Access(Set.of("view.descriptor", "view.relations", "type.enabled", "type.revision",
-                "view.governanceTier", "view.tenantConfigurable",
+                "view.governanceTier", "view.tenantConfigurable", "type.createdByName", "type.updatedByName",
                 "type.createdBy", "type.createdAt", "type.updatedBy", "type.updatedAt"), Set.of()));
         ops.put("readiness", new Access(Set.of("view.readinessCheck"), Set.of()));
         ops.put("configuration", new Access(Set.of("config.revision", "config.publishedVersion", "config.draft",
                 "config.published", "view.publishedHistory", "history.version", "history.descriptorVersion",
-                "history.bindings", "history.createdAt"), Set.of()));
+                "history.bindings", "history.createdBy", "history.createdAt", "history.updatedBy", "history.updatedAt", "history.createdByName", "history.updatedByName",
+                "config.createdBy", "config.createdAt", "config.updatedBy", "config.updatedAt", "config.createdByName", "config.updatedByName"), Set.of()));
         ops.put("save", new Access(Set.of(), saveWritable));
         ops.put("publish", new Access(Set.of(), Set.of("revision")));
         ops.put("executePlatformCommand", new Access(Set.of("view.executionResult"), Set.of(

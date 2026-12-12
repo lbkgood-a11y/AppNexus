@@ -219,7 +219,7 @@ final class CatalogGovernanceService {
   List<Map<String, Object>> grants(Context c, String type) {
     catalog.requirePlatform(c);
     catalog.descriptor(type);
-    return store.tenantGrants(type);
+    return store.tenantGrants(c.actorId(), type);
   }
 
   /** 平台按类型授权；仅允许开放可配置业务对象给租户，收回维护资格仍允许清理历史授权并保留历史实例。 */
