@@ -208,14 +208,33 @@
   :is(.detail-form-template,.split-detail-template,.tabbed-detail-template,.app-managed-dialog) .el-descriptions__table :is(th,td) { display:block; width:auto; }
 }
 
-/* 管理工作区装配层传递剩余高度；树表内部由统一模板管理，禁止将左右 grid 改为纵向 flex。 */
+/* 管理工作区装配层传递剩余高度；树表与左右详情的 grid 容器由统一模板管理，禁止将左右 grid 改为纵向 flex。 */
 @media (min-width: 761px) {
   .viewport-page-host:has(.business-workspace, .tree-list-template, .standard-list-template),
-  .viewport-page-host :where(div, section, main):not(.tree-list-template *):has(.business-workspace, .tree-list-template, .standard-list-template) {
+  .viewport-page-host :where(div, section, main):not(.tree-list-template *):not(.split-detail-template__layout):not(.detail-form-template__layout):has(.business-workspace, .tree-list-template, .standard-list-template) {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
+  }
+  /* 左右详情模板承载标准列表或工作区时维持左右 grid 分栏，并将剩余高度传递给右侧容器；左侧导航独立滚动。 */
+  .viewport-page-host .split-detail-template__layout:has(.business-workspace, .tree-list-template, .standard-list-template) {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .viewport-page-host .split-detail-template__layout:has(.business-workspace, .tree-list-template, .standard-list-template) > :first-child {
+    min-height: 0;
+    overflow: auto;
+  }
+  .viewport-page-host .split-detail-template__layout:has(.business-workspace, .tree-list-template, .standard-list-template) > :last-child {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .viewport-page-host .standard-list-template > :not(.template-data) {
+    flex: none;
   }
   /* 只对明确声明的纵向列表宿主传高；禁止改写树表 grid、左右分栏和业务详情布局。 */
   .viewport-page-host .management-list-host {
