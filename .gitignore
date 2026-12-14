@@ -1,13 +1,87 @@
+# ==========================================
+# Java / Maven 构建与 JVM 运行时产物
+# ==========================================
 **/target/
 # 与IDE后台编译隔离的Maven验收产物，可重新生成。
-**/target-agent*/
-**/target-contract-final/
-**/target-scheduled*/
+**/target-*/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+!backend/.mvn/wrapper/maven-wrapper.jar
+# JVM 崩溃转储与 JIT 重放日志
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
+# ==========================================
+# 前端 Node / pnpm / Vite / TypeScript 产物
+# ==========================================
 **/node_modules/
 **/dist/
-.DS_Store
-.local/
-/.env
-
 # 本机 pnpm 内容寻址缓存，可重新生成，不纳入版本管理。
 .pnpm-store/
+.pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+**/coverage/
+**/.nyc_output/
+**/.vite/
+**/.vite-temp/
+**/.turbo/
+**/.cache/
+**/.eslintcache
+
+# ==========================================
+# 环境、密钥与本地调试目录
+# ==========================================
+.local/
+# 仅忽略根目录及本地覆盖环境文件，保留 frontend/apps/admin/.env* 公共基线配置。
+/.env
+**/.env.local
+**/.env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# ==========================================
+# 日志、临时文件与崩溃转储
+# ==========================================
+*.log
+# 保留验收文档目录下的校验日志证据
+!docs/validation/**/*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+*.pid
+*.seed
+*.dmp
+*.mdmp
+
+# ==========================================
+# IDE 与操作系统残留文件
+# ==========================================
+.idea/
+*.iml
+*.ipr
+*.iws
+**/.settings/
+.classpath
+.project
+.factorypath
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
