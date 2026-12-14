@@ -18,6 +18,15 @@ public final class PartnerRules {
     return !types.isEmpty()&&new HashSet<>(types).size()==types.size()&&types.stream().allMatch(type->type.matches("[A-Z][A-Z0-9_]{0,63}"));
   }
   /**
+   * 解析持久化的客商角色业务值，延续历史 BOTH 同时表示客户和供应商的语义。
+   * @param value 客商角色字段，使用逗号分隔的完整业务值
+   * @return 完整角色编码，缺失字段返回空集合
+   */
+  public static List<String> roleCodes(String value) {
+    if (value == null || value.isEmpty()) return List.of();
+    return "BOTH".equals(value) ? List.of("CUSTOMER", "SUPPLIER") : List.of(value.split(",", -1));
+  }
+  /**
    * 校验完整聚合；业务日期不转时间点，金额单位万元，最多18位整数及6位小数。
    * @param input 主档及明细输入；明细 null 表示保留，空集合表示清空
    * @param values 已通过字段白名单并补齐缺省空串的主档属性

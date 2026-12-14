@@ -635,6 +635,9 @@ organization:
   createChildUnit: 新建下级组织
   parent: 上级组织
   tenantRoot: 租户根节点
+  localCurrency: 本币币种
+  localCurrencyPlaceholder: 选择 ISO 4217 币种
+  localCurrencyRequired: 法人组织必须维护本币币种
   leaders: 负责人数
   availableMembers: 有效成员数
   createRelation: 新建组织关系

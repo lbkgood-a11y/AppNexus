@@ -1,0 +1,22 @@
+# V262 供应链协议字典预置。依次为字典编码、名称、旧值、项编码、业务值和显示名称。
+supply_agreement_nature	协议性质		framework	FRAMEWORK	框架协议
+supply_agreement_nature	协议性质		single	SINGLE	单笔协议
+supply_agreement_nature	协议性质		annual	ANNUAL	年度协议
+supply_trade_type	贸易类型		domestic	DOMESTIC	内贸
+supply_trade_type	贸易类型		import	IMPORT	进口
+supply_trade_type	贸易类型		export	EXPORT	出口
+supply_signing_type	签约类型		paper	PAPER	纸质签约
+supply_signing_type	签约类型		electronic	ELECTRONIC	电子签约
+supply_settlement_timing	货前货后		before_delivery	BEFORE_DELIVERY	货前
+supply_settlement_timing	货前货后		after_delivery	AFTER_DELIVERY	货后
+supply_payment_method	收支方式		wire_transfer	WIRE_TRANSFER	电汇
+supply_payment_method	收支方式		bank_acceptance	BANK_ACCEPTANCE	银行承兑
+supply_payment_method	收支方式		commercial_acceptance	COMMERCIAL_ACCEPTANCE	商业承兑
+supply_payment_method	收支方式		letter_of_credit	LETTER_OF_CREDIT	信用证
+supply_due_date_basis	日期方式		signing_date	SIGNING_DATE	签约日
+supply_due_date_basis	日期方式		delivery_date	DELIVERY_DATE	交货日
+supply_due_date_basis	日期方式		invoice_date	INVOICE_DATE	开票日
+supply_due_date_basis	日期方式		fixed_date	FIXED_DATE	指定日期
+supply_commission_basis	付佣标准		by_amount	BY_AMOUNT	按金额比例
+supply_commission_basis	付佣标准		by_quantity	BY_QUANTITY	按数量
+supply_commission_basis	付佣标准		fixed	FIXED	固定金额

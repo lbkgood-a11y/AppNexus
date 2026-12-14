@@ -1,5 +1,26 @@
 [
   {
+    "file": "frontend/apps/admin/src/views/supply-chain/AgreementEditor.vue",
+    "expression": "operation",
+    "operations": ["SupplyAgreement.create", "SupplyAgreement.update"],
+    "sources": ["frontend/apps/admin/src/views/supply-chain/AgreementEditor.vue"],
+    "reason": "明细与条款只修改当前协议表单草稿，按新建或编辑模式沿用对应的协议保存操作。"
+  },
+  {
+    "file": "frontend/apps/admin/src/views/supply-chain/agreements.vue",
+    "expression": "commandOperations[command]",
+    "operations": [
+      "SupplyAgreement.submit",
+      "SupplyAgreement.submitChange",
+      "SupplyAgreement.change",
+      "SupplyAgreement.discardChange",
+      "SupplyAgreement.terminate",
+      "WorkflowInstance.withdraw"
+    ],
+    "sources": ["frontend/apps/admin/src/views/supply-chain/agreements.vue"],
+    "reason": "协议详情只有一个生命周期确认对话框，按当前命令映射到提交、提交变更、发起变更、放弃变更、申请终止或撤回审批操作，不新增通用绕行入口。"
+  },
+  {
     "file": "frontend/modules/master-data/src/StatusHistoryButton.vue",
     "expression": "operation",
     "operations": [

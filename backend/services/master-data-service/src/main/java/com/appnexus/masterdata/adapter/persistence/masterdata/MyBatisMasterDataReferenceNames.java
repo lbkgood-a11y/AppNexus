@@ -5,6 +5,7 @@ import com.appnexus.contracts.operation.ReferenceNames.Key;
 import com.appnexus.masterdata.adapter.persistence.MasterDataReferenceNameMapper;
 import com.appnexus.masterdata.api.masterdata.MasterDataReferenceNames;
 import com.appnexus.masterdata.api.masterdata.MasterData.Rejection;
+import com.appnexus.masterdata.domain.partner.PartnerRules;
 import com.appnexus.masterdata.adapter.persistence.ProductAccess;
 import com.appnexus.platform.authorization.*;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
@@ -69,9 +70,17 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
                 if(ids.containsKey(LOCATION))put(result,LOCATION,"name",mapper.locations(tenant,batch(ids,LOCATION),scope));
             }
         }
-        if(ids.containsKey(PARTNER)||ids.containsKey(ACTIVE_PARTNER)){
-            var scope=visible(()->partner.compiled(partner.plan(context,"read")));
-            if(scope!=null)putActive(result,PARTNER,ACTIVE_PARTNER,mapper.partners(tenant,union(ids,PARTNER,ACTIVE_PARTNER),scope));
+        var partnerIds = new LinkedHashSet<>(union(ids, PARTNER, ACTIVE_PARTNER));
+        partnerIds.addAll(batch(ids, ACTIVE_CUSTOMER));
+        partnerIds.addAll(batch(ids, ACTIVE_SUPPLIER));
+        if (!partnerIds.isEmpty()) {
+            var scope = visible(() -> partner.compiled(partner.plan(context, "read")));
+            if (scope != null) {
+                var partners = mapper.partners(tenant, List.copyOf(partnerIds), scope);
+                putActive(result, PARTNER, ACTIVE_PARTNER, partners);
+                putActivePartnerRole(result, ACTIVE_CUSTOMER, "CUSTOMER", partners);
+                putActivePartnerRole(result, ACTIVE_SUPPLIER, "SUPPLIER", partners);
+            }
         }
         if(ids.containsKey(PRODUCT)||ids.containsKey(SPECIFICATION)||ids.containsKey(SKU)||ids.containsKey(SKU_SPECIFICATION)){
             var scope=visible(()->product.predicate(context,"read"));
@@ -114,8 +123,20 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
     /** 历史读取和有效引用检查共享查询，但以不同键表达启用条件。 */
     private static void putActive(Map<Key,String> target,String type,String active,List<Map<String,Object>> rows){
         put(target,type,"name",rows);
-        put(target,active,"name",rows.stream().filter(row->Boolean.TRUE.equals(row.get("enabled"))
-            || row.get("enabled") instanceof Number value && value.intValue()!=0).toList());
+        put(target,active,"name",rows.stream().filter(MyBatisMasterDataReferenceNames::enabled).toList());
+    }
+
+    /** 分类按完整业务值匹配。仅返回满足启用和角色条件的名称，不在响应中暴露分类原值。 */
+    private static void putActivePartnerRole(Map<Key, String> target, String type, String role,
+                                             List<Map<String, Object>> rows) {
+        put(target, type, "name", rows.stream().filter(row -> enabled(row)
+                && row.get("partner_type") instanceof String roles
+                && PartnerRules.roleCodes(roles).contains(role)).toList());
+    }
+
+    private static boolean enabled(Map<String, Object> row) {
+        return Boolean.TRUE.equals(row.get("enabled"))
+                || row.get("enabled") instanceof Number value && value.intValue() != 0;
     }
 
     private static List<String> union(Map<String,Set<String>> ids,String first,String second){

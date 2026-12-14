@@ -42,15 +42,15 @@ class OrganizationSummaryTest extends DatabaseTestSupport {
         when(planning.plan(eq(subject),anyString(),eq("organization.unit"))).thenAnswer(call->new AccessPlan(subject,call.getArgument(1),"organization.unit",recordScope(allowed),Map.of(),java.time.Instant.now()));
         assertThat(service.units()).extracting(com.appnexus.masterdata.organization.OrganizationStructure.Unit::id).containsExactly(allowed);
         assertThatThrownBy(()->service.impact(hidden)).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(()->service.updateUnit(hidden,"stolen",true,0)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(()->service.updateUnit(hidden,"stolen",true,0,null)).isInstanceOf(SecurityException.class);
         assertThatThrownBy(()->service.moveUnit(allowed,hidden,0)).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(()->service.createUnit("DENIED",type,null,"Denied")).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(()->service.createUnit("DENIED",type,hidden,"Denied")).isInstanceOf(SecurityException.class);
-        assertThat(service.createUnit("CHILD",type,allowed,"Allowed child").parentId()).isEqualTo(allowed);
+        assertThatThrownBy(()->service.createUnit("DENIED",type,null,"Denied",null)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(()->service.createUnit("DENIED",type,hidden,"Denied",null)).isInstanceOf(SecurityException.class);
+        assertThat(service.createUnit("CHILD",type,allowed,"Allowed child",null).parentId()).isEqualTo(allowed);
         assertThat(jdbc.queryForObject("SELECT name FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(?) AND id=UUID_TO_BIN(?)",String.class,tenant.toString(),hidden.toString())).isEqualTo("Hidden");
         when(planning.plan(subject,"organization.unit:read","organization.unit")).thenReturn(new AccessPlan(subject,"organization.unit:read","organization.unit",DataScopeAuthorization.DataScope.deny(),Map.of(),java.time.Instant.now()));
         assertThat(service.units()).isEmpty();
-        assertThat(service.updateUnit(allowed,"Updated",true,0).name()).isEqualTo("Updated");
+        assertThat(service.updateUnit(allowed,"Updated",true,0,null).name()).isEqualTo("Updated");
         assertThat(jdbc.queryForObject("SELECT name FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(?) AND id=UUID_TO_BIN(?)",String.class,other.toString(),foreignVisible.toString())).isEqualTo("Visible");
     }
     /** 组织派生资源按两端或岗位归属执行同一组织策略，更新和删除不能绕过列表范围。 */

@@ -7,7 +7,7 @@ import org.springframework.http.*; import org.springframework.web.bind.annotatio
 /** 组织领域 HTTP 入口；权限由权限中心能力校验，组织域只维护结构和任职约束。 */
 @RestController @EndpointPolicy(EndpointPolicy.Domain.TENANT_BUSINESS) @RequestMapping("/api/organization/domain") public class OrganizationDomainController {
  private final OrganizationStructure domain; public OrganizationDomainController(OrganizationStructure domain){this.domain=domain;}
- public record TypeInput(String code,String name,Boolean enabled,Long version) {} public record UnitInput(String code,UUID typeId,UUID parentId,String name,Boolean enabled,Long version) {}
+ public record TypeInput(String code,String name,Boolean enabled,Long version) {} public record UnitInput(String code,UUID typeId,UUID parentId,String name,Boolean enabled,Long version,String localCurrency) {}
  public record MoveInput(UUID parentId,long version) {} public record RelationInput(String relationType,UUID sourceId,UUID targetId) {} public record PositionInput(UUID organizationId,String code,String name,Boolean enabled,Long version) {}
  public record AssignmentInput(UUID personId,UUID positionId,Instant startsAt,Instant endsAt,Boolean enabled,Long version) {} public record LeaderInput(UUID organizationId,UUID assignmentId,boolean selected) {}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
@@ -23,8 +23,8 @@ import org.springframework.http.*; import org.springframework.web.bind.annotatio
  @ResponseReferenceNames({
      @Binding(path="",type="organization",id="parentId",name="parentName")})
  @GetMapping("/units") List<?> units(){return domain.units();} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.create",reference=true, enforceDeclaredPermission=true)
-  @PostMapping("/units") ResponseEntity<?> createUnit(@RequestBody UnitInput i){return ResponseEntity.status(201).body(domain.createUnit(code(i.code()),Objects.requireNonNull(i.typeId()),i.parentId(),name(i.name())));} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.update",reference=true, enforceDeclaredPermission=true)
-  @PutMapping("/units/{id}") Object updateUnit(@PathVariable UUID id,@RequestBody UnitInput i){return domain.updateUnit(id,name(i.name()),required(i.enabled()),required(i.version()));} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.move",reference=true, enforceDeclaredPermission=true)
+  @PostMapping("/units") ResponseEntity<?> createUnit(@RequestBody UnitInput i){return ResponseEntity.status(201).body(domain.createUnit(code(i.code()),Objects.requireNonNull(i.typeId()),i.parentId(),name(i.name()),i.localCurrency()));} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.update",reference=true, enforceDeclaredPermission=true)
+  @PutMapping("/units/{id}") Object updateUnit(@PathVariable UUID id,@RequestBody UnitInput i){return domain.updateUnit(id,name(i.name()),required(i.enabled()),required(i.version()),i.localCurrency());} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.move",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/units/{id}/move") Object move(@PathVariable UUID id,@RequestBody MoveInput i){return domain.moveUnit(id,i.parentId(),i.version());} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.inspectImpact",reference=true, enforceDeclaredPermission=true)
   @GetMapping("/units/{id}/impact") Object impact(@PathVariable UUID id){return domain.impact(id);}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */

@@ -13,7 +13,7 @@ class ArchitectureRulesTest {
 
     @Test
     void domainCodeDoesNotDependOnAdaptersOrFrameworks() {
-        var classes = new ClassFileImporter().importPackages("com.appnexus.platform");
+        var classes = new ClassFileImporter().importPackages("com.appnexus.platform", "com.appnexus.supplychain");
         noClasses().that().resideInAnyPackage("..domain..")
                 .should().dependOnClassesThat().resideInAnyPackage(
                         "..adapter..", "org.springframework..", "org.mybatis..", "io.lettuce..")

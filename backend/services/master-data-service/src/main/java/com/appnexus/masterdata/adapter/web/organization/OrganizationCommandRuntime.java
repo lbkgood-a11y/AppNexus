@@ -37,10 +37,10 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
     public record Empty() {}
     /** @param name 组织名称，1 至 100 字符，不能为空白 */
     public record Name(String name) {}
-    /** @param code 组织编码，1 至 50 个规范字符 @param typeId 启用类型 UUID @param parentId 可空父组织 @param name 组织名称 */
-    public record CreateUnit(String code,UUID typeId,UUID parentId,String name) {}
-    /** @param name 新名称 @param enabled 启停，必填 @param version 原记录版本，非负 */
-    public record UpdateUnit(String name,Boolean enabled,Long version) {}
+    /** @param code 组织编码，1 至 50 个规范字符 @param typeId 启用类型 UUID @param parentId 可空父组织 @param name 组织名称 @param localCurrency 法人组织本币 ISO 4217，LEGAL_ENTITY 类型必填 */
+    public record CreateUnit(String code,UUID typeId,UUID parentId,String name,String localCurrency) {}
+    /** @param name 新名称 @param enabled 启停，必填 @param version 原记录版本，非负 @param localCurrency 法人组织本币 ISO 4217，LEGAL_ENTITY 类型必填 */
+    public record UpdateUnit(String name,Boolean enabled,Long version,String localCurrency) {}
     /** @param parentId 新父组织，空表示移到根 @param version 原记录版本，非负 */
     public record Move(UUID parentId,Long version) {}
 
@@ -94,7 +94,7 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
                 var input=(CreateUnit)payload;
                 if(input.code()==null||!input.code().matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,49}")||input.typeId()==null)
                     throw invalid();
-                yield result(structure.createUnit(input.code(),input.typeId(),input.parentId(),name(input.name(),true)));
+                yield result(structure.createUnit(input.code(),input.typeId(),input.parentId(),name(input.name(),true),input.localCurrency()));
             }
             case "rename" -> {
                 if(!units.rename(id(request),name(((Name)payload).name(),false)))throw missing();
@@ -108,7 +108,7 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
             case "update" -> {
                 var input=(UpdateUnit)payload;
                 if(input.enabled()==null)throw invalid();
-                yield result(structure.updateUnit(id(request),name(input.name(),true),input.enabled(),version(request,input.version())));
+                yield result(structure.updateUnit(id(request),name(input.name(),true),input.enabled(),version(request,input.version()),input.localCurrency()));
             }
             case "move" -> {
                 var input=(Move)payload;
@@ -124,7 +124,7 @@ public final class OrganizationCommandRuntime implements BusinessObjectCommandRu
         var type=structure.types().stream().filter(value->value.code().equals("BUSINESS")).findFirst()
             .orElseGet(()->structure.createType("BUSINESS","业务组织"));
         var created=structure.createUnit("ORG-"+UUID.randomUUID().toString().replace("-","")
-            .substring(0,12).toUpperCase(Locale.ROOT),type.id(),null,name);
+            .substring(0,12).toUpperCase(Locale.ROOT),type.id(),null,name,null);
         return new OrganizationUnit(created.id(),created.name());
     }
 

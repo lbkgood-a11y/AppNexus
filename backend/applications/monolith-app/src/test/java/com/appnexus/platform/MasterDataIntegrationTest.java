@@ -2,6 +2,8 @@ package com.appnexus.platform;
 import com.appnexus.masterdata.organization.PersonManagement;
 import com.appnexus.masterdata.organization.PersonData;
 import com.appnexus.platform.security.operation.OperationRegistry;
+import com.appnexus.contracts.operation.ReferenceNames.Key;
+import com.appnexus.masterdata.api.masterdata.MasterDataReferenceNames;
 
 import static org.assertj.core.api.Assertions.*;
 import java.util.*;
@@ -90,6 +92,29 @@ class MasterDataIntegrationTest extends DatabaseTestSupport {
     var unit=UUID.randomUUID().toString();
     String t=tenant.toString(), warehouse=ids.getFirst(), notice=UUID.randomUUID().toString();
     jdbc.update("INSERT INTO md_partner(id,tenant_id,code,name,partner_type) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'REF-O','货主','CUSTOMER')",owner,t);
+    String dual = UUID.randomUUID().toString(), disabled = UUID.randomUUID().toString();
+    String foreignSupplier = UUID.randomUUID().toString();
+    jdbc.update("""
+        INSERT INTO md_partner(id,tenant_id,code,name,partner_type,enabled)
+        VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'REF-D','双角色客商','CUSTOMER,SUPPLIER',TRUE),
+              (UUID_TO_BIN(?),UUID_TO_BIN(?),'REF-X','停用供应商','SUPPLIER',FALSE),
+              (UUID_TO_BIN(?),UUID_TO_BIN(?),'REF-F','其他租户供应商','SUPPLIER',TRUE)
+        """,dual,t,disabled,t,foreignSupplier,foreign.toString());
+    var customerKey = new Key(MasterDataReferenceNames.ACTIVE_CUSTOMER, owner);
+    var dualCustomerKey = new Key(MasterDataReferenceNames.ACTIVE_CUSTOMER, dual);
+    var dualSupplierKey = new Key(MasterDataReferenceNames.ACTIVE_SUPPLIER, dual);
+    var partnerKeys = List.of(customerKey, dualCustomerKey, dualSupplierKey,
+        new Key(MasterDataReferenceNames.ACTIVE_SUPPLIER, owner),
+        new Key(MasterDataReferenceNames.ACTIVE_SUPPLIER, disabled),
+        new Key(MasterDataReferenceNames.ACTIVE_SUPPLIER, foreignSupplier));
+    assertThat(referenceNames.load(authorized, partnerKeys)).containsExactlyInAnyOrderEntriesOf(
+        Map.of(customerKey,"货主",dualCustomerKey,"双角色客商",dualSupplierKey,"双角色客商"));
+    assertThat(referenceNames.load(new com.appnexus.platform.tenant.VerifiedTenantContext(
+        account,tenant,ordinary,1),partnerKeys)).isEmpty();
+    jdbc.update("UPDATE md_partner SET partner_type='BOTH' WHERE tenant_id=UUID_TO_BIN(?) AND id=UUID_TO_BIN(?)",
+        t, dual);
+    assertThat(referenceNames.load(authorized, List.of(dualCustomerKey, dualSupplierKey)))
+        .containsExactlyInAnyOrderEntriesOf(Map.of(dualCustomerKey,"双角色客商",dualSupplierKey,"双角色客商"));
     jdbc.update("INSERT INTO md_product_unit_group(tenant_id,code,name) VALUES(UUID_TO_BIN(?),'REF-COUNT','数量')",t);
     jdbc.update("INSERT INTO md_product_unit(id,tenant_id,code,name,dimension_code) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'REF-UNIT','件','REF-COUNT')",unit,t);
     jdbc.update("""
