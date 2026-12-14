@@ -89,14 +89,27 @@ class ObjectGovernanceTierTest {
     assertThat(ObjectGovernanceRules.tier(basicBusinessProvider())).isEqualTo(GovernanceTier.BASIC_BUSINESS_OBJECT);
     assertThat(ObjectGovernanceRules.tier(configurableCodingProvider())).isEqualTo(GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT);
     assertThat(ObjectGovernanceRules.tier(configurableCreationProvider())).isEqualTo(GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT);
+    assertThat(ObjectGovernanceRules.configurableCapabilities(basicBusinessProvider())).isEmpty();
+    assertThat(ObjectGovernanceRules.configurableCapabilities(configurableCodingProvider())).containsExactly("CODING");
+    assertThat(ObjectGovernanceRules.configurableCapabilities(configurableCreationProvider())).containsExactly("CREATION");
   }
 
   @Test void platformCatalogExposesAllTiersWhileTenantCatalogOnlyShowsConfigurableGrantedObjects() {
     var service = BusinessObjectUseCases.configuration(store, tx, codec, platform, () -> null,
         List.of(systemAccountProvider(), workflowEngineProvider(), basicBusinessProvider(),
             configurableCodingProvider(), configurableCreationProvider()), () -> null);
-    // 模拟数据库存在历史误授权记录（含 L1 和 L2）
+    // 模拟数据库存在历史误授权记录（含 L1 和 L2），同时覆盖平台治理摘要与租户配置摘要边界隔离
     when(store.tenantGranted(eq(TENANT_ID), any())).thenReturn(true);
+    when(store.activeGrantCounts("platform-admin")).thenReturn(Map.of("Partner", 3, "Account", 1));
+    when(store.allDisabledOperations("platform-admin")).thenReturn(Map.of("Partner", "[\"Partner.create\"]"));
+    when(codec.operations("[\"Partner.create\"]")).thenReturn(List.of("Partner.create"));
+    var draftBinding = new Binding("b1", "默认", null, 0, List.of(), "create", "BUSINESS", "Partner.create", null);
+    when(store.tenantConfigurations(TENANT_ID)).thenReturn(List.of(
+        Map.of("objectType", "Partner", "revision", 1L, "publishedVersion", 0, "draft", "draftJson")));
+    when(codec.bindings("draftJson")).thenReturn(List.of(draftBinding));
+    when(store.tenantEncoderSummaries(TENANT_ID)).thenReturn(Map.of("Partner", Map.of("total", 2, "enabled", 1)));
+    when(store.tenantLatestCreations(TENANT_ID)).thenReturn(List.of(
+        Map.of("objectType", "Warehouse", "enabled", true, "targetType", "StorageArea")));
 
     var platformRows = service.catalog(platformCtx, true);
     assertThat(platformRows).hasSize(5);
@@ -104,17 +117,41 @@ class ObjectGovernanceTierTest {
       assertThat(((Descriptor) row.get("descriptor")).objectType()).isEqualTo("Account");
       assertThat(row.get("governanceTier")).isEqualTo("SYSTEM_RESOURCE");
       assertThat(row.get("tenantConfigurable")).isEqualTo(false);
+      assertThat(row.get("configurationSummary")).isNull();
+      assertThat(row.get("governanceSummary")).isEqualTo(Map.of("grantCount", 1, "totalEntryCount", 1, "disabledEntryCount", 0));
     });
     assertThat(platformRows).anySatisfy(row -> {
       assertThat(((Descriptor) row.get("descriptor")).objectType()).isEqualTo("Partner");
       assertThat(row.get("governanceTier")).isEqualTo("CONFIGURABLE_BUSINESS_OBJECT");
       assertThat(row.get("tenantConfigurable")).isEqualTo(true);
+      assertThat(row.get("capabilities")).isEqualTo(List.of("CODING"));
+      assertThat(row.get("governanceSummary")).isEqualTo(Map.of("grantCount", 3, "totalEntryCount", 1, "disabledEntryCount", 1));
+      assertThat(row.get("configurationSummary")).isNull();
     });
 
-    // 租户目录必须屏蔽 L1/L2，即使数据库保留历史授权行
+    // 租户目录必须屏蔽 L1/L2，即使数据库保留历史授权行，且绝不返回平台治理摘要或内部字段模型
     var tenantRows = service.catalog(tenantCtx, false);
     assertThat(tenantRows).extracting(row -> ((Descriptor) row.get("descriptor")).objectType())
         .containsExactly("Partner", "Warehouse");
+    assertThat(tenantRows).anySatisfy(row -> {
+      assertThat(((Descriptor) row.get("descriptor")).objectType()).isEqualTo("Partner");
+      assertThat(row.get("governanceSummary")).isNull();
+      assertThat(row.get("fieldModel")).isNull();
+      @SuppressWarnings("unchecked")
+      var summary = (Map<String, Object>) row.get("configurationSummary");
+      assertThat(summary.get("status")).isEqualTo("DRAFT_PENDING");
+      assertThat(summary.get("hasDraftChanges")).isEqualTo(true);
+      assertThat(summary.get("draftBindingCount")).isEqualTo(1);
+      assertThat(summary.get("encoderCount")).isEqualTo(2);
+      assertThat(summary.get("enabledEncoderCount")).isEqualTo(1);
+    });
+    assertThat(tenantRows).anySatisfy(row -> {
+      assertThat(((Descriptor) row.get("descriptor")).objectType()).isEqualTo("Warehouse");
+      @SuppressWarnings("unchecked")
+      var summary = (Map<String, Object>) row.get("configurationSummary");
+      assertThat(summary.get("status")).isEqualTo("CONFIGURED");
+      assertThat(summary.get("creationEnabled")).isEqualTo(true);
+    });
   }
 
   @Test void grantBlocksNewEnablementForNonConfigurableObjectsButAllowsRevokingLegacyGrants() {

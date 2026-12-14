@@ -82,10 +82,13 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
                         .contentType("application/json").content(json.writeValueAsString(Map.of("tenantId", tenant.toString()))))
                 .andExpect(status().isOk()).andReturn().getResponse().getCookie("JSESSIONID");
 
-        // 平台目录返回 Product 与 BusinessObject 的完整 fieldModel；越界 state 请求返回 400 且不改状态。
+        // 平台目录返回 Product 与 BusinessObject 的完整 fieldModel 与治理摘要，不暴露租户配置摘要；越界 state 请求返回 400 且不改状态。
         mvc.perform(get("/bff/platform/business-objects").with(authenticated(admin.toString(), 0)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].fieldModel.fields").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].capabilities").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].governanceSummary.totalEntryCount").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary").isEmpty())
                 .andExpect(jsonPath("$[?(@.descriptor.objectType=='BusinessObject')].fieldModel.fields").isNotEmpty());
 
         mvc.perform(put("/bff/platform/business-objects/Product/state").with(authenticated(admin.toString(), 0)).with(csrf())
@@ -182,6 +185,13 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
         mvc.perform(put(grants + "/" + tenant).with(authenticated(admin.toString(), 0)).with(csrf())
                 .contentType("application/json").content("{\"revision\":0,\"enabled\":true}"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/bff/platform/business-objects").with(authenticated(admin.toString(), 0)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].governanceSummary.grantCount").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.greaterThanOrEqualTo(1))));
+        mvc.perform(get("/api/business-objects").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].governanceSummary").isEmpty())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.status").value(org.hamcrest.Matchers.contains("UNCONFIGURED")));
         mvc.perform(get(grants).with(authenticated(admin.toString(), 0))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].audit.createdBy").value(admin.toString()))
                 .andExpect(jsonPath("$[0].audit.updatedAt").isNotEmpty());
@@ -191,6 +201,10 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
         mvc.perform(get(draft).cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(-1));
         mvc.perform(put(draft).cookie(cookie).with(csrf()).contentType("application/json").content(body))
                 .andExpect(status().isOk());
+        mvc.perform(get("/api/business-objects").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.status").value(org.hamcrest.Matchers.contains("DRAFT_PENDING")))
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.hasDraftChanges").value(org.hamcrest.Matchers.contains(true)));
         mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
                 .content("{\"revision\":0}")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_TYPE_DISABLED"));
@@ -199,6 +213,11 @@ class ProductAndBusinessObjectFieldModelTest extends DatabaseTestSupport {
                 .andExpect(status().isOk());
         mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
                 .content("{\"revision\":0}")).andExpect(status().isOk());
+        mvc.perform(get("/api/business-objects").cookie(cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.status").value(org.hamcrest.Matchers.contains("CONFIGURED")))
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.publishedVersion").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$[?(@.descriptor.objectType=='Product')].configurationSummary.hasDraftChanges").value(org.hamcrest.Matchers.contains(false)));
         mvc.perform(post(draft + ":publish").cookie(cookie).with(csrf()).contentType("application/json")
                 .content("{\"revision\":0}")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BUSINESS_OBJECT_VERSION_CONFLICT"));

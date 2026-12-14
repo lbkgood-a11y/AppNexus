@@ -12,6 +12,14 @@ import { AppIcon } from '@appnexus/icons';
 import { canPublishCandidate, checkStatus, groupStatus, summarizeChecks, type CheckStatus } from './readiness';
 import { capabilityDirectory, instanceReferences } from './capabilityDirectory';
 import { diffBindings } from './bindingDiff';
+import {
+  CONFIGURABLE_CAPABILITY_ORDER,
+  formatModuleLabel,
+  matchesTenantWorkbenchFilter,
+  resolveCapabilities,
+  resolveConfigurationStatus,
+  resolveConfigurationSummary
+} from './catalogSummary';
 import { pageOperations, selectPageOperation, hasPageOperation } from './pageOperation';
 import CodingConfiguration from './CodingConfiguration.vue';
 import StudioRuntime from './StudioRuntime.vue';
@@ -21,7 +29,7 @@ import RelationCanvas from './RelationCanvas.vue';
 import ScenarioPreview from './ScenarioPreview.vue';
 import ContractReferenceDialog from './contract/ContractReferenceDialog.vue';
 import type {
-  Binding, BusinessObjectApi, CatalogRow, Descriptor, EncoderRow, PublishedSnapshot
+  Binding, BusinessObjectApi, CatalogRow, ConfigurableCapability, ConfigurationStatus, Descriptor, EncoderRow, PublishedSnapshot
 } from './index';
 import type { Journey, RelationNode } from './scenario';
 
@@ -35,12 +43,13 @@ const props = defineProps<{
   api: BusinessObjectApi;
   errorText: (e: unknown) => string;
 }>();
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 const router = useRouter();
 const guide = (key: string) => t('businessObject.guide.' + key);
 const tr = (key: string) => t('businessObject.journey.' + key);
 const statusText = (key: string) => t('businessObject.configSummary.' + key);
 const name = (d: Descriptor) => (locale.value.startsWith('zh') ? d.nameZh : d.nameEn);
+const moduleName = (code: string) => formatModuleLabel(code, t, te);
 
 const rows = ref<CatalogRow[]>([]);
 const loading = ref(false);
@@ -65,36 +74,102 @@ const registryFiltered = computed(() => registryRows.value.filter(row =>
     .some(value => value.toLowerCase().includes(registrySearch.value.trim().toLowerCase()))
 ));
 
+const statusTab = ref<'all' | ConfigurationStatus>('all');
 const emptyFilters = {
   keyword: '',
+  module: undefined as string | undefined,
+  capability: undefined as ConfigurableCapability | undefined,
   category: undefined as Descriptor['category'] | undefined,
   state: undefined as 'enabled' | 'disabled' | undefined
 };
 const searchFilters = ref({ ...emptyFilters });
 const appliedFilters = ref({ ...emptyFilters });
 const states = ['enabled', 'disabled'] as const;
-const categories = computed(() => [...new Set(rows.value.map(row => row.descriptor.category))].sort());
-const filtered = computed(() => {
-  const { keyword, category, state } = appliedFilters.value;
-  const q = keyword.trim().toLowerCase();
-  return rows.value.filter(({ descriptor, enabled }) =>
-    (!category || descriptor.category === category) &&
-    (!state || state === (enabled ? 'enabled' : 'disabled')) &&
-    (!q || [descriptor.objectType, descriptor.module, name(descriptor)].some(value => value.toLowerCase().includes(q)))
-  );
+
+const statusCounts = computed(() => ({
+  all: rows.value.length,
+  UNCONFIGURED: rows.value.filter(row => resolveConfigurationStatus(row) === 'UNCONFIGURED').length,
+  DRAFT_PENDING: rows.value.filter(row => resolveConfigurationStatus(row) === 'DRAFT_PENDING').length,
+  CONFIGURED: rows.value.filter(row => resolveConfigurationStatus(row) === 'CONFIGURED').length
+}));
+const moduleOptions = computed(() =>
+  [...new Set(rows.value.map(row => row.descriptor.module))]
+    .map(code => ({ code, label: moduleName(code) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+);
+const capabilityOptions = computed(() => {
+  const present = new Set<ConfigurableCapability>();
+  for (const row of rows.value) {
+    for (const cap of resolveCapabilities(row)) present.add(cap);
+  }
+  return CONFIGURABLE_CAPABILITY_ORDER.filter(cap => present.has(cap));
 });
+const categories = computed(() => [...new Set(rows.value.map(row => row.descriptor.category))].sort());
+const filtered = computed(() =>
+  rows.value.filter(row => matchesTenantWorkbenchFilter(
+    row,
+    { statusTab: statusTab.value, ...appliedFilters.value },
+    moduleName(row.descriptor.module)
+  ))
+);
+function changeStatusTab(next: string | number) {
+  statusTab.value = String(next) as 'all' | ConfigurationStatus;
+  page.value = 1;
+}
 function applyFilters() { appliedFilters.value = { ...searchFilters.value }; page.value = 1; }
 function resetFilters() { searchFilters.value = { ...emptyFilters }; applyFilters(); }
 const paged = computed(() => filtered.value.slice((page.value - 1) * size.value, page.value * size.value));
 const columns = computed<ManagementColumn[]>(() => [
-  { key: 'state', label: t('businessObject.state'), width: 110 },
-  { key: 'objectType', label: t('businessObject.code'), minWidth: 180 },
-  { key: 'name', label: t('businessObject.name'), minWidth: 160 },
-  { key: 'category', label: t('businessObject.category'), minWidth: 140 },
-  { key: 'module', label: t('businessObject.module'), minWidth: 115 },
-  { key: 'version', label: t('businessObject.contractVersion'), width: 110 },
-  { key: 'operations', label: t('businessObject.operations'), minWidth: 160, fixed: 'right' }
+  { key: 'state', label: t('businessObject.listView.platformState'), width: 90 },
+  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 205 },
+  { key: 'capabilities', label: t('businessObject.listView.configurableCapabilityColumn'), minWidth: 192 },
+  { key: 'configStatus', label: t('businessObject.listView.configStatusColumn'), minWidth: 128 },
+  { key: 'configDetail', label: t('businessObject.listView.configDetailColumn'), minWidth: 236 },
+  { key: 'domain', label: t('businessObject.listView.domainColumn'), minWidth: 148 },
+  { key: 'operations', label: t('businessObject.operations'), minWidth: 118, fixed: 'right' }
 ]);
+
+const capabilityTagType = (cap: ConfigurableCapability) => {
+  if (cap === 'WORKFLOW' || cap === 'PRINT') return 'primary';
+  if (cap === 'CODING' || cap === 'CREATION' || cap === 'LINK') return 'success';
+  return 'info';
+};
+const configStatusTagType = (status: ConfigurationStatus) => {
+  if (status === 'CONFIGURED') return 'success';
+  if (status === 'DRAFT_PENDING') return 'warning';
+  return 'info';
+};
+function configSummaryLines(row: CatalogRow): { text: string; tone?: 'warning' | 'success' | 'muted' }[] {
+  const summary = resolveConfigurationSummary(row);
+  const lines: { text: string; tone?: 'warning' | 'success' | 'muted' }[] = [];
+  if (summary.publishedVersion > 0) {
+    lines.push({
+      text: t('businessObject.listView.publishedBindings', { version: summary.publishedVersion, count: summary.publishedBindingCount }),
+      tone: 'success'
+    });
+  }
+  if (summary.hasDraftChanges) {
+    lines.push({
+      text: t('businessObject.listView.draftChanges', { count: summary.draftBindingCount }),
+      tone: 'warning'
+    });
+  }
+  if (summary.encoderCount > 0) {
+    lines.push({
+      text: t('businessObject.listView.encodersSummary', { enabled: summary.enabledEncoderCount, total: summary.encoderCount })
+    });
+  }
+  if (summary.creationEnabled) {
+    lines.push({ text: t('businessObject.listView.creationActive') });
+  }
+  if (summary.activeOperationPlanCount > 0) {
+    lines.push({ text: t('businessObject.listView.plansActive', { count: summary.activeOperationPlanCount }) });
+  }
+  if (summary.linkMode !== 'OFF') {
+    lines.push({ text: t('businessObject.listView.linkActive', { mode: tr(summary.linkMode) }) });
+  }
+  return lines;
+}
 
 // 详情状态
 const selected = ref<Descriptor>();
@@ -756,6 +831,7 @@ async function closeDetail() {
     catch { return; }
   }
   dialog.value = false;
+  void load();
 }
 
 watch([activeTab, isBinding], ([tab, binding]) => {
@@ -774,6 +850,14 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 <template>
   <div class="management-page">
     <BusinessWorkspace v-if="!dialog || !selected" :title="t('businessObject.title')">
+      <template v-if="!registryOpen" #navigation>
+        <el-tabs :model-value="statusTab" class="catalog-scope-tabs" @tab-change="changeStatusTab">
+          <el-tab-pane name="all" :label="`${t('businessObject.listView.statusTabs.all')} (${statusCounts.all})`" />
+          <el-tab-pane name="UNCONFIGURED" :label="`${t('businessObject.listView.statusTabs.UNCONFIGURED')} (${statusCounts.UNCONFIGURED})`" />
+          <el-tab-pane name="DRAFT_PENDING" :label="`${t('businessObject.listView.statusTabs.DRAFT_PENDING')} (${statusCounts.DRAFT_PENDING})`" />
+          <el-tab-pane name="CONFIGURED" :label="`${t('businessObject.listView.statusTabs.CONFIGURED')} (${statusCounts.CONFIGURED})`" />
+        </el-tabs>
+      </template>
       <template #feedback>
         <FloatingError v-if="error && !dialog" :title="error" scope="error" type="error" :closable="false">
           <el-button v-operation="'BusinessObject.tenantCatalog'" text @click="load">{{t('businessObject.refresh')}}</el-button>
@@ -789,14 +873,24 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
           </el-form>
           <el-form v-else inline @submit.prevent="applyFilters">
             <el-form-item :label="t('businessObject.search')">
-              <el-input v-model="searchFilters.keyword" clearable />
+              <el-input v-model="searchFilters.keyword" clearable :placeholder="t('businessObject.listView.searchPlaceholder')" />
+            </el-form-item>
+            <el-form-item :label="t('businessObject.listView.configurableCapabilityColumn')">
+              <el-select v-model="searchFilters.capability" class="object-filter-select" clearable :placeholder="t('businessObject.listView.allCapabilities')">
+                <el-option v-for="cap in capabilityOptions" :key="cap" :label="t('businessObject.capabilityTags.' + cap)" :value="cap" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('businessObject.module')">
+              <el-select v-model="searchFilters.module" class="object-filter-select" clearable filterable :placeholder="t('businessObject.listView.allModules')">
+                <el-option v-for="item in moduleOptions" :key="item.code" :label="item.label" :value="item.code" />
+              </el-select>
             </el-form-item>
             <el-form-item :label="t('businessObject.category')">
               <el-select v-model="searchFilters.category" class="object-filter-select" clearable :placeholder="t('businessObject.allCategories')">
                 <el-option v-for="category in categories" :key="category" :label="t('businessObject.categories.' + category)" :value="category" />
               </el-select>
             </el-form-item>
-            <el-form-item :label="t('businessObject.state')">
+            <el-form-item :label="t('businessObject.listView.platformState')">
               <el-select v-model="searchFilters.state" class="object-filter-select" clearable :placeholder="t('businessObject.allStatuses')">
                 <el-option v-for="state in states" :key="state" :label="t('businessObject.' + state)" :value="state" />
               </el-select>
@@ -833,13 +927,45 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
           <template #state="{row}">
             <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">{{t(row.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}</el-tag>
           </template>
-          <template #objectType="{row}">{{row.descriptor.objectType}}</template>
-          <template #name="{row}">{{name(row.descriptor)}}</template>
-          <template #category="{row}"><el-tag type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag></template>
-          <template #module="{row}">{{row.descriptor.module}}</template>
-          <template #version="{row}">v{{row.descriptor.version}}</template>
+          <template #object="{row}">
+            <div class="object-identity-cell">
+              <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">
+                {{name(row.descriptor)}}
+              </el-button>
+              <div class="entry-code">{{row.descriptor.objectType}} · v{{row.descriptor.version}}</div>
+            </div>
+          </template>
+          <template #capabilities="{row}">
+            <div v-if="resolveCapabilities(row).length" class="capability-tag-list">
+              <el-tag v-for="cap in resolveCapabilities(row)" :key="cap" size="small" :type="capabilityTagType(cap)">
+                {{t('businessObject.capabilityTags.' + cap)}}
+              </el-tag>
+            </div>
+            <span v-else class="cell-muted">—</span>
+          </template>
+          <template #configStatus="{row}">
+            <el-tag class="app-status-tag" :type="configStatusTagType(resolveConfigurationStatus(row))">
+              {{t('businessObject.listView.statusLabels.' + resolveConfigurationStatus(row))}}
+            </el-tag>
+          </template>
+          <template #configDetail="{row}">
+            <div v-if="configSummaryLines(row).length" class="config-summary-cell">
+              <span v-for="(line, idx) in configSummaryLines(row)" :key="idx" class="config-summary-line" :class="line.tone ? 'is-' + line.tone : ''">
+                {{line.text}}
+              </span>
+            </div>
+            <span v-else class="cell-muted">{{t('businessObject.listView.emptyConfigHint')}}</span>
+          </template>
+          <template #domain="{row}">
+            <div class="domain-cell">
+              <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
+              <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
+            </div>
+          </template>
           <template #operations="{row}">
-            <el-button link type="primary" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">{{t('businessObject.guide.open')}}</el-button>
+            <el-button link type="primary" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">
+              {{t(resolveConfigurationStatus(row) === 'UNCONFIGURED' ? 'businessObject.listView.startConfigure' : 'businessObject.listView.manageConfigure')}}
+            </el-button>
           </template>
           <template #empty><el-empty :description="t('businessObject.empty')" /></template>
           <template #pagination>
@@ -1370,6 +1496,17 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 .business-object-condition{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .business-object-condition>*{flex:1;min-width:100px}
 .object-filter-select{width:150px;max-width:100%}
+.catalog-scope-tabs :deep(.el-tabs__header){margin:0}
+.catalog-scope-tabs :deep(.el-tabs__item){height:44px}
+.catalog-scope-tabs :deep(.el-tabs__content){display:none}
+.object-identity-cell,.domain-cell,.config-summary-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left;white-space:normal}
+.capability-tag-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.domain-module-name{font-weight:500;color:var(--el-text-color-primary)}
+.config-summary-line{font-size:var(--el-font-size-small);color:var(--el-text-color-regular);line-height:1.4}
+.config-summary-line.is-success{color:var(--el-color-success)}
+.config-summary-line.is-warning{color:var(--el-color-warning);font-weight:500}
+.cell-muted{font-size:var(--el-font-size-small);color:var(--el-text-color-secondary)}
 @container(max-width:900px){.object-studio.with-canvas:not(.canvas-wide){grid-template-columns:minmax(0,1fr)}}
 @container(max-width:700px){.binding-operation-info{grid-template-columns:minmax(0,1fr);gap:8px}}
 @media(max-width:760px){.object-filter-select{width:100%}.object-config-toolbar>.el-button,.binding-actions>.el-button{min-height:44px}}

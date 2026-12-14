@@ -10,6 +10,15 @@ import com.appnexus.persistence.mybatis.PlatformScoped;
 @PlatformScoped(tables={"business_object_encoder","business_object_code_issue","business_object_code_counter","coding_rule_version"})
 public interface CodingMapper {
   /**
+   * 按可信租户批量汇总各业务对象的编码器总数与启用数，仅供业务配置工作台列表摘要展示，不读取流水或业务单据。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、totalCount、enabledCount 的只读聚合结果
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("SELECT object_type AS objectType, COUNT(*) AS totalCount, SUM(CASE WHEN enabled THEN 1 ELSE 0 END) AS enabledCount FROM business_object_encoder WHERE tenant_id=UUID_TO_BIN(#{tenant}) GROUP BY object_type")
+  List<Map<String,Object>> encoderSummaries(@Param("tenant") String tenant);
+
+  /**
    * configurations 固定存储操作；租户、锁、版本及事务沿用编码端口契约。
    * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
    * @param type 已登记业务对象类型编码，不是表名

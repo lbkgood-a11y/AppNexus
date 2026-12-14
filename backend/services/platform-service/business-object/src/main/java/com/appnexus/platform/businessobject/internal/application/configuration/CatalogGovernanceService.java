@@ -3,6 +3,7 @@ package com.appnexus.platform.businessobject.internal.application.configuration;
 import com.appnexus.contracts.businessobject.*;
 import static com.appnexus.contracts.businessobject.BusinessObjects.*;
 import static com.appnexus.platform.businessobject.internal.application.configuration.DeclaredObjectCatalog.fail;
+import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules;
 import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules.GovernanceTier;
 import com.appnexus.platform.businessobject.port.*;
 import java.util.*;
@@ -33,30 +34,163 @@ final class CatalogGovernanceService {
         .sorted(Comparator.comparing(InteractionContract::code)).toList();
   }
 
-  /** 管理目录；平台返回全量对象与治理层级，租户仅返回已授权且具备可配置能力的业务对象。 */
+  /** 管理目录；平台返回全量对象、治理层级与开放/入口摘要，租户仅返回已授权且具备可配置能力的业务对象及本租户配置摘要。 */
   List<Map<String, Object>> catalog(Context c, boolean global) {
-    if (global) catalog.requirePlatform(c);
-    else catalog.requireManager(c);
-    var visible = catalog.types.keySet().stream()
-        .filter(type -> global || (catalog.tenantConfigurable(type) && catalog.granted(c.tenantId(), type)))
-        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    if (global) return platformCatalog(c);
+    return transaction.call(() -> tenantCatalog(c));
+  }
+
+  private List<Map<String, Object>> platformCatalog(Context c) {
+    catalog.requirePlatform(c);
+    var visible = catalog.types.keySet();
+    var grantCounts = Objects.requireNonNullElse(store.activeGrantCounts(c.actorId()), Map.<String, Integer>of());
+    var disabledByType = Objects.requireNonNullElse(store.allDisabledOperations(c.actorId()), Map.<String, Object>of());
     return catalog.types.values().stream().sorted(Comparator.comparing(Descriptor::objectType))
-        .filter(d -> visible.contains(d.objectType()))
         .map(d -> {
-          var state = store.typeState(d.objectType());
-          var objectTier = catalog.tier(d.objectType());
+          var type = d.objectType();
+          var provider = catalog.executionProviders.get(type);
+          var state = store.typeState(type);
+          var objectTier = catalog.tier(type);
+          var candidates = pageCandidates(type);
+          var disabledRaw = disabledByType.get(type);
+          var disabledSet = disabledRaw == null ? Set.<String>of() : Set.copyOf(codec.operations(disabledRaw));
+          int disabledCount = (int) candidates.stream()
+              .filter(candidate -> disabledSet.contains(candidate.operationId())).count();
           var entry = new LinkedHashMap<String, Object>(Map.of(
-              "descriptor", global ? d : effectiveDescriptor(d),
-              "relations", visibleRelations(d.objectType(), visible),
+              "descriptor", d,
+              "relations", visibleRelations(type, visible),
               "enabled", !state.isEmpty() && Boolean.TRUE.equals(state.getFirst().get("enabled")),
               "revision", state.isEmpty() ? 0L : state.getFirst().get("revision"),
               "governanceTier", objectTier.name(),
-              "tenantConfigurable", objectTier == GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT));
+              "tenantConfigurable", objectTier == GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT,
+              "capabilities", ObjectGovernanceRules.configurableCapabilities(provider),
+              "governanceSummary", Map.of(
+                  "grantCount", grantCounts.getOrDefault(type, 0),
+                  "totalEntryCount", candidates.size(),
+                  "disabledEntryCount", disabledCount)));
           // 完整来源可能含内部表列，只有通过平台目录管理准入的请求获得它。
-          if (global) catalog.executionProviders.get(d.objectType()).fieldModel()
-              .ifPresent(model -> entry.put("fieldModel", model));
+          provider.fieldModel().ifPresent(model -> entry.put("fieldModel", model));
           return Map.copyOf(entry);
         }).toList();
+  }
+
+  private List<Map<String, Object>> tenantCatalog(Context c) {
+    catalog.requireManager(c);
+    store.authorizeTenantCatalog(c.tenantId(), () -> platform.tenantAdministrator(c));
+    var visible = catalog.types.keySet().stream()
+        .filter(type -> catalog.tenantConfigurable(type) && catalog.granted(c.tenantId(), type))
+        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    var configsByType = new HashMap<String, Map<String, Object>>();
+    for (var row : Objects.requireNonNullElse(store.tenantConfigurations(c.tenantId()), List.<Map<String, Object>>of())) {
+      if (row.get("objectType") instanceof String objectType) configsByType.put(objectType, row);
+    }
+    var creationsByType = new HashMap<String, Boolean>();
+    for (var row : Objects.requireNonNullElse(store.tenantLatestCreations(c.tenantId()), List.<Map<String, Object>>of())) {
+      if (row.get("objectType") instanceof String objectType) {
+        creationsByType.put(objectType, Boolean.TRUE.equals(row.get("enabled")));
+      }
+    }
+    var linkModesByType = new HashMap<String, String>();
+    for (var row : Objects.requireNonNullElse(store.tenantExtensionSummaries(c.tenantId()), List.<Map<String, Object>>of())) {
+      if (row.get("objectType") instanceof String objectType && "_link".equals(row.get("fieldKey"))
+          && row.get("fieldType") instanceof String fieldType) {
+        linkModesByType.put(objectType, fieldType);
+      }
+    }
+    var activePlansByType = new HashMap<String, Integer>();
+    for (var row : Objects.requireNonNullElse(store.tenantLatestOperationPlans(c.tenantId()), List.<Map<String, Object>>of())) {
+      if (row.get("objectType") instanceof String objectType && decodeOperationPlanEnabled(row.get("snapshot"))) {
+        activePlansByType.merge(objectType, 1, Integer::sum);
+      }
+    }
+    var encodersByType = Objects.requireNonNullElse(
+        store.tenantEncoderSummaries(c.tenantId()), Map.<String, Map<String, Integer>>of());
+    return catalog.types.values().stream().sorted(Comparator.comparing(Descriptor::objectType))
+        .filter(d -> visible.contains(d.objectType()))
+        .map(d -> {
+          var type = d.objectType();
+          var provider = catalog.executionProviders.get(type);
+          var state = store.typeState(type);
+          var objectTier = catalog.tier(type);
+          var entry = new LinkedHashMap<String, Object>(Map.of(
+              "descriptor", effectiveDescriptor(d),
+              "relations", visibleRelations(type, visible),
+              "enabled", !state.isEmpty() && Boolean.TRUE.equals(state.getFirst().get("enabled")),
+              "revision", state.isEmpty() ? 0L : state.getFirst().get("revision"),
+              "governanceTier", objectTier.name(),
+              "tenantConfigurable", objectTier == GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT,
+              "capabilities", ObjectGovernanceRules.configurableCapabilities(provider),
+              "configurationSummary", buildConfigurationSummary(
+                  configsByType.get(type),
+                  encodersByType.getOrDefault(type, Map.of()),
+                  creationsByType.getOrDefault(type, false),
+                  activePlansByType.getOrDefault(type, 0),
+                  linkModesByType.getOrDefault(type, "OFF"))));
+          return Map.copyOf(entry);
+        }).toList();
+  }
+
+  /** 汇总单个对象在当前租户下的绑定发布、草稿变更、编码器与编排生效状态，不暴露历史正文或他租户数据。 */
+  private Map<String, Object> buildConfigurationSummary(
+      Map<String, Object> configRow,
+      Map<String, Integer> encoderCounts,
+      boolean creationEnabled,
+      int activeOperationPlanCount,
+      String linkMode) {
+    int publishedVersion = 0;
+    List<Binding> draftBindings = List.of();
+    List<Binding> publishedBindings = List.of();
+    boolean hasDraftChanges = false;
+    if (configRow != null) {
+      publishedVersion = configRow.get("publishedVersion") instanceof Number n ? n.intValue() : 0;
+      draftBindings = safeBindings(configRow.get("draft"));
+      publishedBindings = publishedVersion > 0 ? safeBindings(configRow.get("published")) : List.of();
+      hasDraftChanges = publishedVersion == 0
+          ? !draftBindings.isEmpty()
+          : !draftBindings.equals(publishedBindings);
+    }
+    int encoderCount = encoderCounts.getOrDefault("total", 0);
+    int enabledEncoderCount = encoderCounts.getOrDefault("enabled", 0);
+    String normalizedLinkMode = Set.of("OFF", "ON", "AUTO").contains(linkMode) ? linkMode : "OFF";
+    boolean anyActive = publishedVersion > 0
+        || enabledEncoderCount > 0
+        || creationEnabled
+        || activeOperationPlanCount > 0
+        || !"OFF".equals(normalizedLinkMode);
+    String status = hasDraftChanges ? "DRAFT_PENDING" : anyActive ? "CONFIGURED" : "UNCONFIGURED";
+    var summary = new LinkedHashMap<String, Object>();
+    summary.put("publishedVersion", publishedVersion);
+    summary.put("publishedBindingCount", publishedBindings.size());
+    summary.put("draftBindingCount", draftBindings.size());
+    summary.put("hasDraftChanges", hasDraftChanges);
+    summary.put("encoderCount", encoderCount);
+    summary.put("enabledEncoderCount", enabledEncoderCount);
+    summary.put("creationEnabled", creationEnabled);
+    summary.put("activeOperationPlanCount", activeOperationPlanCount);
+    summary.put("linkMode", normalizedLinkMode);
+    summary.put("status", status);
+    return Map.copyOf(summary);
+  }
+
+  private List<Binding> safeBindings(Object raw) {
+    if (raw == null) return List.of();
+    try {
+      var parsed = codec.bindings(raw);
+      return parsed == null ? List.of() : parsed;
+    } catch (RuntimeException ignored) {
+      // 列表摘要容忍契约演进前的旧快照，具体校验由进入详情和发布用例执行。
+      return List.of();
+    }
+  }
+
+  private boolean decodeOperationPlanEnabled(Object raw) {
+    if (raw == null) return false;
+    try {
+      var plan = codec.operationPlan(raw);
+      return plan != null && plan.enabled();
+    } catch (RuntimeException ignored) {
+      return false;
+    }
   }
 
   /** 同一个投影生成正反向视图，两端均须可见，绝不以来源授权代替目标准入。 */

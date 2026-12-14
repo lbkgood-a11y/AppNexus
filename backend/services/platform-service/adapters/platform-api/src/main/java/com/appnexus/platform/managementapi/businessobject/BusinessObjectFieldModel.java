@@ -273,6 +273,9 @@ final class BusinessObjectFieldModel {
         put(f, "view.relations", "JSON", "CatalogGovernanceService 投影的正反向对象关系清单");
         put(f, "view.governanceTier", "ENUM", "ObjectGovernanceRules 推导的三层对象治理分级");
         put(f, "view.tenantConfigurable", "BOOLEAN", "是否允许平台开放至租户业务配置工作台");
+        put(f, "view.capabilities", "JSON", "ObjectGovernanceRules 推导的可装配业务能力编码列表");
+        put(f, "view.governanceSummary", "JSON", "仅平台目录返回的租户开放数与页面入口管控摘要，不含租户配置正文");
+        put(f, "view.configurationSummary", "JSON", "仅租户目录返回的当前可信租户绑定、草稿、编码器与编排生效摘要");
         put(f, "view.fieldModel", "JSON", "仅平台目录返回的业务对象字段模型与操作读写上限");
         put(f, "view.candidates", "JSON", "平台入口管控的已登记页面候选操作清单");
         put(f, "view.capabilityEntry", "JSON", "CapabilityRegistry 返回的受信平台能力装配与引用条目");
@@ -347,14 +350,16 @@ final class BusinessObjectFieldModel {
         ops.put("capabilities", new Access(Set.of("view.capabilityEntry"), Set.of()));
         ops.put("tenantCapabilities", new Access(Set.of("view.capabilityEntry"), Set.of()));
         ops.put("catalog", new Access(Set.of("view.descriptor", "view.relations", "type.enabled", "type.revision",
-                "view.governanceTier", "view.tenantConfigurable", "view.fieldModel", "type.createdByName", "type.updatedByName",
+                "view.governanceTier", "view.tenantConfigurable", "view.capabilities", "view.governanceSummary", "view.fieldModel",
+                "type.createdByName", "type.updatedByName",
                 "type.createdBy", "type.createdAt", "type.updatedBy", "type.updatedAt"), Set.of()));
         ops.put("state", new Access(Set.of(), Set.of("revision", "enabled")));
         ops.put("grants", new Access(Set.of("grant.tenantId", "grant.enabled",
                 "grant.createdBy", "grant.createdAt", "grant.updatedBy", "grant.updatedAt", "grant.createdByName", "grant.updatedByName"), Set.of()));
         ops.put("grant", new Access(Set.of(), Set.of("revision", "enabled")));
         ops.put("tenantCatalog", new Access(Set.of("view.descriptor", "view.relations", "type.enabled", "type.revision",
-                "view.governanceTier", "view.tenantConfigurable", "type.createdByName", "type.updatedByName",
+                "view.governanceTier", "view.tenantConfigurable", "view.capabilities", "view.configurationSummary",
+                "type.createdByName", "type.updatedByName",
                 "type.createdBy", "type.createdAt", "type.updatedBy", "type.updatedAt"), Set.of()));
         ops.put("readiness", new Access(Set.of("view.readinessCheck"), Set.of()));
         ops.put("configuration", new Access(Set.of("config.revision", "config.publishedVersion", "config.draft",

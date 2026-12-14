@@ -2,6 +2,8 @@ package com.appnexus.platform.businessobject.internal.domain.configuration;
 
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.InteractionContract;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -77,6 +79,31 @@ public final class ObjectGovernanceRules {
   }
 
   /**
+   * 推导业务对象声明的租户可装配能力编码列表（稳定顺序，不含数据权限等通用治理项）。
+   * <p>依次识别审批流程（WORKFLOW）、打印输出（PRINT）、直接动作绑定（BUSINESS）、
+   * 编码规则（CODING）、主档同步创建（CREATION）与跨对象协作链接（LINK），作为对象分层与列表展示的唯一来源。
+   *
+   * @param provider 唯一业务对象提供者
+   * @return 不可变的租户可装配能力编码列表；空列表表示尚无租户可配置能力
+   */
+  public static List<String> configurableCapabilities(Provider provider) {
+    var descriptor = provider.descriptor();
+    var capabilities = new LinkedHashSet<String>();
+    var commands = provider.commandOperations();
+    for (var op : descriptor.operations()) {
+      if (!requiresBinding(op, commands)) continue;
+      var services = op.supportedServices();
+      if (services.contains("WORKFLOW")) capabilities.add("WORKFLOW");
+      if (services.contains("PRINT")) capabilities.add("PRINT");
+      if (services.contains("BUSINESS")) capabilities.add("BUSINESS");
+    }
+    if (!descriptor.codingFields().isEmpty()) capabilities.add("CODING");
+    if (provider.creationPort() != null) capabilities.add("CREATION");
+    if (provider.recordLink() != null) capabilities.add("LINK");
+    return List.copyOf(capabilities);
+  }
+
+  /**
    * 判断业务对象是否声明了至少一项租户侧可装配能力。
    * <p>涵盖用户可绑定公共能力（审批流、打印或显式业务模式，排除类型化直达命令）、编码字段、
    * 主档同步创建端口或受控跨对象协作链接。
@@ -85,11 +112,7 @@ public final class ObjectGovernanceRules {
    * @return true 表示具备真实租户可配置项
    */
   public static boolean hasTenantConfigurableCapability(Provider provider) {
-    var descriptor = provider.descriptor();
-    if (!descriptor.codingFields().isEmpty()) return true;
-    if (provider.creationPort() != null || provider.recordLink() != null) return true;
-    var commands = provider.commandOperations();
-    return descriptor.operations().stream().anyMatch(op -> requiresBinding(op, commands));
+    return !configurableCapabilities(provider).isEmpty();
   }
 
   /**

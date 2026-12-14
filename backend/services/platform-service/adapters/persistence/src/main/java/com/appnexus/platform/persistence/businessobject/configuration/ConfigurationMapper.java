@@ -110,6 +110,80 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
   int updateTypeState(@Param("enabled") boolean enabled, @Param("type") String type, @Param("revision") long revision);
 
   /**
+   * 统计所有对象的有效租户授权数量（仅 enabled=TRUE），供平台目录列表展示，不读取租户明细或配置正文。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一平台权限门禁校验
+   * @return 每行包含 objectType 与 grantCount 的只读聚合结果
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT object_type AS objectType, COUNT(*) AS grantCount FROM business_object_tenant_grant WHERE enabled=TRUE AND #{actor} IS NOT NULL GROUP BY object_type")
+  List<Map<String, Object>> activeGrantCounts(@Param("actor") String actor);
+
+  /**
+   * 批量读取平台已落库的页面入口禁用清单，供平台目录列表统计停用入口数。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一平台权限门禁校验
+   * @return 每行包含 objectType 与 disabledOperations 的只读快照
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT object_type AS objectType, disabled_operations AS disabledOperations FROM business_object_page_relationships WHERE #{actor} IS NOT NULL")
+  List<Map<String, Object>> allDisabledOperations(@Param("actor") String actor);
+
+  /**
+   * 批量读取当前可信租户全部对象的绑定草稿与已发布快照摘要，仅用于租户工作台列表状态汇总。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、revision、publishedVersion、draft、published 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("SELECT object_type AS objectType, revision, published_version AS publishedVersion, draft, published FROM business_object_configuration WHERE tenant_id=#{tenant}")
+  List<Map<String, Object>> tenantConfigurations(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象最新修订的同步创建编排启停状态。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、enabled、targetType 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("""
+    SELECT p.object_type AS objectType, p.enabled, p.target_type AS targetType
+    FROM business_object_creation_plan p
+    JOIN (
+      SELECT object_type, MAX(revision) AS max_rev
+      FROM business_object_creation_plan
+      WHERE tenant_id=UUID_TO_BIN(#{tenant})
+      GROUP BY object_type
+    ) latest ON p.object_type=latest.object_type AND p.revision=latest.max_rev
+    WHERE p.tenant_id=UUID_TO_BIN(#{tenant})
+    """)
+  List<Map<String, Object>> tenantLatestCreations(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象的扩展字段与协作开关（_link）摘要，不读取业务单据属性值。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、fieldKey、fieldType 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("SELECT object_type AS objectType, field_key AS fieldKey, field_type AS fieldType FROM business_object_extension WHERE tenant_id=UUID_TO_BIN(#{tenant})")
+  List<Map<String, Object>> tenantExtensionSummaries(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象各触发操作最新修订的并行编排快照。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、sourceOp、snapshot 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("""
+    SELECT p.source_type AS objectType, p.source_op AS sourceOp, CAST(p.plan_json AS CHAR) AS snapshot
+    FROM business_object_operation_plan p
+    JOIN (
+      SELECT source_type, source_op, MAX(revision) AS max_rev
+      FROM business_object_operation_plan
+      WHERE tenant_id=UUID_TO_BIN(#{tenant})
+      GROUP BY source_type, source_op
+    ) latest ON p.source_type=latest.source_type AND p.source_op=latest.source_op AND p.revision=latest.max_rev
+    WHERE p.tenant_id=UUID_TO_BIN(#{tenant})
+    """)
+  List<Map<String, Object>> tenantLatestOperationPlans(@Param("tenant") String tenant);
+
+  /**
    * 查询平台对象的租户授权及只读审计信息，不读取租户配置正文。
    * @param actor 来自平台认证上下文的账号 UUID，供统一权限门禁核验
    * @param type 已登记业务对象类型编码，不是表名

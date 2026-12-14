@@ -33,6 +33,36 @@ export interface Binding {
 /** 业务对象在平台目录与租户配置中的治理层级。 */
 export type GovernanceTier = 'SYSTEM_RESOURCE' | 'BASIC_BUSINESS_OBJECT' | 'CONFIGURABLE_BUSINESS_OBJECT';
 
+/** 业务对象声明的租户可装配能力编码（由服务端纯契约推导）。 */
+export type ConfigurableCapability = 'WORKFLOW' | 'PRINT' | 'BUSINESS' | 'CODING' | 'CREATION' | 'LINK';
+
+/** 平台目录视角下的全部能力筛选编码（在可装配能力外补充数据与字段权限标识）。 */
+export type CatalogCapability = ConfigurableCapability | 'DATA_ACCESS';
+
+/** 平台目录列表的治理聚合摘要（不含租户配置正文）。 */
+export interface GovernanceSummary {
+  grantCount: number;
+  totalEntryCount: number;
+  disabledEntryCount: number;
+}
+
+/** 租户业务配置工作台列表的对象配置进度状态。 */
+export type ConfigurationStatus = 'UNCONFIGURED' | 'DRAFT_PENDING' | 'CONFIGURED';
+
+/** 租户业务配置工作台列表的当前租户配置状态摘要。 */
+export interface ConfigurationSummary {
+  publishedVersion: number;
+  publishedBindingCount: number;
+  draftBindingCount: number;
+  hasDraftChanges: boolean;
+  encoderCount: number;
+  enabledEncoderCount: number;
+  creationEnabled: boolean;
+  activeOperationPlanCount: number;
+  linkMode: 'OFF' | 'ON' | 'AUTO';
+  status: ConfigurationStatus;
+}
+
 /** 租户不可变历史发布快照，供对比差异与恢复为新草稿（不覆写历史版本）。 */
 export interface PublishedSnapshot {
   audit?: import("@appnexus/ui").RecordAudit;
@@ -49,7 +79,7 @@ export interface ObjectFieldModel {
   operations: Record<string, { readable: string[]; writable: string[] }>;
 }
 
-/** 目录列表行投影；governanceTier 与 tenantConfigurable 由服务端依据声明自动推导。 */
+/** 目录列表行投影；governanceTier、tenantConfigurable 与 capabilities 由服务端依据声明自动推导。 */
 export interface CatalogRow {
   audit?: import("@appnexus/ui").RecordAudit;
   descriptor: Descriptor;
@@ -58,6 +88,9 @@ export interface CatalogRow {
   relations?: ObjectRelation[];
   governanceTier?: GovernanceTier;
   tenantConfigurable?: boolean;
+  capabilities?: ConfigurableCapability[];
+  governanceSummary?: GovernanceSummary;
+  configurationSummary?: ConfigurationSummary;
   fieldModel?: ObjectFieldModel;
 }
 

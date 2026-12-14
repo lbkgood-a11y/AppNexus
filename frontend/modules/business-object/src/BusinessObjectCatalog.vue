@@ -10,12 +10,26 @@ import {
 import { AppIcon } from '@appnexus/icons';
 import { capabilityDirectory } from './capabilityDirectory';
 import { governanceBucket, isTenantConfigurable, resolveGovernanceTier } from './bindingDiff';
+import {
+  CATALOG_CAPABILITY_ORDER,
+  formatModuleLabel,
+  matchesPlatformCatalogFilter,
+  resolveCatalogCapabilities,
+  resolveGovernanceSummary
+} from './catalogSummary';
 import ContractModelPanel from './contract/ContractModelPanel.vue';
 import ContractAccessPanel from './contract/ContractAccessPanel.vue';
 import ContractOperationsPanel from './contract/ContractOperationsPanel.vue';
 import ContractRelationsPanel from './contract/ContractRelationsPanel.vue';
 import ContractLifecyclePanel from './contract/ContractLifecyclePanel.vue';
-import type { BusinessObjectApi, CatalogRow, Descriptor, PageRelationshipEditor } from './index';
+import type {
+  BusinessObjectApi,
+  CatalogCapability,
+  CatalogRow,
+  Descriptor,
+  GovernanceTier,
+  PageRelationshipEditor
+} from './index';
 
 /**
  * 平台业务对象目录与治理工作台。
@@ -23,9 +37,10 @@ import type { BusinessObjectApi, CatalogRow, Descriptor, PageRelationshipEditor 
  * 平台启停、L3 可配置对象租户开放及页面入口管控，不读取租户业务草稿或业务原文。
  */
 const props = defineProps<{ api: BusinessObjectApi; errorText: (e: unknown) => string }>();
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 const guide = (key: string) => t('businessObject.guide.' + key);
 const name = (d: Descriptor) => (locale.value.startsWith('zh') ? d.nameZh : d.nameEn);
+const moduleName = (code: string) => formatModuleLabel(code, t, te);
 
 const rows = ref<CatalogRow[]>([]);
 const loading = ref(false);
@@ -53,6 +68,9 @@ const registryFiltered = computed(() => registryRows.value.filter(row =>
 const bucket = ref<'business' | 'system' | 'all'>('business');
 const emptyFilters = {
   keyword: '',
+  tier: undefined as GovernanceTier | undefined,
+  module: undefined as string | undefined,
+  capability: undefined as CatalogCapability | undefined,
   category: undefined as Descriptor['category'] | undefined,
   state: undefined as 'enabled' | 'disabled' | undefined
 };
@@ -60,29 +78,49 @@ const searchFilters = ref({ ...emptyFilters });
 const appliedFilters = ref({ ...emptyFilters });
 const states = ['enabled', 'disabled'] as const;
 
-const categories = computed(() => [...new Set(rows.value.map(row => row.descriptor.category))].sort());
+const bucketRows = computed(() =>
+  bucket.value === 'all' ? rows.value : rows.value.filter(row => governanceBucket(row) === bucket.value)
+);
+const tierOptions = computed<GovernanceTier[]>(() => {
+  if (bucket.value === 'system') return [];
+  if (bucket.value === 'business') return ['CONFIGURABLE_BUSINESS_OBJECT', 'BASIC_BUSINESS_OBJECT'];
+  return ['CONFIGURABLE_BUSINESS_OBJECT', 'BASIC_BUSINESS_OBJECT', 'SYSTEM_RESOURCE'];
+});
+const moduleOptions = computed(() =>
+  [...new Set(bucketRows.value.map(row => row.descriptor.module))]
+    .map(code => ({ code, label: moduleName(code) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+);
+const capabilityOptions = computed(() => {
+  const present = new Set<CatalogCapability>();
+  for (const row of bucketRows.value) {
+    for (const cap of resolveCatalogCapabilities(row)) present.add(cap);
+  }
+  return CATALOG_CAPABILITY_ORDER.filter(cap => present.has(cap));
+});
+const categories = computed(() => [...new Set(bucketRows.value.map(row => row.descriptor.category))].sort());
 const bucketCounts = computed(() => ({
   business: rows.value.filter(row => governanceBucket(row) === 'business').length,
   system: rows.value.filter(row => governanceBucket(row) === 'system').length,
   all: rows.value.length
 }));
 
-const filtered = computed(() => {
-  const { keyword, category, state } = appliedFilters.value;
-  const q = keyword.trim().toLowerCase();
-  return rows.value.filter(row => {
-    const { descriptor, enabled } = row;
-    if (bucket.value !== 'all' && governanceBucket(row) !== bucket.value) return false;
-    if (category && descriptor.category !== category) return false;
-    if (state && state !== (enabled ? 'enabled' : 'disabled')) return false;
-    if (!q) return true;
-    return [descriptor.objectType, descriptor.module, name(descriptor)]
-      .some(value => value.toLowerCase().includes(q));
-  });
-});
+const filtered = computed(() =>
+  rows.value.filter(row => matchesPlatformCatalogFilter(
+    row,
+    { bucket: bucket.value, ...appliedFilters.value },
+    moduleName(row.descriptor.module)
+  ))
+);
 
 function changeBucket(next: string | number) {
   bucket.value = String(next) as 'business' | 'system' | 'all';
+  if (searchFilters.value.tier && !tierOptions.value.includes(searchFilters.value.tier)) {
+    searchFilters.value.tier = undefined;
+  }
+  if (appliedFilters.value.tier && !tierOptions.value.includes(appliedFilters.value.tier)) {
+    appliedFilters.value.tier = undefined;
+  }
   page.value = 1;
 }
 function applyFilters() {
@@ -97,15 +135,28 @@ const paged = computed(() => filtered.value.slice((page.value - 1) * size.value,
 
 const columns = computed<ManagementColumn[]>(() => [
   { key: 'state', label: t('businessObject.state'), width: 84 },
-  { key: 'tier', label: t('businessObject.boundary.tier'), minWidth: 124 },
-  { key: 'objectType', label: t('businessObject.code'), minWidth: 150 },
-  { key: 'name', label: t('businessObject.name'), minWidth: 112 },
-  { key: 'category', label: t('businessObject.category'), width: 92 },
-  { key: 'module', label: t('businessObject.module'), minWidth: 110 },
-  { key: 'fieldCount', label: t('businessObject.boundary.registeredFields'), width: 82, align: 'right' },
-  { key: 'version', label: t('businessObject.contractVersion'), width: 76 },
+  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 210 },
+  { key: 'tier', label: t('businessObject.boundary.tier'), minWidth: 132 },
+  { key: 'capabilities', label: t('businessObject.listView.capabilityColumn'), minWidth: 204 },
+  { key: 'domain', label: t('businessObject.listView.domainColumn'), minWidth: 152 },
+  { key: 'governance', label: t('businessObject.listView.governanceColumn'), minWidth: 196 },
   { key: 'operations', label: t('businessObject.operations'), minWidth: 136, fixed: 'right' }
 ]);
+
+const capabilityTagType = (cap: CatalogCapability) => {
+  if (cap === 'WORKFLOW' || cap === 'PRINT') return 'primary';
+  if (cap === 'CODING' || cap === 'CREATION' || cap === 'LINK') return 'success';
+  return 'info';
+};
+const rowGovernance = (row: CatalogRow) => {
+  const summary = resolveGovernanceSummary(row);
+  const enabledEntries = Math.max(0, summary.totalEntryCount - summary.disabledEntryCount);
+  return {
+    ...summary,
+    enabledEntries,
+    fieldCount: Object.keys(row.fieldModel?.fields ?? {}).length
+  };
+};
 
 // 详情状态（4 个清晰的一级顶部页签）
 const selected = ref<Descriptor>();
@@ -278,6 +329,7 @@ async function grant(tenantId: string, enabled: boolean) {
   await run(async () => {
     await props.api.grant(selected.value!.objectType, tenantId, enabled);
     grants.value = await props.api.grants(selected.value!.objectType);
+    rows.value = await props.api.catalog();
     tenant.value = '';
     grantDialog.value = false;
     ElMessage.success(t('businessObject.saved'));
@@ -303,6 +355,7 @@ async function controlEntry(operationId: string) {
   } catch { return; }
   await run(async () => {
     pageEditor.value = await props.api.controlPage(selected.value!.objectType, pageEditor.value.revision, operationId, enabled, reason);
+    rows.value = await props.api.catalog();
     ElMessage.success(t('businessObject.saved'));
   });
 }
@@ -339,7 +392,22 @@ onMounted(load);
           </el-form>
           <el-form v-else inline @submit.prevent="applyFilters">
             <el-form-item :label="t('businessObject.search')">
-              <el-input v-model="searchFilters.keyword" clearable />
+              <el-input v-model="searchFilters.keyword" clearable :placeholder="t('businessObject.listView.searchPlaceholder')" />
+            </el-form-item>
+            <el-form-item v-if="tierOptions.length" :label="t('businessObject.boundary.tier')">
+              <el-select v-model="searchFilters.tier" class="object-filter-select" clearable :placeholder="t('businessObject.listView.allTiers')">
+                <el-option v-for="tier in tierOptions" :key="tier" :label="t('businessObject.boundary.tiers.' + tier)" :value="tier" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('businessObject.module')">
+              <el-select v-model="searchFilters.module" class="object-filter-select" clearable filterable :placeholder="t('businessObject.listView.allModules')">
+                <el-option v-for="item in moduleOptions" :key="item.code" :label="item.label" :value="item.code" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('businessObject.listView.capabilityColumn')">
+              <el-select v-model="searchFilters.capability" class="object-filter-select" clearable :placeholder="t('businessObject.listView.allCapabilities')">
+                <el-option v-for="cap in capabilityOptions" :key="cap" :label="t('businessObject.capabilityTags.' + cap)" :value="cap" />
+              </el-select>
             </el-form-item>
             <el-form-item :label="t('businessObject.category')">
               <el-select v-model="searchFilters.category" class="object-filter-select" clearable :placeholder="t('businessObject.allCategories')">
@@ -383,15 +451,62 @@ onMounted(load);
           <template #state="{row}">
             <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">{{t(row.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}</el-tag>
           </template>
+          <template #object="{row}">
+            <div class="object-identity-cell">
+              <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.relationships'" @click="open(row.descriptor)">
+                {{name(row.descriptor)}}
+              </el-button>
+              <div class="entry-code">{{row.descriptor.objectType}} · v{{row.descriptor.version}}</div>
+            </div>
+          </template>
           <template #tier="{row}">
             <el-tag class="app-status-tag" :type="tierTagType(row)">{{t('businessObject.boundary.tiers.' + resolveGovernanceTier(row))}}</el-tag>
           </template>
-          <template #objectType="{row}">{{row.descriptor.objectType}}</template>
-          <template #name="{row}">{{name(row.descriptor)}}</template>
-          <template #category="{row}"><el-tag type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag></template>
-          <template #module="{row}">{{row.descriptor.module}}</template>
-          <template #fieldCount="{row}">{{Object.keys(row.fieldModel?.fields ?? {}).length}}</template>
-          <template #version="{row}">v{{row.descriptor.version}}</template>
+          <template #capabilities="{row}">
+            <div v-if="resolveCatalogCapabilities(row).length" class="capability-tag-list">
+              <el-tag v-for="cap in resolveCatalogCapabilities(row)" :key="cap" size="small"
+                :type="capabilityTagType(cap)" :effect="cap === 'DATA_ACCESS' ? 'plain' : 'light'">
+                {{t('businessObject.capabilityTags.' + cap)}}
+              </el-tag>
+            </div>
+            <span v-else class="cell-muted">{{t('businessObject.listView.noCapabilities')}}</span>
+          </template>
+          <template #domain="{row}">
+            <div class="domain-cell">
+              <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
+              <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
+            </div>
+          </template>
+          <template #governance="{row}">
+            <div class="governance-summary-cell">
+              <div class="governance-line">
+                <template v-if="isTenantConfigurable(row)">
+                  <el-tag v-if="rowGovernance(row).grantCount > 0" size="small" type="success" effect="plain">
+                    {{t('businessObject.listView.grantedTenants', { count: rowGovernance(row).grantCount })}}
+                  </el-tag>
+                  <span v-else class="cell-muted">{{t('businessObject.listView.ungrantedTenants')}}</span>
+                </template>
+                <template v-else-if="rowGovernance(row).grantCount > 0">
+                  <el-tag size="small" type="warning">
+                    {{t('businessObject.listView.legacyGrantedTenants', { count: rowGovernance(row).grantCount })}}
+                  </el-tag>
+                </template>
+                <span v-else class="cell-muted">
+                  {{t(resolveGovernanceTier(row) === 'SYSTEM_RESOURCE' ? 'businessObject.listView.platformOnlyGovernance' : 'businessObject.listView.basicObjectNoGrant')}}
+                </span>
+              </div>
+              <div class="governance-meta">
+                <span>{{t('businessObject.listView.entriesAndFields', {
+                  enabled: rowGovernance(row).enabledEntries,
+                  total: rowGovernance(row).totalEntryCount,
+                  fields: rowGovernance(row).fieldCount
+                })}}</span>
+                <el-tag v-if="rowGovernance(row).disabledEntryCount > 0" size="small" type="warning" effect="plain">
+                  {{t('businessObject.listView.disabledEntriesBadge', { count: rowGovernance(row).disabledEntryCount })}}
+                </el-tag>
+              </div>
+            </div>
+          </template>
           <template #operations="{row}">
             <el-button link type="primary" :disabled="busy" v-operation="'BusinessObject.relationships'" @click="open(row.descriptor)">{{t('businessObject.viewDetails')}}</el-button>
             <el-button v-operation="'BusinessObject.state'" link :type="row.enabled ? 'danger' : 'primary'" :disabled="busy" @click="activate(row)">
@@ -436,7 +551,7 @@ onMounted(load);
 
         <el-card shadow="never" class="detail-section catalog-summary-card">
           <dl class="detail-field-grid m-0">
-            <div class="detail-readonly-field"><dt>{{t('businessObject.module')}}</dt><dd>{{selected.module}}</dd></div>
+            <div class="detail-readonly-field"><dt>{{t('businessObject.module')}}</dt><dd>{{moduleName(selected.module)}} <span class="cell-muted">({{selected.module}})</span></dd></div>
             <div class="detail-readonly-field"><dt>{{t('businessObject.category')}}</dt><dd>{{t('businessObject.categories.' + selected.category)}}</dd></div>
             <div class="detail-readonly-field"><dt>{{t('businessObject.boundary.registeredFields')}}</dt><dd>{{registeredFieldCount}}</dd></div>
             <div class="detail-readonly-field"><dt>{{t('businessObject.studio.operations')}}</dt><dd>{{selected.operations.length}}</dd></div>
@@ -682,5 +797,10 @@ onMounted(load);
 .entry-detail{margin-bottom:var(--app-section-gap)}
 .catalog-panel :deep(.el-card__body){display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap)}
 .object-filter-select{width:150px;max-width:100%}
+.object-identity-cell,.domain-cell,.governance-summary-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left;white-space:normal}
+.capability-tag-list,.governance-line,.governance-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.domain-module-name{font-weight:500;color:var(--el-text-color-primary)}
+.governance-meta,.cell-muted{font-size:var(--el-font-size-small);color:var(--el-text-color-secondary)}
 @media(max-width:760px){.object-filter-select{width:100%}}
 </style>
