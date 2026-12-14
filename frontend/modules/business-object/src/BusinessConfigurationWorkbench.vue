@@ -121,12 +121,14 @@ function resetFilters() { searchFilters.value = { ...emptyFilters }; applyFilter
 const paged = computed(() => filtered.value.slice((page.value - 1) * size.value, page.value * size.value));
 const columns = computed<ManagementColumn[]>(() => [
   { key: 'state', label: t('businessObject.listView.platformState'), width: 90 },
-  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 205 },
-  { key: 'capabilities', label: t('businessObject.listView.configurableCapabilityColumn'), minWidth: 192 },
-  { key: 'configStatus', label: t('businessObject.listView.configStatusColumn'), minWidth: 128 },
-  { key: 'configDetail', label: t('businessObject.listView.configDetailColumn'), minWidth: 236 },
-  { key: 'domain', label: t('businessObject.listView.domainColumn'), minWidth: 148 },
-  { key: 'operations', label: t('businessObject.operations'), minWidth: 118, fixed: 'right' }
+  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 148 },
+  { key: 'objectType', label: t('businessObject.listView.codeVersionColumn'), minWidth: 168 },
+  { key: 'capabilities', label: t('businessObject.listView.configurableCapabilityColumn'), minWidth: 184, showOverflow: false },
+  { key: 'configStatus', label: t('businessObject.listView.configStatusColumn'), minWidth: 120 },
+  { key: 'configDetail', label: t('businessObject.listView.configDetailColumn'), minWidth: 224, showOverflow: false },
+  { key: 'module', label: t('businessObject.module'), minWidth: 112 },
+  { key: 'category', label: t('businessObject.category'), width: 96 },
+  { key: 'operations', label: t('businessObject.operations'), minWidth: 112, fixed: 'right' }
 ]);
 
 const capabilityTagType = (cap: ConfigurableCapability) => {
@@ -928,12 +930,13 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
             <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">{{t(row.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}</el-tag>
           </template>
           <template #object="{row}">
-            <div class="object-identity-cell">
-              <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">
-                {{name(row.descriptor)}}
-              </el-button>
-              <div class="entry-code">{{row.descriptor.objectType}} · v{{row.descriptor.version}}</div>
-            </div>
+            <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">
+              {{name(row.descriptor)}}
+            </el-button>
+          </template>
+          <template #objectType="{row}">
+            <span class="object-code-inline">{{row.descriptor.objectType}}</span>
+            <span class="object-version-inline">v{{row.descriptor.version}}</span>
           </template>
           <template #capabilities="{row}">
             <div v-if="resolveCapabilities(row).length" class="capability-tag-list">
@@ -956,11 +959,11 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
             </div>
             <span v-else class="cell-muted">{{t('businessObject.listView.emptyConfigHint')}}</span>
           </template>
-          <template #domain="{row}">
-            <div class="domain-cell">
-              <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
-              <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
-            </div>
+          <template #module="{row}">
+            <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
+          </template>
+          <template #category="{row}">
+            <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
           </template>
           <template #operations="{row}">
             <el-button link type="primary" :disabled="busy" v-operation="'BusinessObject.configuration'" @click="open(row.descriptor)">
@@ -1499,9 +1502,10 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
 .catalog-scope-tabs :deep(.el-tabs__header){margin:0}
 .catalog-scope-tabs :deep(.el-tabs__item){height:44px}
 .catalog-scope-tabs :deep(.el-tabs__content){display:none}
-.object-identity-cell,.domain-cell,.config-summary-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left;white-space:normal}
-.capability-tag-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left}
+.object-code-inline{font-family:monospace;font-size:var(--el-font-size-small);color:var(--el-text-color-primary)}
+.object-version-inline{margin-inline-start:6px;font-size:var(--el-font-size-extra-small);color:var(--el-text-color-secondary)}
+.capability-tag-list,.config-summary-cell{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;padding-block:2px}
 .domain-module-name{font-weight:500;color:var(--el-text-color-primary)}
 .config-summary-line{font-size:var(--el-font-size-small);color:var(--el-text-color-regular);line-height:1.4}
 .config-summary-line.is-success{color:var(--el-color-success)}

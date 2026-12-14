@@ -135,11 +135,14 @@ const paged = computed(() => filtered.value.slice((page.value - 1) * size.value,
 
 const columns = computed<ManagementColumn[]>(() => [
   { key: 'state', label: t('businessObject.state'), width: 84 },
-  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 210 },
-  { key: 'tier', label: t('businessObject.boundary.tier'), minWidth: 132 },
-  { key: 'capabilities', label: t('businessObject.listView.capabilityColumn'), minWidth: 204 },
-  { key: 'domain', label: t('businessObject.listView.domainColumn'), minWidth: 152 },
-  { key: 'governance', label: t('businessObject.listView.governanceColumn'), minWidth: 196 },
+  { key: 'object', label: t('businessObject.listView.objectColumn'), minWidth: 148 },
+  { key: 'objectType', label: t('businessObject.listView.codeVersionColumn'), minWidth: 168 },
+  { key: 'tier', label: t('businessObject.boundary.tier'), minWidth: 128 },
+  { key: 'capabilities', label: t('businessObject.listView.capabilityColumn'), minWidth: 184, showOverflow: false },
+  { key: 'module', label: t('businessObject.module'), minWidth: 112 },
+  { key: 'category', label: t('businessObject.category'), width: 96 },
+  { key: 'grants', label: t('businessObject.listView.grantColumn'), minWidth: 126, showOverflow: false },
+  { key: 'entries', label: t('businessObject.listView.entryFieldColumn'), minWidth: 156, showOverflow: false },
   { key: 'operations', label: t('businessObject.operations'), minWidth: 136, fixed: 'right' }
 ]);
 
@@ -452,12 +455,13 @@ onMounted(load);
             <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">{{t(row.enabled ? 'businessObject.enabled' : 'businessObject.disabled')}}</el-tag>
           </template>
           <template #object="{row}">
-            <div class="object-identity-cell">
-              <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.relationships'" @click="open(row.descriptor)">
-                {{name(row.descriptor)}}
-              </el-button>
-              <div class="entry-code">{{row.descriptor.objectType}} · v{{row.descriptor.version}}</div>
-            </div>
+            <el-button link type="primary" class="object-title-link" :disabled="busy" v-operation="'BusinessObject.relationships'" @click="open(row.descriptor)">
+              {{name(row.descriptor)}}
+            </el-button>
+          </template>
+          <template #objectType="{row}">
+            <span class="object-code-inline">{{row.descriptor.objectType}}</span>
+            <span class="object-version-inline">v{{row.descriptor.version}}</span>
           </template>
           <template #tier="{row}">
             <el-tag class="app-status-tag" :type="tierTagType(row)">{{t('businessObject.boundary.tiers.' + resolveGovernanceTier(row))}}</el-tag>
@@ -469,42 +473,38 @@ onMounted(load);
                 {{t('businessObject.capabilityTags.' + cap)}}
               </el-tag>
             </div>
-            <span v-else class="cell-muted">{{t('businessObject.listView.noCapabilities')}}</span>
+            <span v-else class="cell-muted">—</span>
           </template>
-          <template #domain="{row}">
-            <div class="domain-cell">
-              <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
-              <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
-            </div>
+          <template #module="{row}">
+            <span class="domain-module-name">{{moduleName(row.descriptor.module)}}</span>
           </template>
-          <template #governance="{row}">
-            <div class="governance-summary-cell">
-              <div class="governance-line">
-                <template v-if="isTenantConfigurable(row)">
-                  <el-tag v-if="rowGovernance(row).grantCount > 0" size="small" type="success" effect="plain">
-                    {{t('businessObject.listView.grantedTenants', { count: rowGovernance(row).grantCount })}}
-                  </el-tag>
-                  <span v-else class="cell-muted">{{t('businessObject.listView.ungrantedTenants')}}</span>
-                </template>
-                <template v-else-if="rowGovernance(row).grantCount > 0">
-                  <el-tag size="small" type="warning">
-                    {{t('businessObject.listView.legacyGrantedTenants', { count: rowGovernance(row).grantCount })}}
-                  </el-tag>
-                </template>
-                <span v-else class="cell-muted">
-                  {{t(resolveGovernanceTier(row) === 'SYSTEM_RESOURCE' ? 'businessObject.listView.platformOnlyGovernance' : 'businessObject.listView.basicObjectNoGrant')}}
-                </span>
-              </div>
-              <div class="governance-meta">
-                <span>{{t('businessObject.listView.entriesAndFields', {
-                  enabled: rowGovernance(row).enabledEntries,
-                  total: rowGovernance(row).totalEntryCount,
-                  fields: rowGovernance(row).fieldCount
-                })}}</span>
-                <el-tag v-if="rowGovernance(row).disabledEntryCount > 0" size="small" type="warning" effect="plain">
-                  {{t('businessObject.listView.disabledEntriesBadge', { count: rowGovernance(row).disabledEntryCount })}}
-                </el-tag>
-              </div>
+          <template #category="{row}">
+            <el-tag size="small" type="info">{{t('businessObject.categories.' + row.descriptor.category)}}</el-tag>
+          </template>
+          <template #grants="{row}">
+            <template v-if="isTenantConfigurable(row)">
+              <el-tag v-if="rowGovernance(row).grantCount > 0" size="small" type="success" effect="plain">
+                {{t('businessObject.listView.grantedTenants', { count: rowGovernance(row).grantCount })}}
+              </el-tag>
+              <span v-else class="cell-muted">{{t('businessObject.listView.ungrantedTenants')}}</span>
+            </template>
+            <template v-else-if="rowGovernance(row).grantCount > 0">
+              <el-tag size="small" type="warning">
+                {{t('businessObject.listView.legacyGrantedTenants', { count: rowGovernance(row).grantCount })}}
+              </el-tag>
+            </template>
+            <span v-else class="cell-muted">—</span>
+          </template>
+          <template #entries="{row}">
+            <div class="governance-meta">
+              <span>{{t('businessObject.listView.entriesAndFields', {
+                enabled: rowGovernance(row).enabledEntries,
+                total: rowGovernance(row).totalEntryCount,
+                fields: rowGovernance(row).fieldCount
+              })}}</span>
+              <el-tag v-if="rowGovernance(row).disabledEntryCount > 0" size="small" type="warning" effect="plain">
+                {{t('businessObject.listView.disabledEntriesBadge', { count: rowGovernance(row).disabledEntryCount })}}
+              </el-tag>
             </div>
           </template>
           <template #operations="{row}">
@@ -797,9 +797,10 @@ onMounted(load);
 .entry-detail{margin-bottom:var(--app-section-gap)}
 .catalog-panel :deep(.el-card__body){display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap)}
 .object-filter-select{width:150px;max-width:100%}
-.object-identity-cell,.domain-cell,.governance-summary-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left;white-space:normal}
-.capability-tag-list,.governance-line,.governance-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.object-title-link{padding:0;height:auto;font-weight:600;justify-content:flex-start;text-align:left}
+.object-code-inline{font-family:monospace;font-size:var(--el-font-size-small);color:var(--el-text-color-primary)}
+.object-version-inline{margin-inline-start:6px;font-size:var(--el-font-size-extra-small);color:var(--el-text-color-secondary)}
+.capability-tag-list,.governance-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;padding-block:2px}
 .domain-module-name{font-weight:500;color:var(--el-text-color-primary)}
 .governance-meta,.cell-muted{font-size:var(--el-font-size-small);color:var(--el-text-color-secondary)}
 @media(max-width:760px){.object-filter-select{width:100%}}
