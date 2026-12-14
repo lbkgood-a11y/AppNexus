@@ -208,10 +208,10 @@
   :is(.detail-form-template,.split-detail-template,.tabbed-detail-template,.app-managed-dialog) .el-descriptions__table :is(th,td) { display:block; width:auto; }
 }
 
-/* 管理工作区装配层传递剩余高度；树表与左右详情的 grid 容器由统一模板管理，禁止将左右 grid 改为纵向 flex。 */
+/* 管理工作区装配层传递剩余高度；树表、左右详情及显式声明 data-layout-grid 的多栏 grid 容器由各自模板管理，禁止改为纵向 flex。 */
 @media (min-width: 761px) {
   .viewport-page-host:has(.business-workspace, .tree-list-template, .standard-list-template),
-  .viewport-page-host :where(div, section, main):not(.tree-list-template *):not(.split-detail-template__layout):not(.detail-form-template__layout):has(.business-workspace, .tree-list-template, .standard-list-template) {
+  .viewport-page-host :where(div, section, main):not(.tree-list-template *):not(.split-detail-template__layout):not(.detail-form-template__layout):not([data-layout-grid]):has(.business-workspace, .tree-list-template, .standard-list-template) {
     display: flex;
     flex-direction: column;
     flex: 1;
