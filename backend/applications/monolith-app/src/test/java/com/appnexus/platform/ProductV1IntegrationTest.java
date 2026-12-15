@@ -1,4 +1,5 @@
 package com.appnexus.platform;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import com.appnexus.bulkwarehousing.api.InboundReceiptReferences;
 import com.appnexus.bulkwarehousing.api.InboundReceiving;
 import com.appnexus.bulkwarehousing.api.WarehouseBalances;
@@ -446,6 +447,7 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
    .contentType("application/json").content(json.writeValueAsString(Map.of("tenantId",tenant.toString())))).andReturn().getResponse();
   assertThat(selected.getStatus()).isEqualTo(200);
   var cookie=selected.getCookie("JSESSIONID");
+  verifyCategoryAndUnitFields(cookie,slots);
   verifyAttributeCreation(cookie,json,tenant);
   // 列表已授权行才投影记录审计，供公共ManagementTable显示审计查询，不增加自由表查询入口。
   var listing=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/product").cookie(cookie)).andReturn().getResponse();
@@ -507,10 +509,71 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
  }
 
  /** 通过真实写入和查询端点覆盖首个草稿、选项与数据库回滚。 */
+ /** 四张单位/历史表和分类配置快照均经过真实 HTTP 用例和数据库列核对。 */
+ private void verifyCategoryAndUnitFields(jakarta.servlet.http.Cookie cookie,Map<String,String> slots) throws Exception {
+   var category=new com.appnexus.masterdata.adapter.web.product.ProductCategoryDeclaration();
+   var unit=new com.appnexus.masterdata.adapter.web.product.ProductUnitDeclaration();
+   var attribute=new com.appnexus.masterdata.adapter.web.product.ProductAttributeDeclaration();
+   var template=new com.appnexus.masterdata.adapter.web.product.ProductTemplateDeclaration();
+   for(var provider:List.<com.appnexus.contracts.businessobject.BusinessObjects.Provider>of(category,unit,attribute,template)){
+     var model=provider.fieldModel().orElseThrow();
+     assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(provider.descriptor().operations().stream().map(op->op.operationCode()).toList());
+     var tables=provider==category?List.of("md_product_category","md_product_category_guard","md_product_category_config",
+             "md_product_category_config_item","md_product_category_template","md_master_status_change"):
+             provider==unit?List.of("md_product_unit","md_product_unit_group","md_product_unit_conversion","md_master_status_change"):
+             provider==attribute?List.of("md_product_attribute","md_product_attribute_revision","md_product_attribute_group","md_product_attribute_option","md_master_status_change"):
+             List.of("md_product_template","md_product_template_version","md_product_template_item","md_master_status_change");
+     for(String table:tables){
+       var columns=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+               .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+       assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+               "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+     }
+   }
+   var json=tools.jackson.databind.json.JsonMapper.builder().build();
+   String categories="/api/master-data/product-category",units="/api/master-data/product-unit";
+   var request=Map.of("name","字段分类","code","FIELD-CATEGORY","version",0);
+   var forged=new LinkedHashMap<String,Object>(request);forged.put("enabled",true);
+   fieldRequest("POST",categories,cookie,forged,400);
+   String id=json.readTree(fieldRequest("POST",categories,cookie,request,200)).get("id").asString();
+   fieldRequest("PUT",categories+"/"+id,cookie,Map.of("name","更新分类","code","FIELD-CATEGORY","version",0),200);
+   var publish=new LinkedHashMap<String,Object>();publish.put("templates",slots);publish.put("version",1);publish.put("serviceUnitRequired",false);
+   String config=json.readTree(fieldRequest("POST",categories+"/"+id+"/configurations",cookie,publish,200)).get("id").asString();
+   mvc.perform(get(categories+"/"+id+"/configurations/"+config).cookie(cookie)).andExpect(status().isOk())
+           .andExpect(jsonPath("$.categoryId").value(id)).andExpect(jsonPath("$.tenantId").doesNotExist());
+   fieldRequest("POST",units+"/groups",cookie,Map.of("code","FIELD-MASS","name","字段单位组"),201);
+   fieldRequest("PUT",units+"/groups/FIELD-MASS",cookie,Map.of("name","字段分组二","version",0),204);
+   var ids=new ArrayList<String>();
+   for(String code:List.of("FIELD-FROM","FIELD-TO")){
+     var input=Map.of("name",code,"code",code,"dimensionCode","FIELD-MASS","precisionScale",2,"version",0);
+     ids.add(json.readTree(fieldRequest("POST",units,cookie,input,200)).get("id").asString());
+   }
+   var conversion=new LinkedHashMap<String,Object>();conversion.put("sourceUnitId",ids.get(0));conversion.put("targetUnitId",ids.get(1));conversion.put("factor","2");
+   conversion.put("activeSource",ids.get(1));fieldRequest("POST",units+"/conversions",cookie,conversion,400);
+   conversion.remove("activeSource");
+   String relation=json.readTree(fieldRequest("POST",units+"/conversions",cookie,conversion,200)).get("id").asString();
+   mvc.perform(get(units+"/conversions/"+relation+"/calculate").cookie(cookie).param("quantity","3"))
+           .andExpect(status().isOk()).andExpect(jsonPath("$.exact").value("6"));
+   fieldRequest("PUT",units+"/conversions/"+relation+"/status",cookie,Map.of("enabled",false,"version",0),200);
+   mvc.perform(get(units+"/conversions/"+relation+"/status-history").cookie(cookie)).andExpect(status().isOk())
+           .andExpect(jsonPath("$.rows[0].afterEnabled").value(false));
+   mvc.perform(get(units).cookie(cookie).param("groupCode","FIELD-MASS")).andExpect(status().isOk())
+           .andExpect(jsonPath("$.rows[0].tenantId").doesNotExist());
+ }
+
+ private String fieldRequest(String method,String path,jakarta.servlet.http.Cookie cookie,Map<String,?> body,int expected)throws Exception{
+   var request=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method),path)
+           .cookie(cookie).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+           .contentType("application/json").content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body));
+   return mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
+ }
  private void verifyAttributeCreation(jakarta.servlet.http.Cookie cookie,tools.jackson.databind.ObjectMapper json,UUID tenant) throws Exception {
   String path="/api/master-data/product-attribute";
   var option=Map.of("code","black","label","黑色");
   var initial=Map.of("name","颜色","dataType","SINGLE_SELECT","validationJson","{}","options",List.of(option),"version",0);
+  var illegal=new HashMap<String,Object>(initial);illegal.put("options",List.of(Map.of("code","bad","label","bad","tenantId",tenant.toString())));
+  fieldRequest("POST",path,cookie,Map.of("code","MODEL-DENIED","version",0,"initialRevision",illegal),400);
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM md_product_attribute WHERE tenant_id=UUID_TO_BIN(?) AND code='MODEL-DENIED'",Integer.class,tenant.toString())).isZero();
   var rejected=new HashMap<String,Object>(initial);
   rejected.put("options",List.of(option,option));
   var failed=mvc.perform(post(path).cookie(cookie).with(csrf()).contentType("application/json")
@@ -535,6 +598,23 @@ class ProductV1IntegrationTest extends DatabaseTestSupport {
   var options=mvc.perform(get(path+"/revisions/"+revision.path("id").asText()+"/options").cookie(cookie)).andReturn().getResponse();
   assertThat(options.getStatus()).isEqualTo(200);
   assertThat(json.readTree(options.getContentAsString()).get(0).path("label").asText()).isEqualTo("黑色");
+  String attributeRevision=revision.path("id").asText();
+  var parentVersion=jdbc.queryForObject("SELECT version FROM md_product_attribute WHERE id=UUID_TO_BIN(?)",Long.class,id);
+  mvc.perform(post(path+"/revisions/"+attributeRevision+"/publish").cookie(cookie).with(csrf()).param("version",String.valueOf(parentVersion)))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(true));
+  String templates="/api/master-data/product-template";
+  String template=json.readTree(fieldRequest("POST",templates,cookie,Map.of("code","MODEL-TEMPLATE","name","模型模板","purpose","BASIC","version",0),200)).get("id").asString();
+  var item=new LinkedHashMap<String,Object>();item.put("attributeId",id);item.put("revisionId",attributeRevision);
+  item.put("groupCode","TEST");item.put("groupName","测试");item.put("sortOrder",0);item.put("required",false);item.put("searchable",false);item.put("allowCustom",false);
+  var body=Map.of("description","字段契约验证","items",List.of(item),"version",0);
+  item.put("dataType","override");fieldRequest("POST",templates+"/"+template+"/versions",cookie,body,400);
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM md_product_template_version WHERE template_id=UUID_TO_BIN(?)",Integer.class,template)).isZero();
+  item.remove("dataType");String templateVersion=json.readTree(fieldRequest("POST",templates+"/"+template+"/versions",cookie,body,200)).get("id").asString();
+  mvc.perform(get(templates+"/versions/"+templateVersion+"/items").cookie(cookie)).andExpect(status().isOk())
+          .andExpect(jsonPath("$[0].name").value("颜色")).andExpect(jsonPath("$[0].requiredFlag").exists()).andExpect(jsonPath("$[0].tenantId").doesNotExist());
+  var current=jdbc.queryForObject("SELECT version FROM md_product_template WHERE id=UUID_TO_BIN(?)",Long.class,template);
+  mvc.perform(post(templates+"/versions/"+templateVersion+"/publish").cookie(cookie).with(csrf()).param("version",String.valueOf(current)))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(true));
  }
 
  @Test void installedProductOperationsReferenceRealPermissionsAndPages(){

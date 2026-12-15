@@ -1,0 +1,332 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="WorkflowInstance">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="change.id" type="LONG" source="wf_audit.id，服务端记录标识" />
+  <field key="change.tenantId" type="TEXT" source="wf_audit.tenant_id，由所属仓储端口维护" />
+  <field key="change.instanceId" type="TEXT" source="wf_audit.instance_id，由所属仓储端口维护" />
+  <field key="change.actor" type="TEXT" source="wf_audit.actor，由所属仓储端口维护" />
+  <field key="change.action" type="TEXT" source="wf_audit.action，由所属仓储端口维护" />
+  <field key="change.target" type="TEXT" source="wf_audit.target，由所属仓储端口维护" />
+  <field key="change.fromActor" type="TEXT" source="wf_audit.from_actor，分配变更前账号，首次分配为空" />
+  <field key="change.toActor" type="TEXT" source="wf_audit.to_actor，分配变更后账号，待重新分配为空" />
+  <field key="change.detail" type="TEXT" source="wf_audit.detail，由所属仓储端口维护" />
+  <field key="change.createdAt" type="TIMESTAMP" source="wf_audit.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="change.personId" type="TEXT" source="wf_audit.person_id，本次被代表人员 UUID，来自可信选择；历史及管理操作可空" />
+  <field key="change.businessOrganizationId" type="TEXT" source="wf_audit.business_organization_id，本次人员业务组织 UUID，不替代流程单据组织" />
+  <field key="change.createdBy" type="UUID" source="wf_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="change.updatedBy" type="UUID" source="wf_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="change.updatedAt" type="TIMESTAMP" source="wf_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="copy.tenantId" type="TEXT" source="wf_copy.tenant_id，由所属仓储端口维护" />
+  <field key="copy.instanceId" type="TEXT" source="wf_copy.instance_id，由所属仓储端口维护" />
+  <field key="copy.actor" type="TEXT" source="wf_copy.actor，由所属仓储端口维护" />
+  <field key="copy.createdBy" type="UUID" source="wf_copy.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="copy.createdAt" type="TIMESTAMP" source="wf_copy.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="copy.updatedBy" type="UUID" source="wf_copy.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="copy.updatedAt" type="TIMESTAMP" source="wf_copy.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="copy.id" type="LONG" source="wf_copy.id，数据库生成的记录主键" />
+  <field key="instance.tenantId" type="TEXT" source="wf_instance.tenant_id，由所属仓储端口维护" />
+  <field key="instance.id" type="TEXT" source="wf_instance.id，服务端记录标识" />
+  <field key="instance.definitionId" type="TEXT" source="wf_instance.definition_id，由所属仓储端口维护" />
+  <field key="instance.definitionVersion" type="INTEGER" source="wf_instance.definition_version，由所属仓储端口维护" />
+  <field key="instance.objectType" type="TEXT" source="wf_instance.object_type，由所属仓储端口维护" />
+  <field key="instance.objectId" type="TEXT" source="wf_instance.object_id，由所属仓储端口维护" />
+  <field key="instance.objectVersion" type="LONG" source="wf_instance.object_version，由所属仓储端口维护" />
+  <field key="instance.purpose" type="TEXT" source="wf_instance.purpose，由所属仓储端口维护" />
+  <field key="instance.organizationId" type="TEXT" source="wf_instance.organization_id，由所属仓储端口维护" />
+  <field key="instance.starter" type="TEXT" source="wf_instance.starter，由所属仓储端口维护" />
+  <field key="instance.state" type="TEXT" source="wf_instance.state，所属用例维护的状态" />
+  <field key="instance.result" type="TEXT" source="wf_instance.result，由所属仓储端口维护" />
+  <field key="instance.activeKey" type="TEXT" source="wf_instance.active_key，由所属仓储端口维护" />
+  <field key="instance.engineId" type="TEXT" source="wf_instance.engine_id，由所属仓储端口维护" />
+  <field key="instance.snapshot" type="TEXT" source="wf_instance.snapshot，由所属仓储端口维护" />
+  <field key="instance.createdAt" type="TIMESTAMP" source="wf_instance.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="instance.endedAt" type="TIMESTAMP" source="wf_instance.ended_at，由所属仓储端口维护" />
+  <field key="instance.dataContractSchema" type="JSON" source="wf_instance.data_contract_schema，本次审批使用的数据契约快照；历史实例为空" />
+  <field key="instance.createdBy" type="UUID" source="wf_instance.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="instance.updatedBy" type="UUID" source="wf_instance.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="instance.updatedAt" type="TIMESTAMP" source="wf_instance.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="request.tenantId" type="TEXT" source="wf_request.tenant_id，由所属仓储端口维护" />
+  <field key="request.actor" type="TEXT" source="wf_request.actor，由所属仓储端口维护" />
+  <field key="request.requestId" type="TEXT" source="wf_request.request_id，由所属仓储端口维护" />
+  <field key="request.fingerprint" type="TEXT" source="wf_request.fingerprint，由所属仓储端口维护" />
+  <field key="request.response" type="TEXT" source="wf_request.response，由所属仓储端口维护" />
+  <field key="request.createdAt" type="TIMESTAMP" source="wf_request.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="request.createdBy" type="UUID" source="wf_request.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="request.updatedBy" type="UUID" source="wf_request.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="request.updatedAt" type="TIMESTAMP" source="wf_request.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="request.id" type="LONG" source="wf_request.id，数据库生成的记录主键" />
+  <field key="startInput.entryCapability" type="TEXT" source="原请求契约 WorkflowController.Start，WorkflowController.start 在可信上下文执行；entryCapability" />
+  <field key="resultRead.document.configured" type="BOOLEAN" source="由授权用例 WorkflowController.detail 生成的 Object 投影；document.configured" />
+  <field key="resultRead.document.route" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；document.route" />
+  <field key="resultRead.approvalSummary.title" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；approvalSummary.title" />
+  <field key="resultRead.approvalSummary.description" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；approvalSummary.description" />
+  <field key="resultRead.approvalSummary.markdown" type="BOOLEAN" source="由授权用例 WorkflowController.detail 生成的 Object 投影；approvalSummary.markdown" />
+  <field key="resultRead.tasks.id" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.id" />
+  <field key="resultRead.tasks.node_id" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.node_id" />
+  <field key="resultRead.tasks.node_name" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.node_name" />
+  <field key="resultRead.tasks.actor" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.actor" />
+  <field key="resultRead.tasks.state" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.state" />
+  <field key="resultRead.tasks.decision" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.decision" />
+  <field key="resultRead.tasks.comment" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.comment" />
+  <field key="resultRead.tasks.deadline" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.deadline" />
+  <field key="resultRead.tasks.created_at" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.created_at" />
+  <field key="resultRead.tasks.completed_at" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；tasks.completed_at" />
+  <field key="resultRead.history.actor" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.actor" />
+  <field key="resultRead.history.action" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.action" />
+  <field key="resultRead.history.target" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.target" />
+  <field key="resultRead.history.detail" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.detail" />
+  <field key="resultRead.history.from_actor" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.from_actor" />
+  <field key="resultRead.history.to_actor" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.to_actor" />
+  <field key="resultRead.history.created_at" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；history.created_at" />
+  <field key="resultRead.jobs.id" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.id" />
+  <field key="resultRead.jobs.node_id" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.node_id" />
+  <field key="resultRead.jobs.capability" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.capability" />
+  <field key="resultRead.jobs.kind" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.kind" />
+  <field key="resultRead.jobs.state" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.state" />
+  <field key="resultRead.jobs.attempts" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.attempts" />
+  <field key="resultRead.jobs.error_code" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.error_code" />
+  <field key="resultRead.jobs.deadline" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；jobs.deadline" />
+  <field key="resultRead.relatedInstances.id" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；relatedInstances.id" />
+  <field key="resultRead.relatedInstances.definition_version" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；relatedInstances.definition_version" />
+  <field key="resultRead.relatedInstances.state" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；relatedInstances.state" />
+  <field key="resultRead.relatedInstances.result" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；relatedInstances.result" />
+  <field key="resultRead.relatedInstances.created_at" type="TEXT" source="由授权用例 WorkflowController.detail 生成的 Object 投影；relatedInstances.created_at" />
+  <field key="resultRead.instance.audit.createdBy" type="UUID" source="wf_instance：createdBy，根据已授权业务记录回填" />
+  <field key="resultRead.instance.audit.updatedBy" type="UUID" source="wf_instance：updatedBy，根据已授权业务记录回填" />
+  <field key="resultRead.instance.audit.createdAt" type="TIMESTAMP" source="wf_instance：createdAt，根据已授权业务记录回填" />
+  <field key="resultRead.instance.audit.updatedAt" type="TIMESTAMP" source="wf_instance：updatedAt，根据已授权业务记录回填" />
+  <field key="resultRead.instance.audit.createdByName" type="TEXT" source="wf_instance：createdByName，根据已授权业务记录回填" />
+  <field key="resultRead.instance.audit.updatedByName" type="TEXT" source="wf_instance：updatedByName，根据已授权业务记录回填" />
+  <field key="resultRead.tasks.actorName" type="TEXT" source="RecordAuditNames 按可信账号解析 tasks，根据已授权业务记录回填" />
+  <field key="resultRead.audit.actorName" type="TEXT" source="RecordAuditNames 按可信账号解析 audit，根据已授权业务记录回填" />
+  <field key="resultList.items.id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.id" />
+  <field key="resultList.items.instance_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.instance_id" />
+  <field key="resultList.items.node_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.node_id" />
+  <field key="resultList.items.node_name" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.node_name" />
+  <field key="resultList.items.actor" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.actor" />
+  <field key="resultList.items.state" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.state" />
+  <field key="resultList.items.decision" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.decision" />
+  <field key="resultList.items.comment" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.comment" />
+  <field key="resultList.items.deadline" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.deadline" />
+  <field key="resultList.items.created_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.created_at" />
+  <field key="resultList.items.updated_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.updated_at" />
+  <field key="resultList.items.completed_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.completed_at" />
+  <field key="resultList.items.object_type" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.object_type" />
+  <field key="resultList.items.object_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.object_id" />
+  <field key="resultList.items.object_version" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.object_version" />
+  <field key="resultList.items.purpose" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.purpose" />
+  <field key="resultList.items.result" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.result" />
+  <field key="resultList.items.ended_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；items.ended_at" />
+  <field key="resultList.total" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；total" />
+  <field key="resultList.objectTypes" type="TEXT_LIST" source="由授权用例 WorkflowController.instances 生成的 Object 投影；objectTypes" />
+  <field key="resultList.overview.todo" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.todo" />
+  <field key="resultList.overview.done" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.done" />
+  <field key="resultList.overview.started" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.started" />
+  <field key="resultList.overview.overdue" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.overdue" />
+  <field key="resultList.overview.days.date" type="DATE" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.date" />
+  <field key="resultList.overview.days.count" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.count" />
+  <field key="resultList.overview.outcomes.outcome" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.outcomes.outcome" />
+  <field key="resultList.overview.outcomes.count" type="LONG" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.outcomes.count" />
+  <field key="resultList.overview.nearest.id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.id" />
+  <field key="resultList.overview.nearest.instance_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.instance_id" />
+  <field key="resultList.overview.nearest.node_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.node_id" />
+  <field key="resultList.overview.nearest.node_name" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.node_name" />
+  <field key="resultList.overview.nearest.actor" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.actor" />
+  <field key="resultList.overview.nearest.state" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.state" />
+  <field key="resultList.overview.nearest.decision" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.decision" />
+  <field key="resultList.overview.nearest.comment" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.comment" />
+  <field key="resultList.overview.nearest.deadline" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.deadline" />
+  <field key="resultList.overview.nearest.created_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.created_at" />
+  <field key="resultList.overview.nearest.updated_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.updated_at" />
+  <field key="resultList.overview.nearest.completed_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.completed_at" />
+  <field key="resultList.overview.nearest.object_type" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.object_type" />
+  <field key="resultList.overview.nearest.object_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.object_id" />
+  <field key="resultList.overview.nearest.object_version" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.object_version" />
+  <field key="resultList.overview.nearest.purpose" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.purpose" />
+  <field key="resultList.overview.nearest.result" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.result" />
+  <field key="resultList.overview.nearest.ended_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.nearest.ended_at" />
+  <field key="resultList.overview.days.items.id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.id" />
+  <field key="resultList.overview.days.items.instance_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.instance_id" />
+  <field key="resultList.overview.days.items.node_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.node_id" />
+  <field key="resultList.overview.days.items.node_name" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.node_name" />
+  <field key="resultList.overview.days.items.actor" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.actor" />
+  <field key="resultList.overview.days.items.state" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.state" />
+  <field key="resultList.overview.days.items.decision" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.decision" />
+  <field key="resultList.overview.days.items.comment" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.comment" />
+  <field key="resultList.overview.days.items.deadline" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.deadline" />
+  <field key="resultList.overview.days.items.created_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.created_at" />
+  <field key="resultList.overview.days.items.updated_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.updated_at" />
+  <field key="resultList.overview.days.items.completed_at" type="TIMESTAMP" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.completed_at" />
+  <field key="resultList.overview.days.items.object_type" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.object_type" />
+  <field key="resultList.overview.days.items.object_id" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.object_id" />
+  <field key="resultList.overview.days.items.object_version" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.object_version" />
+  <field key="resultList.overview.days.items.purpose" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.purpose" />
+  <field key="resultList.overview.days.items.result" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.result" />
+  <field key="resultList.overview.days.items.ended_at" type="TEXT" source="由授权用例 WorkflowController.instances 生成的 Object 投影；overview.days.items.ended_at" />
+  <field key="resultList.audit.createdBy" type="UUID" source="wf_instance：createdBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedBy" type="UUID" source="wf_instance：updatedBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdAt" type="TIMESTAMP" source="wf_instance：createdAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedAt" type="TIMESTAMP" source="wf_instance：updatedAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdByName" type="TEXT" source="wf_instance：createdByName，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedByName" type="TEXT" source="wf_instance：updatedByName，根据已授权业务记录回填" />
+  <field key="withdrawInput.reason" type="TEXT" source="原请求契约 WorkflowController.Recovery，WorkflowController.withdraw 在可信上下文执行；reason" />
+  <field key="resultWithdraw.withdrawn" type="BOOLEAN" source="由授权用例 WorkflowController.withdraw 生成的 Object 投影；withdrawn" />
+  <view name="startInput">
+    <bind path="objectType" field="instance.objectType" />
+    <bind path="objectId" field="instance.objectId" />
+    <bind path="objectVersion" field="instance.objectVersion" />
+    <bind path="organizationId" field="instance.organizationId" />
+    <bind path="purpose" field="instance.purpose" />
+    <bind path="entryCapability" field="startInput.entryCapability" />
+  </view>
+  <view name="resultStart">
+    <bind path="id" field="instance.id" />
+  </view>
+  <view name="resultRead">
+    <bind path="instance.id" field="instance.id" />
+    <bind path="instance.definition_id" field="instance.definitionId" />
+    <bind path="instance.definition_version" field="instance.definitionVersion" />
+    <bind path="instance.object_type" field="instance.objectType" />
+    <bind path="instance.object_id" field="instance.objectId" />
+    <bind path="instance.object_version" field="instance.objectVersion" />
+    <bind path="instance.purpose" field="instance.purpose" />
+    <bind path="instance.state" field="instance.state" />
+    <bind path="instance.result" field="instance.result" />
+    <bind path="instance.created_at" field="instance.createdAt" />
+    <bind path="instance.ended_at" field="instance.endedAt" />
+    <bind path="document.configured" field="resultRead.document.configured" />
+    <bind path="document.route" field="resultRead.document.route" />
+    <bind path="approvalSummary.title" field="resultRead.approvalSummary.title" />
+    <bind path="approvalSummary.description" field="resultRead.approvalSummary.description" />
+    <bind path="approvalSummary.markdown" field="resultRead.approvalSummary.markdown" />
+    <bind path="tasks.id" field="resultRead.tasks.id" />
+    <bind path="tasks.node_id" field="resultRead.tasks.node_id" />
+    <bind path="tasks.node_name" field="resultRead.tasks.node_name" />
+    <bind path="tasks.actor" field="resultRead.tasks.actor" />
+    <bind path="tasks.state" field="resultRead.tasks.state" />
+    <bind path="tasks.decision" field="resultRead.tasks.decision" />
+    <bind path="tasks.comment" field="resultRead.tasks.comment" />
+    <bind path="tasks.deadline" field="resultRead.tasks.deadline" />
+    <bind path="tasks.created_at" field="resultRead.tasks.created_at" />
+    <bind path="tasks.completed_at" field="resultRead.tasks.completed_at" />
+    <bind path="history.actor" field="resultRead.history.actor" />
+    <bind path="history.action" field="resultRead.history.action" />
+    <bind path="history.target" field="resultRead.history.target" />
+    <bind path="history.detail" field="resultRead.history.detail" />
+    <bind path="history.from_actor" field="resultRead.history.from_actor" />
+    <bind path="history.to_actor" field="resultRead.history.to_actor" />
+    <bind path="history.created_at" field="resultRead.history.created_at" />
+    <bind path="jobs.id" field="resultRead.jobs.id" />
+    <bind path="jobs.node_id" field="resultRead.jobs.node_id" />
+    <bind path="jobs.capability" field="resultRead.jobs.capability" />
+    <bind path="jobs.kind" field="resultRead.jobs.kind" />
+    <bind path="jobs.state" field="resultRead.jobs.state" />
+    <bind path="jobs.attempts" field="resultRead.jobs.attempts" />
+    <bind path="jobs.error_code" field="resultRead.jobs.error_code" />
+    <bind path="jobs.deadline" field="resultRead.jobs.deadline" />
+    <bind path="relatedInstances.id" field="resultRead.relatedInstances.id" />
+    <bind path="relatedInstances.definition_version" field="resultRead.relatedInstances.definition_version" />
+    <bind path="relatedInstances.state" field="resultRead.relatedInstances.state" />
+    <bind path="relatedInstances.result" field="resultRead.relatedInstances.result" />
+    <bind path="relatedInstances.created_at" field="resultRead.relatedInstances.created_at" />
+    <bind path="instance.audit.createdBy" field="resultRead.instance.audit.createdBy" />
+    <bind path="instance.audit.updatedBy" field="resultRead.instance.audit.updatedBy" />
+    <bind path="instance.audit.createdAt" field="resultRead.instance.audit.createdAt" />
+    <bind path="instance.audit.updatedAt" field="resultRead.instance.audit.updatedAt" />
+    <bind path="instance.audit.createdByName" field="resultRead.instance.audit.createdByName" />
+    <bind path="instance.audit.updatedByName" field="resultRead.instance.audit.updatedByName" />
+    <bind path="tasks.actorName" field="resultRead.tasks.actorName" />
+    <bind path="audit.actorName" field="resultRead.audit.actorName" />
+  </view>
+  <view name="resultList">
+    <bind path="id" field="instance.id" />
+    <bind path="object_type" field="instance.objectType" />
+    <bind path="object_id" field="instance.objectId" />
+    <bind path="object_version" field="instance.objectVersion" />
+    <bind path="purpose" field="instance.purpose" />
+    <bind path="state" field="instance.state" />
+    <bind path="result" field="instance.result" />
+    <bind path="created_at" field="instance.createdAt" />
+    <bind path="ended_at" field="instance.endedAt" />
+    <bind path="items.id" field="resultList.items.id" />
+    <bind path="items.instance_id" field="resultList.items.instance_id" />
+    <bind path="items.node_id" field="resultList.items.node_id" />
+    <bind path="items.node_name" field="resultList.items.node_name" />
+    <bind path="items.actor" field="resultList.items.actor" />
+    <bind path="items.state" field="resultList.items.state" />
+    <bind path="items.decision" field="resultList.items.decision" />
+    <bind path="items.comment" field="resultList.items.comment" />
+    <bind path="items.deadline" field="resultList.items.deadline" />
+    <bind path="items.created_at" field="resultList.items.created_at" />
+    <bind path="items.updated_at" field="resultList.items.updated_at" />
+    <bind path="items.completed_at" field="resultList.items.completed_at" />
+    <bind path="items.object_type" field="resultList.items.object_type" />
+    <bind path="items.object_id" field="resultList.items.object_id" />
+    <bind path="items.object_version" field="resultList.items.object_version" />
+    <bind path="items.purpose" field="resultList.items.purpose" />
+    <bind path="items.result" field="resultList.items.result" />
+    <bind path="items.ended_at" field="resultList.items.ended_at" />
+    <bind path="total" field="resultList.total" />
+    <bind path="objectTypes" field="resultList.objectTypes" />
+    <bind path="overview.todo" field="resultList.overview.todo" />
+    <bind path="overview.done" field="resultList.overview.done" />
+    <bind path="overview.started" field="resultList.overview.started" />
+    <bind path="overview.overdue" field="resultList.overview.overdue" />
+    <bind path="overview.days.date" field="resultList.overview.days.date" />
+    <bind path="overview.days.count" field="resultList.overview.days.count" />
+    <bind path="overview.outcomes.outcome" field="resultList.overview.outcomes.outcome" />
+    <bind path="overview.outcomes.count" field="resultList.overview.outcomes.count" />
+    <bind path="overview.nearest.id" field="resultList.overview.nearest.id" />
+    <bind path="overview.nearest.instance_id" field="resultList.overview.nearest.instance_id" />
+    <bind path="overview.nearest.node_id" field="resultList.overview.nearest.node_id" />
+    <bind path="overview.nearest.node_name" field="resultList.overview.nearest.node_name" />
+    <bind path="overview.nearest.actor" field="resultList.overview.nearest.actor" />
+    <bind path="overview.nearest.state" field="resultList.overview.nearest.state" />
+    <bind path="overview.nearest.decision" field="resultList.overview.nearest.decision" />
+    <bind path="overview.nearest.comment" field="resultList.overview.nearest.comment" />
+    <bind path="overview.nearest.deadline" field="resultList.overview.nearest.deadline" />
+    <bind path="overview.nearest.created_at" field="resultList.overview.nearest.created_at" />
+    <bind path="overview.nearest.updated_at" field="resultList.overview.nearest.updated_at" />
+    <bind path="overview.nearest.completed_at" field="resultList.overview.nearest.completed_at" />
+    <bind path="overview.nearest.object_type" field="resultList.overview.nearest.object_type" />
+    <bind path="overview.nearest.object_id" field="resultList.overview.nearest.object_id" />
+    <bind path="overview.nearest.object_version" field="resultList.overview.nearest.object_version" />
+    <bind path="overview.nearest.purpose" field="resultList.overview.nearest.purpose" />
+    <bind path="overview.nearest.result" field="resultList.overview.nearest.result" />
+    <bind path="overview.nearest.ended_at" field="resultList.overview.nearest.ended_at" />
+    <bind path="overview.days.items.id" field="resultList.overview.days.items.id" />
+    <bind path="overview.days.items.instance_id" field="resultList.overview.days.items.instance_id" />
+    <bind path="overview.days.items.node_id" field="resultList.overview.days.items.node_id" />
+    <bind path="overview.days.items.node_name" field="resultList.overview.days.items.node_name" />
+    <bind path="overview.days.items.actor" field="resultList.overview.days.items.actor" />
+    <bind path="overview.days.items.state" field="resultList.overview.days.items.state" />
+    <bind path="overview.days.items.decision" field="resultList.overview.days.items.decision" />
+    <bind path="overview.days.items.comment" field="resultList.overview.days.items.comment" />
+    <bind path="overview.days.items.deadline" field="resultList.overview.days.items.deadline" />
+    <bind path="overview.days.items.created_at" field="resultList.overview.days.items.created_at" />
+    <bind path="overview.days.items.updated_at" field="resultList.overview.days.items.updated_at" />
+    <bind path="overview.days.items.completed_at" field="resultList.overview.days.items.completed_at" />
+    <bind path="overview.days.items.object_type" field="resultList.overview.days.items.object_type" />
+    <bind path="overview.days.items.object_id" field="resultList.overview.days.items.object_id" />
+    <bind path="overview.days.items.object_version" field="resultList.overview.days.items.object_version" />
+    <bind path="overview.days.items.purpose" field="resultList.overview.days.items.purpose" />
+    <bind path="overview.days.items.result" field="resultList.overview.days.items.result" />
+    <bind path="overview.days.items.ended_at" field="resultList.overview.days.items.ended_at" />
+    <bind path="audit.createdBy" field="resultList.audit.createdBy" />
+    <bind path="audit.updatedBy" field="resultList.audit.updatedBy" />
+    <bind path="audit.createdAt" field="resultList.audit.createdAt" />
+    <bind path="audit.updatedAt" field="resultList.audit.updatedAt" />
+    <bind path="audit.createdByName" field="resultList.audit.createdByName" />
+    <bind path="audit.updatedByName" field="resultList.audit.updatedByName" />
+  </view>
+  <view name="withdrawInput">
+    <bind path="reason" field="withdrawInput.reason" />
+  </view>
+  <view name="resultWithdraw">
+    <bind path="withdrawn" field="resultWithdraw.withdrawn" />
+  </view>
+  <route operation="start" handler="com.appnexus.workflow.adapter.web.WorkflowController#start" input="startInput" output="resultStart" />
+  <route operation="read" handler="com.appnexus.workflow.adapter.web.WorkflowController#detail" output="resultRead" />
+  <route operation="list" handler="com.appnexus.workflow.adapter.web.WorkflowController#instances" output="resultList" />
+  <route operation="withdraw" handler="com.appnexus.workflow.adapter.web.WorkflowController#withdraw" input="withdrawInput" output="resultWithdraw" />
+</object>

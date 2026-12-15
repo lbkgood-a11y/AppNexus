@@ -1,0 +1,414 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="WorkflowDefinition">
+  <!-- 数据列和契约派生值只登记元数据；各视图显式引用可提交或可返回的字段，不读取实例数据。 -->
+  <field key="change.id" type="LONG" source="wf_audit.id，服务端记录标识" />
+  <field key="change.tenantId" type="TEXT" source="wf_audit.tenant_id，由所属仓储端口维护" />
+  <field key="change.instanceId" type="TEXT" source="wf_audit.instance_id，由所属仓储端口维护" />
+  <field key="change.actor" type="TEXT" source="wf_audit.actor，由所属仓储端口维护" />
+  <field key="change.action" type="TEXT" source="wf_audit.action，由所属仓储端口维护" />
+  <field key="change.target" type="TEXT" source="wf_audit.target，由所属仓储端口维护" />
+  <field key="change.fromActor" type="TEXT" source="wf_audit.from_actor，分配变更前账号，首次分配为空" />
+  <field key="change.toActor" type="TEXT" source="wf_audit.to_actor，分配变更后账号，待重新分配为空" />
+  <field key="change.detail" type="TEXT" source="wf_audit.detail，由所属仓储端口维护" />
+  <field key="change.createdAt" type="TIMESTAMP" source="wf_audit.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="change.personId" type="TEXT" source="wf_audit.person_id，本次被代表人员 UUID，来自可信选择；历史及管理操作可空" />
+  <field key="change.businessOrganizationId" type="TEXT" source="wf_audit.business_organization_id，本次人员业务组织 UUID，不替代流程单据组织" />
+  <field key="change.createdBy" type="UUID" source="wf_audit.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="change.updatedBy" type="UUID" source="wf_audit.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="change.updatedAt" type="TIMESTAMP" source="wf_audit.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="definition.tenantId" type="TEXT" source="wf_definition.tenant_id，租户标识，必填，无默认值" />
+  <field key="definition.id" type="TEXT" source="wf_definition.id，流程定义标识，必填" />
+  <field key="definition.revision" type="LONG" source="wf_definition.revision，草稿乐观锁版本，从0开始" />
+  <field key="definition.model" type="TEXT" source="wf_definition.model，受控工作流JSON模型，不接受脚本" />
+  <field key="definition.enabled" type="BOOLEAN" source="wf_definition.enabled，是否允许新发起，默认否，首次发布启用" />
+  <field key="definition.published" type="INTEGER" source="wf_definition.published，最新发布版本，0表示未发布" />
+  <field key="definition.createdBy" type="UUID" source="wf_definition.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="definition.createdAt" type="TIMESTAMP" source="wf_definition.created_at，创建时间，UTC，精确到微秒；历史未记录为空，新建由服务端写入" />
+  <field key="definition.updatedBy" type="UUID" source="wf_definition.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="definition.updatedAt" type="TIMESTAMP" source="wf_definition.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="request.tenantId" type="TEXT" source="wf_request.tenant_id，由所属仓储端口维护" />
+  <field key="request.actor" type="TEXT" source="wf_request.actor，由所属仓储端口维护" />
+  <field key="request.requestId" type="TEXT" source="wf_request.request_id，由所属仓储端口维护" />
+  <field key="request.fingerprint" type="TEXT" source="wf_request.fingerprint，由所属仓储端口维护" />
+  <field key="request.response" type="TEXT" source="wf_request.response，由所属仓储端口维护" />
+  <field key="request.createdAt" type="TIMESTAMP" source="wf_request.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="request.createdBy" type="UUID" source="wf_request.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="request.updatedBy" type="UUID" source="wf_request.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="request.updatedAt" type="TIMESTAMP" source="wf_request.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="request.id" type="LONG" source="wf_request.id，数据库生成的记录主键" />
+  <field key="revision.tenantId" type="TEXT" source="wf_version.tenant_id，由所属仓储端口维护" />
+  <field key="revision.definitionId" type="TEXT" source="wf_version.definition_id，由所属仓储端口维护" />
+  <field key="revision.version" type="INTEGER" source="wf_version.version，由所属仓储端口维护" />
+  <field key="revision.model" type="TEXT" source="wf_version.model，由所属仓储端口维护" />
+  <field key="revision.bpmn" type="TEXT" source="wf_version.bpmn，由所属仓储端口维护" />
+  <field key="revision.engineDefinition" type="TEXT" source="wf_version.engine_definition，由所属仓储端口维护" />
+  <field key="revision.publishedBy" type="TEXT" source="wf_version.published_by，由所属仓储端口维护" />
+  <field key="revision.createdAt" type="TIMESTAMP" source="wf_version.created_at，记录创建时间，由数据库生成，使用 UTC，精确到微秒" />
+  <field key="revision.dataContractSchema" type="JSON" source="wf_version.data_contract_schema，发布时工作流数据契约快照；历史版本未记录时为空" />
+  <field key="revision.createdBy" type="UUID" source="wf_version.created_by，实际创建账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="revision.updatedBy" type="UUID" source="wf_version.updated_by，最后修改账号 UUID；历史未知或系统执行为空，禁止客户端指定" />
+  <field key="revision.updatedAt" type="TIMESTAMP" source="wf_version.updated_at，最后修改时间，UTC，精确到微秒；历史未记录为空，新建与修改由服务端写入" />
+  <field key="revision.id" type="LONG" source="wf_version.id，数据库生成的记录主键" />
+  <field key="previewInput.model.name" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.name" />
+  <field key="previewInput.model.objectType" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.objectType" />
+  <field key="previewInput.model.purpose" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.purpose" />
+  <field key="previewInput.model.mode" type="ENUM" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.mode" />
+  <field key="previewInput.model.entryCapability" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.entryCapability" />
+  <field key="previewInput.model.matches.field" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.matches.field" />
+  <field key="previewInput.model.matches.value" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.matches.value" />
+  <field key="previewInput.model.nodes.id" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.id" />
+  <field key="previewInput.model.nodes.name" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.name" />
+  <field key="previewInput.model.nodes.kind" type="ENUM" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.kind" />
+  <field key="previewInput.model.nodes.people.kind" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.people.kind" />
+  <field key="previewInput.model.nodes.people.reference" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.people.reference" />
+  <field key="previewInput.model.nodes.completion" type="ENUM" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.completion" />
+  <field key="previewInput.model.nodes.allowSelf" type="BOOLEAN" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.allowSelf" />
+  <field key="previewInput.model.nodes.capability" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.capability" />
+  <field key="previewInput.model.nodes.required" type="TEXT_LIST" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.required" />
+  <field key="previewInput.model.nodes.input.*" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.input.*" />
+  <field key="previewInput.model.nodes.retries" type="INTEGER" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.retries" />
+  <field key="previewInput.model.nodes.timeoutSeconds" type="INTEGER" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.timeoutSeconds" />
+  <field key="previewInput.model.nodes.join" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.join" />
+  <field key="previewInput.model.nodes.separate" type="BOOLEAN" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.separate" />
+  <field key="previewInput.model.nodes.position.x" type="DOUBLE" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.position.x" />
+  <field key="previewInput.model.nodes.position.y" type="DOUBLE" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.nodes.position.y" />
+  <field key="previewInput.model.edges.from" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.from" />
+  <field key="previewInput.model.edges.to" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.to" />
+  <field key="previewInput.model.edges.field" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.field" />
+  <field key="previewInput.model.edges.value" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.value" />
+  <field key="previewInput.model.edges.defaultEdge" type="BOOLEAN" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.defaultEdge" />
+  <field key="previewInput.model.edges.operator" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.edges.operator" />
+  <field key="previewInput.model.terminalActions.*" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.terminalActions.*" />
+  <field key="previewInput.model.copies.kind" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.copies.kind" />
+  <field key="previewInput.model.copies.reference" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.copies.reference" />
+  <field key="previewInput.model.withdrawalCapability" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.withdrawalCapability" />
+  <field key="previewInput.model.approvalSummary.title" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.approvalSummary.title" />
+  <field key="previewInput.model.approvalSummary.description" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.approvalSummary.description" />
+  <field key="previewInput.model.approvalSummary.markdown" type="BOOLEAN" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；model.approvalSummary.markdown" />
+  <field key="previewInput.sample.*" type="TEXT" source="原请求契约 WorkflowController.Preview，WorkflowController.preview 在可信上下文执行；sample.*" />
+  <field key="resultPreview.$" type="TEXT_LIST" source="由授权用例 WorkflowController.preview 生成的 Object 投影；$" />
+  <field key="validateInput.name" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；name" />
+  <field key="validateInput.objectType" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；objectType" />
+  <field key="validateInput.purpose" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；purpose" />
+  <field key="validateInput.mode" type="ENUM" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；mode" />
+  <field key="validateInput.entryCapability" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；entryCapability" />
+  <field key="validateInput.matches.field" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；matches.field" />
+  <field key="validateInput.matches.value" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；matches.value" />
+  <field key="validateInput.nodes.id" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.id" />
+  <field key="validateInput.nodes.name" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.name" />
+  <field key="validateInput.nodes.kind" type="ENUM" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.kind" />
+  <field key="validateInput.nodes.people.kind" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.people.kind" />
+  <field key="validateInput.nodes.people.reference" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.people.reference" />
+  <field key="validateInput.nodes.completion" type="ENUM" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.completion" />
+  <field key="validateInput.nodes.allowSelf" type="BOOLEAN" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.allowSelf" />
+  <field key="validateInput.nodes.capability" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.capability" />
+  <field key="validateInput.nodes.required" type="TEXT_LIST" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.required" />
+  <field key="validateInput.nodes.input.*" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.input.*" />
+  <field key="validateInput.nodes.retries" type="INTEGER" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.retries" />
+  <field key="validateInput.nodes.timeoutSeconds" type="INTEGER" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.timeoutSeconds" />
+  <field key="validateInput.nodes.join" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.join" />
+  <field key="validateInput.nodes.separate" type="BOOLEAN" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.separate" />
+  <field key="validateInput.nodes.position.x" type="DOUBLE" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.position.x" />
+  <field key="validateInput.nodes.position.y" type="DOUBLE" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；nodes.position.y" />
+  <field key="validateInput.edges.from" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.from" />
+  <field key="validateInput.edges.to" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.to" />
+  <field key="validateInput.edges.field" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.field" />
+  <field key="validateInput.edges.value" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.value" />
+  <field key="validateInput.edges.defaultEdge" type="BOOLEAN" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.defaultEdge" />
+  <field key="validateInput.edges.operator" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；edges.operator" />
+  <field key="validateInput.terminalActions.*" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；terminalActions.*" />
+  <field key="validateInput.copies.kind" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；copies.kind" />
+  <field key="validateInput.copies.reference" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；copies.reference" />
+  <field key="validateInput.withdrawalCapability" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；withdrawalCapability" />
+  <field key="validateInput.approvalSummary.title" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；approvalSummary.title" />
+  <field key="validateInput.approvalSummary.description" type="TEXT" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；approvalSummary.description" />
+  <field key="validateInput.approvalSummary.markdown" type="BOOLEAN" source="原请求契约 WorkflowModel，WorkflowController.validate 在可信上下文执行；approvalSummary.markdown" />
+  <field key="resultValidate.$" type="TEXT_LIST" source="由授权用例 WorkflowController.validate 生成的 Object 投影；$" />
+  <field key="saveInput.revision" type="LONG" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；revision" />
+  <field key="saveInput.model.name" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.name" />
+  <field key="saveInput.model.objectType" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.objectType" />
+  <field key="saveInput.model.purpose" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.purpose" />
+  <field key="saveInput.model.mode" type="ENUM" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.mode" />
+  <field key="saveInput.model.entryCapability" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.entryCapability" />
+  <field key="saveInput.model.matches.field" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.matches.field" />
+  <field key="saveInput.model.matches.value" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.matches.value" />
+  <field key="saveInput.model.nodes.id" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.id" />
+  <field key="saveInput.model.nodes.name" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.name" />
+  <field key="saveInput.model.nodes.kind" type="ENUM" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.kind" />
+  <field key="saveInput.model.nodes.people.kind" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.people.kind" />
+  <field key="saveInput.model.nodes.people.reference" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.people.reference" />
+  <field key="saveInput.model.nodes.completion" type="ENUM" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.completion" />
+  <field key="saveInput.model.nodes.allowSelf" type="BOOLEAN" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.allowSelf" />
+  <field key="saveInput.model.nodes.capability" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.capability" />
+  <field key="saveInput.model.nodes.required" type="TEXT_LIST" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.required" />
+  <field key="saveInput.model.nodes.input.*" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.input.*" />
+  <field key="saveInput.model.nodes.retries" type="INTEGER" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.retries" />
+  <field key="saveInput.model.nodes.timeoutSeconds" type="INTEGER" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.timeoutSeconds" />
+  <field key="saveInput.model.nodes.join" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.join" />
+  <field key="saveInput.model.nodes.separate" type="BOOLEAN" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.separate" />
+  <field key="saveInput.model.nodes.position.x" type="DOUBLE" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.position.x" />
+  <field key="saveInput.model.nodes.position.y" type="DOUBLE" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.nodes.position.y" />
+  <field key="saveInput.model.edges.from" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.from" />
+  <field key="saveInput.model.edges.to" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.to" />
+  <field key="saveInput.model.edges.field" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.field" />
+  <field key="saveInput.model.edges.value" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.value" />
+  <field key="saveInput.model.edges.defaultEdge" type="BOOLEAN" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.defaultEdge" />
+  <field key="saveInput.model.edges.operator" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.edges.operator" />
+  <field key="saveInput.model.terminalActions.*" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.terminalActions.*" />
+  <field key="saveInput.model.copies.kind" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.copies.kind" />
+  <field key="saveInput.model.copies.reference" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.copies.reference" />
+  <field key="saveInput.model.withdrawalCapability" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.withdrawalCapability" />
+  <field key="saveInput.model.approvalSummary.title" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.approvalSummary.title" />
+  <field key="saveInput.model.approvalSummary.description" type="TEXT" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.approvalSummary.description" />
+  <field key="saveInput.model.approvalSummary.markdown" type="BOOLEAN" source="原请求契约 WorkflowController.Draft，WorkflowController.save 在可信上下文执行；model.approvalSummary.markdown" />
+  <field key="resultConfigurationOptions.documents.capability" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.capability" />
+  <field key="resultConfigurationOptions.documents.summaryFields" type="TEXT_LIST" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.summaryFields" />
+  <field key="resultConfigurationOptions.documents.profile.objectType" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.objectType" />
+  <field key="resultConfigurationOptions.documents.profile.purpose" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.purpose" />
+  <field key="resultConfigurationOptions.documents.profile.nameZh" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.nameZh" />
+  <field key="resultConfigurationOptions.documents.profile.nameEn" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.nameEn" />
+  <field key="resultConfigurationOptions.documents.profile.descriptionZh" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.descriptionZh" />
+  <field key="resultConfigurationOptions.documents.profile.descriptionEn" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.descriptionEn" />
+  <field key="resultConfigurationOptions.documents.profile.fields.key" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.key" />
+  <field key="resultConfigurationOptions.documents.profile.fields.nameZh" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.nameZh" />
+  <field key="resultConfigurationOptions.documents.profile.fields.nameEn" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.nameEn" />
+  <field key="resultConfigurationOptions.documents.profile.fields.type" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.type" />
+  <field key="resultConfigurationOptions.documents.profile.fields.unitZh" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.unitZh" />
+  <field key="resultConfigurationOptions.documents.profile.fields.unitEn" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.fields.unitEn" />
+  <field key="resultConfigurationOptions.documents.profile.outcomes.result" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.outcomes.result" />
+  <field key="resultConfigurationOptions.documents.profile.outcomes.capability" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.outcomes.capability" />
+  <field key="resultConfigurationOptions.documents.profile.outcomes.nameZh" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.outcomes.nameZh" />
+  <field key="resultConfigurationOptions.documents.profile.outcomes.nameEn" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.outcomes.nameEn" />
+  <field key="resultConfigurationOptions.documents.profile.withdrawalCapability" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.withdrawalCapability" />
+  <field key="resultConfigurationOptions.documents.profile.accountOnlyApproval" type="BOOLEAN" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.profile.accountOnlyApproval" />
+  <field key="resultConfigurationOptions.documents.dataContract.code" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.code" />
+  <field key="resultConfigurationOptions.documents.dataContract.version" type="INTEGER" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.version" />
+  <field key="resultConfigurationOptions.documents.dataContract.purpose" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.purpose" />
+  <field key="resultConfigurationOptions.documents.dataContract.fields.path" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.fields.path" />
+  <field key="resultConfigurationOptions.documents.dataContract.fields.type" type="ENUM" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.fields.type" />
+  <field key="resultConfigurationOptions.documents.dataContract.fields.required" type="BOOLEAN" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.fields.required" />
+  <field key="resultConfigurationOptions.documents.dataContract.fields.unit" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；documents.dataContract.fields.unit" />
+  <field key="resultConfigurationOptions.options.*.id" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；options.*.id" />
+  <field key="resultConfigurationOptions.options.*.name" type="TEXT" source="由授权用例 WorkflowController.configuration 生成的 Object 投影；options.*.name" />
+  <field key="publishInput.revision" type="LONG" source="原请求契约 WorkflowController.Version，WorkflowController.publish 在可信上下文执行；revision" />
+  <field key="resultList.audit.createdBy" type="UUID" source="wf_definition：createdBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedBy" type="UUID" source="wf_definition：updatedBy，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdAt" type="TIMESTAMP" source="wf_definition：createdAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedAt" type="TIMESTAMP" source="wf_definition：updatedAt，根据已授权业务记录回填" />
+  <field key="resultList.audit.createdByName" type="TEXT" source="wf_definition：createdByName，根据已授权业务记录回填" />
+  <field key="resultList.audit.updatedByName" type="TEXT" source="wf_definition：updatedByName，根据已授权业务记录回填" />
+  <field key="disableInput.revision" type="LONG" source="原请求契约 WorkflowController.Version，WorkflowController.disable 在可信上下文执行；revision" />
+  <field key="disableInput.reason" type="TEXT" source="原请求契约 WorkflowController.Version，WorkflowController.disable 在可信上下文执行；reason" />
+  <field key="resultBusinessOptions.key" type="TEXT" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；key" />
+  <field key="resultBusinessOptions.name" type="TEXT" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；name" />
+  <field key="resultBusinessOptions.permission" type="TEXT" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；permission" />
+  <field key="resultBusinessOptions.route" type="TEXT" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；route" />
+  <field key="resultBusinessOptions.inputs" type="TEXT_LIST" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；inputs" />
+  <field key="resultBusinessOptions.outputs" type="TEXT_LIST" source="由授权用例 WorkflowController.businesses 生成的 Object 投影；outputs" />
+  <view name="previewInput">
+    <bind path="model.name" field="previewInput.model.name" />
+    <bind path="model.objectType" field="previewInput.model.objectType" />
+    <bind path="model.purpose" field="previewInput.model.purpose" />
+    <bind path="model.mode" field="previewInput.model.mode" />
+    <bind path="model.entryCapability" field="previewInput.model.entryCapability" />
+    <bind path="model.matches.field" field="previewInput.model.matches.field" />
+    <bind path="model.matches.value" field="previewInput.model.matches.value" />
+    <bind path="model.nodes.id" field="previewInput.model.nodes.id" />
+    <bind path="model.nodes.name" field="previewInput.model.nodes.name" />
+    <bind path="model.nodes.kind" field="previewInput.model.nodes.kind" />
+    <bind path="model.nodes.people.kind" field="previewInput.model.nodes.people.kind" />
+    <bind path="model.nodes.people.reference" field="previewInput.model.nodes.people.reference" />
+    <bind path="model.nodes.completion" field="previewInput.model.nodes.completion" />
+    <bind path="model.nodes.allowSelf" field="previewInput.model.nodes.allowSelf" />
+    <bind path="model.nodes.capability" field="previewInput.model.nodes.capability" />
+    <bind path="model.nodes.required" field="previewInput.model.nodes.required" />
+    <bind path="model.nodes.input.*" field="previewInput.model.nodes.input.*" />
+    <bind path="model.nodes.retries" field="previewInput.model.nodes.retries" />
+    <bind path="model.nodes.timeoutSeconds" field="previewInput.model.nodes.timeoutSeconds" />
+    <bind path="model.nodes.join" field="previewInput.model.nodes.join" />
+    <bind path="model.nodes.separate" field="previewInput.model.nodes.separate" />
+    <bind path="model.nodes.position.x" field="previewInput.model.nodes.position.x" />
+    <bind path="model.nodes.position.y" field="previewInput.model.nodes.position.y" />
+    <bind path="model.edges.from" field="previewInput.model.edges.from" />
+    <bind path="model.edges.to" field="previewInput.model.edges.to" />
+    <bind path="model.edges.field" field="previewInput.model.edges.field" />
+    <bind path="model.edges.value" field="previewInput.model.edges.value" />
+    <bind path="model.edges.defaultEdge" field="previewInput.model.edges.defaultEdge" />
+    <bind path="model.edges.operator" field="previewInput.model.edges.operator" />
+    <bind path="model.terminalActions.*" field="previewInput.model.terminalActions.*" />
+    <bind path="model.copies.kind" field="previewInput.model.copies.kind" />
+    <bind path="model.copies.reference" field="previewInput.model.copies.reference" />
+    <bind path="model.withdrawalCapability" field="previewInput.model.withdrawalCapability" />
+    <bind path="model.approvalSummary.title" field="previewInput.model.approvalSummary.title" />
+    <bind path="model.approvalSummary.description" field="previewInput.model.approvalSummary.description" />
+    <bind path="model.approvalSummary.markdown" field="previewInput.model.approvalSummary.markdown" />
+    <bind path="sample.*" field="previewInput.sample.*" />
+  </view>
+  <view name="resultPreview">
+    <bind path="$" field="resultPreview.$" />
+  </view>
+  <view name="validateInput">
+    <bind path="name" field="validateInput.name" />
+    <bind path="objectType" field="validateInput.objectType" />
+    <bind path="purpose" field="validateInput.purpose" />
+    <bind path="mode" field="validateInput.mode" />
+    <bind path="entryCapability" field="validateInput.entryCapability" />
+    <bind path="matches.field" field="validateInput.matches.field" />
+    <bind path="matches.value" field="validateInput.matches.value" />
+    <bind path="nodes.id" field="validateInput.nodes.id" />
+    <bind path="nodes.name" field="validateInput.nodes.name" />
+    <bind path="nodes.kind" field="validateInput.nodes.kind" />
+    <bind path="nodes.people.kind" field="validateInput.nodes.people.kind" />
+    <bind path="nodes.people.reference" field="validateInput.nodes.people.reference" />
+    <bind path="nodes.completion" field="validateInput.nodes.completion" />
+    <bind path="nodes.allowSelf" field="validateInput.nodes.allowSelf" />
+    <bind path="nodes.capability" field="validateInput.nodes.capability" />
+    <bind path="nodes.required" field="validateInput.nodes.required" />
+    <bind path="nodes.input.*" field="validateInput.nodes.input.*" />
+    <bind path="nodes.retries" field="validateInput.nodes.retries" />
+    <bind path="nodes.timeoutSeconds" field="validateInput.nodes.timeoutSeconds" />
+    <bind path="nodes.join" field="validateInput.nodes.join" />
+    <bind path="nodes.separate" field="validateInput.nodes.separate" />
+    <bind path="nodes.position.x" field="validateInput.nodes.position.x" />
+    <bind path="nodes.position.y" field="validateInput.nodes.position.y" />
+    <bind path="edges.from" field="validateInput.edges.from" />
+    <bind path="edges.to" field="validateInput.edges.to" />
+    <bind path="edges.field" field="validateInput.edges.field" />
+    <bind path="edges.value" field="validateInput.edges.value" />
+    <bind path="edges.defaultEdge" field="validateInput.edges.defaultEdge" />
+    <bind path="edges.operator" field="validateInput.edges.operator" />
+    <bind path="terminalActions.*" field="validateInput.terminalActions.*" />
+    <bind path="copies.kind" field="validateInput.copies.kind" />
+    <bind path="copies.reference" field="validateInput.copies.reference" />
+    <bind path="withdrawalCapability" field="validateInput.withdrawalCapability" />
+    <bind path="approvalSummary.title" field="validateInput.approvalSummary.title" />
+    <bind path="approvalSummary.description" field="validateInput.approvalSummary.description" />
+    <bind path="approvalSummary.markdown" field="validateInput.approvalSummary.markdown" />
+  </view>
+  <view name="resultValidate">
+    <bind path="$" field="resultValidate.$" />
+  </view>
+  <view name="saveInput">
+    <bind path="revision" field="saveInput.revision" />
+    <bind path="model.name" field="saveInput.model.name" />
+    <bind path="model.objectType" field="saveInput.model.objectType" />
+    <bind path="model.purpose" field="saveInput.model.purpose" />
+    <bind path="model.mode" field="saveInput.model.mode" />
+    <bind path="model.entryCapability" field="saveInput.model.entryCapability" />
+    <bind path="model.matches.field" field="saveInput.model.matches.field" />
+    <bind path="model.matches.value" field="saveInput.model.matches.value" />
+    <bind path="model.nodes.id" field="saveInput.model.nodes.id" />
+    <bind path="model.nodes.name" field="saveInput.model.nodes.name" />
+    <bind path="model.nodes.kind" field="saveInput.model.nodes.kind" />
+    <bind path="model.nodes.people.kind" field="saveInput.model.nodes.people.kind" />
+    <bind path="model.nodes.people.reference" field="saveInput.model.nodes.people.reference" />
+    <bind path="model.nodes.completion" field="saveInput.model.nodes.completion" />
+    <bind path="model.nodes.allowSelf" field="saveInput.model.nodes.allowSelf" />
+    <bind path="model.nodes.capability" field="saveInput.model.nodes.capability" />
+    <bind path="model.nodes.required" field="saveInput.model.nodes.required" />
+    <bind path="model.nodes.input.*" field="saveInput.model.nodes.input.*" />
+    <bind path="model.nodes.retries" field="saveInput.model.nodes.retries" />
+    <bind path="model.nodes.timeoutSeconds" field="saveInput.model.nodes.timeoutSeconds" />
+    <bind path="model.nodes.join" field="saveInput.model.nodes.join" />
+    <bind path="model.nodes.separate" field="saveInput.model.nodes.separate" />
+    <bind path="model.nodes.position.x" field="saveInput.model.nodes.position.x" />
+    <bind path="model.nodes.position.y" field="saveInput.model.nodes.position.y" />
+    <bind path="model.edges.from" field="saveInput.model.edges.from" />
+    <bind path="model.edges.to" field="saveInput.model.edges.to" />
+    <bind path="model.edges.field" field="saveInput.model.edges.field" />
+    <bind path="model.edges.value" field="saveInput.model.edges.value" />
+    <bind path="model.edges.defaultEdge" field="saveInput.model.edges.defaultEdge" />
+    <bind path="model.edges.operator" field="saveInput.model.edges.operator" />
+    <bind path="model.terminalActions.*" field="saveInput.model.terminalActions.*" />
+    <bind path="model.copies.kind" field="saveInput.model.copies.kind" />
+    <bind path="model.copies.reference" field="saveInput.model.copies.reference" />
+    <bind path="model.withdrawalCapability" field="saveInput.model.withdrawalCapability" />
+    <bind path="model.approvalSummary.title" field="saveInput.model.approvalSummary.title" />
+    <bind path="model.approvalSummary.description" field="saveInput.model.approvalSummary.description" />
+    <bind path="model.approvalSummary.markdown" field="saveInput.model.approvalSummary.markdown" />
+  </view>
+  <view name="resultSave">
+    <bind path="revision" field="definition.revision" />
+  </view>
+  <view name="resultConfigurationOptions">
+    <bind path="documents.capability" field="resultConfigurationOptions.documents.capability" />
+    <bind path="documents.summaryFields" field="resultConfigurationOptions.documents.summaryFields" />
+    <bind path="documents.profile.objectType" field="resultConfigurationOptions.documents.profile.objectType" />
+    <bind path="documents.profile.purpose" field="resultConfigurationOptions.documents.profile.purpose" />
+    <bind path="documents.profile.nameZh" field="resultConfigurationOptions.documents.profile.nameZh" />
+    <bind path="documents.profile.nameEn" field="resultConfigurationOptions.documents.profile.nameEn" />
+    <bind path="documents.profile.descriptionZh" field="resultConfigurationOptions.documents.profile.descriptionZh" />
+    <bind path="documents.profile.descriptionEn" field="resultConfigurationOptions.documents.profile.descriptionEn" />
+    <bind path="documents.profile.fields.key" field="resultConfigurationOptions.documents.profile.fields.key" />
+    <bind path="documents.profile.fields.nameZh" field="resultConfigurationOptions.documents.profile.fields.nameZh" />
+    <bind path="documents.profile.fields.nameEn" field="resultConfigurationOptions.documents.profile.fields.nameEn" />
+    <bind path="documents.profile.fields.type" field="resultConfigurationOptions.documents.profile.fields.type" />
+    <bind path="documents.profile.fields.unitZh" field="resultConfigurationOptions.documents.profile.fields.unitZh" />
+    <bind path="documents.profile.fields.unitEn" field="resultConfigurationOptions.documents.profile.fields.unitEn" />
+    <bind path="documents.profile.outcomes.result" field="resultConfigurationOptions.documents.profile.outcomes.result" />
+    <bind path="documents.profile.outcomes.capability" field="resultConfigurationOptions.documents.profile.outcomes.capability" />
+    <bind path="documents.profile.outcomes.nameZh" field="resultConfigurationOptions.documents.profile.outcomes.nameZh" />
+    <bind path="documents.profile.outcomes.nameEn" field="resultConfigurationOptions.documents.profile.outcomes.nameEn" />
+    <bind path="documents.profile.withdrawalCapability" field="resultConfigurationOptions.documents.profile.withdrawalCapability" />
+    <bind path="documents.profile.accountOnlyApproval" field="resultConfigurationOptions.documents.profile.accountOnlyApproval" />
+    <bind path="documents.dataContract.code" field="resultConfigurationOptions.documents.dataContract.code" />
+    <bind path="documents.dataContract.version" field="resultConfigurationOptions.documents.dataContract.version" />
+    <bind path="documents.dataContract.purpose" field="resultConfigurationOptions.documents.dataContract.purpose" />
+    <bind path="documents.dataContract.fields.path" field="resultConfigurationOptions.documents.dataContract.fields.path" />
+    <bind path="documents.dataContract.fields.type" field="resultConfigurationOptions.documents.dataContract.fields.type" />
+    <bind path="documents.dataContract.fields.required" field="resultConfigurationOptions.documents.dataContract.fields.required" />
+    <bind path="documents.dataContract.fields.unit" field="resultConfigurationOptions.documents.dataContract.fields.unit" />
+    <bind path="options.*.id" field="resultConfigurationOptions.options.*.id" />
+    <bind path="options.*.name" field="resultConfigurationOptions.options.*.name" />
+  </view>
+  <view name="publishInput">
+    <bind path="revision" field="publishInput.revision" />
+  </view>
+  <view name="resultPublish">
+    <bind path="version" field="revision.version" />
+    <bind path="revision" field="definition.revision" />
+  </view>
+  <view name="resultVersions">
+    <bind path="version" field="revision.version" />
+    <bind path="model" field="revision.model" />
+    <bind path="published_by" field="revision.publishedBy" />
+    <bind path="created_at" field="revision.createdAt" />
+  </view>
+  <view name="resultList">
+    <bind path="id" field="definition.id" />
+    <bind path="revision" field="definition.revision" />
+    <bind path="model" field="definition.model" />
+    <bind path="enabled" field="definition.enabled" />
+    <bind path="published" field="definition.published" />
+    <bind path="audit.createdBy" field="resultList.audit.createdBy" />
+    <bind path="audit.updatedBy" field="resultList.audit.updatedBy" />
+    <bind path="audit.createdAt" field="resultList.audit.createdAt" />
+    <bind path="audit.updatedAt" field="resultList.audit.updatedAt" />
+    <bind path="audit.createdByName" field="resultList.audit.createdByName" />
+    <bind path="audit.updatedByName" field="resultList.audit.updatedByName" />
+  </view>
+  <view name="disableInput">
+    <bind path="revision" field="disableInput.revision" />
+    <bind path="reason" field="disableInput.reason" />
+  </view>
+  <view name="resultDisable">
+    <bind path="revision" field="definition.revision" />
+  </view>
+  <view name="resultBusinessOptions">
+    <bind path="key" field="resultBusinessOptions.key" />
+    <bind path="name" field="resultBusinessOptions.name" />
+    <bind path="permission" field="resultBusinessOptions.permission" />
+    <bind path="route" field="resultBusinessOptions.route" />
+    <bind path="inputs" field="resultBusinessOptions.inputs" />
+    <bind path="outputs" field="resultBusinessOptions.outputs" />
+  </view>
+  <route operation="preview" handler="com.appnexus.workflow.adapter.web.WorkflowController#preview" input="previewInput" output="resultPreview" />
+  <route operation="validate" handler="com.appnexus.workflow.adapter.web.WorkflowController#validate" input="validateInput" output="resultValidate" />
+  <route operation="save" handler="com.appnexus.workflow.adapter.web.WorkflowController#save" input="saveInput" output="resultSave" />
+  <route operation="configurationOptions" handler="com.appnexus.workflow.adapter.web.WorkflowController#configuration" output="resultConfigurationOptions" />
+  <route operation="publish" handler="com.appnexus.workflow.adapter.web.WorkflowController#publish" input="publishInput" output="resultPublish" />
+  <route operation="versions" handler="com.appnexus.workflow.adapter.web.WorkflowController#versions" output="resultVersions" />
+  <route operation="list" handler="com.appnexus.workflow.adapter.web.WorkflowController#definitions" output="resultList" />
+  <route operation="disable" handler="com.appnexus.workflow.adapter.web.WorkflowController#disable" input="disableInput" output="resultDisable" />
+  <route operation="businessOptions" handler="com.appnexus.workflow.adapter.web.WorkflowController#businesses" output="resultBusinessOptions" />
+</object>

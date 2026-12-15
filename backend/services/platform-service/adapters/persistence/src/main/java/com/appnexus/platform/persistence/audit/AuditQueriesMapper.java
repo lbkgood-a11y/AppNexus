@@ -1,8 +1,10 @@
 package com.appnexus.platform.persistence.audit;
 
+import com.appnexus.persistence.mybatis.GuardedScope;
 import com.appnexus.persistence.mybatis.PlatformScoped;
 import com.appnexus.platform.audit.AuditQueries.Criteria;
 import com.appnexus.platform.audit.AuditRequestContext.Failure;
+import com.appnexus.platform.audit.AuditRequestContext.WriteOutcome;
 import java.util.List;
 import java.util.Map;
 import org.apache.ibatis.annotations.Insert;
@@ -14,7 +16,7 @@ import org.apache.ibatis.annotations.Update;
 /** 支持租户固定边界的审计摘要查询和服务端请求关联回填。 */
 @Mapper
 @PlatformScoped(tables={"platform_administration_audit","tenant_dictionary_audit","tenant_parameter_audit",
-    "integration_call_audit","access_authorization_audit","request_failure_audit"})
+    "integration_call_audit","access_authorization_audit","request_failure_audit","write_operation_audit"})
 public interface AuditQueriesMapper {
     String ADMIN = "SELECT 'platform' source,CAST(id AS CHAR) event_id,BIN_TO_UUID(actor_account_id) actor,"
         + "action,BIN_TO_UUID(target_id) target,trace_id,response_status status,response_time_ms,occurred_at,IF(trace_id IS NULL,NULL,'COMMITTED') outcome,NULL reason_code "
@@ -24,9 +26,13 @@ public interface AuditQueriesMapper {
         + "FROM access_authorization_audit";
     String FAILURE = "SELECT 'failure',CAST(id AS CHAR),BIN_TO_UUID(actor_id),action,NULL,trace_id,"
         + "response_status,response_time_ms,occurred_at,outcome,reason_code FROM request_failure_audit";
+    String WRITE_OPERATION = "SELECT 'operation',CAST(id AS CHAR),BIN_TO_UUID(actor_id),operation_id,target_id,trace_id,"
+        + "response_status,response_time_ms,occurred_at,outcome,reason_code FROM write_operation_audit";
     String TRACE = " AND (#{filter.traceId} IS NULL OR trace_id=#{filter.traceId})";
     String PLATFORM = ADMIN + " WHERE tenant_id IS NULL" + TRACE + " UNION ALL "
-        + AUTHORIZATION + " WHERE scope_type='PLATFORM' AND tenant_id IS NULL AND action='ACCOUNT_ROLES_REPLACED'" + TRACE + " UNION ALL " + FAILURE + " WHERE tenant_id IS NULL" + TRACE;
+        + AUTHORIZATION + " WHERE scope_type='PLATFORM' AND tenant_id IS NULL AND action='ACCOUNT_ROLES_REPLACED'" + TRACE + " UNION ALL "
+        + FAILURE + " WHERE tenant_id IS NULL" + TRACE + " UNION ALL "
+        + WRITE_OPERATION + " WHERE tenant_id IS NULL" + TRACE;
     String TENANT = ADMIN + " WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE + " UNION ALL "
         + "SELECT 'dictionary',CAST(id AS CHAR),BIN_TO_UUID(actor_account_id),action,BIN_TO_UUID(dictionary_id),"
         + "NULL,NULL,NULL,occurred_at,NULL,NULL FROM tenant_dictionary_audit WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND #{filter.traceId} IS NULL UNION ALL "
@@ -34,7 +40,9 @@ public interface AuditQueriesMapper {
         + "response_status,response_time_ms,occurred_at,'COMMITTED',NULL FROM tenant_parameter_audit WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE + " UNION ALL "
         + "SELECT 'integration',CAST(id AS CHAR),client_id,operation,NULL,trace_id,status,response_time_ms,occurred_at,NULL,NULL "
         + "FROM integration_call_audit WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE + " UNION ALL "
-        + AUTHORIZATION + " WHERE scope_type='TENANT' AND tenant_id=UUID_TO_BIN(#{tenant}) AND action='MEMBER_ROLES_REPLACED'" + TRACE + " UNION ALL " + FAILURE + " WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE;
+        + AUTHORIZATION + " WHERE scope_type='TENANT' AND tenant_id=UUID_TO_BIN(#{tenant}) AND action='MEMBER_ROLES_REPLACED'" + TRACE + " UNION ALL "
+        + FAILURE + " WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE + " UNION ALL "
+        + WRITE_OPERATION + " WHERE tenant_id=UUID_TO_BIN(#{tenant})" + TRACE;
     String FILTERS = ") audit_rows WHERE (#{filter.from} IS NULL OR occurred_at >= #{filter.from})"
         + " AND (#{filter.until} IS NULL OR occurred_at < #{filter.until})"
         + " AND (#{filter.eventActor} IS NULL OR actor=#{filter.eventActor})"
@@ -93,4 +101,27 @@ public interface AuditQueriesMapper {
           AND NOT EXISTS(SELECT 1 FROM access_authorization_audit WHERE request_key=UUID_TO_BIN(#{failure.requestKey}))
         """)
     void appendFailure(@Param("failure") Failure failure,@Param("tenant") String tenant,@Param("actor") String actor);
+
+    /**
+     * 在请求完成边界写入统一写操作审计摘要；若同请求已由专用审计表或失败审计表对外呈现，则自动跳过以防重复。
+     * @param outcome 经服务端鉴权与路由模板识别的写操作结果
+     * @param tenant 可信当前租户 UUID；平台域写操作为空
+     * @param actor 服务端认证的操作者账号 UUID
+     */
+    @GuardedScope(writeOperationAuditAppend = true)
+    @Insert("""
+        INSERT INTO write_operation_audit(tenant_id,actor_id,operation_id,http_method,route_pattern,target_id,
+            request_key,trace_id,outcome,reason_code,response_status,response_time_ms,created_by,updated_by)
+        SELECT UUID_TO_BIN(#{tenant}),UUID_TO_BIN(#{actor}),#{outcome.operation.operationId},#{outcome.operation.httpMethod},
+            #{outcome.operation.routePattern},#{outcome.operation.targetId},UUID_TO_BIN(#{outcome.requestKey}),#{outcome.traceId},
+            #{outcome.outcome},#{outcome.reasonCode},#{outcome.status},#{outcome.elapsedMs},UUID_TO_BIN(#{actor}),UUID_TO_BIN(#{actor})
+        WHERE NOT EXISTS(SELECT 1 FROM platform_administration_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey}))
+          AND NOT EXISTS(SELECT 1 FROM tenant_parameter_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey}))
+          AND NOT EXISTS(SELECT 1 FROM access_authorization_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey})
+              AND action IN ('ACCOUNT_ROLES_REPLACED','MEMBER_ROLES_REPLACED'))
+          AND NOT EXISTS(SELECT 1 FROM integration_call_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey}))
+          AND NOT EXISTS(SELECT 1 FROM request_failure_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey}))
+          AND NOT EXISTS(SELECT 1 FROM write_operation_audit WHERE request_key=UUID_TO_BIN(#{outcome.requestKey}))
+        """)
+    void appendWriteOperation(@Param("outcome") WriteOutcome outcome,@Param("tenant") String tenant,@Param("actor") String actor);
 }

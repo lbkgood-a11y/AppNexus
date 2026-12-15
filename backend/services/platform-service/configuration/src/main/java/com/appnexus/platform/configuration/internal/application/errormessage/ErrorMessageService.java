@@ -872,8 +872,6 @@ public final class ErrorMessageService implements ErrorMessageManagement {
     }
     private static final AppException.Definition DENIED = new AppException.Definition(
         "ERROR_MESSAGE_ACCESS_DENIED", AppException.Kind.ACCESS_DENIED, Map.of());
-    private static final AppException.Definition INVALID = new AppException.Definition(
-        "ERROR_MESSAGE_INVALID", AppException.Kind.INVALID_REQUEST, Map.of());
     private static final AppException.Definition CHANGED = new AppException.Definition(
         "ERROR_MESSAGE_CHANGED", AppException.Kind.CONFLICT, Map.of());
 

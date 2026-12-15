@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
+  @Autowired List<com.appnexus.contracts.businessobject.BusinessObjects.Provider> fieldProviders;
   @Autowired OperationRegistry operationRegistry;
   @Autowired com.appnexus.contracts.workflow.WorkflowPlatform workflowPlatform;
  @Autowired MockMvc mvc;
@@ -116,7 +117,49 @@ class WorkflowSecurityTest extends WorkflowDatabaseTestSupport {
         .andExpect(status().isForbidden());
     mvc.perform(get("/api/operations/Unknown.read/objects/"+UUID.randomUUID()+"/diagnostics").cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("NOT_CHECKED"));
     mvc.perform(get("/api/workflow/configuration").cookie(cookie)).andExpect(status().isForbidden());
+    String job=UUID.randomUUID().toString();
+    String instance=jdbc.queryForObject("SELECT id FROM wf_instance WHERE tenant_id=? ORDER BY id LIMIT 1",String.class,tenant);
+    jdbc.update("""
+            INSERT INTO wf_job(tenant_id,id,instance_id,node_id,capability,kind,payload,state,max_attempts,deadline)
+            VALUES(?,?,?,'fixture','fixture','ACTION','{}','MANUAL',3,CURRENT_TIMESTAMP(6))
+            """,tenant,job,instance);
+    String route="/api/workflow/jobs/"+job+"/retry";
+    String retryKey=UUID.randomUUID().toString();
+    mvc.perform(post(route).cookie(cookie).with(csrf()).header("Idempotency-Key",retryKey)
+            .contentType("application/json").content("{\"reason\":\"人工恢复\"}")).andExpect(status().isForbidden());
     bootstrap.initialize(UUID.fromString(tenant), UUID.fromString(member));
+    var workflowOwners=Map.of("WorkflowDefinition",List.of("wf_definition","wf_version","wf_request","wf_audit"),
+            "WorkflowInstance",List.of("wf_instance","wf_copy","wf_request","wf_audit"),"WorkflowTask",List.of("wf_task","wf_request","wf_audit"));
+    for(var owner:workflowOwners.entrySet()){
+        var provider=fieldProviders.stream().filter(p->p.descriptor().objectType().equals(owner.getKey())).findFirst().orElseThrow();
+        var model=provider.fieldModel().orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(
+                provider.descriptor().operations().stream().map(op->op.operationCode()).toList());
+        for(String table:owner.getValue()){
+            var columns=model.fields().values().stream().map(f->f.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            org.assertj.core.api.Assertions.assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+    }
+    for(String endpoint:List.of("/api/workflow/preview","/api/workflow/instances","/api/workflow/tasks/"+UUID.randomUUID()+"/actions")){
+        mvc.perform(post(endpoint).cookie(cookie).with(csrf()).header("Idempotency-Key",UUID.randomUUID().toString())
+                .contentType("application/json").content("{\"tenantId\":\"x\"}")).andExpect(status().isBadRequest());
+    }
+    var declared=new com.appnexus.workflow.adapter.web.WorkflowJobDeclaration().fieldModel().orElseThrow();
+    org.assertj.core.api.Assertions.assertThat(declared.operations().keySet()).containsExactlyInAnyOrder("process","retry");
+    org.assertj.core.api.Assertions.assertThat(declared.fields().values().stream().map(field -> field.source())
+            .filter(source -> source.startsWith("wf_job.")).map(source -> source.substring(7,source.indexOf('，'))).toList())
+            .containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='wf_job'",String.class));
+    mvc.perform(post(route).cookie(cookie).with(csrf()).header("Idempotency-Key",retryKey)
+            .contentType("application/json").content("{\"reason\":\"人工恢复\",\"state\":\"DONE\"}")).andExpect(status().isBadRequest());
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("SELECT state FROM wf_job WHERE tenant_id=? AND id=?",String.class,tenant,job)).isEqualTo("MANUAL");
+    for(int replay=0;replay<2;replay++) {
+      mvc.perform(post(route).cookie(cookie).with(csrf()).header("Idempotency-Key",retryKey)
+              .contentType("application/json").content("{\"reason\":\"人工恢复\"}")).andExpect(status().isOk())
+              .andExpect(jsonPath("$.retried").value(true)).andExpect(jsonPath("$.length()").value(1));
+    }
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("SELECT state FROM wf_job WHERE tenant_id=? AND id=?",String.class,tenant,job)).isEqualTo("READY");
     mvc.perform(get("/api/workflow/definitions").cookie(cookie)).andExpect(status().isOk());
     mvc.perform(get("/api/workflow/configuration").cookie(cookie)).andExpect(status().isOk())
         .andExpect(jsonPath("$.documents[*].profile.objectType",org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("LeaveRequest"))))

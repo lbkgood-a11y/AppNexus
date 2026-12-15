@@ -33,11 +33,19 @@ public final class PrintJobCommandRuntime implements BusinessObjectCommandRuntim
             case "list" -> {
                 if(!(input instanceof ListOptions))throw unavailable();
                 if(request.objectId()!=null)throw new Rejection(400,"PRINT_INPUT_INVALID");
-                yield PrintCommandSupport.result(()->printing.jobs(trusted));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintJobDeclaration.FIELDS;
+                    fields.check("list",request.command()==null?Map.of():request.command());
+                    return fields.rows("list",printing.jobs(trusted),"");
+                });
             }
             case "reprint" -> {
                 if(!(input instanceof ReprintOptions options))throw unavailable();
-                yield PrintCommandSupport.result(()->printing.reprint(trusted,request.objectId(),options.reason()));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintJobDeclaration.FIELDS;
+                    fields.check("reprint",request.command()==null?Map.of():request.command());
+                    return fields.row("reprint",printing.reprint(trusted,request.objectId(),options.reason()),"");
+                });
             }
             default -> throw unavailable();
         };

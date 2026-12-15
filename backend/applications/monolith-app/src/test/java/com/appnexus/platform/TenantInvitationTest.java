@@ -10,12 +10,51 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 /** 邀请只由本人消费，过期/撤销/错账号拒绝，重新加入复用成员且不恢复授权。 */
 @SpringBootTest
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("local")
 class TenantInvitationTest extends DatabaseTestSupport {
+    @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
     @Autowired TenantInvitations invitations;
+
+    /** 实际邀请表对账、单次凭证返回、越界写入与接受后的成员投影。 */
+    @Test void fieldModelControlsInvitationLifecycle() throws Exception {
+        var target=account();
+        var tenant=tenant();
+        String root="/bff/platform/tenants/"+tenant+"/invitations";
+        var model=new com.appnexus.platform.managementapi.administration.TenantInvitationDeclaration().fieldModel().orElseThrow();
+        var declared=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith("tenant_invitation."))
+                .map(source->source.substring("tenant_invitation.".length(),source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+        assertThat(declared).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='tenant_invitation'",String.class));
+        var admin=authenticated(actor.toString(),0);
+        String invite=json.writeValueAsString(Map.of("accountId",target));
+        mvc.perform(post(root).with(admin).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("accountId",target,"status","ACCEPTED")))).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_invitation WHERE tenant_id=UUID_TO_BIN(?)",Integer.class,tenant.toString())).isZero();
+        var created=mvc.perform(post(root).with(admin).with(csrf()).contentType("application/json").content(invite))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.invitation.tokenHash").doesNotExist()).andReturn().getResponse();
+        var result=json.readTree(created.getContentAsString());
+        String id=result.get("invitation").get("id").asString();
+        String token=result.get("token").asString();
+        mvc.perform(get(root).with(admin)).andExpect(status().isOk()).andExpect(jsonPath("$[0].token").doesNotExist())
+                .andExpect(jsonPath("$[0].tokenHash").doesNotExist()).andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(delete(root+"/"+id).with(admin).with(csrf()).contentType("application/json").content("{\"status\":\"REVOKED\"}"))
+                .andExpect(status().isBadRequest());
+        var accept="/bff/account/tenant-invitations/acceptance";
+        mvc.perform(post(accept).with(authenticated(target.toString(),0)).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("invitationId",id,"token",token,"accountId",target)))).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT status FROM tenant_invitation WHERE id=UUID_TO_BIN(?)",String.class,id)).isEqualTo("PENDING");
+        mvc.perform(post(accept).with(authenticated(target.toString(),0)).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("invitationId",id,"token",token)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantId").value(tenant.toString())).andExpect(jsonPath("$.length()").value(2));
+    }
     @Autowired MyBatisPlatformAdministration administration;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasswordEncoder encoder;

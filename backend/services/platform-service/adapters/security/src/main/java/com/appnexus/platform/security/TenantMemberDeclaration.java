@@ -9,7 +9,12 @@ import org.springframework.stereotype.Component;
 
 /** 租户成员唯一声明；保留真实权限和接口，字段目录及响应投影共用本对象的数据权限定义。 */
 @Component
-public final class TenantMemberDeclaration implements BusinessObjects.Provider {
+public final class TenantMemberDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELD_ROUTES=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(TenantMemberDeclaration.class,"TenantMember");
+    /** @return 当前业务对象内置的字段来源及固定操作投影 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELD_ROUTES;}
+
     private java.util.function.Supplier<TenantMemberOptionsCommand> commands=()->null;
     /** @param runtime 原授权候选命令，延迟取得以避免权限目录装配循环 */
     @org.springframework.beans.factory.annotation.Autowired

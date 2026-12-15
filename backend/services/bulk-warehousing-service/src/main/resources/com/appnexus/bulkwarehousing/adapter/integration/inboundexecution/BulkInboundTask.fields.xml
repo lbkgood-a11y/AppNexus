@@ -1,0 +1,339 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkInboundTask">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="task.tenantId" type="UUID" source="bw_inbound_task.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="task.id" type="UUID" source="bw_inbound_task.id，入库作业单 UUID" />
+  <field key="task.taskNo" type="TEXT" source="bw_inbound_task.task_no，租户内作业单编码" />
+  <field key="task.noticeId" type="UUID" source="bw_inbound_task.notice_id，来源入仓通知 UUID" />
+  <field key="task.templateId" type="UUID" source="bw_inbound_task.template_id，固定采用的入库模板版本 UUID" />
+  <field key="task.vehicleIdentityType" type="TEXT" source="bw_inbound_task.vehicle_identity_type，身份类型：PLATED 有牌、UNPLATED 无牌农用车、OTHER 非车辆作业" />
+  <field key="task.vehiclePlate" type="TEXT" source="bw_inbound_task.vehicle_plate，有牌车辆的实际车牌" />
+  <field key="task.temporaryVehicleNo" type="TEXT" source="bw_inbound_task.temporary_vehicle_no，无牌农用车的现场临时识别号" />
+  <field key="task.cardId" type="UUID" source="bw_inbound_task.card_id，现场一卡通介质 UUID，未发卡时为空" />
+  <field key="task.cardBoundAt" type="TIMESTAMP" source="bw_inbound_task.card_bound_at，数据库记录的本次发卡或绑卡 UTC 时间" />
+  <field key="task.cardReleasedAt" type="TIMESTAMP" source="bw_inbound_task.card_released_at，数据库记录的本次回收或解绑 UTC 时间" />
+  <field key="task.activeCardId" type="UUID" source="bw_inbound_task.active_card_id，尚未解绑的卡片 UUID，用于阻止一卡多车" />
+  <field key="task.waybillNo" type="TEXT" source="bw_inbound_task.waybill_no，本次运输单号，未提供可空" />
+  <field key="task.status" type="TEXT" source="bw_inbound_task.status，车次生命周期状态" />
+  <field key="task.queueStage" type="TEXT" source="bw_inbound_task.queue_stage，工作台主队列节点，结束后为空" />
+  <field key="task.stageStartedAt" type="TIMESTAMP" source="bw_inbound_task.stage_started_at，数据库生成的当前排队阶段 UTC 起点" />
+  <field key="task.arrivedAt" type="TIMESTAMP" source="bw_inbound_task.arrived_at，数据库记录的实际到场 UTC 时间" />
+  <field key="task.unloadDisposition" type="TEXT" source="bw_inbound_task.unload_disposition，监卸结论，空表示未确认或模板未启用" />
+  <field key="task.unloadDeductionKg" type="DECIMAL" source="bw_inbound_task.unload_deduction_kg，现场异常扣重，千克，空表示未记录" />
+  <field key="task.unloadEvidenceId" type="UUID" source="bw_inbound_task.unload_evidence_id，监卸或退车证据 UUID" />
+  <field key="task.unloadConfirmedBy" type="UUID" source="bw_inbound_task.unload_confirmed_by，可信监卸确认账号 UUID" />
+  <field key="task.unloadConfirmedAt" type="TIMESTAMP" source="bw_inbound_task.unload_confirmed_at，数据库生成的监卸确认 UTC 时间" />
+  <field key="task.rowVersion" type="LONG" source="bw_inbound_task.row_version，乐观锁版本，从 0 开始，每次变更递增" />
+  <field key="task.createdBy" type="UUID" source="bw_inbound_task.created_by，可信创建账号 UUID，系统执行无账号时为空" />
+  <field key="task.createdAt" type="TIMESTAMP" source="bw_inbound_task.created_at，数据库生成的 UTC 创建时间" />
+  <field key="task.updatedBy" type="UUID" source="bw_inbound_task.updated_by，可信最后修改账号 UUID，系统执行无账号时为空" />
+  <field key="task.updatedAt" type="TIMESTAMP" source="bw_inbound_task.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="inputGroundWeighingControllerConfirmGroundUnloadingRequest.extraDeductionKg" type="TEXT" source="来自 GroundWeighingController.ConfirmGroundUnloadingRequest，原用例在同一请求内执行领域校验；请求输入 extraDeductionKg" />
+  <field key="inputGroundWeighingControllerConfirmGroundUnloadingRequest.meterVersion" type="LONG" source="来自 GroundWeighingController.ConfirmGroundUnloadingRequest，原用例在同一请求内执行领域校验；请求输入 meterVersion" />
+  <field key="inputGroundWeighingControllerConfirmGroundUnloadingRequest.outcome" type="ENUM" source="来自 GroundWeighingController.ConfirmGroundUnloadingRequest，原用例在同一请求内执行领域校验；请求输入 outcome" />
+  <field key="returnConfirmGroundUnloading.meterVersion" type="LONG" source="GroundWeighingController.confirmGroundUnloading 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meterVersion" />
+  <field key="returnConfirmGroundUnloading.meteringId" type="UUID" source="GroundWeighingController.confirmGroundUnloading 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meteringId" />
+  <field key="returnConfirmGroundUnloading.netKg" type="TEXT" source="GroundWeighingController.confirmGroundUnloading 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 netKg" />
+  <field key="returnConfirmGroundUnloading.state" type="TEXT" source="GroundWeighingController.confirmGroundUnloading 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 state" />
+  <field key="returnInboundSiteCommandStatus.acknowledgedAt" type="TIMESTAMP" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 acknowledgedAt" />
+  <field key="returnInboundSiteCommandStatus.action" type="ENUM" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 action" />
+  <field key="returnInboundSiteCommandStatus.commandId" type="UUID" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 commandId" />
+  <field key="returnInboundSiteCommandStatus.sentAt" type="TIMESTAMP" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 sentAt" />
+  <field key="returnInboundSiteCommandStatus.simulated" type="BOOLEAN" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 simulated" />
+  <field key="returnInboundSiteCommandStatus.state" type="TEXT" source="InboundSiteCommandController.inboundSiteCommandStatus 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 state" />
+  <field key="inputInboundSiteCommandsInboundSiteCommandRequest.commandId" type="UUID" source="来自 InboundSiteCommands.InboundSiteCommandRequest，原用例在同一请求内执行领域校验；请求输入 commandId" />
+  <field key="inputInboundSiteCommandsInboundSiteCommandRequest.retry" type="BOOLEAN" source="来自 InboundSiteCommands.InboundSiteCommandRequest，原用例在同一请求内执行领域校验；请求输入 retry" />
+  <field key="returnPrintInboundSiteCommand.acknowledgedAt" type="TIMESTAMP" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 acknowledgedAt" />
+  <field key="returnPrintInboundSiteCommand.action" type="ENUM" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 action" />
+  <field key="returnPrintInboundSiteCommand.commandId" type="UUID" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 commandId" />
+  <field key="returnPrintInboundSiteCommand.sentAt" type="TIMESTAMP" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 sentAt" />
+  <field key="returnPrintInboundSiteCommand.simulated" type="BOOLEAN" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 simulated" />
+  <field key="returnPrintInboundSiteCommand.state" type="TEXT" source="InboundSiteCommandController.printInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 state" />
+  <field key="returnGateInboundSiteCommand.acknowledgedAt" type="TIMESTAMP" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 acknowledgedAt" />
+  <field key="returnGateInboundSiteCommand.action" type="ENUM" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 action" />
+  <field key="returnGateInboundSiteCommand.commandId" type="UUID" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 commandId" />
+  <field key="returnGateInboundSiteCommand.sentAt" type="TIMESTAMP" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 sentAt" />
+  <field key="returnGateInboundSiteCommand.simulated" type="BOOLEAN" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 simulated" />
+  <field key="returnGateInboundSiteCommand.state" type="TEXT" source="InboundSiteCommandController.gateInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 state" />
+  <field key="returnCallInboundSiteCommand.acknowledgedAt" type="TIMESTAMP" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 acknowledgedAt" />
+  <field key="returnCallInboundSiteCommand.action" type="ENUM" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 action" />
+  <field key="returnCallInboundSiteCommand.commandId" type="UUID" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 commandId" />
+  <field key="returnCallInboundSiteCommand.sentAt" type="TIMESTAMP" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 sentAt" />
+  <field key="returnCallInboundSiteCommand.simulated" type="BOOLEAN" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 simulated" />
+  <field key="returnCallInboundSiteCommand.state" type="TEXT" source="InboundSiteCommandController.callInboundSiteCommand 的授权用例返回 ResponseEntity&lt;InboundSiteCommands.InboundSiteCommandStatus&gt;；授权结果 state" />
+  <field key="inputCreateInboundTaskUseCaseInboundArrivalCommand.identifier" type="TEXT" source="来自 CreateInboundTaskUseCase.InboundArrivalCommand，原用例在同一请求内执行领域校验；请求输入 identifier" />
+  <field key="inputCreateInboundTaskUseCaseInboundArrivalCommand.identity" type="ENUM" source="来自 CreateInboundTaskUseCase.InboundArrivalCommand，原用例在同一请求内执行领域校验；请求输入 identity" />
+  <field key="inputCreateInboundTaskUseCaseInboundArrivalCommand.requestId" type="UUID" source="来自 CreateInboundTaskUseCase.InboundArrivalCommand，原用例在同一请求内执行领域校验；请求输入 requestId" />
+  <field key="returnRegisterInboundNoticeArrival.number" type="TEXT" source="InboundTaskRegistrationController.registerInboundNoticeArrival 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalTask&gt;；授权结果 number" />
+  <field key="returnInboundNoticeArrivals.creatable" type="BOOLEAN" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 creatable" />
+  <field key="returnInboundNoticeArrivals.identities" type="ENUM_LIST" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 identities" />
+  <field key="returnInboundNoticeArrivals.tasks.id" type="UUID" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 tasks.id" />
+  <field key="returnInboundNoticeArrivals.tasks.number" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 tasks.number" />
+  <field key="returnInboundNoticeArrivals.tasks.stage" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 tasks.stage" />
+  <field key="returnInboundNoticeArrivals.tasks.status" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 tasks.status" />
+  <field key="returnInboundNoticeArrivals.template.code" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 template.code" />
+  <field key="returnInboundNoticeArrivals.template.id" type="UUID" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 template.id" />
+  <field key="returnInboundNoticeArrivals.template.qualityStrategy" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 template.qualityStrategy" />
+  <field key="returnInboundNoticeArrivals.template.version" type="INTEGER" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 template.version" />
+  <field key="returnInboundNoticeArrivals.templates.code" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 templates.code" />
+  <field key="returnInboundNoticeArrivals.templates.id" type="UUID" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 templates.id" />
+  <field key="returnInboundNoticeArrivals.templates.qualityStrategy" type="TEXT" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 templates.qualityStrategy" />
+  <field key="returnInboundNoticeArrivals.templates.version" type="INTEGER" source="InboundTaskRegistrationController.inboundNoticeArrivals 的授权用例返回 ResponseEntity&lt;CreateInboundTaskUseCase.InboundArrivalContext&gt;；授权结果 templates.version" />
+  <field key="returnQueue.counts.*" type="LONG" source="InboundWorkbenchController.queue 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.QueuePage&gt;；授权结果 counts.*" />
+  <field key="returnQueue.nextAfterId" type="UUID" source="InboundWorkbenchController.queue 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.QueuePage&gt;；授权结果 nextAfterId" />
+  <field key="returnQueue.rows.meterPending" type="TEXT" source="InboundWorkbenchController.queue 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.QueuePage&gt;；授权结果 rows.meterPending" />
+  <field key="returnQueue.rows.qualityPending" type="TEXT" source="InboundWorkbenchController.queue 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.QueuePage&gt;；授权结果 rows.qualityPending" />
+  <field key="returnQueue.rows.receiptPending" type="TEXT" source="InboundWorkbenchController.queue 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.QueuePage&gt;；授权结果 rows.receiptPending" />
+  <field key="returnInboundSiteReading.capture" type="TEXT" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 capture" />
+  <field key="returnInboundSiteReading.kg" type="TEXT" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 kg" />
+  <field key="returnInboundSiteReading.observedAt" type="TIMESTAMP" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 observedAt" />
+  <field key="returnInboundSiteReading.simulated" type="BOOLEAN" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 simulated" />
+  <field key="returnInboundSiteReading.stable" type="BOOLEAN" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 stable" />
+  <field key="returnInboundSiteReading.state" type="TEXT" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 state" />
+  <field key="returnInboundSiteReading.station" type="TEXT" source="InboundWorkbenchController.inboundSiteReading 的授权用例返回 ResponseEntity&lt;ReadInboundSiteTelemetry.InboundSiteReading&gt;；授权结果 station" />
+  <field key="returnWorkbenchIdentity.driverName" type="TEXT" source="InboundWorkbenchDetailMapper.identity；经原卡片权限和盲检约束；授权结果 driverName" />
+  <field key="returnWorkbenchIdentity.ownerId" type="TEXT" source="InboundWorkbenchDetailMapper.identity；经原卡片权限和盲检约束；授权结果 ownerId" />
+  <field key="returnInboundTaskList.nextAfterId" type="UUID" source="InboundWorkbenchController.inboundTaskList 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.TaskPage&gt;；授权结果 nextAfterId" />
+  <field key="returnInboundTaskList.rows.number" type="TEXT" source="InboundWorkbenchController.inboundTaskList 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchUseCase.TaskPage&gt;；授权结果 rows.number" />
+  <field key="returnInboundWorkbenchDetail.blind" type="BOOLEAN" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 blind" />
+  <field key="returnInboundWorkbenchDetail.identity.driverName" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 identity.driverName" />
+  <field key="returnInboundWorkbenchDetail.identity.ownerId" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 identity.ownerId" />
+  <field key="returnInboundWorkbenchDetail.identity.vehiclePlate" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 identity.vehiclePlate" />
+  <field key="returnInboundWorkbenchDetail.identity.waybillNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 identity.waybillNo" />
+  <field key="returnInboundWorkbenchDetail.metering.grossKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.grossKg" />
+  <field key="returnInboundWorkbenchDetail.metering.id" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.id" />
+  <field key="returnInboundWorkbenchDetail.metering.meteringNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.meteringNo" />
+  <field key="returnInboundWorkbenchDetail.metering.method" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.method" />
+  <field key="returnInboundWorkbenchDetail.metering.packages" type="INTEGER" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.packages" />
+  <field key="returnInboundWorkbenchDetail.metering.physicalNetKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.physicalNetKg" />
+  <field key="returnInboundWorkbenchDetail.metering.rowVersion" type="LONG" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.rowVersion" />
+  <field key="returnInboundWorkbenchDetail.metering.status" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.status" />
+  <field key="returnInboundWorkbenchDetail.metering.tareKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.tareKg" />
+  <field key="returnInboundWorkbenchDetail.metering.theoreticalKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.theoreticalKg" />
+  <field key="returnInboundWorkbenchDetail.metering.varianceRatio" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 metering.varianceRatio" />
+  <field key="returnInboundWorkbenchDetail.quality.decision" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.decision" />
+  <field key="returnInboundWorkbenchDetail.quality.id" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.id" />
+  <field key="returnInboundWorkbenchDetail.quality.qualityNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.qualityNo" />
+  <field key="returnInboundWorkbenchDetail.quality.qualityVersion" type="LONG" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.qualityVersion" />
+  <field key="returnInboundWorkbenchDetail.quality.rowVersion" type="LONG" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.rowVersion" />
+  <field key="returnInboundWorkbenchDetail.quality.sampleBarcode" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.sampleBarcode" />
+  <field key="returnInboundWorkbenchDetail.quality.status" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 quality.status" />
+  <field key="returnInboundWorkbenchDetail.receipt.accountingKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.accountingKg" />
+  <field key="returnInboundWorkbenchDetail.receipt.deductionKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.deductionKg" />
+  <field key="returnInboundWorkbenchDetail.receipt.id" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.id" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.accountingKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.accountingKg" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.batchNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.batchNo" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.heatNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.heatNo" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.id" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.id" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.lpn" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.lpn" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.material" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.material" />
+  <field key="returnInboundWorkbenchDetail.receipt.lines.specification" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.lines.specification" />
+  <field key="returnInboundWorkbenchDetail.receipt.qualityState" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.qualityState" />
+  <field key="returnInboundWorkbenchDetail.receipt.receiptNo" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.receiptNo" />
+  <field key="returnInboundWorkbenchDetail.receipt.rowVersion" type="LONG" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.rowVersion" />
+  <field key="returnInboundWorkbenchDetail.receipt.status" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 receipt.status" />
+  <field key="returnInboundWorkbenchDetail.risk.unloadDisposition" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 risk.unloadDisposition" />
+  <field key="returnInboundWorkbenchDetail.totals.accountingKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.accountingKg" />
+  <field key="returnInboundWorkbenchDetail.totals.deductionKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.deductionKg" />
+  <field key="returnInboundWorkbenchDetail.totals.physicalNetKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.physicalNetKg" />
+  <field key="returnInboundWorkbenchDetail.totals.qualityState" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.qualityState" />
+  <field key="returnInboundWorkbenchDetail.totals.theoreticalKg" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.theoreticalKg" />
+  <field key="returnInboundWorkbenchDetail.totals.varianceRatio" type="TEXT" source="InboundWorkbenchController.inboundWorkbenchDetail 的授权用例返回 ResponseEntity&lt;ReadInboundWorkbenchDetailUseCase.WorkbenchDetail&gt;；授权结果 totals.varianceRatio" />
+  <view name="inputGroundWeighingControllerConfirmGroundUnloadingRequest">
+    <bind path="extraDeductionKg" field="inputGroundWeighingControllerConfirmGroundUnloadingRequest.extraDeductionKg" />
+    <bind path="meterVersion" field="inputGroundWeighingControllerConfirmGroundUnloadingRequest.meterVersion" />
+    <bind path="outcome" field="inputGroundWeighingControllerConfirmGroundUnloadingRequest.outcome" />
+    <bind path="taskVersion" field="task.rowVersion" />
+  </view>
+  <view name="returnConfirmGroundUnloading">
+    <bind path="meterVersion" field="returnConfirmGroundUnloading.meterVersion" />
+    <bind path="meteringId" field="returnConfirmGroundUnloading.meteringId" />
+    <bind path="netKg" field="returnConfirmGroundUnloading.netKg" />
+    <bind path="state" field="returnConfirmGroundUnloading.state" />
+    <bind path="taskVersion" field="task.rowVersion" />
+  </view>
+  <view name="returnInboundSiteCommandStatus">
+    <bind path="acknowledgedAt" field="returnInboundSiteCommandStatus.acknowledgedAt" />
+    <bind path="action" field="returnInboundSiteCommandStatus.action" />
+    <bind path="commandId" field="returnInboundSiteCommandStatus.commandId" />
+    <bind path="sentAt" field="returnInboundSiteCommandStatus.sentAt" />
+    <bind path="simulated" field="returnInboundSiteCommandStatus.simulated" />
+    <bind path="state" field="returnInboundSiteCommandStatus.state" />
+    <bind path="taskId" field="task.id" />
+  </view>
+  <view name="inputInboundSiteCommandsInboundSiteCommandRequest">
+    <bind path="commandId" field="inputInboundSiteCommandsInboundSiteCommandRequest.commandId" />
+    <bind path="retry" field="inputInboundSiteCommandsInboundSiteCommandRequest.retry" />
+  </view>
+  <view name="returnPrintInboundSiteCommand">
+    <bind path="acknowledgedAt" field="returnPrintInboundSiteCommand.acknowledgedAt" />
+    <bind path="action" field="returnPrintInboundSiteCommand.action" />
+    <bind path="commandId" field="returnPrintInboundSiteCommand.commandId" />
+    <bind path="sentAt" field="returnPrintInboundSiteCommand.sentAt" />
+    <bind path="simulated" field="returnPrintInboundSiteCommand.simulated" />
+    <bind path="state" field="returnPrintInboundSiteCommand.state" />
+    <bind path="taskId" field="task.id" />
+  </view>
+  <view name="returnGateInboundSiteCommand">
+    <bind path="acknowledgedAt" field="returnGateInboundSiteCommand.acknowledgedAt" />
+    <bind path="action" field="returnGateInboundSiteCommand.action" />
+    <bind path="commandId" field="returnGateInboundSiteCommand.commandId" />
+    <bind path="sentAt" field="returnGateInboundSiteCommand.sentAt" />
+    <bind path="simulated" field="returnGateInboundSiteCommand.simulated" />
+    <bind path="state" field="returnGateInboundSiteCommand.state" />
+    <bind path="taskId" field="task.id" />
+  </view>
+  <view name="returnCallInboundSiteCommand">
+    <bind path="acknowledgedAt" field="returnCallInboundSiteCommand.acknowledgedAt" />
+    <bind path="action" field="returnCallInboundSiteCommand.action" />
+    <bind path="commandId" field="returnCallInboundSiteCommand.commandId" />
+    <bind path="sentAt" field="returnCallInboundSiteCommand.sentAt" />
+    <bind path="simulated" field="returnCallInboundSiteCommand.simulated" />
+    <bind path="state" field="returnCallInboundSiteCommand.state" />
+    <bind path="taskId" field="task.id" />
+  </view>
+  <view name="inputCreateInboundTaskUseCaseInboundArrivalCommand">
+    <bind path="identifier" field="inputCreateInboundTaskUseCaseInboundArrivalCommand.identifier" />
+    <bind path="identity" field="inputCreateInboundTaskUseCaseInboundArrivalCommand.identity" />
+    <bind path="requestId" field="inputCreateInboundTaskUseCaseInboundArrivalCommand.requestId" />
+    <bind path="templateId" field="task.templateId" />
+  </view>
+  <view name="returnRegisterInboundNoticeArrival">
+    <bind path="id" field="task.id" />
+    <bind path="number" field="returnRegisterInboundNoticeArrival.number" />
+    <bind path="stage" field="task.queueStage" />
+    <bind path="status" field="task.status" />
+  </view>
+  <view name="returnInboundNoticeArrivals">
+    <bind path="creatable" field="returnInboundNoticeArrivals.creatable" />
+    <bind path="identities" field="returnInboundNoticeArrivals.identities" />
+    <bind path="tasks.id" field="returnInboundNoticeArrivals.tasks.id" />
+    <bind path="tasks.number" field="returnInboundNoticeArrivals.tasks.number" />
+    <bind path="tasks.stage" field="returnInboundNoticeArrivals.tasks.stage" />
+    <bind path="tasks.status" field="returnInboundNoticeArrivals.tasks.status" />
+    <bind path="template.code" field="returnInboundNoticeArrivals.template.code" />
+    <bind path="template.id" field="returnInboundNoticeArrivals.template.id" />
+    <bind path="template.qualityStrategy" field="returnInboundNoticeArrivals.template.qualityStrategy" />
+    <bind path="template.version" field="returnInboundNoticeArrivals.template.version" />
+    <bind path="templates.code" field="returnInboundNoticeArrivals.templates.code" />
+    <bind path="templates.id" field="returnInboundNoticeArrivals.templates.id" />
+    <bind path="templates.qualityStrategy" field="returnInboundNoticeArrivals.templates.qualityStrategy" />
+    <bind path="templates.version" field="returnInboundNoticeArrivals.templates.version" />
+  </view>
+  <view name="returnQueue">
+    <bind path="counts.*" field="returnQueue.counts.*" />
+    <bind path="nextAfterId" field="returnQueue.nextAfterId" />
+    <bind path="rows.meterAudit.createdAt" field="task.createdAt" />
+    <bind path="rows.meterAudit.createdBy" field="task.createdBy" />
+    <bind path="rows.meterAudit.updatedAt" field="task.updatedAt" />
+    <bind path="rows.meterAudit.updatedBy" field="task.updatedBy" />
+    <bind path="rows.meterPending" field="returnQueue.rows.meterPending" />
+    <bind path="rows.qualityAudit.createdAt" field="task.createdAt" />
+    <bind path="rows.qualityAudit.createdBy" field="task.createdBy" />
+    <bind path="rows.qualityAudit.updatedAt" field="task.updatedAt" />
+    <bind path="rows.qualityAudit.updatedBy" field="task.updatedBy" />
+    <bind path="rows.qualityPending" field="returnQueue.rows.qualityPending" />
+    <bind path="rows.receiptAudit.createdAt" field="task.createdAt" />
+    <bind path="rows.receiptAudit.createdBy" field="task.createdBy" />
+    <bind path="rows.receiptAudit.updatedAt" field="task.updatedAt" />
+    <bind path="rows.receiptAudit.updatedBy" field="task.updatedBy" />
+    <bind path="rows.receiptPending" field="returnQueue.rows.receiptPending" />
+    <bind path="rows.stage" field="task.queueStage" />
+    <bind path="rows.stageStartedAt" field="task.stageStartedAt" />
+    <bind path="rows.taskId" field="task.id" />
+    <bind path="rows.taskNo" field="task.taskNo" />
+  </view>
+  <view name="returnInboundSiteReading">
+    <bind path="capture" field="returnInboundSiteReading.capture" />
+    <bind path="kg" field="returnInboundSiteReading.kg" />
+    <bind path="observedAt" field="returnInboundSiteReading.observedAt" />
+    <bind path="simulated" field="returnInboundSiteReading.simulated" />
+    <bind path="stable" field="returnInboundSiteReading.stable" />
+    <bind path="state" field="returnInboundSiteReading.state" />
+    <bind path="station" field="returnInboundSiteReading.station" />
+  </view>
+  <view name="returnWorkbenchIdentity">
+    <bind path="driverName" field="returnWorkbenchIdentity.driverName" />
+    <bind path="ownerId" field="returnWorkbenchIdentity.ownerId" />
+    <bind path="vehiclePlate" field="task.vehiclePlate" />
+    <bind path="waybillNo" field="task.waybillNo" />
+  </view>
+  <view name="returnInboundTaskList">
+    <bind path="nextAfterId" field="returnInboundTaskList.nextAfterId" />
+    <bind path="rows.arrivedAt" field="task.arrivedAt" />
+    <bind path="rows.audit.createdAt" field="task.createdAt" />
+    <bind path="rows.audit.createdBy" field="task.createdBy" />
+    <bind path="rows.audit.updatedAt" field="task.updatedAt" />
+    <bind path="rows.audit.updatedBy" field="task.updatedBy" />
+    <bind path="rows.id" field="task.id" />
+    <bind path="rows.number" field="returnInboundTaskList.rows.number" />
+    <bind path="rows.stage" field="task.queueStage" />
+    <bind path="rows.status" field="task.status" />
+  </view>
+  <view name="returnInboundWorkbenchDetail">
+    <bind path="blind" field="returnInboundWorkbenchDetail.blind" />
+    <bind path="identity.driverName" field="returnInboundWorkbenchDetail.identity.driverName" />
+    <bind path="identity.ownerId" field="returnInboundWorkbenchDetail.identity.ownerId" />
+    <bind path="identity.vehiclePlate" field="returnInboundWorkbenchDetail.identity.vehiclePlate" />
+    <bind path="identity.waybillNo" field="returnInboundWorkbenchDetail.identity.waybillNo" />
+    <bind path="metering.grossKg" field="returnInboundWorkbenchDetail.metering.grossKg" />
+    <bind path="metering.id" field="returnInboundWorkbenchDetail.metering.id" />
+    <bind path="metering.meteringNo" field="returnInboundWorkbenchDetail.metering.meteringNo" />
+    <bind path="metering.method" field="returnInboundWorkbenchDetail.metering.method" />
+    <bind path="metering.packages" field="returnInboundWorkbenchDetail.metering.packages" />
+    <bind path="metering.physicalNetKg" field="returnInboundWorkbenchDetail.metering.physicalNetKg" />
+    <bind path="metering.rowVersion" field="returnInboundWorkbenchDetail.metering.rowVersion" />
+    <bind path="metering.status" field="returnInboundWorkbenchDetail.metering.status" />
+    <bind path="metering.tareKg" field="returnInboundWorkbenchDetail.metering.tareKg" />
+    <bind path="metering.theoreticalKg" field="returnInboundWorkbenchDetail.metering.theoreticalKg" />
+    <bind path="metering.varianceRatio" field="returnInboundWorkbenchDetail.metering.varianceRatio" />
+    <bind path="quality.decision" field="returnInboundWorkbenchDetail.quality.decision" />
+    <bind path="quality.id" field="returnInboundWorkbenchDetail.quality.id" />
+    <bind path="quality.qualityNo" field="returnInboundWorkbenchDetail.quality.qualityNo" />
+    <bind path="quality.qualityVersion" field="returnInboundWorkbenchDetail.quality.qualityVersion" />
+    <bind path="quality.rowVersion" field="returnInboundWorkbenchDetail.quality.rowVersion" />
+    <bind path="quality.sampleBarcode" field="returnInboundWorkbenchDetail.quality.sampleBarcode" />
+    <bind path="quality.status" field="returnInboundWorkbenchDetail.quality.status" />
+    <bind path="receipt.accountingKg" field="returnInboundWorkbenchDetail.receipt.accountingKg" />
+    <bind path="receipt.deductionKg" field="returnInboundWorkbenchDetail.receipt.deductionKg" />
+    <bind path="receipt.id" field="returnInboundWorkbenchDetail.receipt.id" />
+    <bind path="receipt.lines.accountingKg" field="returnInboundWorkbenchDetail.receipt.lines.accountingKg" />
+    <bind path="receipt.lines.batchNo" field="returnInboundWorkbenchDetail.receipt.lines.batchNo" />
+    <bind path="receipt.lines.heatNo" field="returnInboundWorkbenchDetail.receipt.lines.heatNo" />
+    <bind path="receipt.lines.id" field="returnInboundWorkbenchDetail.receipt.lines.id" />
+    <bind path="receipt.lines.lpn" field="returnInboundWorkbenchDetail.receipt.lines.lpn" />
+    <bind path="receipt.lines.material" field="returnInboundWorkbenchDetail.receipt.lines.material" />
+    <bind path="receipt.lines.specification" field="returnInboundWorkbenchDetail.receipt.lines.specification" />
+    <bind path="receipt.qualityState" field="returnInboundWorkbenchDetail.receipt.qualityState" />
+    <bind path="receipt.receiptNo" field="returnInboundWorkbenchDetail.receipt.receiptNo" />
+    <bind path="receipt.rowVersion" field="returnInboundWorkbenchDetail.receipt.rowVersion" />
+    <bind path="receipt.status" field="returnInboundWorkbenchDetail.receipt.status" />
+    <bind path="risk.unloadDisposition" field="returnInboundWorkbenchDetail.risk.unloadDisposition" />
+    <bind path="stage" field="task.queueStage" />
+    <bind path="status" field="task.status" />
+    <bind path="taskId" field="task.id" />
+    <bind path="taskVersion" field="task.rowVersion" />
+    <bind path="totals.accountingKg" field="returnInboundWorkbenchDetail.totals.accountingKg" />
+    <bind path="totals.deductionKg" field="returnInboundWorkbenchDetail.totals.deductionKg" />
+    <bind path="totals.physicalNetKg" field="returnInboundWorkbenchDetail.totals.physicalNetKg" />
+    <bind path="totals.qualityState" field="returnInboundWorkbenchDetail.totals.qualityState" />
+    <bind path="totals.theoreticalKg" field="returnInboundWorkbenchDetail.totals.theoreticalKg" />
+    <bind path="totals.varianceRatio" field="returnInboundWorkbenchDetail.totals.varianceRatio" />
+  </view>
+  <view name="resultPrint_site_ticket">
+    <bind path="taskNo" field="task.taskNo" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.GroundWeighingController#confirmGroundUnloading" operation="confirm_unloading" input="inputGroundWeighingControllerConfirmGroundUnloadingRequest" output="returnConfirmGroundUnloading" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundSiteCommandController#inboundSiteCommandStatus" operation="read_workbench_detail" output="returnInboundSiteCommandStatus" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundSiteCommandController#printInboundSiteCommand" operation="print_site_ticket" input="inputInboundSiteCommandsInboundSiteCommandRequest" output="returnPrintInboundSiteCommand" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundSiteCommandController#gateInboundSiteCommand" operation="raise_site_gate" input="inputInboundSiteCommandsInboundSiteCommandRequest" output="returnGateInboundSiteCommand" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundSiteCommandController#callInboundSiteCommand" operation="call_site_number" input="inputInboundSiteCommandsInboundSiteCommandRequest" output="returnCallInboundSiteCommand" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundTaskRegistrationController#registerInboundNoticeArrival" operation="create_from_notice" input="inputCreateInboundTaskUseCaseInboundArrivalCommand" output="returnRegisterInboundNoticeArrival" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundTaskRegistrationController#inboundNoticeArrivals" operation="create_from_notice" output="returnInboundNoticeArrivals" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#queue" operation="read_workbench_queue" output="returnQueue" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#inboundSiteReading" operation="read_workbench_detail" output="returnInboundSiteReading" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#workbenchIdentity" operation="read_workbench_identity" output="returnWorkbenchIdentity" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#inboundTaskList" operation="read_task_list" output="returnInboundTaskList" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#inboundWorkbenchDetail" operation="read_workbench_detail" output="returnInboundWorkbenchDetail" />
+  <route handler="runtime:print_site_ticket" operation="print_site_ticket" output="resultPrint_site_ticket" />
+</object>

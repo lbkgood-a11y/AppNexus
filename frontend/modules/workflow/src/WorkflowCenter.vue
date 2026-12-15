@@ -111,6 +111,8 @@ const designer = ref(false),
   taskOpen = ref(false),
   detail = ref<Row>(),
   detailOpen = ref(false),
+  historyDescriptionCollapsed = ref(false),
+  historyDescriptionFullscreen = ref(false),
   values = ref<Record<string, string>>({}),
   recovery = ref(false),
   recoveryKind = ref("retry"),
@@ -126,6 +128,11 @@ function formatTime(value: string) {
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? timeFormatter.value.format(timestamp) : "—";
 }
+/** 较长单据标识采用中段省略展示，完整值由悬浮及键盘聚焦提示提供，不改变原值。 */
+function formatCompactId(value?: string | null) {
+  if (!value) return "—";
+  return value.length > 16 ? `${value.slice(0, 8)}....${value.slice(-4)}` : value;
+}
 const historyStart = computed(() => (detail.value?.history as Row[] | undefined)
   ?.find(event => event.action === "STARTED"));
 const historyInitiator = computed(() =>
@@ -133,6 +140,16 @@ const historyInitiator = computed(() =>
 const historyTasks = computed(() => (detail.value?.tasks ?? []) as Row[]);
 const historyRelatedInstances = computed(() => ((detail.value?.relatedInstances ?? []) as Row[])
   .filter(instance => instance.id !== detail.value?.instance.id));
+const historyTitle = computed(() =>
+  detail.value?.approvalSummary?.title
+  || historyNodes.value.find(node => node.state === "OPEN")?.node_name
+  || historyNodes.value.at(-1)?.node_name
+  || t("workflow.approvalHistory"));
+const historyHasDescription = computed(() => Boolean(detail.value?.approvalSummary?.description?.trim()));
+const historyDescriptionDialogTitle = computed(() =>
+  detail.value?.approvalSummary?.title
+    ? `${detail.value.approvalSummary.title} · ${t("workflow.taskDescription")}`
+    : t("workflow.taskDescription"));
 
 /** 表格已有对应记录时省略常规事件，保留异常、改派及未被表格覆盖的历史。 */
 const historyAdditionalEvents = computed(() => {
@@ -162,19 +179,28 @@ const historyRecords = computed(() => [
   ...historyTasks.value,
 ]);
 
-/** 结果优先显示已保存的决定；待办和取消沿用任务自身的状态。 */
+/** 结果优先显示已保存的决定；进行中与待办统一使用主题色，完成与通过为成功色。 */
 function historyState(state: string) {
   const label = state === "APPROVE" ? t("workflow.approve")
     : state === "REJECT" ? t("workflow.reject")
       : state === "SUBMIT" ? t("workflow.submit")
         : t("workflow.states." + state, state);
-  const tone = state === "OPEN" ? "primary"
-    : ["DONE", "RUNNING", "APPROVED", "APPROVE", "SUBMIT"].includes(state) ? "success"
-      : ["REJECTED", "REJECT"].includes(state) ? "danger" : "info";
+  const tone = state === "OPEN" || state === "RUNNING" ? "primary"
+    : ["DONE", "APPROVED", "APPROVE", "SUBMIT"].includes(state) ? "success"
+      : ["REJECTED", "REJECT"].includes(state) ? "danger"
+        : state === "WITHDRAWN" ? "warning" : "info";
   const icon = state === "OPEN" || state === "RUNNING" ? "history"
     : tone === "danger" || state === "CANCELLED" || state === "WITHDRAWN" ? "close"
       : tone === "success" ? "check" : "information";
   return { tone, icon, label } as const;
+}
+
+/** 审批节点步骤状态映射，驳回以错误色标识，避免与正常完成混淆。 */
+function historyStepStatus(node: Row) {
+  if (node.decision === "REJECT") return "error";
+  if (node.state === "OPEN") return "process";
+  if (node.state === "DONE") return "success";
+  return "wait";
 }
 
 /** 待办理记录使用表格行的主题色强调，不改变其排序或筛选。 */
@@ -397,9 +423,14 @@ async function openTask(row: Row) {
 async function openDetail(row: Row) {
   await run(async () => {
     detail.value = await props.api.detail(row.instance_id || row.id);
+    historyDescriptionCollapsed.value = false;
+    historyDescriptionFullscreen.value = false;
     detailOpen.value = true;
   });
 }
+watch(detailOpen, open => {
+  if (!open) historyDescriptionFullscreen.value = false;
+});
 async function complete(action: string) {
   await run(async () => {
     await props.api.complete(
@@ -527,7 +558,7 @@ async function recover() {
       <h1>{{ t("workflow.approvalWorkbench") }}</h1>
       <p>{{ t("workflow.approvalWorkbenchDescription") }}</p>
     </header>
-    <div class="workflow-workspace-layout" :class="{ 'is-approval-layout': workspace !== 'designer' }">
+    <div class="workflow-workspace-layout" :class="{ 'is-approval-layout': workspace !== 'designer' }" :data-layout-grid="workspace !== 'designer' ? '' : undefined">
     <div class="workflow-main">
       <section v-if="workspace !== 'designer'" class="approval-overview" :aria-label="t('workflow.approvalWorkbench')">
         <div class="approval-summary">
@@ -865,26 +896,85 @@ async function recover() {
     >
       <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false" />
       <div v-if="detail" class="approval-history">
-        <section class="approval-history-summary">
+        <header class="approval-history-header">
           <div class="approval-history-heading">
-            <span class="approval-history-document"><AppIcon name="document" :size="26" /></span>
+            <span class="approval-history-document"><AppIcon name="document" :size="22" /></span>
             <div class="approval-history-identity">
               <div class="approval-history-title">
-                <h3>{{ detail.approvalSummary?.title || historyNodes.find(node => node.state === "OPEN")?.node_name || historyNodes.at(-1)?.node_name || t("workflow.approvalHistory") }}</h3>
-                <el-tag class="app-status-tag" :type="historyState(detail.instance.result || detail.instance.state).tone">
+                <h3>{{ historyTitle }}</h3>
+                <el-tag class="app-status-tag" size="small" :type="historyState(detail.instance.result || detail.instance.state).tone">
                   {{ historyState(detail.instance.result || detail.instance.state).label }}
                 </el-tag>
               </div>
-              <div class="approval-history-object">{{ t("workflow.objectId") }} · {{ detail.instance.object_id || "—" }}</div>
+              <dl class="approval-history-meta">
+                <div><dt>{{ t("workflow.initiator") }}</dt><dd>{{ historyInitiator || "—" }}</dd></div>
+                <div><dt>{{ t("workflow.recordCreated") }}</dt><dd>{{ formatTime(detail.instance.created_at) }}</dd></div>
+                <div><dt>{{ t("workflow.publishedVersion") }}</dt><dd>{{ detail.instance.definition_version ?? "—" }}</dd></div>
+                <div>
+                  <dt>{{ t("workflow.objectId") }}</dt>
+                  <dd>
+                    <el-tooltip
+                      :content="String(detail.instance.object_id || '')"
+                      :disabled="!detail.instance.object_id || String(detail.instance.object_id).length <= 16"
+                      placement="top"
+                    >
+                      <span
+                        class="approval-history-object-id"
+                        :tabindex="detail.instance.object_id && String(detail.instance.object_id).length > 16 ? 0 : undefined"
+                      >{{ formatCompactId(detail.instance.object_id) }}</span>
+                    </el-tooltip>
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
-          <ApprovalSummaryDescription v-if="detail.approvalSummary?.description"
-            :description="detail.approvalSummary.description" :markdown="detail.approvalSummary.markdown" />
-          <dl class="approval-history-meta">
-            <div><dt>{{ t("workflow.initiator") }}</dt><dd>{{ historyInitiator || "—" }}</dd></div>
-            <div><dt>{{ t("workflow.recordCreated") }}</dt><dd>{{ formatTime(detail.instance.created_at) }}</dd></div>
-            <div><dt>{{ t("workflow.publishedVersion") }}</dt><dd>{{ detail.instance.definition_version ?? "—" }}</dd></div>
-          </dl>
+          <div v-if="detail.document?.route" class="approval-history-header-actions">
+            <el-button
+              v-operation="'WorkflowInstance.read'"
+              type="primary"
+              plain
+              :disabled="busy"
+              @click="instanceDocumentRoute"
+            >
+              <span>{{ t("workflow.openDocument") }}</span>
+              <AppIcon class="approval-history-link-icon" name="externalLink" :size="15" />
+            </el-button>
+          </div>
+        </header>
+
+        <section v-if="historyHasDescription" class="approval-history-section">
+          <div class="approval-history-section-header">
+            <h3>{{ t("workflow.taskDescription") }}</h3>
+            <div class="approval-history-section-tools">
+              <el-tooltip :content="t('workflow.fullscreenDescription')">
+                <el-button
+                  text
+                  class="approval-history-tool-btn"
+                  :aria-label="t('workflow.fullscreenDescription')"
+                  @click="historyDescriptionFullscreen = true"
+                >
+                  <AppIcon name="fullscreen" :size="16" />
+                </el-button>
+              </el-tooltip>
+              <el-tooltip :content="t(historyDescriptionCollapsed ? 'workflow.expandDescription' : 'workflow.collapseDescription')">
+                <el-button
+                  text
+                  class="approval-history-tool-btn"
+                  :aria-expanded="!historyDescriptionCollapsed"
+                  :aria-label="t(historyDescriptionCollapsed ? 'workflow.expandDescription' : 'workflow.collapseDescription')"
+                  @click="historyDescriptionCollapsed = !historyDescriptionCollapsed"
+                >
+                  <AppIcon :name="historyDescriptionCollapsed ? 'arrowDown' : 'arrowUp'" :size="16" />
+                </el-button>
+              </el-tooltip>
+            </div>
+          </div>
+          <div v-show="!historyDescriptionCollapsed" class="approval-history-description">
+            <ApprovalSummaryDescription
+              :description="detail.approvalSummary.description"
+              :markdown="detail.approvalSummary.markdown"
+            />
+          </div>
         </section>
 
         <section class="approval-history-section">
@@ -894,14 +984,14 @@ async function recover() {
               <el-step status="success" :title="t('workflow.audit.STARTED')"
                 :description="[historyInitiator, formatTime(detail.instance.created_at)].filter(Boolean).join(' · ')" />
               <el-step v-for="node in historyNodes" :key="node.node_id"
-                :status="node.state === 'OPEN' ? 'process' : node.state === 'DONE' ? 'success' : 'wait'"
+                :status="historyStepStatus(node)"
                 :title="node.node_name"
-                :description="[t('workflow.states.' + node.state, node.state), node.actorName].filter(Boolean).join(' · ')">
-                <template v-if="node.state !== 'DONE'" #icon>
-                  <AppIcon :name="historyState(node.state).icon" :size="16" />
+                :description="[t('workflow.states.' + node.state, node.state), node.actorName].filter(Boolean).join(locale.startsWith('zh') ? '：' : ': ')">
+                <template v-if="node.state !== 'DONE' || node.decision === 'REJECT'" #icon>
+                  <AppIcon :name="historyState(node.decision || node.state).icon" :size="15" />
                 </template>
               </el-step>
-              <el-step :status="detail.instance.state === 'ENDED' ? 'success' : 'wait'"
+              <el-step :status="detail.instance.result === 'REJECTED' ? 'error' : detail.instance.state === 'ENDED' ? 'success' : 'wait'"
                 :title="t('workflow.kinds.END')">
                 <template v-if="detail.instance.state !== 'ENDED'" #icon>
                   <span class="approval-history-step-dot" aria-hidden="true" />
@@ -925,7 +1015,7 @@ async function recover() {
               </vxe-column>
               <vxe-column :title="t('workflow.result')" min-width="135">
                 <template #default="{ row }">
-                  <el-tag class="app-status-tag" :type="historyState(row.decision || row.state).tone">
+                  <el-tag class="app-status-tag" size="small" :type="historyState(row.decision || row.state).tone">
                     <span class="approval-history-tag">
                       <AppIcon :name="historyState(row.decision || row.state).icon" :size="14" />
                       {{ historyState(row.decision || row.state).label }}
@@ -941,7 +1031,7 @@ async function recover() {
               </vxe-column>
               <vxe-column v-if="can('operate')" :title="t('workflow.operations')" min-width="135">
                 <template #default="{ row }">
-                  <el-button v-if="row.state === 'OPEN'" link v-operation="'WorkflowTask.reassign'"
+                  <el-button v-if="row.state === 'OPEN'" link type="primary" v-operation="'WorkflowTask.reassign'"
                     @click="openRecovery('reassign', row.id)">{{ t("workflow.reassign") }}</el-button>
                 </template>
               </vxe-column>
@@ -949,9 +1039,6 @@ async function recover() {
           </div>
         </section>
 
-        <el-button v-if="detail.document?.route" v-operation="'WorkflowInstance.read'" class="business-link" @click="instanceDocumentRoute">
-          {{ t("workflow.openDocument") }}
-        </el-button>
         <el-collapse v-if="historyRelatedInstances.length || historyAdditionalEvents.length || detail.jobs?.length">
           <el-collapse-item v-if="historyRelatedInstances.length" name="related" :title="t('workflow.relatedInstances')">
             <vxe-table :column-config="{ resizable: true }"  :data="historyRelatedInstances"
@@ -1017,6 +1104,19 @@ async function recover() {
             <RecordAuditDetails :audit="detail.instance.audit" inline />
           </el-card>
         </section>
+      </div>
+    </ManagedDialog>
+    <ManagedDialog
+      v-model="historyDescriptionFullscreen"
+      :title="historyDescriptionDialogTitle"
+      width="min(1100px, calc(100vw - 32px))"
+      default-maximized
+    >
+      <div v-if="historyHasDescription" class="approval-history-description is-fullscreen">
+        <ApprovalSummaryDescription
+          :description="detail!.approvalSummary.description"
+          :markdown="detail!.approvalSummary.markdown"
+        />
       </div>
     </ManagedDialog>
     <ManagedDialog
@@ -1172,36 +1272,47 @@ async function recover() {
   gap: var(--app-section-gap, 8px);
   min-inline-size: 0;
 }
-.approval-history-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+.approval-history-header {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: var(--app-content-padding, 8px);
-  border: 1px solid var(--el-color-primary-light-8);
-  border-radius: var(--app-card-radius, 8px);
-  background: var(--el-fill-color-light);
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--el-border-color-lighter);
 }
 .approval-history-heading,
 .approval-history-title,
-.approval-history-tag {
+.approval-history-tag,
+.approval-history-section-header,
+.approval-history-section-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+}
+.approval-history-heading {
+  flex: 1 1 320px;
+  min-inline-size: 0;
+  gap: 12px;
 }
 .approval-history-title {
   flex-wrap: wrap;
+  gap: 8px;
+}
+.approval-history-tag {
+  gap: 4px;
 }
 .approval-history-document {
   display: grid;
-  flex: 0 0 48px;
-  height: 48px;
+  flex: 0 0 40px;
+  height: 40px;
   place-items: center;
   border-radius: var(--app-card-radius, 8px);
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
 }
 .approval-history-identity {
+  display: grid;
+  gap: 4px;
   min-inline-size: 0;
 }
 .approval-history-title h3,
@@ -1211,52 +1322,105 @@ async function recover() {
   font-weight: 600;
 }
 .approval-history-title h3 {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-.approval-history-object,
-.approval-history-meta dt {
-  color: var(--el-text-color-secondary);
-  font-size: var(--el-font-size-small);
-}
-.approval-history-object,
-.approval-history-meta dd {
+  font-size: 16px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .approval-history-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 4px 0;
   margin: 0;
+  font-size: var(--el-font-size-small);
+  line-height: 1.4;
 }
 .approval-history-meta > div {
-  padding-inline-start: 12px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.approval-history-meta > div + div {
+  margin-inline-start: 10px;
+  padding-inline-start: 10px;
   border-inline-start: 1px solid var(--el-border-color);
 }
+.approval-history-meta dt {
+  color: var(--el-text-color-secondary);
+}
 .approval-history-meta dd {
-  margin: 2px 0 0;
-  color: var(--el-text-color-primary);
+  margin: 0;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+.approval-history-object-id {
+  font-variant-numeric: tabular-nums;
+}
+.approval-history-object-id:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+  border-radius: var(--el-border-radius-small);
+}
+.approval-history-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.approval-history-link-icon {
+  margin-inline-start: 6px;
 }
 .approval-history-section {
   display: grid;
   min-inline-size: 0;
   gap: var(--app-section-gap, 8px);
 }
+.approval-history-section-header {
+  justify-content: space-between;
+  gap: 8px;
+}
+.approval-history-section-tools {
+  gap: 2px;
+}
+.approval-history-tool-btn.el-button {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  color: var(--el-text-color-secondary);
+}
+.approval-history-tool-btn.el-button:hover,
+.approval-history-tool-btn.el-button:focus-visible {
+  color: var(--el-text-color-primary);
+}
 .approval-history-section h3 {
   padding-inline-start: 8px;
   border-inline-start: 3px solid var(--el-color-primary);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.3;
+}
+.approval-history-description {
+  min-inline-size: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--app-card-radius, 8px);
+  background: var(--el-bg-color);
+}
+.approval-history-description.is-fullscreen {
+  padding: 20px 24px;
 }
 .approval-history-steps {
   overflow-x: auto;
-  padding: var(--app-content-padding, 8px);
+  padding: 4px 0;
 }
 .approval-history-steps :deep(.el-step) {
   box-sizing: border-box;
   display: flex;
   min-inline-size: 164px;
   padding-inline-end: 24px;
+}
+.approval-history-steps :deep(.el-step:last-child) {
+  padding-inline-end: 0;
 }
 .approval-history-steps :deep(.el-step__head) {
   position: absolute;
@@ -1279,16 +1443,17 @@ async function recover() {
   flex-direction: column;
   justify-content: center;
   min-inline-size: 0;
-  min-block-size: 54px;
+  min-block-size: 56px;
   margin-inline-start: 12px;
-  padding: 6px 8px 6px 22px;
+  padding: 8px 12px 8px 24px;
   overflow-wrap: anywhere;
   border: 1px solid var(--el-border-color-light);
   border-radius: var(--app-card-radius, 8px);
-  background: var(--el-fill-color-light);
+  background: var(--el-fill-color-lighter);
 }
 .approval-history-steps :deep(.el-step__icon.is-icon) {
   width: 24px;
+  height: 24px;
   border: 2px solid currentColor;
   border-radius: 50%;
   background: var(--el-bg-color);
@@ -1308,6 +1473,15 @@ async function recover() {
   border-color: var(--el-color-primary-light-5);
   background: var(--el-color-primary-light-9);
 }
+.approval-history-steps :deep(.el-step__head.is-error),
+.approval-history-steps :deep(.el-step__title.is-error) {
+  color: var(--el-color-danger);
+  border-color: var(--el-color-danger);
+}
+.approval-history-steps :deep(.el-step__head.is-error + .el-step__main) {
+  border-color: var(--el-color-danger-light-5);
+  background: var(--el-color-danger-light-9);
+}
 .approval-history-steps :deep(.el-step__head.is-success .el-step__line) {
   background-color: var(--el-color-success);
 }
@@ -1318,15 +1492,28 @@ async function recover() {
 .approval-history-table {
   min-inline-size: 0;
   overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--app-card-radius, 8px);
 }
 .approval-history-table :deep(.approval-history-pending) {
   --vxe-ui-table-row-background-color: var(--el-color-primary-light-9);
   background-color: var(--el-color-primary-light-9);
 }
-@media (max-width: 768px) {
-  .approval-history-summary {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 760px) {
+  .approval-history-header {
+    align-items: flex-start;
+  }
+  .approval-history-header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .approval-history-header-actions > .el-button,
+  .approval-history-tool-btn.el-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  .approval-history-description {
+    padding: 12px;
   }
 }
 /* 本地查询不绑定写操作权限；输入宽度随视口变化，保留右侧查询与重置区域。 */
@@ -1683,9 +1870,6 @@ async function recover() {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
-}
-.business-link {
-  margin: 16px 0;
 }
 @media (max-width: 600px) {
   .actions {

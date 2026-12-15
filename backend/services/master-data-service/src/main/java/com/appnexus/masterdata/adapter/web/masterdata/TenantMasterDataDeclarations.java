@@ -19,31 +19,35 @@ public class TenantMasterDataDeclarations {
     /** 保留每个对象的唯一 Provider，仅增加同一声明的创建契约。 */
     private Provider provider(Kind kind,String zh,String en,String page){
         return new Provider(){
+            @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel() {
+                return kind == Kind.STORAGE_AREA || kind == Kind.STORAGE_LOCATION || kind == Kind.COUNTRY_REGION || kind == Kind.SUBDIVISION
+                        ? java.util.Optional.of(MasterRecordFieldModel.of(kind)) : java.util.Optional.empty();
+            }
             public Descriptor descriptor(){return TenantMasterDataDeclarations.this.descriptor(kind,zh,en,page);}
             public CreationPort creationPort(){return new com.appnexus.masterdata.adapter.integration.MasterCreationPort(kind,records::getObject,tenants::getObject);}
         };
     }
 
     /** @return 国别地区四个专用操作及租户资源声明 */
-    @Bean
+    @Bean @org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
     public Provider countryRegionDeclaration() {
         return provider(Kind.COUNTRY_REGION, "国别地区", "Countries and regions", "master-data/country-region");
     }
 
     /** @return 行政区划四个专用操作及租户资源声明 */
-    @Bean
+    @Bean @org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
     public Provider subdivisionDeclaration() {
         return provider(Kind.SUBDIVISION, "行政区划", "Subdivisions", "master-data/subdivision");
     }
 
     /** @return 库区功能权限及租户资源；读与维护分别继承归属仓库的查询与修改范围 */
-    @Bean
+    @Bean @org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
     public Provider storageAreaDeclaration() {
         return provider(Kind.STORAGE_AREA, "库区管理", "Storage areas", "master-data/storage");
     }
 
     /** @return 库位功能权限及租户资源；读与维护分别继承祖先仓库的查询与修改范围 */
-    @Bean
+    @Bean @org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
     public Provider storageLocationDeclaration() {
         return provider(Kind.STORAGE_LOCATION, "库位管理", "Storage locations", "master-data/storage");
     }

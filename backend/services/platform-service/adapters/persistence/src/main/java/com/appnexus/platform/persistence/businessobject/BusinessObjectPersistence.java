@@ -50,7 +50,28 @@ public final class BusinessObjectPersistence {
       List<BusinessObjects.Provider> providers,Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing,
       com.appnexus.platform.authorization.ScopedWriteGate gate,
       Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events,BusinessObjects.ScheduledOperations scheduled){
-    return BusinessObjectUseCases.configuration(new com.appnexus.platform.persistence.businessobject.configuration.MyBatisConfigurationStore(mapper,gate,events,scheduled),
+    return create(mapper,null,manager,platform,workflows,providers,printing,gate,events,scheduled);
+  }
+  /** 生产组合应用同时注入只读编码器汇总 Mapper，供租户业务配置工作台列表展示各对象编码配置概况。 */
+  public static BusinessObjectManagement create(com.appnexus.platform.persistence.businessobject.configuration.ConfigurationMapper mapper,
+      com.appnexus.platform.persistence.businessobject.coding.CodingMapper codingMapper,
+      PlatformTransactionManager manager,BusinessObjectPlatform platform,Supplier<WorkflowDefinitionCatalog> workflows,
+      List<BusinessObjects.Provider> providers,Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing,
+      com.appnexus.platform.authorization.ScopedWriteGate gate,
+      Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events,BusinessObjects.ScheduledOperations scheduled){
+    java.util.function.Function<String, java.util.Map<String, java.util.Map<String, Integer>>> encoderSummaries =
+        codingMapper == null ? null : tenant -> {
+          var summaries = new java.util.LinkedHashMap<String, java.util.Map<String, Integer>>();
+          for (var row : codingMapper.encoderSummaries(tenant)) {
+            if (row.get("objectType") instanceof String type) {
+              int total = row.get("totalCount") instanceof Number n ? n.intValue() : 0;
+              int enabled = row.get("enabledCount") instanceof Number n ? n.intValue() : 0;
+              summaries.put(type, java.util.Map.of("total", total, "enabled", enabled));
+            }
+          }
+          return java.util.Map.copyOf(summaries);
+        };
+    return BusinessObjectUseCases.configuration(new com.appnexus.platform.persistence.businessobject.configuration.MyBatisConfigurationStore(mapper,gate,events,scheduled,encoderSummaries),
         new com.appnexus.platform.persistence.businessobject.configuration.SpringConfigurationTransaction(manager),
         new com.appnexus.platform.persistence.businessobject.configuration.JacksonConfigurationCodec(),platform,workflows,providers,printing);
   }

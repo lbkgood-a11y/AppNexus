@@ -30,6 +30,70 @@ export interface Binding {
   id: string; name: string; definitionId: string|null; definitionVersion: number;operationCode:string;service:'BUSINESS'|'WORKFLOW'|'PRINT';operationId:string;sceneCode?:string|null;
   conditions: { field: string; operator: string; value: string }[];
 }
+/** 业务对象在平台目录与租户配置中的治理层级。 */
+export type GovernanceTier = 'SYSTEM_RESOURCE' | 'BASIC_BUSINESS_OBJECT' | 'CONFIGURABLE_BUSINESS_OBJECT';
+
+/** 业务对象声明的租户可装配能力编码（由服务端纯契约推导）。 */
+export type ConfigurableCapability = 'WORKFLOW' | 'PRINT' | 'BUSINESS' | 'CODING' | 'CREATION' | 'LINK';
+
+/** 平台目录视角下的全部能力筛选编码（在可装配能力外补充数据与字段权限标识）。 */
+export type CatalogCapability = ConfigurableCapability | 'DATA_ACCESS';
+
+/** 平台目录列表的治理聚合摘要（不含租户配置正文）。 */
+export interface GovernanceSummary {
+  grantCount: number;
+  totalEntryCount: number;
+  disabledEntryCount: number;
+}
+
+/** 租户业务配置工作台列表的对象配置进度状态。 */
+export type ConfigurationStatus = 'UNCONFIGURED' | 'DRAFT_PENDING' | 'CONFIGURED';
+
+/** 租户业务配置工作台列表的当前租户配置状态摘要。 */
+export interface ConfigurationSummary {
+  publishedVersion: number;
+  publishedBindingCount: number;
+  draftBindingCount: number;
+  hasDraftChanges: boolean;
+  encoderCount: number;
+  enabledEncoderCount: number;
+  creationEnabled: boolean;
+  activeOperationPlanCount: number;
+  linkMode: 'OFF' | 'ON' | 'AUTO';
+  status: ConfigurationStatus;
+}
+
+/** 租户不可变历史发布快照，供对比差异与恢复为新草稿（不覆写历史版本）。 */
+export interface PublishedSnapshot {
+  audit?: import("@appnexus/ui").RecordAudit;
+  version: number;
+  descriptorVersion: number;
+  compatible: boolean;
+  createdAt: string;
+  bindings: Binding[];
+}
+
+/** 平台目录返回的业务对象字段模型与操作读写上限（仅平台治理可见，不向租户暴露内部表列）。 */
+export interface ObjectFieldModel {
+  fields: Record<string, { type: string; source: string }>;
+  operations: Record<string, { readable: string[]; writable: string[] }>;
+}
+
+/** 目录列表行投影；governanceTier、tenantConfigurable 与 capabilities 由服务端依据声明自动推导。 */
+export interface CatalogRow {
+  audit?: import("@appnexus/ui").RecordAudit;
+  descriptor: Descriptor;
+  enabled: boolean;
+  revision: number;
+  relations?: ObjectRelation[];
+  governanceTier?: GovernanceTier;
+  tenantConfigurable?: boolean;
+  capabilities?: ConfigurableCapability[];
+  governanceSummary?: GovernanceSummary;
+  configurationSummary?: ConfigurationSummary;
+  fieldModel?: ObjectFieldModel;
+}
+
 /** 管理接口注入约定；写操作只执行一次，冲突由管理人员重载后处理。 */
 export interface BusinessObjectApi {
   /** 只读装配状态，服务端按平台与租户管理域筛选可见引用。 */
@@ -54,8 +118,8 @@ export interface BusinessObjectApi {
     /** 映射槽位按提供方声明排序，查询能力不代表已经获得读取权限。 */
     mappingKeys?:string[];lookupOperation?:string;prerequisiteOutcomes?:Record<string,string>}>;
   configureStudio:(type:string,input:Pick<StudioField,'fieldKey'|'fieldType'|'label'|'revision'>)=>Promise<unknown>;
-  recordOptions:(type:string,record:string)=>Promise<{options:{creatable:boolean;templates:{id:string;code:string;version:number}[];identities:string[]};restrictions:Record<string,string>;values:StudioValue[]}>;
-  saveAttribute:(type:string,record:string,input:{fieldKey:string;value:string;revision:number;linkRevision?:number;arrival?:ArrivalInput})=>Promise<{taskId?:string}>;
+  recordOptions:(type:string,record:string,supplementalOnly?:boolean)=>Promise<{options:{creatable:boolean;templates:{id:string;code:string;version:number}[];identities:string[]};definitions?:StudioField[];autoField?:string;restrictions:Record<string,string>;values:StudioValue[]}>;
+  saveAttribute:(type:string,record:string,input:{fieldKey:string;value:string;revision:number;linkRevision?:number;arrival?:ArrivalInput},supplementalOnly?:boolean)=>Promise<{taskId?:string}>;
   runLink:(type:string,record:string,input:{revision:number;command:ArrivalInput})=>Promise<string>;
   /** 对象内编码器配置，只有已声明编码字段的对象才显示入口。 */
   codingRules:()=>Promise<CodingRuleRow[]>;
@@ -66,12 +130,12 @@ export interface BusinessObjectApi {
   readiness:(type:string)=>Promise<import('./readiness').ReadinessCheck[]>;
   pageRelationships:(type:string)=>Promise<PageRelationshipEditor>;
   controlPage:(type:string,revision:number,operationId:string,enabled:boolean,reason:string)=>Promise<PageRelationshipEditor>;
-  catalog: () => Promise<{ descriptor: Descriptor; enabled: boolean; revision: number;relations?:ObjectRelation[] }[]>;
+  catalog: () => Promise<CatalogRow[]>;
   activate: (type: string, revision: number, enabled: boolean) => Promise<unknown>;
   tenants: () => Promise<{ id: string; name: string }[]>;
-  grants: (type: string) => Promise<{ tenant_id: string; enabled: boolean }[]>;
+  grants: (type: string) => Promise<{ tenant_id: string; enabled: boolean; audit?: import("@appnexus/ui").RecordAudit }[]>;
   grant: (type: string, tenant: string, enabled: boolean) => Promise<unknown>;
-  configuration: (type: string) => Promise<{ revision: number; publishedVersion: number; bindings: Binding[] }>;
+  configuration: (type: string) => Promise<{ audit?: import("@appnexus/ui").RecordAudit; revision: number; publishedVersion: number; bindings: Binding[]; publishedBindings?: Binding[]; publishedHistory?: PublishedSnapshot[] }>;
   workflows: (type: string,operationCode:string) => Promise<{ id: string; version: number; name: string }[]>;
   scenes:(type:string,operationCode:string)=>Promise<{id:string;code:string;name:string;dataContract:string}[]>;
   save: (type: string, revision: number, bindings: Binding[]) => Promise<unknown>;

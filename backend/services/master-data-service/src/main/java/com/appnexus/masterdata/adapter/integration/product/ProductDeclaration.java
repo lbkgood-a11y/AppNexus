@@ -7,10 +7,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.context.annotation.Lazy;
 /** 商品唯一声明；主档、规格SKU、图片与历史继承父商品组织范围，查询、修改和启停分别按自己声明的归属组织范围执行。 */
 @Component
-public final class ProductDeclaration implements BusinessObjects.Provider {
+public final class ProductDeclaration implements ObjectFieldRoutes.Provider {
+ private static final ObjectFieldRoutes ALL_FIELD_ROUTES=ObjectFieldRoutes.load(ProductDeclaration.class,"Product");
+ private static final ObjectFieldRoutes CORE_FIELD_ROUTES=ALL_FIELD_ROUTES.withoutOperations(
+     Set.of("readApprovals","readApprovalOrganizations","readApprovalSnapshot"));
  // 审核读取契约与现有审核 Controller 共用开关；关闭引擎时不宣告不存在的 HTTP 入口。
  @org.springframework.beans.factory.annotation.Value("${app.workflow.engine.enabled:false}")
  private boolean approvalEnabled;
+ /** @return 当前装配开关下的商品字段模型及端点读写上限 */
+ @Override public ObjectFieldRoutes fieldRoutes(){return approvalEnabled?ALL_FIELD_ROUTES:CORE_FIELD_ROUTES;}
  private final BusinessObjectRuntime runtime;
  /**
   * 目录构建只读取声明；延迟连接运行端口，避免目录初始化反向创建依赖目录的授权执行器。

@@ -1,0 +1,131 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkInboundReceipt">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="notice.tenantId" type="UUID" source="bw_inbound_notice.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="notice.id" type="UUID" source="bw_inbound_notice.id，已签发的单行入仓通知 UUID" />
+  <field key="notice.warehouseId" type="UUID" source="bw_inbound_notice.warehouse_id，主数据仓库 UUID" />
+  <field key="notice.ownerId" type="UUID" source="bw_inbound_notice.owner_id，已核验货主伙伴 UUID" />
+  <field key="notice.productId" type="UUID" source="bw_inbound_notice.product_id，兼容单行通知的父商品 UUID" />
+  <field key="notice.identityKind" type="TEXT" source="bw_inbound_notice.identity_kind，兼容单行通知的身份粒度" />
+  <field key="notice.identityId" type="UUID" source="bw_inbound_notice.identity_id，兼容单行通知的商品身份 UUID" />
+  <field key="notice.productVersion" type="LONG" source="bw_inbound_notice.product_version，兼容单行通知的商品版本" />
+  <field key="notice.baseUnitId" type="UUID" source="bw_inbound_notice.base_unit_id，兼容单行通知的库存基础单位 UUID" />
+  <field key="notice.approvedQuantity" type="DECIMAL" source="bw_inbound_notice.approved_quantity，兼容单行通知的批准上限，多行无总额度" />
+  <field key="notice.receivedQuantity" type="DECIMAL" source="bw_inbound_notice.received_quantity，兼容单行通知的累计已收，多行按明细核算" />
+  <field key="notice.createdBy" type="UUID" source="bw_inbound_notice.created_by，可信签发账号 UUID" />
+  <field key="notice.createdAt" type="TIMESTAMP" source="bw_inbound_notice.created_at，数据库生成 UTC 创建时点" />
+  <field key="notice.updatedBy" type="UUID" source="bw_inbound_notice.updated_by，可信最后变更账号 UUID" />
+  <field key="notice.updatedAt" type="TIMESTAMP" source="bw_inbound_notice.updated_at，数据库生成 UTC 最后变更时点" />
+  <field key="notice.flowVersion" type="INTEGER" source="bw_inbound_notice.flow_version，入仓流程绑定版本，从1开始，存量为1" />
+  <field key="notice.noticeNo" type="TEXT" source="bw_inbound_notice.notice_no，租户内唯一业务单号" />
+  <field key="notice.status" type="TEXT" source="bw_inbound_notice.status，通知状态：草稿、签发、接收中、完成、关闭或撤销" />
+  <field key="notice.issuedBy" type="UUID" source="bw_inbound_notice.issued_by，可信签发账号 UUID，历史未知可空" />
+  <field key="notice.issuedAt" type="TIMESTAMP" source="bw_inbound_notice.issued_at，数据库 UTC 签发时间，历史未知可空" />
+  <field key="notice.expectedArrivalAt" type="TIMESTAMP" source="bw_inbound_notice.expected_arrival_at，计划到货 UTC 时间" />
+  <field key="notice.remark" type="TEXT" source="bw_inbound_notice.remark，通知接货要求或备注" />
+  <field key="notice.terminationReason" type="TEXT" source="bw_inbound_notice.termination_reason，关闭或撤销原因" />
+  <field key="notice.version" type="LONG" source="bw_inbound_notice.version，通知头乐观锁版本" />
+  <field key="notice.appointmentNo" type="TEXT" source="bw_inbound_notice.appointment_no，外部预约单号，仅供查阅" />
+  <field key="notice.plannedConveyance" type="TEXT" source="bw_inbound_notice.planned_conveyance，计划车牌或船号，实际到场信息以入场单为准" />
+  <field key="notice.driverName" type="TEXT" source="bw_inbound_notice.driver_name，可选司机姓名，最多64字符；按统一字段权限控制" />
+  <field key="notice.driverPhone" type="TEXT" source="bw_inbound_notice.driver_phone，可选司机联系电话，最多32字符，允许国际区号和分机；按统一字段权限控制" />
+  <field key="notice.driverIdNumber" type="TEXT" source="bw_inbound_notice.driver_id_number，可选司机证件号，最多64字符，不限定证件国家或类型；按统一字段权限控制" />
+  <field key="notice.executionTemplateId" type="UUID" source="bw_inbound_notice.execution_template_id，本通知固定的入库品类模板版本 UUID，未绑定时为空" />
+  <field key="notice.approvalState" type="TEXT" source="bw_inbound_notice.approval_state，审批状态 SUBMITTED、APPROVED 或 REJECTED；历史通知为空" />
+  <field key="notice.approvalInstanceId" type="TEXT" source="bw_inbound_notice.approval_instance_id，本轮绑定的公共工作流实例标识" />
+  <field key="notice.approvalDeliveryId" type="TEXT" source="bw_inbound_notice.approval_delivery_id，工作流终态交付幂等标识" />
+  <field key="line.tenantId" type="UUID" source="bw_inbound_notice_line.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="line.id" type="UUID" source="bw_inbound_notice_line.id，通知明细 UUID" />
+  <field key="line.noticeId" type="UUID" source="bw_inbound_notice_line.notice_id，来源通知 UUID" />
+  <field key="line.productId" type="UUID" source="bw_inbound_notice_line.product_id，父商品 UUID" />
+  <field key="line.identityKind" type="TEXT" source="bw_inbound_notice_line.identity_kind，商品、规格或 SKU 核算粒度" />
+  <field key="line.identityId" type="UUID" source="bw_inbound_notice_line.identity_id，所选商品身份 UUID" />
+  <field key="line.productVersion" type="LONG" source="bw_inbound_notice_line.product_version，签发采用的父商品版本" />
+  <field key="line.baseUnitId" type="UUID" source="bw_inbound_notice_line.base_unit_id，库存基础计量单位 UUID" />
+  <field key="line.plannedQuantity" type="DECIMAL" source="bw_inbound_notice_line.planned_quantity，基础单位计划量，未知时为空" />
+  <field key="line.approvedQuantity" type="DECIMAL" source="bw_inbound_notice_line.approved_quantity，基础单位批准收货上限" />
+  <field key="line.receivedQuantity" type="DECIMAL" source="bw_inbound_notice_line.received_quantity，基础单位累计已过账实收量" />
+  <field key="line.remark" type="TEXT" source="bw_inbound_notice_line.remark，该行的接收要求或备注" />
+  <field key="line.createdBy" type="UUID" source="bw_inbound_notice_line.created_by，可信创建账号 UUID，历史未知可空" />
+  <field key="line.createdAt" type="TIMESTAMP" source="bw_inbound_notice_line.created_at，数据库 UTC 创建时间" />
+  <field key="line.updatedBy" type="UUID" source="bw_inbound_notice_line.updated_by，可信最后更新账号 UUID，历史未知可空" />
+  <field key="line.updatedAt" type="TIMESTAMP" source="bw_inbound_notice_line.updated_at，数据库 UTC 最后更新时间" />
+  <field key="line.contractNo" type="TEXT" source="bw_inbound_notice_line.contract_no，本行关联的业务合同号，仅供查阅" />
+  <field key="inputInboundReceivingUpdate.notice.baseUnitId" type="TEXT" source="来自 InboundReceiving.Update，原用例在同一请求内执行领域校验；请求输入 notice.baseUnitId" />
+  <field key="inputInboundReceivingUpdate.notice.lines.baseUnitId" type="TEXT" source="来自 InboundReceiving.Update，原用例在同一请求内执行领域校验；请求输入 notice.lines.baseUnitId" />
+  <field key="inputInboundReceivingNotice.baseUnitId" type="TEXT" source="来自 InboundReceiving.Notice，原用例在同一请求内执行领域校验；请求输入 baseUnitId" />
+  <field key="inputInboundReceivingNotice.lines.baseUnitId" type="TEXT" source="来自 InboundReceiving.Notice，原用例在同一请求内执行领域校验；请求输入 lines.baseUnitId" />
+  <field key="resultIssue.contractNos" type="TEXT" source="InboundReceivingDeclaration 受授权审批摘要与冻结快照；授权结果 contractNos" />
+  <field key="resultIssue.lineDetails" type="TEXT" source="InboundReceivingDeclaration 受授权审批摘要与冻结快照；授权结果 lineDetails" />
+  <field key="resultIssue.plannedQuantities" type="TEXT" source="InboundReceivingDeclaration 受授权审批摘要与冻结快照；授权结果 plannedQuantities" />
+  <view name="inputInboundReceivingUpdate">
+    <bind path="notice.appointmentNo" field="notice.appointmentNo" />
+    <bind path="notice.baseUnitId" field="inputInboundReceivingUpdate.notice.baseUnitId" />
+    <bind path="notice.driver.driverIdNumber" field="notice.driverIdNumber" />
+    <bind path="notice.driver.driverName" field="notice.driverName" />
+    <bind path="notice.driver.driverPhone" field="notice.driverPhone" />
+    <bind path="notice.expectedArrivalAt" field="notice.expectedArrivalAt" />
+    <bind path="notice.id" field="notice.id" />
+    <bind path="notice.item.identityId" field="notice.identityId" />
+    <bind path="notice.item.kind" field="notice.identityKind" />
+    <bind path="notice.item.productId" field="notice.productId" />
+    <bind path="notice.item.productVersion" field="notice.productVersion" />
+    <bind path="notice.limit" field="notice.approvedQuantity" />
+    <bind path="notice.lines.baseUnitId" field="inputInboundReceivingUpdate.notice.lines.baseUnitId" />
+    <bind path="notice.lines.contractNo" field="line.contractNo" />
+    <bind path="notice.lines.id" field="line.id" />
+    <bind path="notice.lines.item.identityId" field="line.identityId" />
+    <bind path="notice.lines.item.kind" field="line.identityKind" />
+    <bind path="notice.lines.item.productId" field="line.productId" />
+    <bind path="notice.lines.item.productVersion" field="line.productVersion" />
+    <bind path="notice.lines.limit" field="line.approvedQuantity" />
+    <bind path="notice.lines.plannedQuantity" field="line.plannedQuantity" />
+    <bind path="notice.lines.remark" field="line.remark" />
+    <bind path="notice.noticeNo" field="notice.noticeNo" />
+    <bind path="notice.ownerPartnerId" field="notice.ownerId" />
+    <bind path="notice.plannedConveyance" field="notice.plannedConveyance" />
+    <bind path="notice.remark" field="notice.remark" />
+    <bind path="notice.warehouseId" field="notice.warehouseId" />
+    <bind path="version" field="notice.version" />
+  </view>
+  <view name="inputInboundReceivingNotice">
+    <bind path="appointmentNo" field="notice.appointmentNo" />
+    <bind path="baseUnitId" field="inputInboundReceivingNotice.baseUnitId" />
+    <bind path="driver.driverIdNumber" field="notice.driverIdNumber" />
+    <bind path="driver.driverName" field="notice.driverName" />
+    <bind path="driver.driverPhone" field="notice.driverPhone" />
+    <bind path="expectedArrivalAt" field="notice.expectedArrivalAt" />
+    <bind path="id" field="notice.id" />
+    <bind path="item.identityId" field="notice.identityId" />
+    <bind path="item.kind" field="notice.identityKind" />
+    <bind path="item.productId" field="notice.productId" />
+    <bind path="item.productVersion" field="notice.productVersion" />
+    <bind path="limit" field="notice.approvedQuantity" />
+    <bind path="lines.baseUnitId" field="inputInboundReceivingNotice.lines.baseUnitId" />
+    <bind path="lines.contractNo" field="line.contractNo" />
+    <bind path="lines.id" field="line.id" />
+    <bind path="lines.item.identityId" field="line.identityId" />
+    <bind path="lines.item.kind" field="line.identityKind" />
+    <bind path="lines.item.productId" field="line.productId" />
+    <bind path="lines.item.productVersion" field="line.productVersion" />
+    <bind path="lines.limit" field="line.approvedQuantity" />
+    <bind path="lines.plannedQuantity" field="line.plannedQuantity" />
+    <bind path="lines.remark" field="line.remark" />
+    <bind path="noticeNo" field="notice.noticeNo" />
+    <bind path="ownerPartnerId" field="notice.ownerId" />
+    <bind path="plannedConveyance" field="notice.plannedConveyance" />
+    <bind path="remark" field="notice.remark" />
+    <bind path="warehouseId" field="notice.warehouseId" />
+  </view>
+  <view name="resultIssue">
+    <bind path="contractNos" field="resultIssue.contractNos" />
+    <bind path="expectedArrivalAt" field="notice.expectedArrivalAt" />
+    <bind path="lineDetails" field="resultIssue.lineDetails" />
+    <bind path="noticeNo" field="notice.noticeNo" />
+    <bind path="plannedQuantities" field="resultIssue.plannedQuantities" />
+    <bind path="remark" field="notice.remark" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.InboundReceivingController#update" operation="update" input="inputInboundReceivingUpdate" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.InboundReceivingController#submit" operation="issue" input="inputInboundReceivingNotice" />
+  <route handler="runtime:issue" operation="issue" output="resultIssue" />
+</object>

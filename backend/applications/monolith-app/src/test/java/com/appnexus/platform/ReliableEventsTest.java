@@ -91,7 +91,8 @@ class ReliableEventsTest extends DatabaseTestSupport {
         mvc.perform(get("/bff/platform/business-objects").with(authenticated(administrator, 0)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.descriptor.objectType == 'PlatformTask')]").isNotEmpty())
-                .andExpect(jsonPath("$[?(@.descriptor.objectType == 'DictionaryItemReference')]").isNotEmpty());
+                .andExpect(jsonPath("$[?(@.descriptor.objectType == 'DictionaryItemReference')].fieldModel.fields.referenceKey.source").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.descriptor.objectType == 'DictionaryItemReference')].fieldModel.operations.create.writable").isNotEmpty());
         mvc.perform(get(tasks).with(authenticated(administrator, 0)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + eventId + "')]").isNotEmpty());
         mvc.perform(get(tasks).with(authenticated(outsider.toString(), 0))).andExpect(status().isForbidden());

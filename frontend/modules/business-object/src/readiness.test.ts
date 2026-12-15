@@ -1,6 +1,6 @@
 /** 验证明细状态和概览分母采用同一份后端结论。 */
 import {describe, expect, it} from 'vitest';
-import {checkStatus, groupStatus, summarizeChecks, type ReadinessCheck} from './readiness';
+import {canPublishCandidate, checkStatus, groupStatus, summarizeChecks, type ReadinessCheck} from './readiness';
 
 const passed: ReadinessCheck = {operationCode:'list', category:'STATIC', code:'TYPE_ENABLED', ready:true, target:'Example'};
 const skipped: ReadinessCheck = {...passed,code:'PUBLISHED_BINDING',ready:false,status:'NOT_APPLICABLE'};
@@ -22,5 +22,20 @@ describe('接入检查适用性',()=>{
     expect(groupStatus([skipped])).toBe('NOT_APPLICABLE');
     expect(groupStatus([skipped,passed,{...passed,ready:false}])).toBe('FAILED');
     expect(summarizeChecks([skipped]).total).toBe(0);
+  });
+});
+
+describe('候选发布就绪门禁', () => {
+  const entry = {...passed, code:'PAGE_RELATION'};
+  it('首次发布及陈旧版本修复不依赖旧绑定有效', () => {
+    for (const status of ['PENDING_CONFIGURATION','FAILED'] as const)
+      expect(canPublishCandidate([passed,entry,{...skipped,status}], ['list'])).toBe(true);
+  });
+  it('缺少检查、停用、未核验或入口关闭均阻断发布', () => {
+    expect(canPublishCandidate([], [])).toBe(false);
+    expect(canPublishCandidate([{...passed,ready:false}], [])).toBe(false);
+    expect(canPublishCandidate([passed], ['list'])).toBe(false);
+    expect(canPublishCandidate([passed,{...entry,status:'UNCHECKED'}], ['list'])).toBe(false);
+    expect(canPublishCandidate([passed,{...entry,ready:false}], ['list'])).toBe(false);
   });
 });

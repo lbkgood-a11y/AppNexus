@@ -7,14 +7,36 @@ import java.util.Map;
 /** 固定 SQL 的配置存储适配器；沿用原表、租户条件、行锁、版本及数据库审计约束。 */
 public final class MyBatisConfigurationStore implements ConfigurationStore {
   private final ConfigurationMapper mapper;
+
+  /** 仅对已通过范围校验的查询结果组装审计块，不从请求接收标识或账号。 */
+  private static List<Map<String, Object>> audited(List<Map<String, Object>> rows) {
+    return rows.stream().map(row -> {
+      Map<String, Object> result = new java.util.LinkedHashMap<>(row);
+      var audit = new java.util.LinkedHashMap<String, Object>();
+      for (String key : List.of("createdBy", "createdAt", "updatedBy", "updatedAt")) {
+        Object value = result.remove(key);
+        audit.put(key, value instanceof java.sql.Timestamp time ? time.toInstant().toString() : value);
+      }
+      result.put("audit", audit);
+      return result;
+    }).toList();
+  }
   private static final String DISPATCH="system.businessobject:dispatch";
   private final java.util.function.Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events;
   private final com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations scheduled;
+  private final java.util.function.Function<String, Map<String, Map<String, Integer>>> encoderSummaries;
   /** 事件发布与消费使用原平台事务门禁，延迟获取事件总线，避免启动期反向依赖。 */
   public MyBatisConfigurationStore(ConfigurationMapper mapper,com.appnexus.platform.authorization.ScopedWriteGate gate,
       java.util.function.Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events,
       com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations scheduled){
-    this.mapper=mapper;this.gate=gate;this.events=events;this.scheduled=scheduled;
+    this(mapper,gate,events,scheduled,null);
+  }
+  /** 生产装配可额外注入只读编码器汇总查询，供租户工作台目录展示各对象编码配置状态。 */
+  public MyBatisConfigurationStore(ConfigurationMapper mapper,com.appnexus.platform.authorization.ScopedWriteGate gate,
+      java.util.function.Supplier<com.appnexus.contracts.data.TransactionalBusinessEvents> events,
+      com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations scheduled,
+      java.util.function.Function<String, Map<String, Map<String, Integer>>> encoderSummaries){
+    this.mapper=mapper;this.gate=gate;this.events=events;this.scheduled=scheduled;this.encoderSummaries=encoderSummaries;
   }
   private final com.appnexus.platform.authorization.ScopedWriteGate gate;
   /** 生产装配使用真实事务授权门禁，未装配时拒绝扩展操作。 */
@@ -62,8 +84,54 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
     return mapper.updateTypeState(enabled, type, revision);
   }
   /** {@inheritDoc} */
-  @Override public List<Map<String, Object>> tenantGrants(String type) {
-    return mapper.tenantGrants(type);
+  @Override public Map<String, Integer> activeGrantCounts(String actor) {
+    var counts = new java.util.LinkedHashMap<String, Integer>();
+    for (var row : mapper.activeGrantCounts(actor)) {
+      if (row.get("objectType") instanceof String type && row.get("grantCount") instanceof Number n) {
+        counts.put(type, n.intValue());
+      }
+    }
+    return Map.copyOf(counts);
+  }
+  /** {@inheritDoc} */
+  @Override public Map<String, Object> allDisabledOperations(String actor) {
+    var result = new java.util.LinkedHashMap<String, Object>();
+    for (var row : mapper.allDisabledOperations(actor)) {
+      if (row.get("objectType") instanceof String type && row.get("disabledOperations") != null) {
+        result.put(type, row.get("disabledOperations"));
+      }
+    }
+    return Map.copyOf(result);
+  }
+  /** {@inheritDoc} */
+  @Override public void authorizeTenantCatalog(String tenant, java.util.function.BooleanSupplier allowed) {
+    if (gate == null) throw new SecurityException();
+    var id = java.util.UUID.fromString(tenant);
+    gate.authorizeServiceRead(id, "business.object.configuration:manage", List.of(tenant), allowed);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> tenantConfigurations(String tenant) {
+    return mapper.tenantConfigurations(tenant);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> tenantLatestCreations(String tenant) {
+    return mapper.tenantLatestCreations(tenant);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> tenantExtensionSummaries(String tenant) {
+    return mapper.tenantExtensionSummaries(tenant);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> tenantLatestOperationPlans(String tenant) {
+    return mapper.tenantLatestOperationPlans(tenant);
+  }
+  /** {@inheritDoc} */
+  @Override public Map<String, Map<String, Integer>> tenantEncoderSummaries(String tenant) {
+    return encoderSummaries == null ? Map.of() : encoderSummaries.apply(tenant);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> tenantGrants(String actor, String type) {
+    return audited(mapper.tenantGrants(actor, type));
   }
   /** {@inheritDoc} */
   @Override public int saveTenantGrant(String tenant, String type, boolean enabled) {
@@ -71,7 +139,7 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
   }
   /** {@inheritDoc} */
   @Override public List<Map<String, Object>> configuration(String tenant, String type) {
-    return mapper.configuration(tenant, type);
+    return audited(mapper.configuration(tenant, type));
   }
   /** {@inheritDoc} */
   @Override public int createDraft(String tenant, String type, String draft) {
@@ -100,6 +168,10 @@ public final class MyBatisConfigurationStore implements ConfigurationStore {
   /** {@inheritDoc} */
   @Override public List<Map<String, Object>> sharePublishedConfiguration(String tenant, String type) {
     return mapper.sharePublishedConfiguration(tenant, type);
+  }
+  /** {@inheritDoc} */
+  @Override public List<Map<String, Object>> configurationVersions(String tenant, String type) {
+    return audited(mapper.configurationVersions(tenant, type));
   }
   /** {@inheritDoc} */
   @Override public Integer descriptorVersion(String tenant, String type, Object version) {

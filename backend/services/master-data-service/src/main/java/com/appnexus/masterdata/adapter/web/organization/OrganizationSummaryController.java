@@ -14,13 +14,14 @@ import org.springframework.web.bind.annotation.*;
 @EndpointPolicy(EndpointPolicy.Domain.TENANT_BUSINESS)
 public class OrganizationSummaryController {
     private final OrganizationSummary summary;
-    public OrganizationSummaryController(OrganizationSummary summary){this.summary=summary;}
+    private final tools.jackson.databind.json.JsonMapper json;
+    public OrganizationSummaryController(OrganizationSummary summary,tools.jackson.databind.json.JsonMapper json){this.summary=summary;this.json=json;}
     /** 返回有权组织的类型/状态统计，不暴露无权范围计数。 */
     @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.summary",reference=true, enforceDeclaredPermission=true)
   @GetMapping("/api/organization/summaries")
-    ResponseEntity<List<OrganizationSummary.Group>> get(HttpServletRequest request){
+    ResponseEntity<?> get(HttpServletRequest request){
         var value=request.getAttribute(VerifiedTenantContext.class.getName());
         if(!(value instanceof VerifiedTenantContext context))throw OrganizationHttpProblems.problem(HttpStatus.CONFLICT,"TENANT_REQUIRED","请选择有效租户");
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(summary.summarize(AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId())));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(OrganizationUnitDeclaration.output("summary",summary.summarize(AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId())),json));
     }
 }

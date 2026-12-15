@@ -3,7 +3,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { FloatingError, RecordAuditDetails, VxeColumn, VxeTable, setErrorFeedback } from '@appnexus/ui';
+import { FloatingError, InfoHint, RecordAuditDetails, VxeColumn, VxeTable, setErrorFeedback } from '@appnexus/ui';
 import type { BusinessObjectApi, CreationPlan, CreationRule, Descriptor } from './index';
 const props=defineProps<{api:BusinessObjectApi;object:Descriptor;tab:string;summaryVisible?:boolean;errorText:(e:unknown)=>string}>();
 const emit=defineEmits<{dirty:[value:boolean]}>();
@@ -85,67 +85,70 @@ defineExpose({overview,error,loading,buildRule,refresh:read,type,mapping,codeSuf
 </script>
 <template>
   <el-empty v-if="tab==='configuration' && plan && !Object.keys(plan.outputs).length && !plan.history.length && !object.operations.some(op=>op.interaction.capabilities.length)" :description="t('businessObject.runtime.unsupported')"/>
-  <div v-if="visible && (error || loading || plan?.history.length || Object.keys(plan?.outputs??{}).length)" class="creation-plan" v-loading="loading">
-    <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
-    <div class="creation-actions">
-      <strong>{{tr('title')}}</strong>
-      <el-tag :type="active?.enabled?'success':'info'">{{active?.enabled?tr('enabled')+' · '+active.target:tr('disabled')}}</el-tag>
-      <el-tag v-if="dirty" type="warning">{{tr('draft')}}</el-tag>
-      <el-button v-operation="'BusinessObject.creationPlan'" :disabled="loading" @click="reload">{{t('businessObject.reload')}}</el-button>
-    </div>
-    <template v-if="plan && tab==='configuration'">
-      <el-steps align-center :active="target?2:0">
-        <el-step :title="tr('event')" :description="object.objectType+'.create'"/>
-        <el-step :title="tr('mapping')" :description="String(rows.filter(r=>mapping[r.key]).length)+' / '+rows.length"/>
-        <el-step :title="tr('target')" :description="type?type+'.create':'—'"/>
-      </el-steps>
-      <el-alert :title="tr('boundary')" type="info" :closable="false"/>
-      <el-form label-position="top" :disabled="loading">
-        <el-form-item :label="tr('target')">
-          <el-select v-model="type" filterable :placeholder="tr('choose')" @change="choose">
-            <el-option v-for="item in targets" :key="item.type" :value="item.type"
-              :label="(locale.startsWith('zh')?item.nameZh:item.nameEn)+' · '+item.type+'.create v'+item.version"/>
-          </el-select>
-        </el-form-item>
-        <el-alert v-if="!targets.length" :title="tr('noTargets')" type="warning" :closable="false"/>
-        <template v-if="target">
-          <VxeTable size="small" border="inner" :data="rows">
-            <VxeColumn :title="tr('source')" min-width="190">
-              <template #default="{row}">
-                <el-select v-model="mapping[row.key]" :disabled="row.kind==='PARENT'" :clearable="!row.required" :aria-label="row.key" @change="mark()">
-                  <el-option v-for="f in row.choices" :key="f" :value="f" :label="f+' · '+plan.outputs[f]"/>
-                </el-select>
-              </template>
-            </VxeColumn>
-            <VxeColumn :title="tr('destination')" min-width="160">
-              <template #default="{row}">→ {{row.key}} {{row.required?'*':''}}</template>
-            </VxeColumn>
-            <VxeColumn field="kind" :title="t('businessObject.fieldType')" min-width="110"/>
-          </VxeTable>
-          <div class="detail-field-grid">
-            <el-form-item :label="tr('codeSuffix')" :required="target.schema.distinctCode">
-              <el-input v-model="codeSuffix" maxlength="16" @input="mark()"/>
-            </el-form-item>
-            <el-form-item :label="tr('nameSuffix')"><el-input v-model="nameSuffix" maxlength="40" @input="mark()"/></el-form-item>
-          </div>
-          <p v-if="!valid">{{tr('invalid')}}</p>
-        </template>
-      </el-form>
-      <div class="creation-actions">
-        <el-button v-if="active?.enabled" v-operation="'BusinessObject.publishCreation'" type="danger" plain :disabled="loading" @click="publish(false)">{{tr('stop')}}</el-button>
-        <el-button v-operation="'BusinessObject.publishCreation'" :disabled="!valid||loading||(!dirty&&active?.enabled)" type="primary" @click="publish(true)">{{tr('publish')}}</el-button>
+  <el-card shadow="never" v-if="visible && (error || loading || plan?.history.length || Object.keys(plan?.outputs??{}).length)" class="detail-section detail-profile-form creation-plan" v-loading="loading">
+    <template #header>
+      <div class="detail-section-heading creation-actions">
+        <h2>{{tr('title')}} <InfoHint v-if="plan && tab==='configuration'" :content="tr('boundary')" /></h2>
+        <el-tag :type="active?.enabled?'success':'info'">{{active?.enabled?tr('enabled')+' · '+active.target:tr('disabled')}}</el-tag>
+        <el-tag v-if="dirty" type="warning">{{tr('draft')}}</el-tag>
+        <el-button v-operation="'BusinessObject.creationPlan'" :disabled="loading" @click="reload">{{t('businessObject.reload')}}</el-button>
       </div>
     </template>
-    <el-collapse v-if="plan?.history.length">
-      <el-collapse-item v-for="item in plan.history" :name="item.revision" :key="item.revision"
-        :title="'r'+item.revision+' · '+(item.enabled?tr('enabled'):tr('disabled'))+' · '+item.target+'.create'">
-        <p v-for="(source,field) in item.mapping" :key="field">{{source}} → {{field}} {{field==='code'?item.codeSuffix:field==='name'?item.nameSuffix:''}}</p>
-        <RecordAuditDetails :audit="item"/>
-      </el-collapse-item>
-    </el-collapse>
-  </div>
+    <div class="detail-profile-form">
+      <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
+      <template v-if="plan && tab==='configuration'">
+        <el-steps align-center :active="target?2:0">
+          <el-step :title="tr('event')" :description="object.objectType+'.create'"/>
+          <el-step :title="tr('mapping')" :description="String(rows.filter(r=>mapping[r.key]).length)+' / '+rows.length"/>
+          <el-step :title="tr('target')" :description="type?type+'.create':'—'"/>
+        </el-steps>
+
+        <el-form class="business-border-label-form" label-position="top" :disabled="loading">
+          <el-form-item :label="tr('target')">
+            <el-select v-model="type" filterable :placeholder="tr('choose')" @change="choose">
+              <el-option v-for="item in targets" :key="item.type" :value="item.type"
+                :label="(locale.startsWith('zh')?item.nameZh:item.nameEn)+' · '+item.type+'.create v'+item.version"/>
+            </el-select>
+          </el-form-item>
+          <el-alert v-if="!targets.length" :title="tr('noTargets')" type="warning" :closable="false"/>
+          <template v-if="target">
+            <VxeTable size="small" border="inner" :data="rows">
+              <VxeColumn :title="tr('source')" min-width="190">
+                <template #default="{row}">
+                  <el-select v-model="mapping[row.key]" :disabled="row.kind==='PARENT'" :clearable="!row.required" :aria-label="row.key" @change="mark()">
+                    <el-option v-for="f in row.choices" :key="f" :value="f" :label="f+' · '+plan.outputs[f]"/>
+                  </el-select>
+                </template>
+              </VxeColumn>
+              <VxeColumn :title="tr('destination')" min-width="160">
+                <template #default="{row}">→ {{row.key}} {{row.required?'*':''}}</template>
+              </VxeColumn>
+              <VxeColumn field="kind" :title="t('businessObject.fieldType')" min-width="110"/>
+            </VxeTable>
+            <div class="detail-field-grid">
+              <el-form-item :label="tr('codeSuffix')" :required="target.schema.distinctCode">
+                <el-input v-model="codeSuffix" maxlength="16" @input="mark()"/>
+              </el-form-item>
+              <el-form-item :label="tr('nameSuffix')"><el-input v-model="nameSuffix" maxlength="40" @input="mark()"/></el-form-item>
+            </div>
+            <p v-if="!valid">{{tr('invalid')}}</p>
+          </template>
+        </el-form>
+        <div class="creation-actions">
+          <el-button v-if="active?.enabled" v-operation="'BusinessObject.publishCreation'" type="danger" plain :disabled="loading" @click="publish(false)">{{tr('stop')}}</el-button>
+          <el-button v-operation="'BusinessObject.publishCreation'" :disabled="!valid||loading||(!dirty&&active?.enabled)" type="primary" @click="publish(true)">{{tr('publish')}}</el-button>
+        </div>
+      </template>
+      <el-collapse v-if="plan?.history.length">
+        <el-collapse-item v-for="item in plan.history" :name="item.revision" :key="item.revision"
+          :title="'r'+item.revision+' · '+(item.enabled?tr('enabled'):tr('disabled'))+' · '+item.target+'.create'">
+          <p v-for="(source,field) in item.mapping" :key="field">{{source}} → {{field}} {{field==='code'?item.codeSuffix:field==='name'?item.nameSuffix:''}}</p>
+          <RecordAuditDetails :audit="item"/>
+        </el-collapse-item>
+      </el-collapse>
+    </div>
+  </el-card>
 </template>
 <style scoped>
-.creation-plan{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap);padding-block-end:var(--app-content-padding);border-bottom:1px solid var(--el-border-color-lighter);overflow-wrap:anywhere}
 .creation-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--app-section-gap)}
 </style>

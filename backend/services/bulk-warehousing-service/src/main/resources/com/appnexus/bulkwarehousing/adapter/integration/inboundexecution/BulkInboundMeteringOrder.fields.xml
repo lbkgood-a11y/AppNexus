@@ -1,0 +1,274 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkInboundMeteringOrder">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="ticket.tenantId" type="UUID" source="bw_ground_weigh_ticket.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="ticket.id" type="UUID" source="bw_ground_weigh_ticket.id，票据登记 UUID" />
+  <field key="ticket.taskId" type="UUID" source="bw_ground_weigh_ticket.task_id，本次过磅作业 UUID" />
+  <field key="ticket.meteringId" type="UUID" source="bw_ground_weigh_ticket.metering_id，同作业计量单 UUID" />
+  <field key="ticket.readingPhase" type="TEXT" source="bw_ground_weigh_ticket.reading_phase，毛重 GROSS 或皮重 TARE" />
+  <field key="ticket.stationCode" type="TEXT" source="bw_ground_weigh_ticket.station_code，人工核对的出具站点标识，忽略大小写" />
+  <field key="ticket.ticketNo" type="TEXT" source="bw_ground_weigh_ticket.ticket_no，出具站点内唯一原始票号，忽略大小写" />
+  <field key="ticket.observedAt" type="TIMESTAMP" source="bw_ground_weigh_ticket.observed_at，票证记录的实际 UTC 读数时点，微秒精度" />
+  <field key="ticket.weightKg" type="DECIMAL" source="bw_ground_weigh_ticket.weight_kg，票证正重量，千克，四位小数" />
+  <field key="ticket.createdBy" type="UUID" source="bw_ground_weigh_ticket.created_by，可信复核登记账号 UUID，系统无账号时为空" />
+  <field key="ticket.createdAt" type="TIMESTAMP" source="bw_ground_weigh_ticket.created_at，数据库生成的 UTC 创建时间" />
+  <field key="ticket.updatedBy" type="UUID" source="bw_ground_weigh_ticket.updated_by，可信最后修改账号 UUID，初始与创建人一致" />
+  <field key="ticket.updatedAt" type="TIMESTAMP" source="bw_ground_weigh_ticket.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="preparation.id" type="UUID" source="bw_inbound_preparation.id，独立待办标识，取自受信分支任务" />
+  <field key="preparation.tenantId" type="UUID" source="bw_inbound_preparation.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="preparation.taskId" type="UUID" source="bw_inbound_preparation.task_id，实际到场作业标识" />
+  <field key="preparation.kind" type="TEXT" source="bw_inbound_preparation.kind，QUALITY 待质检、METER 待计量、RECEIPT 待收货准备" />
+  <field key="preparation.referenceCode" type="TEXT" source="bw_inbound_preparation.reference_code，映射的作业号、模板编码或质量策略，不接收现场凭证" />
+  <field key="preparation.createdBy" type="UUID" source="bw_inbound_preparation.created_by，发起到场的已授权账号" />
+  <field key="preparation.createdAt" type="TIMESTAMP" source="bw_inbound_preparation.created_at，数据库生成的 UTC 创建时间" />
+  <field key="preparation.updatedBy" type="UUID" source="bw_inbound_preparation.updated_by，最后更新账号" />
+  <field key="preparation.updatedAt" type="TIMESTAMP" source="bw_inbound_preparation.updated_at，数据库生成的 UTC 更新时间" />
+  <field key="metering.tenantId" type="UUID" source="bw_metering_order.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="metering.id" type="UUID" source="bw_metering_order.id，入库计量单 UUID" />
+  <field key="metering.taskId" type="UUID" source="bw_metering_order.task_id，所属作业单 UUID" />
+  <field key="metering.meteringNo" type="TEXT" source="bw_metering_order.metering_no，租户内计量单编码" />
+  <field key="metering.status" type="TEXT" source="bw_metering_order.status，计量单独立状态" />
+  <field key="metering.method" type="TEXT" source="bw_metering_order.method，地磅差重、外部净重或理计抄码方式" />
+  <field key="metering.grossKg" type="DECIMAL" source="bw_metering_order.gross_kg，毛重，千克，未过毛或不适用为空" />
+  <field key="metering.tareKg" type="DECIMAL" source="bw_metering_order.tare_kg，离场原始皮重，千克，退车时可等于或大于毛重" />
+  <field key="metering.actualNetKg" type="DECIMAL" source="bw_metering_order.actual_net_kg，实收物理净重，千克，无实测或退车时为空" />
+  <field key="metering.theoreticalKg" type="DECIMAL" source="bw_metering_order.theoretical_kg，理计重量，千克，未采集时为空" />
+  <field key="metering.packageCount" type="INTEGER" source="bw_metering_order.package_count，件或捆数，0 不得用于已确认件货" />
+  <field key="metering.varianceRatio" type="DECIMAL" source="bw_metering_order.variance_ratio，有符号磅差比值，0.01 表示高 1%，差值除以理重" />
+  <field key="metering.tareGateQualityId" type="UUID" source="bw_metering_order.tare_gate_quality_id，过皮时采用的质检版本 UUID，无质检前置要求时为空" />
+  <field key="metering.measurementEvidence" type="JSON" source="bw_metering_order.measurement_evidence，秤台稳定读数、采集时点、外部票据或抄码分摊及容差版本快照" />
+  <field key="metering.rowVersion" type="LONG" source="bw_metering_order.row_version，乐观锁版本，从 0 开始，每次变更递增" />
+  <field key="metering.createdBy" type="UUID" source="bw_metering_order.created_by，可信创建账号 UUID，系统执行无账号时为空" />
+  <field key="metering.createdAt" type="TIMESTAMP" source="bw_metering_order.created_at，数据库生成的 UTC 创建时间" />
+  <field key="metering.updatedBy" type="UUID" source="bw_metering_order.updated_by，可信最后修改账号 UUID，系统执行无账号时为空" />
+  <field key="metering.updatedAt" type="TIMESTAMP" source="bw_metering_order.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="metering.externalSource" type="TEXT" source="bw_metering_order.external_source，人工复核外部凭证来源：轨道衡 RAIL_SCALE 或水尺 DRAFT_SURVEY" />
+  <field key="metering.externalReference" type="TEXT" source="bw_metering_order.external_reference，来源签发的整单凭证标识，租户内同来源忽略大小写防重，没有结构化凭证时为空" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.meterVersion" type="LONG" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 meterVersion" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.taskVersion" type="LONG" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.ticket.kg" type="TEXT" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 ticket.kg" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.ticket.observedAt" type="TIMESTAMP" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 ticket.observedAt" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.ticket.station" type="TEXT" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 ticket.station" />
+  <field key="inputGroundWeighingControllerRecordGroundTareRequest.ticket.ticketNo" type="TEXT" source="来自 GroundWeighingController.RecordGroundTareRequest，原用例在同一请求内执行领域校验；请求输入 ticket.ticketNo" />
+  <field key="returnRecordGroundTare.meterVersion" type="LONG" source="GroundWeighingController.recordGroundTare 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meterVersion" />
+  <field key="returnRecordGroundTare.meteringId" type="UUID" source="GroundWeighingController.recordGroundTare 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meteringId" />
+  <field key="returnRecordGroundTare.netKg" type="TEXT" source="GroundWeighingController.recordGroundTare 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 netKg" />
+  <field key="returnRecordGroundTare.state" type="TEXT" source="GroundWeighingController.recordGroundTare 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 state" />
+  <field key="returnRecordGroundTare.taskVersion" type="LONG" source="GroundWeighingController.recordGroundTare 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 taskVersion" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.grossMeteringNo" type="TEXT" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 grossMeteringNo" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.taskVersion" type="LONG" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.kg" type="TEXT" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 ticket.kg" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.observedAt" type="TIMESTAMP" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 ticket.observedAt" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.station" type="TEXT" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 ticket.station" />
+  <field key="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.ticketNo" type="TEXT" source="来自 GroundWeighingController.RecordGroundGrossRequest，原用例在同一请求内执行领域校验；请求输入 ticket.ticketNo" />
+  <field key="returnRecordGroundGross.meterVersion" type="LONG" source="GroundWeighingController.recordGroundGross 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meterVersion" />
+  <field key="returnRecordGroundGross.meteringId" type="UUID" source="GroundWeighingController.recordGroundGross 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 meteringId" />
+  <field key="returnRecordGroundGross.netKg" type="TEXT" source="GroundWeighingController.recordGroundGross 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 netKg" />
+  <field key="returnRecordGroundGross.state" type="TEXT" source="GroundWeighingController.recordGroundGross 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 state" />
+  <field key="returnRecordGroundGross.taskVersion" type="LONG" source="GroundWeighingController.recordGroundGross 的授权用例返回 ResponseEntity&lt;GroundWeighingUseCase.GroundWeighingResult&gt;；授权结果 taskVersion" />
+  <field key="returnListMetering.rows.taskVersion" type="LONG" source="InboundDocumentMapper.listMetering 的固定同租户单据投影；授权结果 rows.taskVersion" />
+  <field key="returnListMetering.total" type="LONG" source="InboundDocumentMapper.listMetering 的固定同租户单据投影；授权结果 total" />
+  <field key="returnReadMetering.taskVersion" type="LONG" source="InboundDocumentMapper.readMetering 的固定同租户单据投影；授权结果 taskVersion" />
+  <field key="returnReadMetering.audit.createdBy" type="UUID" source="bw_metering_order：createdBy，只在原结果已授权后补充" />
+  <field key="returnReadMetering.audit.updatedBy" type="UUID" source="bw_metering_order：updatedBy，只在原结果已授权后补充" />
+  <field key="returnReadMetering.audit.createdAt" type="TIMESTAMP" source="bw_metering_order：createdAt，只在原结果已授权后补充" />
+  <field key="returnReadMetering.audit.updatedAt" type="TIMESTAMP" source="bw_metering_order：updatedAt，只在原结果已授权后补充" />
+  <field key="returnReadMetering.audit.createdByName" type="TEXT" source="bw_metering_order：createdByName，只在原结果已授权后补充" />
+  <field key="returnReadMetering.audit.updatedByName" type="TEXT" source="bw_metering_order：updatedByName，只在原结果已授权后补充" />
+  <field key="returnOptionsGROSS.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsGROSS 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsGROSS.noticeId" type="UUID" source="InboundDocumentQueryController.optionsGROSS 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsGROSS.taskId" type="UUID" source="InboundDocumentQueryController.optionsGROSS 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsGROSS.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsGROSS 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsGROSS.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsGROSS 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="returnOptionsEXTERNAL.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsEXTERNAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsEXTERNAL.noticeId" type="UUID" source="InboundDocumentQueryController.optionsEXTERNAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsEXTERNAL.taskId" type="UUID" source="InboundDocumentQueryController.optionsEXTERNAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsEXTERNAL.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsEXTERNAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsEXTERNAL.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsEXTERNAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="returnOptionsDUAL.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsDUAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsDUAL.noticeId" type="UUID" source="InboundDocumentQueryController.optionsDUAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsDUAL.taskId" type="UUID" source="InboundDocumentQueryController.optionsDUAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsDUAL.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsDUAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsDUAL.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsDUAL 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.netKg" type="TEXT" source="来自 InboundMeteringOrderController.RegisterExternalMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 netKg" />
+  <field key="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.source" type="ENUM" source="来自 InboundMeteringOrderController.RegisterExternalMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 source" />
+  <field key="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.taskVersion" type="LONG" source="来自 InboundMeteringOrderController.RegisterExternalMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnRegisterExternal.meteringId" type="UUID" source="InboundMeteringOrderController.registerExternal 的授权用例返回 ResponseEntity&lt;RegisterExternalMeasurementUseCase.ExternalMeasurementRegistration&gt;；授权结果 meteringId" />
+  <field key="returnRegisterExternal.netKg" type="TEXT" source="InboundMeteringOrderController.registerExternal 的授权用例返回 ResponseEntity&lt;RegisterExternalMeasurementUseCase.ExternalMeasurementRegistration&gt;；授权结果 netKg" />
+  <field key="returnRegisterExternal.taskVersion" type="LONG" source="InboundMeteringOrderController.registerExternal 的授权用例返回 ResponseEntity&lt;RegisterExternalMeasurementUseCase.ExternalMeasurementRegistration&gt;；授权结果 taskVersion" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.basis" type="ENUM" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 basis" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.kg" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 gross.kg" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.observedAt" type="TIMESTAMP" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 gross.observedAt" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.station" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 gross.station" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.ticketNo" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 gross.ticketNo" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.steelMeteringNo" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 steelMeteringNo" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.kg" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 tare.kg" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.observedAt" type="TIMESTAMP" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 tare.observedAt" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.station" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 tare.station" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.ticketNo" type="TEXT" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 tare.ticketNo" />
+  <field key="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.taskVersion" type="LONG" source="来自 InboundMeteringOrderController.ConfirmSteelMeasurementRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnConfirmSteel.meteringId" type="UUID" source="InboundMeteringOrderController.confirmSteel 的授权用例返回 ResponseEntity&lt;ConfirmSteelMeasurementUseCase.SteelMeasurement&gt;；授权结果 meteringId" />
+  <field key="returnConfirmSteel.taskVersion" type="LONG" source="InboundMeteringOrderController.confirmSteel 的授权用例返回 ResponseEntity&lt;ConfirmSteelMeasurementUseCase.SteelMeasurement&gt;；授权结果 taskVersion" />
+  <field key="commandPrepare.jobId" type="UUID" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 jobId" />
+  <field key="commandPrepare.reference" type="TEXT" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 reference" />
+  <view name="inputGroundWeighingControllerRecordGroundTareRequest">
+    <bind path="meterVersion" field="inputGroundWeighingControllerRecordGroundTareRequest.meterVersion" />
+    <bind path="taskId" field="metering.taskId" />
+    <bind path="taskVersion" field="inputGroundWeighingControllerRecordGroundTareRequest.taskVersion" />
+    <bind path="ticket.kg" field="inputGroundWeighingControllerRecordGroundTareRequest.ticket.kg" />
+    <bind path="ticket.observedAt" field="inputGroundWeighingControllerRecordGroundTareRequest.ticket.observedAt" />
+    <bind path="ticket.station" field="inputGroundWeighingControllerRecordGroundTareRequest.ticket.station" />
+    <bind path="ticket.ticketNo" field="inputGroundWeighingControllerRecordGroundTareRequest.ticket.ticketNo" />
+  </view>
+  <view name="returnRecordGroundTare">
+    <bind path="meterVersion" field="returnRecordGroundTare.meterVersion" />
+    <bind path="meteringId" field="returnRecordGroundTare.meteringId" />
+    <bind path="netKg" field="returnRecordGroundTare.netKg" />
+    <bind path="state" field="returnRecordGroundTare.state" />
+    <bind path="taskVersion" field="returnRecordGroundTare.taskVersion" />
+  </view>
+  <view name="inputGroundWeighingControllerRecordGroundGrossRequest">
+    <bind path="grossMeteringNo" field="inputGroundWeighingControllerRecordGroundGrossRequest.grossMeteringNo" />
+    <bind path="taskId" field="metering.taskId" />
+    <bind path="taskVersion" field="inputGroundWeighingControllerRecordGroundGrossRequest.taskVersion" />
+    <bind path="ticket.kg" field="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.kg" />
+    <bind path="ticket.observedAt" field="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.observedAt" />
+    <bind path="ticket.station" field="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.station" />
+    <bind path="ticket.ticketNo" field="inputGroundWeighingControllerRecordGroundGrossRequest.ticket.ticketNo" />
+  </view>
+  <view name="returnRecordGroundGross">
+    <bind path="meterVersion" field="returnRecordGroundGross.meterVersion" />
+    <bind path="meteringId" field="returnRecordGroundGross.meteringId" />
+    <bind path="netKg" field="returnRecordGroundGross.netKg" />
+    <bind path="state" field="returnRecordGroundGross.state" />
+    <bind path="taskVersion" field="returnRecordGroundGross.taskVersion" />
+  </view>
+  <view name="returnListMetering">
+    <bind path="rows.createdAt" field="metering.createdAt" />
+    <bind path="rows.grossKg" field="metering.grossKg" />
+    <bind path="rows.id" field="metering.id" />
+    <bind path="rows.method" field="metering.method" />
+    <bind path="rows.number" field="metering.meteringNo" />
+    <bind path="rows.packages" field="metering.packageCount" />
+    <bind path="rows.physicalNetKg" field="metering.actualNetKg" />
+    <bind path="rows.rowVersion" field="metering.rowVersion" />
+    <bind path="rows.status" field="metering.status" />
+    <bind path="rows.tareKg" field="metering.tareKg" />
+    <bind path="rows.taskId" field="metering.taskId" />
+    <bind path="rows.taskVersion" field="returnListMetering.rows.taskVersion" />
+    <bind path="rows.theoreticalKg" field="metering.theoreticalKg" />
+    <bind path="rows.varianceRatio" field="metering.varianceRatio" />
+    <bind path="total" field="returnListMetering.total" />
+  </view>
+  <view name="returnReadMetering">
+    <bind path="createdAt" field="metering.createdAt" />
+    <bind path="grossKg" field="metering.grossKg" />
+    <bind path="id" field="metering.id" />
+    <bind path="method" field="metering.method" />
+    <bind path="number" field="metering.meteringNo" />
+    <bind path="packages" field="metering.packageCount" />
+    <bind path="physicalNetKg" field="metering.actualNetKg" />
+    <bind path="rowVersion" field="metering.rowVersion" />
+    <bind path="status" field="metering.status" />
+    <bind path="tareKg" field="metering.tareKg" />
+    <bind path="taskId" field="metering.taskId" />
+    <bind path="taskVersion" field="returnReadMetering.taskVersion" />
+    <bind path="theoreticalKg" field="metering.theoreticalKg" />
+    <bind path="varianceRatio" field="metering.varianceRatio" />
+    <bind path="audit.createdBy" field="returnReadMetering.audit.createdBy" />
+    <bind path="audit.updatedBy" field="returnReadMetering.audit.updatedBy" />
+    <bind path="audit.createdAt" field="returnReadMetering.audit.createdAt" />
+    <bind path="audit.updatedAt" field="returnReadMetering.audit.updatedAt" />
+    <bind path="audit.createdByName" field="returnReadMetering.audit.createdByName" />
+    <bind path="audit.updatedByName" field="returnReadMetering.audit.updatedByName" />
+  </view>
+  <view name="returnOptionsGROSS">
+    <bind path="meteringVersion" field="returnOptionsGROSS.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsGROSS.noticeId" />
+    <bind path="taskId" field="returnOptionsGROSS.taskId" />
+    <bind path="taskNo" field="returnOptionsGROSS.taskNo" />
+    <bind path="taskVersion" field="returnOptionsGROSS.taskVersion" />
+  </view>
+  <view name="returnOptionsEXTERNAL">
+    <bind path="meteringVersion" field="returnOptionsEXTERNAL.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsEXTERNAL.noticeId" />
+    <bind path="taskId" field="returnOptionsEXTERNAL.taskId" />
+    <bind path="taskNo" field="returnOptionsEXTERNAL.taskNo" />
+    <bind path="taskVersion" field="returnOptionsEXTERNAL.taskVersion" />
+  </view>
+  <view name="returnOptionsDUAL">
+    <bind path="meteringVersion" field="returnOptionsDUAL.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsDUAL.noticeId" />
+    <bind path="taskId" field="returnOptionsDUAL.taskId" />
+    <bind path="taskNo" field="returnOptionsDUAL.taskNo" />
+    <bind path="taskVersion" field="returnOptionsDUAL.taskVersion" />
+  </view>
+  <view name="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest">
+    <bind path="externalReference" field="metering.externalReference" />
+    <bind path="meteringNo" field="metering.meteringNo" />
+    <bind path="netKg" field="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.netKg" />
+    <bind path="source" field="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.source" />
+    <bind path="taskId" field="metering.taskId" />
+    <bind path="taskVersion" field="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest.taskVersion" />
+  </view>
+  <view name="returnRegisterExternal">
+    <bind path="meteringId" field="returnRegisterExternal.meteringId" />
+    <bind path="meteringVersion" field="metering.rowVersion" />
+    <bind path="netKg" field="returnRegisterExternal.netKg" />
+    <bind path="taskVersion" field="returnRegisterExternal.taskVersion" />
+  </view>
+  <view name="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest">
+    <bind path="basis" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.basis" />
+    <bind path="gross.kg" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.kg" />
+    <bind path="gross.observedAt" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.observedAt" />
+    <bind path="gross.station" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.station" />
+    <bind path="gross.ticketNo" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.gross.ticketNo" />
+    <bind path="packages" field="metering.packageCount" />
+    <bind path="steelMeteringNo" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.steelMeteringNo" />
+    <bind path="tare.kg" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.kg" />
+    <bind path="tare.observedAt" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.observedAt" />
+    <bind path="tare.station" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.station" />
+    <bind path="tare.ticketNo" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.tare.ticketNo" />
+    <bind path="taskId" field="metering.taskId" />
+    <bind path="taskVersion" field="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest.taskVersion" />
+    <bind path="theoreticalKg" field="metering.theoreticalKg" />
+  </view>
+  <view name="returnConfirmSteel">
+    <bind path="meteringId" field="returnConfirmSteel.meteringId" />
+    <bind path="meteringVersion" field="metering.rowVersion" />
+    <bind path="packages" field="metering.packageCount" />
+    <bind path="physicalNetKg" field="metering.actualNetKg" />
+    <bind path="taskVersion" field="returnConfirmSteel.taskVersion" />
+    <bind path="theoreticalKg" field="metering.theoreticalKg" />
+    <bind path="varianceRatio" field="metering.varianceRatio" />
+  </view>
+  <view name="returnWorkbenchMeter">
+    <bind path="grossKg" field="metering.grossKg" />
+    <bind path="id" field="metering.id" />
+    <bind path="meteringNo" field="metering.meteringNo" />
+    <bind path="method" field="metering.method" />
+    <bind path="packages" field="metering.packageCount" />
+    <bind path="physicalNetKg" field="metering.actualNetKg" />
+    <bind path="rowVersion" field="metering.rowVersion" />
+    <bind path="status" field="metering.status" />
+    <bind path="tareKg" field="metering.tareKg" />
+    <bind path="theoreticalKg" field="metering.theoreticalKg" />
+    <bind path="varianceRatio" field="metering.varianceRatio" />
+  </view>
+  <view name="commandPrepare">
+    <bind path="jobId" field="commandPrepare.jobId" />
+    <bind path="reference" field="commandPrepare.reference" />
+    <bind path="taskId" field="metering.taskId" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.GroundWeighingController#recordGroundTare" operation="record_tare" input="inputGroundWeighingControllerRecordGroundTareRequest" output="returnRecordGroundTare" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.GroundWeighingController#recordGroundGross" operation="record_gross" input="inputGroundWeighingControllerRecordGroundGrossRequest" output="returnRecordGroundGross" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#listMetering" operation="list_documents" output="returnListMetering" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#readMetering" operation="read_document" output="returnReadMetering" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsGROSS" operation="record_gross" output="returnOptionsGROSS" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsEXTERNAL" operation="register_external" output="returnOptionsEXTERNAL" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsDUAL" operation="confirm_steel" output="returnOptionsDUAL" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundMeteringOrderController#registerExternal" operation="register_external" input="inputInboundMeteringOrderControllerRegisterExternalMeasurementRequest" output="returnRegisterExternal" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundMeteringOrderController#confirmSteel" operation="confirm_steel" input="inputInboundMeteringOrderControllerConfirmSteelMeasurementRequest" output="returnConfirmSteel" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#workbenchMeter" operation="read_workbench_meter" output="returnWorkbenchMeter" />
+  <route handler="event:prepare" operation="prepare" input="commandPrepare" />
+</object>

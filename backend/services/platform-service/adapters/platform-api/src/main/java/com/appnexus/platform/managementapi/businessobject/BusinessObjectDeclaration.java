@@ -9,6 +9,12 @@ import org.springframework.stereotype.Component;
 /** 业务对象配置专用入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
 public final class BusinessObjectDeclaration implements Provider {
+    /** @return 业务对象配置自有表字段来源与全部 31 个操作的读写上限 */
+    @Override
+    public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel() {
+        return java.util.Optional.of(BusinessObjectFieldModel.MODEL);
+    }
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {
@@ -35,11 +41,13 @@ public final class BusinessObjectDeclaration implements Provider {
                     new PageOperation("business-objects/index","/business-objects/workbench","读取扩展及运行日志","Read extensions and runs","GET","/api/business-objects/{type}/studio")),
                 operation("BusinessObject","configureStudio","维护扩展与协作开关","Configure extensions and link","business.object.configuration:manage",
                     new PageOperation("business-objects/index","/business-objects/workbench","维护扩展与协作开关","Configure extensions and link","PUT","/api/business-objects/{type}/studio")),
-                operation("BusinessObject","recordOptions","读取原单补充属性","Read supplemental values","business.object.configuration:manage",
-                    new PageOperation("business-objects/index","/business-objects/workbench","读取原单补充属性","Read supplemental values","GET","/api/business-objects/{type}/studio/{record}")),
-                operation("BusinessObject","saveAttribute","保存原单补充属性","Save supplemental value","business.object.configuration:manage",
-                    new PageOperation("business-objects/index","/business-objects/workbench","保存原单补充属性","Save supplemental value","PUT","/api/business-objects/{type}/studio/{record}")),
-                operation("BusinessObject","runLink","执行跨对象协作","Execute object link","business.object.configuration:manage",
+                operation("BusinessObject","recordOptions","读取原单补充属性","Read supplemental values","",
+                    new PageOperation("business-objects/index","/business-objects/workbench","读取原单补充属性","Read supplemental values","GET","/api/business-objects/{type}/studio/{record}"),
+                    new PageOperation("warehousing/inbound-notices","/warehousing/inbound-notices","入仓通知补充属性","Inbound notice supplemental fields","GET","/api/business-objects/{type}/studio/{record}")),
+                operation("BusinessObject","saveAttribute","保存原单补充属性","Save supplemental value","",
+                    new PageOperation("business-objects/index","/business-objects/workbench","保存原单补充属性","Save supplemental value","PUT","/api/business-objects/{type}/studio/{record}"),
+                    new PageOperation("warehousing/inbound-notices","/warehousing/inbound-notices","入仓通知补充属性","Inbound notice supplemental fields","PUT","/api/business-objects/{type}/studio/{record}")),
+                operation("BusinessObject","runLink","执行跨对象协作","Execute object link","",
                     new PageOperation("business-objects/index","/business-objects/workbench","执行跨对象协作","Execute object link","POST","/api/business-objects/{type}/studio/{record}/runs")),
                 operation("BusinessObject", "relationships", "业务对象配置：查看入口关联", "View page relationships", "business.object.catalog:manage",
                         new PageOperation("platform/business-objects", "/platform/business-objects", "业务对象配置：查看入口关联", "View page relationships", "GET", "/bff/platform/business-objects/{type}/page-relationships")),

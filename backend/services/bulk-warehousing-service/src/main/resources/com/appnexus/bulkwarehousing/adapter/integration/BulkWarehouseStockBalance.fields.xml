@@ -1,0 +1,343 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkWarehouseStockBalance">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="snapshot.id" type="UUID" source="bw_inventory_daily_snapshot.id，库存日快照 UUID" />
+  <field key="snapshot.tenantId" type="UUID" source="bw_inventory_daily_snapshot.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="snapshot.warehouseId" type="UUID" source="bw_inventory_daily_snapshot.warehouse_id，快照所属仓库 UUID，由仓储用例先校验租户和访问权限" />
+  <field key="snapshot.businessDate" type="DATE" source="bw_inventory_daily_snapshot.business_date，按计划时区计算的业务日期，用于每日幂等" />
+  <field key="snapshot.observedAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot.observed_at，实际读取库存的数据库 UTC 时刻" />
+  <field key="snapshot.createdBy" type="UUID" source="bw_inventory_daily_snapshot.created_by，可信创建账号，固定机器主体且无真实账号时为空" />
+  <field key="snapshot.createdAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot.created_at，数据库生成的创建 UTC 时间" />
+  <field key="snapshot.updatedBy" type="UUID" source="bw_inventory_daily_snapshot.updated_by，可信修改账号，固定机器主体且无真实账号时为空" />
+  <field key="snapshot.updatedAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot.updated_at，数据库生成的修改 UTC 时间" />
+  <field key="snapshotLine.id" type="UUID" source="bw_inventory_daily_snapshot_line.id，库存日快照明细 UUID" />
+  <field key="snapshotLine.tenantId" type="UUID" source="bw_inventory_daily_snapshot_line.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="snapshotLine.snapshotId" type="UUID" source="bw_inventory_daily_snapshot_line.snapshot_id，同租户库存日快照 UUID" />
+  <field key="snapshotLine.productId" type="UUID" source="bw_inventory_daily_snapshot_line.product_id，商品 UUID" />
+  <field key="snapshotLine.unitId" type="UUID" source="bw_inventory_daily_snapshot_line.unit_id，库存基础计量单位 UUID" />
+  <field key="snapshotLine.onHandQuantity" type="DECIMAL" source="bw_inventory_daily_snapshot_line.on_hand_quantity，实物在库数量，单位为本行的基础计量单位" />
+  <field key="snapshotLine.pendingQuantity" type="DECIMAL" source="bw_inventory_daily_snapshot_line.pending_quantity，待检数量，单位为本行的基础计量单位" />
+  <field key="snapshotLine.createdBy" type="UUID" source="bw_inventory_daily_snapshot_line.created_by，可信创建账号，固定机器主体且无真实账号时为空" />
+  <field key="snapshotLine.createdAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot_line.created_at，数据库生成的创建 UTC 时间" />
+  <field key="snapshotLine.updatedBy" type="UUID" source="bw_inventory_daily_snapshot_line.updated_by，可信修改账号，固定机器主体且无真实账号时为空" />
+  <field key="snapshotLine.updatedAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot_line.updated_at，数据库生成的修改 UTC 时间" />
+  <field key="stock.tenantId" type="UUID" source="bw_stock_receipt.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="stock.receiptId" type="UUID" source="bw_stock_receipt.receipt_id，来源确认 UUID，同时为该次待检库存身份" />
+  <field key="stock.inboundQuantity" type="DECIMAL" source="bw_stock_receipt.inbound_quantity，不可变的入仓流水数量，基础单位" />
+  <field key="stock.pendingQuantity" type="DECIMAL" source="bw_stock_receipt.pending_quantity，质量待检或冻结保留量，库存基础单位" />
+  <field key="stock.createdBy" type="UUID" source="bw_stock_receipt.created_by，可信库存过账账号 UUID" />
+  <field key="stock.createdAt" type="TIMESTAMP" source="bw_stock_receipt.created_at，数据库生成 UTC 过账时点" />
+  <field key="stock.updatedBy" type="UUID" source="bw_stock_receipt.updated_by，可信最后变更账号 UUID" />
+  <field key="stock.updatedAt" type="TIMESTAMP" source="bw_stock_receipt.updated_at，数据库生成 UTC 最后变更时点" />
+  <field key="stock.shippedQuantity" type="DECIMAL" source="bw_stock_receipt.shipped_quantity，整卷已扣减的账面重量，入仓凭证原值保留" />
+  <field key="stock.currentAreaId" type="UUID" source="bw_stock_receipt.current_area_id，同仓返仓的实际库存库区，历史未变更时沿用入仓快照" />
+  <field key="stock.currentLocationId" type="UUID" source="bw_stock_receipt.current_location_id，同仓返仓的实际库存库位，历史未变更时沿用入仓快照" />
+  <field key="stock.currentWarehouseVersion" type="LONG" source="bw_stock_receipt.current_warehouse_version，实际位置解析采用的仓库版本" />
+  <field key="stock.currentAreaVersion" type="LONG" source="bw_stock_receipt.current_area_version，实际位置解析采用的库区版本" />
+  <field key="stock.currentLocationVersion" type="LONG" source="bw_stock_receipt.current_location_version，实际位置解析采用的库位版本" />
+  <field key="stock.currentWarehouseId" type="UUID" source="bw_stock_receipt.current_warehouse_id，实际在库仓库 UUID，旧库存沿用原接管仓库" />
+  <field key="stock.originWarehouseId" type="UUID" source="bw_stock_receipt.origin_warehouse_id，原接管仓库 UUID，当前仓库缺省时使用" />
+  <field key="stock.originOwnerId" type="UUID" source="bw_stock_receipt.origin_owner_id，通知原货主 UUID，登记未生效时使用" />
+  <field key="stock.titleOwnerId" type="UUID" source="bw_stock_receipt.title_owner_id，库存登记货主 UUID，未登记为空" />
+  <field key="stock.titleEffectiveAt" type="TIMESTAMP" source="bw_stock_receipt.title_effective_at，登记货权的 UTC 生效时间，未登记为空" />
+  <field key="stock.productId" type="UUID" source="bw_stock_receipt.product_id，库存商品 UUID" />
+  <field key="stock.identityKind" type="TEXT" source="bw_stock_receipt.identity_kind，库存商品身份类型，允许 PRODUCT、SPECIFICATION、SKU" />
+  <field key="stock.identityId" type="UUID" source="bw_stock_receipt.identity_id，库存商品身份 UUID" />
+  <field key="stock.unitId" type="UUID" source="bw_stock_receipt.unit_id，库存基础计量单位 UUID" />
+  <field key="stock.receiptBatchNo" type="TEXT" source="bw_stock_receipt.receipt_batch_no，库存批次号，历史未填写时为空" />
+  <field key="stock.serial" type="TEXT" source="bw_stock_receipt.serial，库存卷号，未登记时为空" />
+  <field key="stock.reversedAt" type="TIMESTAMP" source="bw_stock_receipt.reversed_at，已完成整笔冲红的数据库 UTC 时点，历史及未冲红库存为空" />
+  <field key="stock.qualityState" type="TEXT" source="bw_stock_receipt.quality_state，批次质量状态：PENDING_LAB 待化验、QUALIFIED 合格或 QUALITY_FROZEN 冻结" />
+  <field key="stock.qualityVersion" type="INTEGER" source="bw_stock_receipt.quality_version，该作业已应用的质检版本，未判定或历史未知为空" />
+  <field key="stock.qualitySnapshot" type="JSON" source="bw_stock_receipt.quality_snapshot，该批来源覆盖范围的实验室指标、单位和规则快照，未化验为空" />
+  <field key="stock.activeInboundLpn" type="TEXT" source="bw_stock_receipt.active_inbound_lpn，新入库仍在库的 LPN 唯一槽位，忽略大小写，冲红或出完后为空" />
+  <field key="stock.activeLpnWarehouseId" type="UUID" source="bw_stock_receipt.active_lpn_warehouse_id，新 LPN 的库存仓 UUID，位置未移动时沿用原仓" />
+  <field key="stock.id" type="LONG" source="bw_stock_receipt.id，数据库生成的记录主键" />
+  <field key="returnInventory.nextAfterId" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 nextAfterId" />
+  <field key="returnInventory.rows.onHand" type="DECIMAL" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.onHand" />
+  <field key="returnInventory.rows.owner" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.owner" />
+  <field key="returnInventory.rows.ownerId" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.ownerId" />
+  <field key="returnInventory.rows.pending" type="DECIMAL" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.pending" />
+  <field key="returnInventory.rows.product" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.product" />
+  <field key="returnInventory.rows.skuCode" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.skuCode" />
+  <field key="returnInventory.rows.specification" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.specification" />
+  <field key="returnInventory.rows.unit" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.unit" />
+  <field key="returnInventory.rows.warehouse" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.warehouse" />
+  <field key="returnInventory.rows.warehouseId" type="TEXT" source="WarehouseQueryController.inventory 的授权用例返回 WarehouseBalances.OverviewPage；授权结果 rows.warehouseId" />
+  <field key="returnInventory.rows.audit.createdByName" type="TEXT" source="RecordAuditNames 按可信账号解析 rows.audit，只在原结果已授权后补充" />
+  <field key="returnInventory.rows.audit.updatedByName" type="TEXT" source="RecordAuditNames 按可信账号解析 rows.audit，只在原结果已授权后补充" />
+  <field key="returnInboundNotices.rows.appointmentNo" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.appointmentNo" />
+  <field key="returnInboundNotices.rows.approvalState" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.approvalState" />
+  <field key="returnInboundNotices.rows.audit.createdAt" type="TIMESTAMP" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.audit.createdAt" />
+  <field key="returnInboundNotices.rows.audit.createdBy" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.audit.createdBy" />
+  <field key="returnInboundNotices.rows.audit.updatedAt" type="TIMESTAMP" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.audit.updatedAt" />
+  <field key="returnInboundNotices.rows.audit.updatedBy" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.audit.updatedBy" />
+  <field key="returnInboundNotices.rows.completedQuantity" type="DECIMAL" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.completedQuantity" />
+  <field key="returnInboundNotices.rows.documentNo" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.documentNo" />
+  <field key="returnInboundNotices.rows.driver.driverIdNumber" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.driver.driverIdNumber" />
+  <field key="returnInboundNotices.rows.driver.driverName" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.driver.driverName" />
+  <field key="returnInboundNotices.rows.driver.driverPhone" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.driver.driverPhone" />
+  <field key="returnInboundNotices.rows.evidenceId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.evidenceId" />
+  <field key="returnInboundNotices.rows.expectedArrivalAt" type="TIMESTAMP" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.expectedArrivalAt" />
+  <field key="returnInboundNotices.rows.flowVersion" type="INTEGER" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.flowVersion" />
+  <field key="returnInboundNotices.rows.issuedAt" type="TIMESTAMP" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.issuedAt" />
+  <field key="returnInboundNotices.rows.noticeId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.noticeId" />
+  <field key="returnInboundNotices.rows.otherOwnerId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.otherOwnerId" />
+  <field key="returnInboundNotices.rows.ownerId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.ownerId" />
+  <field key="returnInboundNotices.rows.parentId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.parentId" />
+  <field key="returnInboundNotices.rows.plannedConveyance" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.plannedConveyance" />
+  <field key="returnInboundNotices.rows.productId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.productId" />
+  <field key="returnInboundNotices.rows.quantity" type="DECIMAL" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.quantity" />
+  <field key="returnInboundNotices.rows.remark" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.remark" />
+  <field key="returnInboundNotices.rows.reserved" type="DECIMAL" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.reserved" />
+  <field key="returnInboundNotices.rows.status" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.status" />
+  <field key="returnInboundNotices.rows.unitId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.unitId" />
+  <field key="returnInboundNotices.rows.vehicleNumber" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.vehicleNumber" />
+  <field key="returnInboundNotices.rows.version" type="LONG" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.version" />
+  <field key="returnInboundNotices.rows.warehouseId" type="TEXT" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 rows.warehouseId" />
+  <field key="returnInboundNotices.total" type="LONG" source="WarehouseQueryController.inboundNotices 的授权用例返回 WarehouseBalances.NoticePage；授权结果 total" />
+  <field key="returnInboundNotices.rows.audit.createdByName" type="TEXT" source="RecordAuditNames 按可信账号解析 rows.audit，只在原结果已授权后补充" />
+  <field key="returnInboundNotices.rows.audit.updatedByName" type="TEXT" source="RecordAuditNames 按可信账号解析 rows.audit，只在原结果已授权后补充" />
+  <field key="returnInboundNotices.rows.warehouseName" type="TEXT" source="引用 warehouseId，通过 warehouse 授权解析，只在原结果已授权后补充" />
+  <field key="returnInboundNotices.rows.ownerName" type="TEXT" source="引用 ownerId，通过 partner 授权解析，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.hasMore" type="BOOLEAN" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 hasMore" />
+  <field key="returnInventorySnapshot.lines.onHand" type="TEXT" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 lines.onHand" />
+  <field key="returnInventorySnapshot.lines.pending" type="TEXT" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 lines.pending" />
+  <field key="returnInventorySnapshot.lines.productName" type="TEXT" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 lines.productName" />
+  <field key="returnInventorySnapshot.lines.unitName" type="TEXT" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 lines.unitName" />
+  <field key="returnInventorySnapshot.warehouseName" type="TEXT" source="WarehouseQueryController.inventorySnapshot 的授权用例返回 WarehouseInventorySnapshotUseCase.Detail；授权结果 warehouseName" />
+  <field key="returnInventorySnapshot.audit.createdBy" type="UUID" source="bw_inventory_daily_snapshot：createdBy，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.audit.updatedBy" type="UUID" source="bw_inventory_daily_snapshot：updatedBy，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.audit.createdAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot：createdAt，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.audit.updatedAt" type="TIMESTAMP" source="bw_inventory_daily_snapshot：updatedAt，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.audit.createdByName" type="TEXT" source="bw_inventory_daily_snapshot：createdByName，只在原结果已授权后补充" />
+  <field key="returnInventorySnapshot.audit.updatedByName" type="TEXT" source="bw_inventory_daily_snapshot：updatedByName，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.driverRestrictions.driverIdNumber" type="FIELDSMODE" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 driverRestrictions.driverIdNumber" />
+  <field key="returnWarehouseDocument.driverRestrictions.driverName" type="FIELDSMODE" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 driverRestrictions.driverName" />
+  <field key="returnWarehouseDocument.driverRestrictions.driverPhone" type="FIELDSMODE" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 driverRestrictions.driverPhone" />
+  <field key="returnWarehouseDocument.header.appointmentNo" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.appointmentNo" />
+  <field key="returnWarehouseDocument.header.approvalState" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.approvalState" />
+  <field key="returnWarehouseDocument.header.audit.createdAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.audit.createdAt" />
+  <field key="returnWarehouseDocument.header.audit.createdBy" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.audit.createdBy" />
+  <field key="returnWarehouseDocument.header.audit.updatedAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.audit.updatedAt" />
+  <field key="returnWarehouseDocument.header.audit.updatedBy" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.audit.updatedBy" />
+  <field key="returnWarehouseDocument.header.completedQuantity" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.completedQuantity" />
+  <field key="returnWarehouseDocument.header.documentNo" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.documentNo" />
+  <field key="returnWarehouseDocument.header.driver.driverIdNumber" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.driver.driverIdNumber" />
+  <field key="returnWarehouseDocument.header.driver.driverName" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.driver.driverName" />
+  <field key="returnWarehouseDocument.header.driver.driverPhone" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.driver.driverPhone" />
+  <field key="returnWarehouseDocument.header.evidenceId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.evidenceId" />
+  <field key="returnWarehouseDocument.header.expectedArrivalAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.expectedArrivalAt" />
+  <field key="returnWarehouseDocument.header.flowVersion" type="INTEGER" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.flowVersion" />
+  <field key="returnWarehouseDocument.header.issuedAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.issuedAt" />
+  <field key="returnWarehouseDocument.header.noticeId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.noticeId" />
+  <field key="returnWarehouseDocument.header.otherOwnerId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.otherOwnerId" />
+  <field key="returnWarehouseDocument.header.ownerId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.ownerId" />
+  <field key="returnWarehouseDocument.header.parentId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.parentId" />
+  <field key="returnWarehouseDocument.header.plannedConveyance" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.plannedConveyance" />
+  <field key="returnWarehouseDocument.header.productId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.productId" />
+  <field key="returnWarehouseDocument.header.quantity" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.quantity" />
+  <field key="returnWarehouseDocument.header.remark" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.remark" />
+  <field key="returnWarehouseDocument.header.reserved" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.reserved" />
+  <field key="returnWarehouseDocument.header.status" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.status" />
+  <field key="returnWarehouseDocument.header.unitId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.unitId" />
+  <field key="returnWarehouseDocument.header.vehicleNumber" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.vehicleNumber" />
+  <field key="returnWarehouseDocument.header.version" type="LONG" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.version" />
+  <field key="returnWarehouseDocument.header.warehouseId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 header.warehouseId" />
+  <field key="returnWarehouseDocument.lines.approvedQuantity" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.approvedQuantity" />
+  <field key="returnWarehouseDocument.lines.audit.createdAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.audit.createdAt" />
+  <field key="returnWarehouseDocument.lines.audit.createdBy" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.audit.createdBy" />
+  <field key="returnWarehouseDocument.lines.audit.updatedAt" type="TIMESTAMP" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.audit.updatedAt" />
+  <field key="returnWarehouseDocument.lines.audit.updatedBy" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.audit.updatedBy" />
+  <field key="returnWarehouseDocument.lines.contractNo" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.contractNo" />
+  <field key="returnWarehouseDocument.lines.hasCapacity" type="BOOLEAN" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.hasCapacity" />
+  <field key="returnWarehouseDocument.lines.id" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.id" />
+  <field key="returnWarehouseDocument.lines.identityId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.identityId" />
+  <field key="returnWarehouseDocument.lines.identityKind" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.identityKind" />
+  <field key="returnWarehouseDocument.lines.plannedQuantity" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.plannedQuantity" />
+  <field key="returnWarehouseDocument.lines.productId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.productId" />
+  <field key="returnWarehouseDocument.lines.productVersion" type="LONG" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.productVersion" />
+  <field key="returnWarehouseDocument.lines.receivedQuantity" type="DECIMAL" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.receivedQuantity" />
+  <field key="returnWarehouseDocument.lines.remark" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.remark" />
+  <field key="returnWarehouseDocument.lines.unitId" type="TEXT" source="WarehouseQueryController.warehouseDocument 的授权用例返回 WarehouseBalances.DocumentDetail；授权结果 lines.unitId" />
+  <field key="returnWarehouseDocument.header.audit.createdByName" type="TEXT" source="RecordAuditNames 按可信账号解析 header.audit，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.audit.updatedByName" type="TEXT" source="RecordAuditNames 按可信账号解析 header.audit，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.lines.audit.createdByName" type="TEXT" source="RecordAuditNames 按可信账号解析 lines.audit，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.lines.audit.updatedByName" type="TEXT" source="RecordAuditNames 按可信账号解析 lines.audit，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.warehouseName" type="TEXT" source="引用 warehouseId，通过 warehouse 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.ownerName" type="TEXT" source="引用 ownerId，通过 partner 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.otherOwnerName" type="TEXT" source="引用 otherOwnerId，通过 partner 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.productName" type="TEXT" source="引用 productId，通过 product 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.header.unitName" type="TEXT" source="引用 unitId，通过 product-unit 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.lines.productName" type="TEXT" source="引用 productId，通过 product 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.lines.identityName" type="TEXT" source="引用 identityId，通过 product-sku 授权解析，只在原结果已授权后补充" />
+  <field key="returnWarehouseDocument.lines.unitName" type="TEXT" source="引用 unitId，通过 product-unit 授权解析，只在原结果已授权后补充" />
+  <field key="commandCapture_daily_snapshot.accountId" type="UUID" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；请求输入 accountId" />
+  <field key="commandCapture_daily_snapshot.tenantId" type="UUID" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；请求输入 tenantId" />
+  <field key="commandCapture_daily_snapshot.triggerAt" type="TIMESTAMP" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；请求输入 triggerAt" />
+  <field key="commandCapture_daily_snapshot.warehouseId" type="UUID" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；请求输入 warehouseId" />
+  <field key="commandCapture_daily_snapshot.zone" type="TEXT" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；请求输入 zone" />
+  <field key="resultCapture_daily_snapshot.businessDate" type="DATE" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；授权结果 businessDate" />
+  <field key="resultCapture_daily_snapshot.id" type="UUID" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；授权结果 id" />
+  <field key="resultCapture_daily_snapshot.observedAt" type="TIMESTAMP" source="WarehouseInventorySnapshotUseCase.capture 的受信调度参数和数据库快照回执；授权结果 observedAt" />
+  <view name="returnInventory">
+    <bind path="nextAfterId" field="returnInventory.nextAfterId" />
+    <bind path="rows.audit.createdAt" field="stock.createdAt" />
+    <bind path="rows.audit.createdBy" field="stock.createdBy" />
+    <bind path="rows.audit.updatedAt" field="stock.updatedAt" />
+    <bind path="rows.audit.updatedBy" field="stock.updatedBy" />
+    <bind path="rows.identityId" field="stock.identityId" />
+    <bind path="rows.onHand" field="returnInventory.rows.onHand" />
+    <bind path="rows.owner" field="returnInventory.rows.owner" />
+    <bind path="rows.ownerId" field="returnInventory.rows.ownerId" />
+    <bind path="rows.pending" field="returnInventory.rows.pending" />
+    <bind path="rows.product" field="returnInventory.rows.product" />
+    <bind path="rows.productId" field="stock.productId" />
+    <bind path="rows.receiptBatchNo" field="stock.receiptBatchNo" />
+    <bind path="rows.receiptId" field="stock.receiptId" />
+    <bind path="rows.serial" field="stock.serial" />
+    <bind path="rows.skuCode" field="returnInventory.rows.skuCode" />
+    <bind path="rows.specification" field="returnInventory.rows.specification" />
+    <bind path="rows.unit" field="returnInventory.rows.unit" />
+    <bind path="rows.unitId" field="stock.unitId" />
+    <bind path="rows.warehouse" field="returnInventory.rows.warehouse" />
+    <bind path="rows.warehouseId" field="returnInventory.rows.warehouseId" />
+    <bind path="rows.audit.createdByName" field="returnInventory.rows.audit.createdByName" />
+    <bind path="rows.audit.updatedByName" field="returnInventory.rows.audit.updatedByName" />
+  </view>
+  <view name="returnInboundNotices">
+    <bind path="rows.appointmentNo" field="returnInboundNotices.rows.appointmentNo" />
+    <bind path="rows.approvalState" field="returnInboundNotices.rows.approvalState" />
+    <bind path="rows.audit.createdAt" field="returnInboundNotices.rows.audit.createdAt" />
+    <bind path="rows.audit.createdBy" field="returnInboundNotices.rows.audit.createdBy" />
+    <bind path="rows.audit.updatedAt" field="returnInboundNotices.rows.audit.updatedAt" />
+    <bind path="rows.audit.updatedBy" field="returnInboundNotices.rows.audit.updatedBy" />
+    <bind path="rows.completedQuantity" field="returnInboundNotices.rows.completedQuantity" />
+    <bind path="rows.documentNo" field="returnInboundNotices.rows.documentNo" />
+    <bind path="rows.driver.driverIdNumber" field="returnInboundNotices.rows.driver.driverIdNumber" />
+    <bind path="rows.driver.driverName" field="returnInboundNotices.rows.driver.driverName" />
+    <bind path="rows.driver.driverPhone" field="returnInboundNotices.rows.driver.driverPhone" />
+    <bind path="rows.evidenceId" field="returnInboundNotices.rows.evidenceId" />
+    <bind path="rows.expectedArrivalAt" field="returnInboundNotices.rows.expectedArrivalAt" />
+    <bind path="rows.flowVersion" field="returnInboundNotices.rows.flowVersion" />
+    <bind path="rows.issuedAt" field="returnInboundNotices.rows.issuedAt" />
+    <bind path="rows.noticeId" field="returnInboundNotices.rows.noticeId" />
+    <bind path="rows.otherOwnerId" field="returnInboundNotices.rows.otherOwnerId" />
+    <bind path="rows.ownerId" field="returnInboundNotices.rows.ownerId" />
+    <bind path="rows.parentId" field="returnInboundNotices.rows.parentId" />
+    <bind path="rows.plannedConveyance" field="returnInboundNotices.rows.plannedConveyance" />
+    <bind path="rows.productId" field="returnInboundNotices.rows.productId" />
+    <bind path="rows.quantity" field="returnInboundNotices.rows.quantity" />
+    <bind path="rows.remark" field="returnInboundNotices.rows.remark" />
+    <bind path="rows.reserved" field="returnInboundNotices.rows.reserved" />
+    <bind path="rows.status" field="returnInboundNotices.rows.status" />
+    <bind path="rows.unitId" field="returnInboundNotices.rows.unitId" />
+    <bind path="rows.vehicleNumber" field="returnInboundNotices.rows.vehicleNumber" />
+    <bind path="rows.version" field="returnInboundNotices.rows.version" />
+    <bind path="rows.warehouseId" field="returnInboundNotices.rows.warehouseId" />
+    <bind path="total" field="returnInboundNotices.total" />
+    <bind path="rows.audit.createdByName" field="returnInboundNotices.rows.audit.createdByName" />
+    <bind path="rows.audit.updatedByName" field="returnInboundNotices.rows.audit.updatedByName" />
+    <bind path="rows.warehouseName" field="returnInboundNotices.rows.warehouseName" />
+    <bind path="rows.ownerName" field="returnInboundNotices.rows.ownerName" />
+  </view>
+  <view name="returnInventorySnapshot">
+    <bind path="businessDate" field="snapshot.businessDate" />
+    <bind path="hasMore" field="returnInventorySnapshot.hasMore" />
+    <bind path="id" field="snapshot.id" />
+    <bind path="lines.onHand" field="returnInventorySnapshot.lines.onHand" />
+    <bind path="lines.pending" field="returnInventorySnapshot.lines.pending" />
+    <bind path="lines.productId" field="snapshotLine.productId" />
+    <bind path="lines.productName" field="returnInventorySnapshot.lines.productName" />
+    <bind path="lines.unitId" field="snapshotLine.unitId" />
+    <bind path="lines.unitName" field="returnInventorySnapshot.lines.unitName" />
+    <bind path="observedAt" field="snapshot.observedAt" />
+    <bind path="warehouseId" field="snapshot.warehouseId" />
+    <bind path="warehouseName" field="returnInventorySnapshot.warehouseName" />
+    <bind path="audit.createdBy" field="returnInventorySnapshot.audit.createdBy" />
+    <bind path="audit.updatedBy" field="returnInventorySnapshot.audit.updatedBy" />
+    <bind path="audit.createdAt" field="returnInventorySnapshot.audit.createdAt" />
+    <bind path="audit.updatedAt" field="returnInventorySnapshot.audit.updatedAt" />
+    <bind path="audit.createdByName" field="returnInventorySnapshot.audit.createdByName" />
+    <bind path="audit.updatedByName" field="returnInventorySnapshot.audit.updatedByName" />
+  </view>
+  <view name="returnWarehouseDocument">
+    <bind path="driverRestrictions.driverIdNumber" field="returnWarehouseDocument.driverRestrictions.driverIdNumber" />
+    <bind path="driverRestrictions.driverName" field="returnWarehouseDocument.driverRestrictions.driverName" />
+    <bind path="driverRestrictions.driverPhone" field="returnWarehouseDocument.driverRestrictions.driverPhone" />
+    <bind path="header.appointmentNo" field="returnWarehouseDocument.header.appointmentNo" />
+    <bind path="header.approvalState" field="returnWarehouseDocument.header.approvalState" />
+    <bind path="header.audit.createdAt" field="returnWarehouseDocument.header.audit.createdAt" />
+    <bind path="header.audit.createdBy" field="returnWarehouseDocument.header.audit.createdBy" />
+    <bind path="header.audit.updatedAt" field="returnWarehouseDocument.header.audit.updatedAt" />
+    <bind path="header.audit.updatedBy" field="returnWarehouseDocument.header.audit.updatedBy" />
+    <bind path="header.completedQuantity" field="returnWarehouseDocument.header.completedQuantity" />
+    <bind path="header.documentNo" field="returnWarehouseDocument.header.documentNo" />
+    <bind path="header.driver.driverIdNumber" field="returnWarehouseDocument.header.driver.driverIdNumber" />
+    <bind path="header.driver.driverName" field="returnWarehouseDocument.header.driver.driverName" />
+    <bind path="header.driver.driverPhone" field="returnWarehouseDocument.header.driver.driverPhone" />
+    <bind path="header.evidenceId" field="returnWarehouseDocument.header.evidenceId" />
+    <bind path="header.expectedArrivalAt" field="returnWarehouseDocument.header.expectedArrivalAt" />
+    <bind path="header.flowVersion" field="returnWarehouseDocument.header.flowVersion" />
+    <bind path="header.issuedAt" field="returnWarehouseDocument.header.issuedAt" />
+    <bind path="header.noticeId" field="returnWarehouseDocument.header.noticeId" />
+    <bind path="header.otherOwnerId" field="returnWarehouseDocument.header.otherOwnerId" />
+    <bind path="header.ownerId" field="returnWarehouseDocument.header.ownerId" />
+    <bind path="header.parentId" field="returnWarehouseDocument.header.parentId" />
+    <bind path="header.plannedConveyance" field="returnWarehouseDocument.header.plannedConveyance" />
+    <bind path="header.productId" field="returnWarehouseDocument.header.productId" />
+    <bind path="header.quantity" field="returnWarehouseDocument.header.quantity" />
+    <bind path="header.remark" field="returnWarehouseDocument.header.remark" />
+    <bind path="header.reserved" field="returnWarehouseDocument.header.reserved" />
+    <bind path="header.status" field="returnWarehouseDocument.header.status" />
+    <bind path="header.unitId" field="returnWarehouseDocument.header.unitId" />
+    <bind path="header.vehicleNumber" field="returnWarehouseDocument.header.vehicleNumber" />
+    <bind path="header.version" field="returnWarehouseDocument.header.version" />
+    <bind path="header.warehouseId" field="returnWarehouseDocument.header.warehouseId" />
+    <bind path="lines.approvedQuantity" field="returnWarehouseDocument.lines.approvedQuantity" />
+    <bind path="lines.audit.createdAt" field="returnWarehouseDocument.lines.audit.createdAt" />
+    <bind path="lines.audit.createdBy" field="returnWarehouseDocument.lines.audit.createdBy" />
+    <bind path="lines.audit.updatedAt" field="returnWarehouseDocument.lines.audit.updatedAt" />
+    <bind path="lines.audit.updatedBy" field="returnWarehouseDocument.lines.audit.updatedBy" />
+    <bind path="lines.contractNo" field="returnWarehouseDocument.lines.contractNo" />
+    <bind path="lines.hasCapacity" field="returnWarehouseDocument.lines.hasCapacity" />
+    <bind path="lines.id" field="returnWarehouseDocument.lines.id" />
+    <bind path="lines.identityId" field="returnWarehouseDocument.lines.identityId" />
+    <bind path="lines.identityKind" field="returnWarehouseDocument.lines.identityKind" />
+    <bind path="lines.plannedQuantity" field="returnWarehouseDocument.lines.plannedQuantity" />
+    <bind path="lines.productId" field="returnWarehouseDocument.lines.productId" />
+    <bind path="lines.productVersion" field="returnWarehouseDocument.lines.productVersion" />
+    <bind path="lines.receivedQuantity" field="returnWarehouseDocument.lines.receivedQuantity" />
+    <bind path="lines.remark" field="returnWarehouseDocument.lines.remark" />
+    <bind path="lines.unitId" field="returnWarehouseDocument.lines.unitId" />
+    <bind path="header.audit.createdByName" field="returnWarehouseDocument.header.audit.createdByName" />
+    <bind path="header.audit.updatedByName" field="returnWarehouseDocument.header.audit.updatedByName" />
+    <bind path="lines.audit.createdByName" field="returnWarehouseDocument.lines.audit.createdByName" />
+    <bind path="lines.audit.updatedByName" field="returnWarehouseDocument.lines.audit.updatedByName" />
+    <bind path="header.warehouseName" field="returnWarehouseDocument.header.warehouseName" />
+    <bind path="header.ownerName" field="returnWarehouseDocument.header.ownerName" />
+    <bind path="header.otherOwnerName" field="returnWarehouseDocument.header.otherOwnerName" />
+    <bind path="header.productName" field="returnWarehouseDocument.header.productName" />
+    <bind path="header.unitName" field="returnWarehouseDocument.header.unitName" />
+    <bind path="lines.productName" field="returnWarehouseDocument.lines.productName" />
+    <bind path="lines.identityName" field="returnWarehouseDocument.lines.identityName" />
+    <bind path="lines.unitName" field="returnWarehouseDocument.lines.unitName" />
+  </view>
+  <view name="commandCapture_daily_snapshot">
+    <bind path="accountId" field="commandCapture_daily_snapshot.accountId" />
+    <bind path="tenantId" field="commandCapture_daily_snapshot.tenantId" />
+    <bind path="triggerAt" field="commandCapture_daily_snapshot.triggerAt" />
+    <bind path="warehouseId" field="commandCapture_daily_snapshot.warehouseId" />
+    <bind path="zone" field="commandCapture_daily_snapshot.zone" />
+  </view>
+  <view name="resultCapture_daily_snapshot">
+    <bind path="businessDate" field="resultCapture_daily_snapshot.businessDate" />
+    <bind path="id" field="resultCapture_daily_snapshot.id" />
+    <bind path="observedAt" field="resultCapture_daily_snapshot.observedAt" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.WarehouseQueryController#inventory" operation="read_overview" output="returnInventory" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.WarehouseQueryController#inboundNotices" operation="list_inbound_notices" output="returnInboundNotices" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.WarehouseQueryController#inventorySnapshot" operation="read_daily_snapshot" output="returnInventorySnapshot" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.WarehouseQueryController#warehouseDocument" operation="read_document" output="returnWarehouseDocument" />
+  <route handler="scheduled:capture" operation="capture_daily_snapshot" input="commandCapture_daily_snapshot" output="resultCapture_daily_snapshot" />
+</object>

@@ -107,6 +107,49 @@ public final class TenantSqlInterceptor implements Interceptor {
             }
             return;
         }
+        if(guard.writeOperationAuditAppend()){
+            String expected = """
+                INSERT INTO write_operation_audit(tenant_id,actor_id,operation_id,http_method,route_pattern,target_id,
+                    request_key,trace_id,outcome,reason_code,response_status,response_time_ms,created_by,updated_by)
+                SELECT UUID_TO_BIN(?),UUID_TO_BIN(?),?,?,
+                    ?,?,UUID_TO_BIN(?),?,
+                    ?,?,?,?,UUID_TO_BIN(?),UUID_TO_BIN(?)
+                WHERE NOT EXISTS(SELECT 1 FROM platform_administration_audit WHERE request_key=UUID_TO_BIN(?))
+                  AND NOT EXISTS(SELECT 1 FROM tenant_parameter_audit WHERE request_key=UUID_TO_BIN(?))
+                  AND NOT EXISTS(SELECT 1 FROM access_authorization_audit WHERE request_key=UUID_TO_BIN(?)
+                      AND action IN ('ACCOUNT_ROLES_REPLACED','MEMBER_ROLES_REPLACED'))
+                  AND NOT EXISTS(SELECT 1 FROM integration_call_audit WHERE request_key=UUID_TO_BIN(?))
+                  AND NOT EXISTS(SELECT 1 FROM request_failure_audit WHERE request_key=UUID_TO_BIN(?))
+                  AND NOT EXISTS(SELECT 1 FROM write_operation_audit WHERE request_key=UUID_TO_BIN(?))
+                """;
+            var expectedBindings = List.of(
+                "tenant", "actor",
+                "outcome.operation.operationId", "outcome.operation.httpMethod",
+                "outcome.operation.routePattern", "outcome.operation.targetId",
+                "outcome.requestKey", "outcome.traceId",
+                "outcome.outcome", "outcome.reasonCode", "outcome.status", "outcome.elapsedMs",
+                "actor", "actor",
+                "outcome.requestKey", "outcome.requestKey", "outcome.requestKey",
+                "outcome.requestKey", "outcome.requestKey", "outcome.requestKey"
+            );
+            var bindings = sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList();
+            var current = com.appnexus.platform.audit.AuditRequestContext.current();
+            Object rawOutcome = parameters.getValue("outcome");
+            Object rawTenant = parameters.getValue("tenant");
+            Object rawActor = parameters.getValue("actor");
+            boolean validContext = current != null
+                && rawOutcome instanceof com.appnexus.platform.audit.AuditRequestContext.WriteOutcome outcome
+                && current.getRequestKey().equals(outcome.requestKey())
+                && current.getTraceId().equals(outcome.traceId())
+                && Objects.equals(rawActor, outcome.operation().actor().toString())
+                && Objects.equals(rawTenant, outcome.operation().tenant() == null ? null : outcome.operation().tenant().toString());
+            if (select || !validContext
+                    || !sql.getSql().strip().replaceAll("\\s+", " ").equals(expected.strip().replaceAll("\\s+", " "))
+                    || !bindings.equals(expectedBindings)) {
+                throw new SecurityException("WRITE_OPERATION_AUDIT_SQL_INVALID");
+            }
+            return;
+        }
         if(!guard.platformActor().isEmpty()){
             String path=guard.platformActor();
             var trustedActor = (guard.platformUpdate() || guard.platformInsert()) ? auditActor.getIfAvailable() : null;

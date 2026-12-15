@@ -38,29 +38,45 @@ public final class PrintOutputCommandRuntime implements BusinessObjectCommandRun
         return switch(request.operationCode()){
             case "inspect" -> {
                 if(!(input instanceof InspectOptions options))throw unavailable();
-                yield PrintCommandSupport.result(()->inspect(trusted,request.objectId(),options));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintOutputDeclaration.FIELDS;
+                    fields.check("inspect",request.command()==null?Map.of():request.command());
+                    return PrintOutputDeclaration.checks(inspect(trusted,request.objectId(),options));
+                });
             }
             case "readStatus" -> {
                 if(!PrintOutputDeclaration.PERSON_STATUS_ENTRY.equals(request.operationId())
                     ||!(input instanceof StatusOptions))throw unavailable();
-                yield PrintCommandSupport.result(()->outputs.status(trusted,request.objectId()));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintOutputDeclaration.FIELDS;
+                    fields.check("readStatus",request.command()==null?Map.of():request.command());
+                    return fields.row("readStatus",outputs.status(trusted,request.objectId()),"");
+                });
             }
             case "create" -> {
                 if(!(input instanceof DocumentOutputRequest options))throw unavailable();
-                yield PrintCommandSupport.result(()->outputs.document(trusted,request.objectId(),options));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintOutputDeclaration.FIELDS;
+                    fields.check("create",request.command()==null?Map.of():request.command());
+                    return fields.row("create",outputs.document(trusted,request.objectId(),options),"");
+                });
             }
             case "confirm" -> {
                 // 原主入口属于外部调用。人员公共命令只能使用原人员 API 的稳定入口别名。
                 if(!PrintOutputDeclaration.PERSON_CONFIRM_ENTRY.equals(request.operationId())
                     ||!(input instanceof ConfirmOptions options))throw unavailable();
-                yield PrintCommandSupport.result(()->outputs.confirm(trusted,request.objectId(),options.deviceId()));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintOutputDeclaration.FIELDS;
+                    fields.check("confirm",request.command()==null?Map.of():request.command());
+                    return fields.row("confirm",outputs.confirm(trusted,request.objectId(),options.deviceId()),"");
+                });
             }
             default -> throw unavailable();
         };
     }
 
     // 复用原分层预检。公共命令对缺失配置明确失败，暂时离线仍是只读诊断。
-    private Object inspect(PrintContext context,String document,InspectOptions options){
+    private java.util.List<com.appnexus.printing.api.PrintData.TargetCheck> inspect(PrintContext context,String document,InspectOptions options){
         var checks=outputs.preflight(context,document,options.mode(),options.deviceId());
         for(var check:checks){
             switch(check.reason()){

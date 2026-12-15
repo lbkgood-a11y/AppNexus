@@ -200,9 +200,9 @@ public interface BusinessObjectManagement extends BusinessObjectBindings, Intera
   /** 新增字段或调整明确开放的关联。 */
   void configureStudio(Context c,String type,Extension input);
   /** 按真实来源记录授权返回补充属性与可用参数。 */
-  Map<String,Object> recordOptions(Context c,String type,UUID record);
+  Map<String,Object> recordOptions(Context c,String type,UUID record,boolean supplementalOnly);
   /** 校验字段定义及修订号后保存补充属性。 */
-  UUID saveAttribute(Context c,String type,UUID record,Attribute input);
+  UUID saveAttribute(Context c,String type,UUID record,Attribute input,boolean supplementalOnly);
   /** 按指定配置修订号执行已开放的业务操作，返回目标记录键。 */
   UUID runLink(Context c,String type,UUID record,long revision,LinkInput input);
 

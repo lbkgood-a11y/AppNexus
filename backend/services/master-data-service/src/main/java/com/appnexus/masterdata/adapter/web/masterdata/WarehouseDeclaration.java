@@ -9,7 +9,13 @@ import org.springframework.stereotype.Component;
 
 /** 仓库管理专用入口的唯一对象声明；标准 CRUD 使用平台门禁，字典范围和字段保护沿用现有策略。 */
 @Component
+@org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
 public final class WarehouseDeclaration implements Provider {
+    /** @return 主档、明细与来源，受保护字段提示以同一对象的数据权限声明为准 */
+    @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel(){
+        return java.util.Optional.of(com.appnexus.masterdata.api.masterdata.MasterProfileFields.build(com.appnexus.masterdata.api.masterdata.MasterData.Kind.WAREHOUSE,descriptor().dataAccess()));
+    }
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {

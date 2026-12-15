@@ -12,6 +12,7 @@ public final class BusinessObjectPlatformBridge implements BusinessObjectPlatfor
   private final AccessPlanning planning;
   private final RowAccessControl rows;
   private final FieldProtection fields;
+  private final tools.jackson.databind.json.JsonMapper json;
   private final org.springframework.beans.factory.ObjectProvider<BusinessObjects.Provider> objects;
   private final PlatformAdministration platform;
   private final TenantAccess tenants;
@@ -32,7 +33,7 @@ public final class BusinessObjectPlatformBridge implements BusinessObjectPlatfor
    * @param personnel 选定人员与组织的实时任职关系验证
    * @param objects 延迟读取唯一对象声明，避免安全桥接与业务装配循环
    */
-  public BusinessObjectPlatformBridge(PlatformAdministration platform,TenantAccess tenants,AccessAuthorization access,TenantDirectory directory,IntegrationClients integrations,org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository clients,AccessPlanning planning,RowAccessControl rows,FieldProtection fields,org.springframework.beans.factory.ObjectProvider<BusinessObjects.Provider> objects){this.platform=platform;this.tenants=tenants;this.access=access;this.directory=directory;this.integrations=integrations;this.clients=clients;this.planning=planning;this.rows=rows;this.fields=fields;this.objects=objects;}
+  public BusinessObjectPlatformBridge(PlatformAdministration platform,TenantAccess tenants,AccessAuthorization access,TenantDirectory directory,IntegrationClients integrations,org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository clients,AccessPlanning planning,RowAccessControl rows,FieldProtection fields,org.springframework.beans.factory.ObjectProvider<BusinessObjects.Provider> objects,tools.jackson.databind.json.JsonMapper json){this.json=json;this.platform=platform;this.tenants=tenants;this.access=access;this.directory=directory;this.integrations=integrations;this.clients=clients;this.planning=planning;this.rows=rows;this.fields=fields;this.objects=objects;}
   /** 所有通用能力共用目标对象操作准入；对象存取仍执行行范围和字段限制。 */
   @Override public boolean operationAllowed(BusinessObjects.Context c,String operationId,String permissionCode){
     // 合作方的解析资格不等于业务执行权；本入口只接受统一模型中的真实账号主体。
@@ -113,4 +114,13 @@ public final class BusinessObjectPlatformBridge implements BusinessObjectPlatfor
     return tenants.available(UUID.fromString(c.actorId())).stream().filter(m->tenant.equals(m.tenantId()))
         .map(m->m.memberId().toString()).findFirst().orElseThrow(SecurityException::new);
   }
-}
+  @Override public Map<String,Object> commandProjection(BusinessObjects.Context context,boolean platformEntry,
+          ObjectFieldRoutes.Route route,Map<String,Object> output){
+    if(output.isEmpty())return Map.of();
+    var account=UUID.fromString(context.actorId());
+    var subject=platformEntry?AccessAuthorization.Subject.platform(account):
+            AccessAuthorization.Subject.tenant(account,UUID.fromString(context.tenantId()),UUID.fromString(memberKey(context)));
+    var protectedResult=fields.protect(subject,output.get("result"));
+    var projected=route.project(json.convertValue(protectedResult,Object.class));
+    return Collections.singletonMap("result",projected);
+  }}

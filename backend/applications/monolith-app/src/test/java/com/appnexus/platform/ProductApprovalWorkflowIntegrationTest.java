@@ -27,6 +27,7 @@ class ProductApprovalWorkflowIntegrationTest extends WorkflowDatabaseTestSupport
  @Autowired ProductService products;
  @Autowired ProductCatalogService catalog;
  @Autowired ProductApprovalService approvals;
+ @Autowired com.appnexus.masterdata.adapter.web.product.ProductApprovalController approvalController;
  @Autowired com.appnexus.platform.businessobject.BusinessObjectManagement bindings;
  @Autowired com.appnexus.workflow.application.WorkflowRuntime runtime;
  @Autowired com.appnexus.platform.persistence.organization.OrganizationAdministratorBootstrap bootstrap;
@@ -63,7 +64,18 @@ class ProductApprovalWorkflowIntegrationTest extends WorkflowDatabaseTestSupport
   bindings.savePageRelationships(dc,"ProductApproval",-1,List.of(new PageRelationship("submit","ProductApproval.submit")));bindings.activate(dc,"ProductApproval",0,true);bindings.grant(dc,"ProductApproval",tenant.toString(),true);
   var nodes=List.of(node("start",Kind.START,null),node("review",Kind.REVIEW,reviewer),node("end",Kind.END,null));var model=new WorkflowModel("商品审核验收","ProductApproval","approval",Mode.APPROVAL,"productApproval",List.of(),nodes,List.of(new Edge("start","review",null,null,false),new Edge("review","end",null,null,false)),Map.of("APPROVED","productApproval","REJECTED","productApproval","WITHDRAWN","productApproval"),List.of(),"productApproval");String definition=UUID.randomUUID().toString();runtime.save(w,definition,-1,model);assertThat(runtime.validate(w,model)).isEmpty();runtime.publish(new WorkflowContext(w.tenantId(),w.actorId(),UUID.randomUUID().toString(),w.personId(),w.organizationId()),definition,0);
   bindings.save(dc,"ProductApproval",-1,List.of(new Binding(UUID.randomUUID().toString(),"默认商品审核",definition,1,List.of(),"submit","WORKFLOW","ProductApproval.submit",null)));bindings.publish(dc,"ProductApproval",0);
-  @SuppressWarnings("unchecked") var submitted=(Map<String,Object>)approvals.submit(c,new WorkflowContext(w.tenantId(),w.actorId(),UUID.randomUUID().toString(),w.personId(),w.organizationId()),product,0,org);String instance=(String)submitted.get("instanceId"),request=(String)submitted.get("id");
+  var fields=new com.appnexus.masterdata.adapter.integration.product.ProductApprovalDeclaration().fieldModel().orElseThrow();
+  var columns=fields.fields().values().stream().map(field->field.source()).filter(source->source.startsWith("md_product_approval."))
+          .map(source->source.substring("md_product_approval.".length(),source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+  assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+          "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='md_product_approval'",String.class));
+  requestContext.setAttribute(WorkflowContext.class.getName(),w);
+  requestContext.addHeader("Idempotency-Key",UUID.randomUUID().toString());
+  assertThatThrownBy(()->approvalController.submit(requestContext,product,Map.of("version",0,"organizationId",org,"state","APPROVED")))
+          .isInstanceOf(com.appnexus.masterdata.api.masterdata.MasterData.Rejection.class);
+  assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM md_product_approval WHERE product_id=UUID_TO_BIN(?)",Integer.class,product)).isZero();
+  @SuppressWarnings("unchecked") var submitted=(Map<String,Object>)approvalController.submit(requestContext,product,Map.of("version",0,"organizationId",org));
+  assertThat(submitted.keySet()).containsExactlyInAnyOrder("id","instanceId","version");String instance=(String)submitted.get("instanceId"),request=(String)submitted.get("id");
   assertThatThrownBy(()->products.update(c,product,new com.appnexus.masterdata.api.product.ProductMainData.Update("冻结修改",null,null,null,null,List.of(),1))).hasMessage("PRODUCT_APPROVAL_IN_PROGRESS");String task=jdbc.queryForObject("SELECT id FROM wf_task WHERE instance_id=?",String.class,instance);var reviewerContext=new WorkflowContext(tenant.toString(),reviewer,UUID.randomUUID().toString(),"reviewer-person",org);
   var reviewerSubject=new VerifiedTenantContext(UUID.fromString(reviewer),tenant,UUID.randomUUID(),1);
   assertThat(approvals.detail(reviewerSubject,reviewerContext,request,task).toString()).contains("完整服务商品");runtime.complete(reviewerContext,task,"APPROVE",Map.of(),"已核对商品档案");assertThat(jdbc.queryForObject("SELECT state FROM md_product_approval WHERE id=UUID_TO_BIN(?)",String.class,request)).isEqualTo("SUBMITTED");assertThat(runtime.dispatch()).isTrue();assertThat(jdbc.queryForObject("SELECT state FROM md_product_approval WHERE id=UUID_TO_BIN(?)",String.class,request)).isEqualTo("APPROVED");assertThat(products.read(c,product).get("status")).isEqualTo("DRAFT");assertThatThrownBy(()->approvals.detail(reviewerSubject,reviewerContext,request,task)).isInstanceOf(com.appnexus.masterdata.api.masterdata.MasterData.Rejection.class);products.updateStatus(c,product,new com.appnexus.masterdata.api.product.ProductCommandData.Status("ENABLED",1));

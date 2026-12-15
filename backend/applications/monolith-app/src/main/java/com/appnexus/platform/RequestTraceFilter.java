@@ -103,13 +103,25 @@ public final class RequestTraceFilter extends OncePerRequestFilter {
             LOG.warn("审计响应耗时回填失败 traceId={}", audit.getTraceId());
         }
         var failure = audit.failure(status, elapsedMs);
-        if (failure == null) return;
+        if (failure != null) {
+            try {
+                auditRecords.appendFailure(failure);
+            } catch (RuntimeException unavailable) {
+                // 独立写入时业务事务已结束。审计存储不可用时保留原 HTTP 结果并告警。
+                LOG.error("关键操作失败审计未持久化 traceId={} operation={} outcome={} status={}",
+                    failure.traceId(), failure.attempt().operation(), failure.outcome(), failure.status());
+            }
+            return;
+        }
+        var writeOutcome = audit.writeOutcome(status, elapsedMs);
+        if (writeOutcome == null) return;
         try {
-            auditRecords.appendFailure(failure);
+            auditRecords.appendWriteOperation(writeOutcome);
         } catch (RuntimeException unavailable) {
-            // 独立写入时业务事务已结束。审计存储不可用时保留原 HTTP 结果并告警。
-            LOG.error("关键操作失败审计未持久化 traceId={} operation={} outcome={} status={}",
-                failure.traceId(), failure.attempt().operation(), failure.outcome(), failure.status());
+            // 统一写操作审计独立于原业务事务；存储异常只告警，不破坏已完成的业务响应。
+            LOG.error("统一写操作审计未持久化 traceId={} operation={} outcome={} status={}",
+                writeOutcome.traceId(), writeOutcome.operation().operationId(), writeOutcome.outcome(),
+                writeOutcome.status());
         }
     }
 }

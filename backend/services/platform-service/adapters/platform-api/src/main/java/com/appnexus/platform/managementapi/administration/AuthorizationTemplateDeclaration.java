@@ -8,7 +8,12 @@ import org.springframework.stereotype.Component;
 
 /** 授权模板专用入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
-public final class AuthorizationTemplateDeclaration implements Provider {
+public final class AuthorizationTemplateDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELD_ROUTES=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(AuthorizationTemplateDeclaration.class,"AuthorizationTemplate");
+    /** @return 当前业务对象内置的字段来源及固定操作投影 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELD_ROUTES;}
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {

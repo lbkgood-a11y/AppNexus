@@ -11,6 +11,8 @@ import java.util.UUID;
 
 /** 平台公开错误文案管理用例，语义及参数定义随应用版本发布。 */
 public interface ErrorMessageManagement {
+    /** HTTP 字段约束与文案用例共用同一拒绝码。 */
+    AppException.Definition INVALID = new AppException.Definition("ERROR_MESSAGE_INVALID",AppException.Kind.INVALID_REQUEST,Map.of());
     AppException.Definition DISPLAY_NAME = new AppException.Definition(
         "INVALID_DISPLAY_NAME", AppException.Kind.INVALID_REQUEST, Map.of("maxLength", Integer.class));
     AppException.Definition ORGANIZATION_CHANGED = new AppException.Definition(

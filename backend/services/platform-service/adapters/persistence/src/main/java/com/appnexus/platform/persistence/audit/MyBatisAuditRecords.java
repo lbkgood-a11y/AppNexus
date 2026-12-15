@@ -1,5 +1,6 @@
 package com.appnexus.platform.persistence.audit;
 import com.appnexus.platform.audit.AuditRequestContext.Failure;
+import com.appnexus.platform.audit.AuditRequestContext.WriteOutcome;
 import java.util.*;
 import com.appnexus.platform.audit.AuditQueries.Criteria;
 import com.appnexus.platform.audit.port.AuditRecords;
@@ -29,6 +30,12 @@ public final class MyBatisAuditRecords implements AuditRecords, com.appnexus.pla
  public void appendFailure(Failure failure) {
   var tenant = failure.attempt().tenant();
   mapper.appendFailure(failure, tenant == null ? null : tenant.toString(), failure.attempt().actor().toString());
+ }
+ /** 在请求完成边界写入统一写操作审计，不改变原业务事务；重复请求由数据库条件去重跳过。 */
+ @Override
+ public void appendWriteOperation(WriteOutcome outcome) {
+  var tenant = outcome.operation().tenant();
+  mapper.appendWriteOperation(outcome, tenant == null ? null : tenant.toString(), outcome.operation().actor().toString());
  }
  private List<Map<String,Object>> stable(List<Map<String,Object>> rows){return rows.stream().map(row->{var result=new LinkedHashMap<String,Object>(row);Object at=result.get("occurred_at");if(at instanceof java.sql.Timestamp timestamp)result.put("occurred_at",timestamp.toInstant());else if(at instanceof java.time.LocalDateTime time)result.put("occurred_at",time.toInstant(java.time.ZoneOffset.UTC));return (Map<String,Object>)result;}).toList();}
 }

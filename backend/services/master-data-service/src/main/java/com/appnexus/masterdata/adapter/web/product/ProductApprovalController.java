@@ -6,12 +6,33 @@ import com.appnexus.contracts.operation.*;import com.appnexus.contracts.workflow
 public final class ProductApprovalController {
  private final ProductApprovalManagement service;
  /** @param service 既有审批契约适配器 */
- public ProductApprovalController(ProductApprovalManagement service){this.service=service;}
+ public ProductApprovalController(ProductApprovalManagement service,@org.springframework.beans.factory.annotation.Qualifier("productApprovalDeclaration") com.appnexus.contracts.businessobject.BusinessObjects.Provider provider,tools.jackson.databind.json.JsonMapper json){
+     this.service=service;this.access=provider.fieldModel().orElseThrow().operations().get("submit");this.json=json;
+ }
+ private final com.appnexus.contracts.businessobject.ObjectFieldModel.Access access;
+ private final tools.jackson.databind.json.JsonMapper json;
  /** 当前商品版本及申请组织；组织须为当前有效任职，不能伪造审批路由。 */
  public record Submit(Long version,String organizationId){}
  /** 提交行为由唯一业务Provider声明，接口只引用；Idempotency-Key必须规范UUID。 */
  @PostMapping("/{id}/approval") @OperationBinding(id="ProductApproval.submit",reference=true)
- public Object submit(HttpServletRequest r,@PathVariable String id,@RequestBody Submit i){if(i==null||i.version()==null)throw new MasterData.Rejection(400,"PRODUCT_INPUT_INVALID");return service.submit(tenant(r),workflow(r,true),id,i.version(),i.organizationId());}
+ public Object submit(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input){
+     Map<String,Object> logical=new LinkedHashMap<>(input);
+     if(logical.containsKey("basisVersion"))throw invalid();
+     if(logical.containsKey("version"))logical.put("basisVersion",logical.remove("version"));
+     if(!access.accepts(logical,""))throw invalid();
+     Submit command;
+     try{command=json.convertValue(input,Submit.class);}
+     catch(IllegalArgumentException | tools.jackson.core.JacksonException failure){throw invalid();}
+     if(command.version()==null)throw invalid();
+     Object result=service.submit(tenant(r),workflow(r,true),id,command.version(),command.organizationId());
+     if(!(result instanceof Map<?,?> row))throw new IllegalStateException("商品审批回执类型不符");
+     Map<String,Object> reply=new LinkedHashMap<>();
+     if(access.readable().contains("id"))reply.put("id",row.get("id"));
+     if(access.readable().contains("instanceId"))reply.put("instanceId",row.get("instanceId"));
+     if(access.readable().contains("productVersion"))reply.put("version",row.get("version"));
+     return reply;
+ }
+ private static MasterData.Rejection invalid(){return new MasterData.Rejection(400,"PRODUCT_INPUT_INVALID");}
  /** 原商品读取权限内审批轮次和四审计，不暴露任意对象申请。 */
  @GetMapping("/{id}/approvals") @RecordAuditSource(table="md_product_approval") @OperationBinding(id="Product.readApprovals", reference=true)
  public Object list(HttpServletRequest r,@PathVariable String id){return service.list(tenant(r),id);}

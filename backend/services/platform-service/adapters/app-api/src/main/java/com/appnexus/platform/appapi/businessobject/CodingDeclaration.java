@@ -6,6 +6,8 @@ import java.util.*;
 
 /** 编码器配置对象唯一声明；使用所属业务对象管理权限，与独立编码规则通过版本引用关联。 */
 public final class CodingDeclaration implements Provider {
+  /** @return 本对象字段来源与逐操作读写上限 */
+  @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel(){return java.util.Optional.of(com.appnexus.platform.businessobject.CodingFieldModels.ENCODER);}
   private final BusinessObjectCommandRuntime commands;
   /** @param coding 延迟取得原编码配置管理用例 */
   public CodingDeclaration(java.util.function.Supplier<com.appnexus.platform.businessobject.CodingManagement> coding){

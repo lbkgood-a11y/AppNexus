@@ -16,15 +16,26 @@ public final class AuditQueryService implements AuditQueries {
     private final AccessAuthorization authorization;
     private final TenantAccess tenants;
     private final FieldProtection fields;
+    private final Map<String, ActionLabel> actionLabels;
 
     /** @param fields 统一实时字段保护；摘要投影与原审计存储隔离 */
     public AuditQueryService(AuditRecords mapper, PlatformAdministration platform, AccessAuthorization authorization,
             TenantAccess tenants, FieldProtection fields) {
+        this(mapper, platform, authorization, tenants, fields, Map.of());
+    }
+
+    /**
+     * @param fields 统一实时字段保护；摘要投影与原审计存储隔离
+     * @param actionLabels 已声明操作标识到中英文显示名称的只读静态映射，不含动态业务数据
+     */
+    public AuditQueryService(AuditRecords mapper, PlatformAdministration platform, AccessAuthorization authorization,
+            TenantAccess tenants, FieldProtection fields, Map<String, ActionLabel> actionLabels) {
         this.mapper = mapper;
         this.platform = platform;
         this.authorization = authorization;
         this.tenants = tenants;
         this.fields = Objects.requireNonNull(fields);
+        this.actionLabels = actionLabels == null ? Map.of() : Map.copyOf(actionLabels);
     }
 
     /**
@@ -81,8 +92,11 @@ public final class AuditQueryService implements AuditQueries {
     private Entry entry(Map<String, Object> row, String source, boolean hidden) {
         Object at = row.get("occurred_at");
         Instant occurred = (Instant) at;
+        String action = (String) row.get("action");
+        ActionLabel label = action == null ? null : actionLabels.get(action);
         return new Entry(source, Objects.toString(row.get("event_id"), null), (String) row.get("actor"),
-                (String) row.get("action"), hidden ? null : (String) row.get("target"), (String) row.get("trace_id"),
+                action, label == null ? null : label.nameZh(), label == null ? null : label.nameEn(),
+                hidden ? null : (String) row.get("target"), (String) row.get("trace_id"),
                 row.get("status") == null ? null : ((Number) row.get("status")).intValue(),
                 row.get("response_time_ms") == null ? null : ((Number) row.get("response_time_ms")).longValue(), occurred,
                 (String) row.get("outcome"), (String) row.get("reason_code"));

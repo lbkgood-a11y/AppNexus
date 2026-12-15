@@ -97,6 +97,16 @@ class IntegrationClientTest extends DatabaseTestSupport {
         mvc.perform(get(collection).with(ordinarySession)).andExpect(status().isForbidden());
         mvc.perform(post(collection).with(ordinarySession).with(csrf()).contentType("application/json").content(draft))
                 .andExpect(status().isForbidden());
+        var fieldModel=new com.appnexus.platform.managementapi.administration.IntegrationClientDeclaration().fieldModel().orElseThrow();
+        for(String table:List.of("integration_client","integration_client_audit","oauth2_registered_client")){
+            var columns=fieldModel.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        mvc.perform(post(collection).with(actorSession).with(csrf()).contentType("application/json")
+                .content(draft.replace("\"name\":","\"previousSecretHash\":\"invalid\",\"name\":")))
+                .andExpect(status().isBadRequest());
         assertThat(clients.list(actor,tenant)).isEmpty();
         mvc.perform(post(collection).with(actorSession).with(csrf()).contentType("application/json").content(draft))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.secret").isNotEmpty());
@@ -208,16 +218,37 @@ class IntegrationClientTest extends DatabaseTestSupport {
     }
     /** 真实写入重复同键只产生一次业务引用；参数变化、跨租户、无 scope 均拒绝。 */
     @Test void externalReferenceWritesAreIdempotentAndTenantScoped()throws Exception{
+        var declaration = new com.appnexus.platform.partnerapi.administration.DictionaryItemReferenceDeclaration();
+        var model = declaration.fieldModel().orElseThrow();
+        assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(
+                declaration.descriptor().operations().stream().map(operation -> operation.operationCode()).toList());
+        for (String table : List.of("integration_reference_request", "tenant_dictionary_item_reference")) {
+            var actual = jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",
+                    String.class, table);
+            assertThat(actual).isNotEmpty();
+            var declared = model.fields().values().stream().map(field -> field.source())
+                    .filter(source -> source.startsWith(table + "."))
+                    .map(source -> source.substring(table.length() + 1, source.indexOf('，'))).toList();
+            assertThat(declared).containsExactlyInAnyOrderElementsOf(actual);
+        }
         UUID tenant=tenant();dictionary(tenant,"ALPHA");
         var client=clients.create(actor,tenant,"Writer",Set.of("dictionaries:read","dictionary-references:write"));String bearer=token(client);
         String body="{\"dictionaryCode\":\"sample\",\"itemValue\":\"ALPHA\",\"referenceKey\":\"order-42\"}";
         String key="reference-request-"+UUID.randomUUID();
+        String forged=body.substring(0,body.length()-1)+",\"tenantId\":\""+tenant+"\"}";
+        mvc.perform(post("/v1/dictionary-item-references").header("Authorization","Bearer "+bearer)
+                .header("Idempotency-Key",key).contentType("application/json").content(forged))
+            .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM integration_reference_request WHERE client_id=? AND idempotency_key=?",
+                Integer.class,client.client().id(),key)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_dictionary_item_reference WHERE consumer=?",
+                Integer.class,client.client().id())).isZero();
         var first=mvc.perform(post("/v1/dictionary-item-references").header("Authorization","Bearer "+bearer).header("Idempotency-Key",key).contentType("application/json").content(body))
             .andExpect(status().isCreated()).andReturn().getResponse();
         String response=first.getContentAsString();
         String location=first.getHeader("Location");
         mvc.perform(get(location).header("Authorization","Bearer "+bearer))
-            .andExpect(status().isOk()).andExpect(content().json(response));
+            .andExpect(status().isOk()).andExpect(content().json(response)).andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$.referenceKey").value("order-42")).andExpect(jsonPath("$.id").exists());
         String referenceId=location.substring(location.lastIndexOf('/')+1);
         assertThatThrownBy(() -> referenceMapper.findReference(referenceId,client.client().id(),tenant.toString()))
             .hasRootCauseMessage("SCOPED_WRITE_PLAN_REQUIRED");
