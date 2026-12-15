@@ -18,9 +18,9 @@ public interface MasterDataReferenceNameMapper {
     @Select({"<script>","SELECT BIN_TO_UUID(id) id,name,enabled FROM md_warehouse WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id IN",IDS,"/*appnexus-bind:access*/</script>"})
     List<Map<String,Object>> warehouses(@Param("tenant") String tenant,@Param("ids") List<String> ids,@Param("access") Predicate access);
 
-    /** @param tenant 可信租户 UUID @param ids 当前批的客商 UUID @param access 客商读取范围 @return 可见客商名称 */
+    /** @param tenant 可信租户 UUID @param ids 当前批的客商 UUID @param access 客商读取范围 @return 名称及供内部资格校验的启用状态和分类 */
     @GuardedScope(tenant="tenant",predicate="access",resource="masterdata.partner",actions="read")
-    @Select({"<script>","SELECT BIN_TO_UUID(id) id,name,enabled FROM md_partner WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id IN",IDS,"/*appnexus-bind:access*/</script>"})
+    @Select({"<script>","SELECT BIN_TO_UUID(id) id,name,enabled,partner_type FROM md_partner WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id IN",IDS,"/*appnexus-bind:access*/</script>"})
     List<Map<String,Object>> partners(@Param("tenant") String tenant,@Param("ids") List<String> ids,@Param("access") Predicate access);
 
     /** @param tenant 可信租户 UUID @param ids 位置引用 UUID @param access 根仓库读取权限 @return 可见位置名称 */

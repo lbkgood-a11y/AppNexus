@@ -9,6 +9,12 @@ import { buildNavigationMenus, navigationIcon, safeNavigationUrl } from "./navig
 
 /** 显式构建内注册表；不接受路径模糊匹配、远程组件或服务端脚本。 */
 const pages = {
+  "supply-chain/purchase-agreements": {path:"/supply-chain/purchase-agreements",name:"SupplyChainPurchaseAgreements",
+    component:()=>import("@/views/supply-chain/agreements.vue")},
+  "supply-chain/sales-agreements": {path:"/supply-chain/sales-agreements",name:"SupplyChainSalesAgreements",
+    component:()=>import("@/views/supply-chain/agreements.vue")},
+  "supply-chain/tripartite-agreements": {path:"/supply-chain/tripartite-agreements",name:"SupplyChainTripartiteAgreements",
+    component:()=>import("@/views/supply-chain/agreements.vue")},
   "organization/personnel": {path:"/organization/personnel",name:"OrganizationPersonnel",component:()=>import("@/views/organization/personnel.vue")},
   "master-data/partner": {path:"/master-data/partner",name:"MasterDataBusinessPartner",component:()=>import("@/views/master-data/partner.vue")},
   "master-data/storage": {path:"/master-data/storage",name:"MasterDataStorage",component:()=>import("@/views/master-data/storage.vue")},

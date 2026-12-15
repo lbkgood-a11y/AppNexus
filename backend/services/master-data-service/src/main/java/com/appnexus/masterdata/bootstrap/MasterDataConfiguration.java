@@ -49,6 +49,30 @@ public class MasterDataConfiguration {
     @org.springframework.context.event.EventListener
     public void provision(com.appnexus.platform.tenant.TenantProvisioned event){GeographyDefaults.seed(mapper,event.tenantId(),event.actorId());}
   }
+
+  /**
+   * @param mapper 组织类型初始化写入，只补缺失编码
+   * @param writes 与开通事务绑定的写入许可
+   * @return 开通事务内补齐法人组织类型的订阅者
+   */
+  @Bean public OrganizationTypeProvisioning organizationTypeProvisioning(
+      com.appnexus.masterdata.adapter.persistence.organization.OrganizationTypeSeedMapper mapper,
+      com.appnexus.platform.authorization.ScopedWriteGate writes){
+    return new OrganizationTypeProvisioning(mapper,writes);
+  }
+
+  /** 法人组织类型是协议本币的识别依据；存量租户由迁移补齐，新租户在开通事务内补齐。 */
+  public record OrganizationTypeProvisioning(
+      com.appnexus.masterdata.adapter.persistence.organization.OrganizationTypeSeedMapper mapper,
+      com.appnexus.platform.authorization.ScopedWriteGate writes) {
+    /** @param event 可信平台开通事件，账号来自已授权开通执行器 */
+    @org.springframework.context.event.EventListener
+    public void provision(com.appnexus.platform.tenant.TenantProvisioned event){
+      String tenant=event.tenantId().toString();
+      writes.authorizeServiceOperation(event.tenantId(),"organization.type:seed",java.util.List.of(tenant),()->true);
+      mapper.seedType(tenant,"LEGAL_ENTITY","法人组织");
+    }
+  }
   /**
    * @return 复用宿主事务、可信租户和公开授权端口的主数据执行器 */
   @Bean public MasterDataService masterDataService(com.appnexus.masterdata.adapter.persistence.MasterRecordMapper records,MasterReadMapper reads,GeographyMapper geography,StorageHierarchyMapper storage,PartnerDetailMapper details,AccessAuthorization access,PlatformTransactionManager manager,com.appnexus.platform.configuration.BusinessValueCatalog dictionaries,PartnerDataAccess partner,FieldProtection fields,DataAccessCatalog catalog,com.appnexus.platform.authorization.AccessPlanning planning,com.appnexus.platform.authorization.RowAccessControl rowAccess,com.appnexus.platform.authorization.DataAccessReferences references,

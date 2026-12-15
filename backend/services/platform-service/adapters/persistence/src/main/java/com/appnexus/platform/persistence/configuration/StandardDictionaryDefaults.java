@@ -4,7 +4,7 @@ import com.appnexus.platform.configuration.DictionaryValueStandard;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** V102 起的预置唯一来源；旧 V89/V91 初始化器只供历史迁移使用，禁止改写其资源或执行语义。 */
+/** 解析版本化的标准字典资源。已发布资源及其历史迁移语义保持固定。 */
 public final class StandardDictionaryDefaults {
     private StandardDictionaryDefaults() {}
 
@@ -22,7 +22,16 @@ public final class StandardDictionaryDefaults {
 
     /** @return V102 不可变 UTF-8 资源；修改清单必须新增版本，不能改变已部署迁移校验和 */
     public static byte[] resource() {
-        try (var input = StandardDictionaryDefaults.class.getResourceAsStream("/dictionary-value-standard-v102.tsv")) {
+        return readResource("/dictionary-value-standard-v102.tsv");
+    }
+
+    /** @return V262 不可变 UTF-8 供应链协议字典资源，用于既有和新租户预置 */
+    public static byte[] supplyAgreementResource() {
+        return readResource("/dictionary-supply-agreement-v262.tsv");
+    }
+
+    private static byte[] readResource(String path) {
+        try (var input = StandardDictionaryDefaults.class.getResourceAsStream(path)) {
             return Objects.requireNonNull(input).readAllBytes();
         } catch (java.io.IOException error) {
             throw new IllegalStateException("DICTIONARY_STANDARD_UNAVAILABLE", error);
@@ -31,10 +40,19 @@ public final class StandardDictionaryDefaults {
 
     /** @return 已校验且无重复的预置项；禁止将资源错误静默转换为部分初始化 */
     public static List<Entry> entries() {
+        return parse(resource());
+    }
+
+    /** @return V262 单独声明的协议字典项，旧业务值为空，不执行存量值重写 */
+    public static List<Entry> supplyAgreementEntries() {
+        return parse(supplyAgreementResource());
+    }
+
+    private static List<Entry> parse(byte[] source) {
         var result = new ArrayList<Entry>();
         var codes = new HashSet<String>();
         var values = new HashSet<String>();
-        for (String line : new String(resource(), StandardCharsets.UTF_8).split("\n")) {
+        for (String line : new String(source, StandardCharsets.UTF_8).split("\n")) {
             if (line.isBlank() || line.startsWith("#")) continue;
             var fields = line.stripTrailing().split("\t", -1);
             if (fields.length != 6) throw new IllegalStateException("INVALID_DICTIONARY_STANDARD");

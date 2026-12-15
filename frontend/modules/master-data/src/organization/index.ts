@@ -6,7 +6,8 @@ export type OrganizationCapability = "READ" | "CREATE" | "UPDATE" | "DELETE";
 export interface OrganizationUnit { id: string; name: string }
 /** 组织类型树节点；parentId 为空表示挂载租户根节点。 */
 export interface OrganizationType { id: string; code: string; name: string; enabled: boolean; version: number }
-export interface OrganizationTreeUnit extends OrganizationUnit { code: string; typeId: string; parentId: string | null; parentName?: string; enabled: boolean; version: number }
+/** 组织树节点；localCurrency 仅法人组织类型填写，是协议本币的来源。 */
+export interface OrganizationTreeUnit extends OrganizationUnit { code: string; typeId: string; parentId: string | null; parentName?: string; enabled: boolean; version: number; localCurrency?: string | null }
 export interface OrganizationRelation { id: string; relationType: string; relationTypeName?: string; sourceId: string; targetId: string; sourceName?: string; targetName?: string; version: number }
 export interface OrganizationPosition { id: string; organizationId: string; code: string; name: string; enabled: boolean; version: number }
 export interface OrganizationAssignment { id: string; personId: string; personName?: string; positionId: string; positionName?: string; startsAt: string; endsAt: string | null; enabled: boolean; version: number }
@@ -22,8 +23,8 @@ export interface OrganizationApi {
   treeUnits(): Promise<OrganizationTreeUnit[]>;
   createType(code: string, name: string): Promise<OrganizationType>;
   updateType(id: string, input: { name: string; enabled: boolean; version: number }): Promise<OrganizationType>;
-  createTreeUnit(input: { code: string; typeId: string; parentId: string | null; parentName?: string; name: string }): Promise<OrganizationTreeUnit>;
-  updateTreeUnit(id: string, input: { name: string; enabled: boolean; version: number }): Promise<OrganizationTreeUnit>;
+  createTreeUnit(input: { code: string; typeId: string; parentId: string | null; parentName?: string; name: string; localCurrency?: string | null }): Promise<OrganizationTreeUnit>;
+  updateTreeUnit(id: string, input: { name: string; enabled: boolean; version: number; localCurrency?: string | null }): Promise<OrganizationTreeUnit>;
   moveTreeUnit(id: string, parentId: string | null, version: number): Promise<OrganizationTreeUnit>;
   impact(id: string): Promise<OrganizationImpact>;
   relations(): Promise<OrganizationRelation[]>;

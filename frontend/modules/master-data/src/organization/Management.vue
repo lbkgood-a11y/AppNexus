@@ -30,6 +30,7 @@ const selectedTypeId = ref(""), selectedUnitId = ref(""), treeCollapsed = ref(fa
 const treeKeyword = ref(""), assignmentKeyword = ref(""), relationKeyword = ref(""), typeKeyword = ref("");
 const assignmentStatus = ref<"all" | "active" | "ended">("active");
 const code = ref(""), name = ref(""), typeId = ref(""), parentId = ref<string | null>(null);
+const localCurrency = ref("");
 const sourceId = ref(""), targetId = ref(""), relationType = ref(""), personId = ref(""), positionId = ref("");
 const startsAt = ref(new Date()), endsAt = ref<Date | null>(null);
 
@@ -44,6 +45,11 @@ const selectedAssignments = computed(() => assignments.value.filter(item => sele
 const selectedLeaders = computed(() => leaders.value.filter(item => item.organizationId === selectedUnitId.value));
 const selectedRelations = computed(() => relations.value.filter(item => item.sourceId === selectedUnitId.value || item.targetId === selectedUnitId.value));
 
+/** 法人组织按不可变类型编码识别；只有该类型的单元需要维护本币。 */
+const legalEntityType = computed(() => types.value.find(item => item.id === currentTypeId.value)?.code === "LEGAL_ENTITY");
+const currentTypeId = computed(() => selected.value && "typeId" in selected.value ? selected.value.typeId : typeId.value);
+/** ISO 4217 币种候选，沿用租户参数页的币种选择方式。 */
+const currencies = Intl.supportedValuesOf("currency");
 const tree = computed(() => {
   const keyword = treeKeyword.value.trim().toLocaleLowerCase();
   const scoped = units.value.filter(item => item.typeId === selectedTypeId.value);
@@ -127,6 +133,7 @@ function open(kind: DialogKind, row?: OrganizationType | OrganizationTreeUnit | 
   code.value = row && "code" in row ? row.code : ""; name.value = row?.name || "";
   typeId.value = row && "typeId" in row ? row.typeId : (selectedType.value?.enabled ? selectedType.value.id : types.value.find(item => item.enabled)?.id || "");
   parentId.value = row && "parentId" in row ? row.parentId : selectedUnitId.value || null;
+  localCurrency.value = row && "localCurrency" in row && row.localCurrency ? row.localCurrency : "";
   sourceId.value = kind === "relation" || kind === "position" ? selectedUnitId.value : ""; targetId.value = "";
   relationType.value = relationTypes.value[0]?.value || ""; personId.value = "";
   positionId.value = kind === "assignment" && row && "organizationId" in row ? row.id : "";
@@ -138,12 +145,13 @@ async function save() {
   if (dialog.value === "type") await write(() => selected.value ? props.api.updateType(selected.value.id, { name: name.value.trim(), enabled: (selected.value as OrganizationType).enabled, version: (selected.value as OrganizationType).version }) : props.api.createType(code.value.trim(), name.value.trim()));
   if (dialog.value === "unit") {
     await write(async () => {
+      const currency = legalEntityType.value ? localCurrency.value : null;
       if (selected.value) {
         const unit = selected.value as OrganizationTreeUnit;
-        await props.api.updateTreeUnit(unit.id, { name: name.value.trim(), enabled: unit.enabled, version: unit.version });
+        await props.api.updateTreeUnit(unit.id, { name: name.value.trim(), enabled: unit.enabled, version: unit.version, localCurrency: currency });
         return;
       }
-      const input = { code: code.value.trim(), typeId: typeId.value, parentId: parentId.value, name: name.value.trim() };
+      const input = { code: code.value.trim(), typeId: typeId.value, parentId: parentId.value, name: name.value.trim(), localCurrency: currency };
       const created = await props.api.createTreeUnit(input);
       if (!input.parentId) {
         // 切换到新组织所属类型并清除原搜索条件，让刚保存的顶级组织可见。
@@ -167,6 +175,7 @@ function validateDialog() {
   const requiresName = ["type", "unit", "position"].includes(dialog.value), requiresCode = requiresName && !selected.value;
   if (requiresName && !name.value.trim()) dialogError.value = t("organization.invalidName");
   else if (requiresCode && !code.value.trim()) dialogError.value = t("organization.invalidCode");
+  else if (dialog.value === "unit" && legalEntityType.value && !localCurrency.value.trim()) dialogError.value = t("organization.localCurrencyRequired");
   else if (dialog.value === "relation" && (!relationType.value || !sourceId.value || !targetId.value || sourceId.value === targetId.value)) dialogError.value = t("organization.invalidRelation");
   else if (dialog.value === "assignment" && (!personId.value || !positionId.value || (endsAt.value && endsAt.value <= startsAt.value))) dialogError.value = t("organization.invalidAssignment");
   else if (dialog.value === "leader" && !targetId.value) dialogError.value = t("organization.invalidLeader"); else dialogError.value = "";
@@ -187,7 +196,7 @@ async function toggleUnit(row: OrganizationTreeUnit) {
       return;
     }
   }
-  await write(() => props.api.updateTreeUnit(row.id, { name: row.name, enabled: !row.enabled, version: row.version }));
+  await write(() => props.api.updateTreeUnit(row.id, { name: row.name, enabled: !row.enabled, version: row.version, localCurrency: row.localCurrency ?? null }));
 }
 async function endAssignment(row: OrganizationAssignment) {
   await ElMessageBox.confirm(t("organization.confirmEndAssignment", { member: labelPerson(row.personId), position: labelPosition(row.positionId) }), t("organization.endAssignment"), { type: "warning", confirmButtonText: t("organization.endAssignment") });
@@ -249,7 +258,7 @@ watch(tree, nodes => {
             <el-empty v-if="!tree.length" :description="treeKeyword ? t('organization.noSearchResults') : t('organization.empty')" :image-size="56" />
           </template>
           <template #header>
-            <div v-if="selectedUnit" class="organization-unit-header"><div class="organization-unit-heading"><div><h2>{{ selectedUnit.name }}</h2><p>{{ selectedType?.name }} · {{ selectedUnit.code }}</p></div><el-tag class="app-status-tag" :type="selectedUnit.enabled ? 'success' : 'info'">{{ t(selectedUnit.enabled ? "organization.enabled" : "organization.disabled") }}</el-tag></div><div class="organization-unit-actions"><el-button v-operation="'OrganizationUnit.create'" v-if="can('CREATE')" type="primary" @click="open('unit')">{{ t("organization.createChildUnit") }}</el-button><el-button v-operation="'OrganizationUnit.update'" v-if="can('UPDATE')" @click="open('unit', selectedUnit)">{{ t("organization.edit") }}</el-button><el-dropdown v-operation="'OrganizationUnit.update'" v-if="can('UPDATE')" @command="command => selectedUnit && (command === 'move' ? open('move', selectedUnit) : toggleUnit(selectedUnit))"><el-button :aria-label="t('organization.moreActions')"><AppIcon name="settings" :size="18" /></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-operation="'OrganizationUnit.move'" command="move">{{ t("organization.move") }}</el-dropdown-item><el-dropdown-item v-operation="'OrganizationUnit.update'" command="toggle" :class="{ 'organization-danger-item': selectedUnit.enabled }">{{ t(selectedUnit.enabled ? "organization.disable" : "organization.enable") }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown></div></div>
+            <div v-if="selectedUnit" class="organization-unit-header"><div class="organization-unit-heading"><div><h2>{{ selectedUnit.name }}</h2><p>{{ selectedType?.name }} · {{ selectedUnit.code }}<span v-if="selectedUnit.localCurrency"> · {{ t("organization.localCurrency") }} {{ selectedUnit.localCurrency }}</span></p></div><el-tag class="app-status-tag" :type="selectedUnit.enabled ? 'success' : 'info'">{{ t(selectedUnit.enabled ? "organization.enabled" : "organization.disabled") }}</el-tag></div><div class="organization-unit-actions"><el-button v-operation="'OrganizationUnit.create'" v-if="can('CREATE')" type="primary" @click="open('unit')">{{ t("organization.createChildUnit") }}</el-button><el-button v-operation="'OrganizationUnit.update'" v-if="can('UPDATE')" @click="open('unit', selectedUnit)">{{ t("organization.edit") }}</el-button><el-dropdown v-operation="'OrganizationUnit.update'" v-if="can('UPDATE')" @command="command => selectedUnit && (command === 'move' ? open('move', selectedUnit) : toggleUnit(selectedUnit))"><el-button :aria-label="t('organization.moreActions')"><AppIcon name="settings" :size="18" /></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-operation="'OrganizationUnit.move'" command="move">{{ t("organization.move") }}</el-dropdown-item><el-dropdown-item v-operation="'OrganizationUnit.update'" command="toggle" :class="{ 'organization-danger-item': selectedUnit.enabled }">{{ t(selectedUnit.enabled ? "organization.disable" : "organization.enable") }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown></div></div>
           </template>
           <template #table>
             <div v-if="selectedUnit" class="organization-detail" :class="{ 'management-table-stack': detailView === 'positions' }">
@@ -287,6 +296,7 @@ watch(tree, nodes => {
       <el-form class="business-border-label-form" label-position="top" @submit.prevent="save">
         <template v-if="['type', 'unit', 'position'].includes(dialog)"><el-form-item v-if="!selected" :label="t('organization.code')" required><el-input v-model="code" maxlength="50" show-word-limit /></el-form-item><el-form-item v-else :label="t('organization.code')"><span>{{selected.code}}</span></el-form-item><el-form-item v-if="selected" :label="t('organization.status')"><el-tag class="app-status-tag" :type="selected.enabled?'success':'info'">{{t(selected.enabled?'organization.enabled':'organization.disabled')}}</el-tag></el-form-item><el-form-item :label="dialog === 'position' ? t('organization.positionName') : t('organization.name')" required><el-input v-model="name" maxlength="100" show-word-limit /></el-form-item></template>
         <el-form-item v-if="dialog === 'unit' && !selected" :label="t('organization.type')" required><el-select v-model="typeId"><el-option v-for="item in types.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
+        <el-form-item v-if="dialog === 'unit' && legalEntityType" :label="t('organization.localCurrency')" required><el-select v-model="localCurrency" filterable :placeholder="t('organization.localCurrencyPlaceholder')"><el-option v-for="value in currencies" :key="value" :label="value" :value="value" /></el-select></el-form-item>
         <el-form-item v-if="dialog === 'unit' || dialog === 'move'" :label="t('organization.parent')"><span v-if="dialog === 'unit' && selected">{{ units.find(item => item.id === parentId)?.name ?? t("organization.tenantRoot") }}</span><el-select v-else v-model="parentId" clearable :placeholder="t('organization.tenantRoot')"><el-option v-for="item in units.filter(value => value.enabled && value.typeId === (selected && 'typeId' in selected ? selected.typeId : typeId) && value.id !== selected?.id)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>
         <template v-if="dialog === 'relation'"><el-form-item :label="t('organization.relationType')" required><el-select v-model="relationType"><el-option v-for="item in relationTypes" :key="item.value" :label="item.name" :value="item.value" /></el-select></el-form-item><el-form-item :label="t('organization.source')" required><el-select v-model="sourceId" filterable><el-option v-for="item in units.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item><el-form-item :label="t('organization.target')" required><el-select v-model="targetId" filterable><el-option v-for="item in units.filter(value => value.enabled && value.id !== sourceId)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item></template>
         <el-form-item v-if="dialog === 'position' && !selected" :label="t('organization.name')" required><el-select v-model="sourceId" filterable><el-option v-for="item in units.filter(value => value.enabled)" :key="item.id" :label="item.name" :value="item.id" /></el-select></el-form-item>

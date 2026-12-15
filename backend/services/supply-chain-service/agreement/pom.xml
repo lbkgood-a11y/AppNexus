@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  供应链协议子域：采购、销售合同及框架协议的订立、条款、生效、变更、终止与履约额度。
+  根包 com.appnexus.supplychain.agreement；对外只经 api 包公开，采购、销售等子域不得导入其 application、domain、adapter。
+  当前包含领域规则和数据库迁移；运行依赖随相应用例接入。
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.appnexus</groupId>
+    <artifactId>supply-chain-service</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>supply-chain-agreement</artifactId>
+  <dependencies>
+    <!-- 协议使用主数据的公开批量引用契约补齐授权名称。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>master-data-service</artifactId><version>${project.version}</version></dependency>
+    <!-- 组织归属与人员归属只经公开契约校验，不读取组织或人员自有表。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>master-data-organization-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 协议报告币读取租户参数公开端口。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-configuration</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-tenant</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-authorization</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>business-object-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 审批数据契约校验异常由 HTTP 入口映射为稳定错误码。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>data-contracts</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>operation-contracts</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>mybatis-scope</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.mybatis.spring.boot</groupId><artifactId>mybatis-spring-boot-starter</artifactId><version>${mybatis-spring-boot.version}</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springframework</groupId><artifactId>spring-tx</artifactId></dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,42 @@
+-- 草稿删除使用独立权限，读取或开通菜单不会授予删除。
+INSERT INTO access_permission (id, scope_type, code, resource, action, name_zh, name_en, description)
+VALUES (UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001'), 'TENANT',
+    'supplychain.agreement:delete', 'supplychain.agreement', 'delete', '删除协议草稿',
+    'Delete agreement draft', '在授权记录范围内删除从未生效且未在审批中的协议草稿');
+
+INSERT INTO access_permission_scope_type (permission_id, scope_type, resource_type)
+VALUES
+    (UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001'), 'ALL', 'supplychain.agreement'),
+    (UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001'), 'RULES', 'supplychain.agreement');
+
+-- 仅给仍拥有组织授权管理能力的既有租户系统管理员补入新增草稿删除权限。
+-- 已定制成员授权快照、普通角色和已撤权角色均不扩大。
+INSERT INTO access_role_permission (tenant_id, role_id, permission_id, scope_type, granted_by, granted_at,
+    created_by, created_at, updated_by, updated_at)
+SELECT r.tenant_id, r.id, UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001'), 'TENANT',
+    rp.granted_by, CURRENT_TIMESTAMP(6), NULL, CURRENT_TIMESTAMP(6), NULL, CURRENT_TIMESTAMP(6)
+FROM access_role r
+JOIN access_role_permission rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+JOIN access_permission p ON p.id = rp.permission_id AND p.code = 'organization.permission:grant' AND p.enabled
+WHERE r.scope_type = 'TENANT' AND r.code = 'sys_tenant_admin' AND r.role_type = 'SYSTEM'
+  AND r.status = 'ENABLED' AND r.deleted_at IS NULL;
+
+INSERT INTO access_role_data_policy (tenant_id, role_id, permission_id, scope_type, resource_type,
+    configured_by, configured_at, created_by, created_at, updated_by, updated_at)
+SELECT tenant_id, role_id, permission_id, 'ALL', 'supplychain.agreement',
+    NULL, CURRENT_TIMESTAMP(6), NULL, CURRENT_TIMESTAMP(6), NULL, CURRENT_TIMESTAMP(6)
+FROM access_role_permission
+WHERE permission_id = UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001');
+
+UPDATE access_role r
+JOIN access_role_permission rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+    AND rp.permission_id = UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001')
+SET r.version = r.version + 1, r.updated_by = NULL, r.updated_at = CURRENT_TIMESTAMP(6);
+
+UPDATE tenant_member m
+JOIN access_member_authorization member_role ON member_role.tenant_id = m.tenant_id AND member_role.member_id = m.id
+JOIN access_role_permission rp ON rp.tenant_id = m.tenant_id AND rp.role_id = member_role.role_id
+    AND rp.permission_id = UUID_TO_BIN('019a65d0-0264-7000-8000-000000000001')
+SET m.authority_version = m.authority_version + 1, m.updated_by = NULL, m.updated_at = CURRENT_TIMESTAMP(6)
+WHERE member_role.inherit_data_scope
+  AND (member_role.expires_at IS NULL OR member_role.expires_at > CURRENT_TIMESTAMP(6));

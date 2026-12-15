@@ -678,6 +678,9 @@ organization:
   createChildUnit: Create child organization
   parent: Parent organization
   tenantRoot: Tenant root
+  localCurrency: Local currency
+  localCurrencyPlaceholder: Select an ISO 4217 currency
+  localCurrencyRequired: A legal entity must define its local currency
   leaders: Leaders
   availableMembers: Active members
   createRelation: Create relation

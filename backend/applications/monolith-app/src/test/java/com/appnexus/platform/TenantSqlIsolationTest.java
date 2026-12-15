@@ -278,8 +278,8 @@ class TenantSqlIsolationTest extends DatabaseTestSupport {
   UUID tenant=UUID.randomUUID();var admin=authorizedMember(tenant);
   context(admin[0],tenant,admin[1]);
   var type=structure.createType("TEST_"+UUID.randomUUID().toString().substring(0,8),"测试类型");
-  var root=structure.createUnit("ROOT_"+UUID.randomUUID().toString().substring(0,8),type.id(),null,"根组织");
-  var child=structure.createUnit("CHILD_"+UUID.randomUUID().toString().substring(0,8),type.id(),root.id(),"子组织");
+  var root=structure.createUnit("ROOT_"+UUID.randomUUID().toString().substring(0,8),type.id(),null,"根组织",null);
+  var child=structure.createUnit("CHILD_"+UUID.randomUUID().toString().substring(0,8),type.id(),root.id(),"子组织",null);
   assertThatThrownBy(()->structure.moveUnit(root.id(),child.id(),root.version())).isInstanceOf(IllegalArgumentException.class).hasMessage("ORGANIZATION_CYCLE");
   assertThatThrownBy(()->structure.updateType(type.id(),type.name(),false,type.version())).isInstanceOf(IllegalStateException.class).hasMessage("TYPE_IN_USE");
   assertThatThrownBy(()->structure.updateType(type.id(),type.name(),true,type.version()+1))

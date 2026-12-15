@@ -27,6 +27,7 @@ public final class OrganizationUnitDeclaration implements BusinessObjects.Provid
                 field("parentId","UUID","tenant_organization_unit.parent_id，业务端口持久化记录"),
                 field("name","TEXT","tenant_organization_unit.name，业务端口持久化记录"),
                 field("enabled","BOOLEAN","tenant_organization_unit.enabled，业务端口持久化记录"),
+                field("localCurrency","TEXT","tenant_organization_unit.local_currency，法人组织必填的 ISO 4217 本币代码，其他类型为空"),
                 field("version","LONG","tenant_organization_unit.version，业务端口持久化记录"),
                 field("audit.createdAt","TIMESTAMP","tenant_organization_unit.created_at，数据库 UTC 创建时间"),
                 field("audit.createdBy","UUID","tenant_organization_unit.created_by，可信创建账号，历史未知保留空值"),
@@ -48,13 +49,13 @@ public final class OrganizationUnitDeclaration implements BusinessObjects.Provid
                     "ScopedOrganizationSummary.summarize 按授权与类型分组："+key));
             summary.add("summary."+key);
         }
-        var flat=Set.of("id","name");var row=Set.of("id","code","typeId","parentId","name","enabled","version");
+        var flat=Set.of("id","name");var row=Set.of("id","code","typeId","parentId","name","enabled","version","localCurrency");
         var list=new HashSet<>(row);list.add("parentName");fields.keySet().stream().filter(key->key.startsWith("audit.")).forEach(list::add);
         return new ObjectFieldModel(fields,Map.ofEntries(
                 Map.entry("listFlat",new ObjectFieldModel.Access(flat,Set.of())),Map.entry("createFlat",new ObjectFieldModel.Access(flat,Set.of("name"))),
                 Map.entry("rename",new ObjectFieldModel.Access(Set.of(),Set.of("name"))),Map.entry("delete",new ObjectFieldModel.Access(Set.of(),Set.of())),
-                Map.entry("list",new ObjectFieldModel.Access(list,Set.of())),Map.entry("create",new ObjectFieldModel.Access(row,Set.of("code","typeId","parentId","name"))),
-                Map.entry("update",new ObjectFieldModel.Access(row,Set.of("name","enabled","version"))),Map.entry("move",new ObjectFieldModel.Access(row,Set.of("parentId","version"))),
+                Map.entry("list",new ObjectFieldModel.Access(list,Set.of())),Map.entry("create",new ObjectFieldModel.Access(row,Set.of("code","typeId","parentId","name","localCurrency"))),
+                Map.entry("update",new ObjectFieldModel.Access(row,Set.of("name","enabled","version","localCurrency"))),Map.entry("move",new ObjectFieldModel.Access(row,Set.of("parentId","version"))),
                 Map.entry("inspectImpact",new ObjectFieldModel.Access(impact,Set.of())),Map.entry("summary",new ObjectFieldModel.Access(summary,Set.of())),
                 Map.entry("listLeaders",new ObjectFieldModel.Access(Set.of("leader.organizationId","leader.assignmentId","leader.organizationName"),Set.of())),
                 Map.entry("setLeader",new ObjectFieldModel.Access(Set.of(),Set.of("leader.organizationId","leader.assignmentId","leader.selected")))));
@@ -120,7 +121,7 @@ public final class OrganizationUnitDeclaration implements BusinessObjects.Provid
                 "ORGANIZATION","",scopedOperations,Set.of("CURRENT_ORGANIZATION","CURRENT_ORGANIZATION_SUBTREE")),
                 new DataDimension("parentOrganizationId","目标上级组织","Target parent organization","UUID",Set.of("EQ","IN"),
                 "ORGANIZATION","",Set.of("create"),Set.of("CURRENT_ORGANIZATION","CURRENT_ORGANIZATION_SUBTREE"))));
-        return new Descriptor("OrganizationUnit","组织单元","Organization unit","organization",6,Category.MASTER_DATA,List.of(),operations,access);
+        return new Descriptor("OrganizationUnit","组织单元","Organization unit","organization",7,Category.MASTER_DATA,List.of(),operations,access);
     }
     /** 只保留已接通的直接执行；页面控制不能创建免鉴权入口，也不提供未接通审批或打印。 */
     private static Operation operation(String code,String zh,String permission,String method,String path){

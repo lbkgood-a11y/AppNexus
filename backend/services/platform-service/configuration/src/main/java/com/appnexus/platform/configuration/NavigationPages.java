@@ -28,6 +28,9 @@ public final class NavigationPages {
             new Page("master-data/partner","/master-data/partner","客商管理","Business partners",MenuManagement.Scope.TENANT,"masterdata.partner:read",Gate.PERMISSION),
             new Page("master-data/storage","/master-data/storage","库区与库位","Storage areas and locations",MenuManagement.Scope.TENANT,"masterdata.storagearea:read",Gate.PERMISSION),
             new Page("master-data/warehouse","/master-data/warehouse","仓库管理","Warehouses",MenuManagement.Scope.TENANT,"masterdata.warehouse:read",Gate.PERMISSION),
+            supplyAgreement("purchase-agreements","采购协议","Purchase agreements"),
+            supplyAgreement("sales-agreements","销售协议","Sales agreements"),
+            supplyAgreement("tripartite-agreements","三方协议","Tripartite agreements"),
             warehouseDocument("inbound-notices","入仓通知单","Inbound notices","warehousing.coil.stockbalance:read"),
             warehouseDocument("inbound-workbench","入库工作台","Inbound workbench","warehousing.inboundtask:read_workbench_queue"),
             warehouseDocument("inbound-tasks","入库作业单","Inbound tasks","warehousing.inboundtask:read_task_list"),
@@ -97,6 +100,12 @@ public final class NavigationPages {
     private static Page warehouseDocument(String key,String zh,String en,String permission) {
         String component = "warehousing/" + key;
         return new Page(component,"/" + component,zh,en,MenuManagement.Scope.TENANT,permission,Gate.PERMISSION);
+    }
+    /** 三个类型固定的协议管理入口共用查询权限。 */
+    private static Page supplyAgreement(String key,String zh,String en) {
+        String component = "supply-chain/" + key;
+        return new Page(component,"/" + component,zh,en,MenuManagement.Scope.TENANT,
+            "supplychain.agreement:list",Gate.PERMISSION);
     }
     private static Page platform(String key,String path,String zh,String en,String permission) {
         return new Page(key,path,zh,en,MenuManagement.Scope.PLATFORM,permission,Gate.PLATFORM_ADMIN);
