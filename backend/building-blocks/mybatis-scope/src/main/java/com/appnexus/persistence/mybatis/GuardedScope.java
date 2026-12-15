@@ -44,6 +44,8 @@ public @interface GuardedScope {
     String[] platformWritePermissions() default {};
     /** 发布文案公开投影只允许读取固定版本表，运行时复核查询形状和参数。 */
     boolean publishedErrorMessageRead() default false;
+    /** 统一写操作审计追加只允许在活跃请求上下文内执行固定 INSERT 去重语句，运行时复核 SQL 形状与请求键。 */
+    boolean writeOperationAuditAppend() default false;
     /** 租户 UUID 参数路径。 */
     String tenant() default "";
     /** 记录 UUID 参数路径。 */

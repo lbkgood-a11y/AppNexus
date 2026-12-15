@@ -486,6 +486,9 @@ class AccessBuildGate {
         // 发布文案能力只接受固定的两个绑定名；实际 SQL 形状和只读性由统一执行器复核。
         if ("true".equals(raw(annotation,"publishedErrorMessageRead")))
             return parameters.equals(Set.of("code","contract")) && annotation.getArguments().size()==1;
+        // 统一写操作审计追加只接受固定三参签名；实际 SQL 形状及活跃请求键由统一执行器运行时复核。
+        if ("true".equals(raw(annotation,"writeOperationAuditAppend")))
+            return parameters.equals(Set.of("outcome","tenant","actor")) && annotation.getArguments().size()==1;
         boolean platform=!value(annotation,"platformActor").isEmpty();
         if(platform){
             if ("true".equals(raw(annotation,"platformInsert"))

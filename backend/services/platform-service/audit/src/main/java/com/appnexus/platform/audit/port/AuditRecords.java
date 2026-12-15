@@ -20,4 +20,9 @@ public interface AuditRecords {
  void complete(String requestKey,long elapsedMs,int status);
  /** @param failure 已结束的可信失败请求摘要；同请求存在已提交事件时保留业务提交事实 */
  void appendFailure(AuditRequestContext.Failure failure);
+ /**
+  * 在请求结束边界写入统一写操作审计摘要；若同请求已由专用审计表或失败审计表记录，则自动去重跳过。
+  * @param outcome 已结束的可信写操作摘要，不含请求正文或敏感载荷
+  */
+ default void appendWriteOperation(AuditRequestContext.WriteOutcome outcome) {}
 }

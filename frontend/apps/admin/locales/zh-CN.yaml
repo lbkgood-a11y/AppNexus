@@ -318,6 +318,14 @@ account:
   auditQuery: 受权审计查询
   auditHint: 有当前租户时仅查询本租户摘要，无租户时查询平台操作。需要对应管理权限，不返回密码、Token、联系方式或业务原值。
   auditSource: 来源
+  auditSources:
+    operation: 业务操作
+    platform: 平台管理
+    authorization: 权限授权
+    failure: 关键失败
+    dictionary: 业务字典
+    parameter: 租户参数
+    integration: 合作方集成
   auditActor: 操作者标识
   auditTarget: "关联对象 ID / 编码"
   auditAction: "页面 / 操作"
@@ -1232,8 +1240,11 @@ workflow:
   terminalActions: 结束结果衔接
   validate: 校验
   saveDraft: 保存草稿
+  saveAndPublish: 保存并发布
   publish: 发布
   confirmPublish: 保存并发布新版本？在途实例继续使用原版本。
+  draftSavedPublishHint: 草稿已保存；如需对新发起的流程生效，请点击「发布」。
+  publishedNotice: "已发布版本 v{version}。若业务配置固定绑定了旧版本，请前往业务配置更新绑定版本并发布。"
   validationFailed: 流程校验未通过
   validationPassed: 流程校验通过
   versions: 发布版本比较
@@ -1257,12 +1268,16 @@ workflow:
   approvalSummaryTitle: 审批摘要标题
   approvalSummaryDescription: 审批摘要描述
   approvalSummaryBusinessFields: "有原单读取权限且版本一致时可使用业务字段 {fields}"
+  approvalSummaryPublishHint: "修改仅保存为草稿，发布新版本后才对后续发起的流程生效；若业务配置固定绑定了旧版本，请同步更新绑定版本并发布。"
   approvalSummaryHint: "支持 {id}（单据标识）和 {type}（对象类型），留空使用默认展示。"
   approvalHistory: 审批历史
   approvalProgress: 审批流程
   taskBasicInfo: 审批基本信息
   taskDescription: 审批描述
   taskDescriptionEmpty: 此待办暂无审批描述
+  expandDescription: 展开审批描述
+  collapseDescription: 收起审批描述
+  fullscreenDescription: 全屏查看审批描述
   viewBusinessDocument: 查看业务单据
   startedAt: 发起时间
   currentNode: 当前节点
@@ -1499,6 +1514,10 @@ workflow:
   unsaved: 未保存
   savedState: 已保存
   newDraft: 新草稿
+  unpublishedDraft: 待发布
+  unpublishedChanges: 有未发布修改
+  publishedState: "已发布 v{version}"
+  liveVersion: "当前线上 v{version}"
   readOnly: 只读
   noCapabilities: 尚未注册可用业务能力，可编辑草稿；发布前需完成业务能力接入。
   undoStructure: 撤销

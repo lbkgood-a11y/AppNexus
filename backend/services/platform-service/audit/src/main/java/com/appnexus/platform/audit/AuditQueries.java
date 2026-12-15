@@ -4,8 +4,15 @@ import java.time.Instant;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 /** 统一受权审计只读公开用例，不返回业务正文、凭据或授权JSON。 */
 public interface AuditQueries {
-    /** 审计摘要；目标受字段隐藏策略时为 null，traceId 未采集时为 null。 */
-    public record Entry(String source,String eventId,String actor,String action,String target,String traceId,Integer status,Long responseTimeMs,Instant occurredAt,String outcome,String reasonCode){}
+    /**
+     * 业务操作本地化显示名称，来自统一对象声明的静态投影。
+     * @param nameZh 中文操作名称
+     * @param nameEn 英文操作名称
+     */
+    public record ActionLabel(String nameZh, String nameEn) {}
+
+    /** 审计摘要；目标受字段隐藏策略时为 null，traceId 未采集时为 null，未登记操作本地化名称为 null。 */
+    public record Entry(String source,String eventId,String actor,String action,String actionNameZh,String actionNameEn,String target,String traceId,Integer status,Long responseTimeMs,Instant occurredAt,String outcome,String reasonCode){}
     /** 可选的服务器端精确筛选。from 包含起点，until 排除终点；时间为 UTC Instant。 */
     public record Criteria(String traceId, Instant from, Instant until, String eventActor, String action, String outcome) {
         /** @param traceId 32 位可选精确编号 @return 原列表的默认查询条件 */

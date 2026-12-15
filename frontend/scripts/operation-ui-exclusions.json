@@ -40,12 +40,24 @@
     "reason": "取消关闭本地协议表单，无读写请求。"
   },
   {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = false\",null,null,\"{{ t(\\\"organization.cancel\\\") }}\"]",
+    "reason": "仅关闭审批摘要设置弹窗，不提交服务端请求。"
+  },
+  {
     "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"deadlineDay = deadlineDay === day.key ? '' : day.key\",null,null,\"{{ day.label }} {{ day.day }}\"]",
     "reason": "待办日历只按日期筛选已有授权记录的展示，不提交服务端命令。"
   },
   {
     "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"openApprovalSummary(item.key)\",null,null,\"{{ item.count ?? '—' }} {{ t(item.key === 'overdue' ? 'workflow.overdueTasks' : 'workflow.tabs.' + item.key) }}\"]",
     "reason": "审批概览卡片只切换已有查询视图或筛选当前待办，不办理任务、不授予权限。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"historyDescriptionFullscreen = true\",null,null,\"\"]",
+    "reason": "仅在本地弹窗中全屏展开当前已授权的审批描述内容，不发起接口请求，也不改变审批数据或权限。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"historyDescriptionCollapsed = !historyDescriptionCollapsed\",null,null,\"\"]",
+    "reason": "仅在当前审批历史弹窗内折叠或展开已授权的审批描述区域，不发起请求，也不改变业务状态。"
   },
   {
     "key": "[\"frontend/apps/admin/src/views/platform/events.vue\",\"el-button\",\"topologyExpanded = !topologyExpanded\",null,null,\"\"]",

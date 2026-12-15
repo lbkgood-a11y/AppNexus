@@ -12,6 +12,7 @@ import { workflowNodeIcons } from "./nodeIcons";
 import { ManagedDialog, PageHeader } from "@appnexus/ui";
 import { layoutGraph, WORKFLOW_NODE_WIDTH, WORKFLOW_NODE_HEIGHT } from "./layout";
 import { connectionError } from "./graphEditing";
+import { canonicalWorkflowModel, resolveDesignerStatus } from "./publishState";
 import WorkflowCanvas from "./WorkflowCanvas.vue";
 import BusinessWorkflowConfiguration from "./BusinessWorkflowConfiguration.vue";
 import {
@@ -84,7 +85,10 @@ async function loadConfiguration() {
     configurationLoading.value = false;
   }
 }
-onMounted(loadConfiguration);
+onMounted(() => {
+  void loadConfiguration();
+  void loadPublishedSnapshot();
+});
 const model = ref<WorkflowModel>(
   props.definition ? JSON.parse(props.definition.model) : emptyModel(),
 );
@@ -93,6 +97,9 @@ const previewOpen = ref(false),
   trace = ref<string[]>([]);
 const id = ref(props.definition?.id || crypto.randomUUID()),
   revision = ref(props.definition?.revision ?? -1),
+  publishedVersion = ref(props.definition?.published ?? 0),
+  publishedSnapshot = ref<string | null>(null),
+  draftSavedAfterPublish = ref(false),
   selected = ref(model.value.nodes.find(node => node.kind !== "START" && node.kind !== "END")?.id ?? model.value.nodes[0]?.id ?? ""),
   busy = ref(false),
   error = ref(""),
@@ -164,6 +171,54 @@ function fitCanvas() {
 watch(view, value => { if (value === "advanced") fitCanvas(); }, { flush: "post" });
 const baseline = ref(JSON.stringify(model.value));
 const dirty = computed(() => JSON.stringify(model.value) !== baseline.value);
+/** 当前草稿是否领先于已发布版本：未发布过、与最新已发布快照不同，或在无快照时刚保存过草稿均视为待发布。 */
+const hasUnpublishedChanges = computed(() => {
+  if (revision.value < 0) return false;
+  if (publishedVersion.value <= 0) return true;
+  const current = canonicalWorkflowModel(model.value);
+  if (publishedSnapshot.value !== null && current !== null) {
+    return current !== publishedSnapshot.value;
+  }
+  return draftSavedAfterPublish.value;
+});
+const designerStatus = computed(() =>
+  resolveDesignerStatus({
+    dirty: dirty.value,
+    revision: revision.value,
+    publishedVersion: publishedVersion.value,
+    hasUnpublishedChanges: hasUnpublishedChanges.value,
+  }),
+);
+const designerStatusLabel = computed(() => {
+  switch (designerStatus.value.kind) {
+    case "unsaved":
+      return t("workflow.unsaved");
+    case "newDraft":
+      return t("workflow.newDraft");
+    case "unpublishedDraft":
+      return t("workflow.unpublishedDraft");
+    case "unpublishedChanges":
+      return t("workflow.unpublishedChanges");
+    case "published":
+      return t("workflow.publishedState", { version: publishedVersion.value });
+    default:
+      return t("workflow.savedState");
+  }
+});
+/** 加载最新已发布版本快照，用于识别“草稿已保存但尚未发布”的差异；无版本读取权限时静默跳过。 */
+async function loadPublishedSnapshot() {
+  if (revision.value < 0 || publishedVersion.value <= 0) return;
+  try {
+    const list = await props.api.versions(id.value);
+    const latest = list.find((item) => Number(item.version) === publishedVersion.value) ?? list[0];
+    if (latest?.model) {
+      publishedSnapshot.value = canonicalWorkflowModel(String(latest.model));
+      draftSavedAfterPublish.value = false;
+    }
+  } catch {
+    // 缺少历史版本读权限或瞬时网络异常时保留保守状态，不阻断设计器加载。
+  }
+}
 /** 节点库只分组展示已有类型，排序和筛选不改变流程节点模型。 */
 const nodeGroups = [
   { label: "humanNodes", kinds: ["REVIEW", "HANDLE"] },
@@ -265,19 +320,42 @@ async function preview() {
   });
 }
 async function save() {
+  let saved = false;
   await run(async () => {
     const result = await props.api.save(id.value, revision.value, model.value);
     revision.value = result.revision;
     baseline.value = JSON.stringify(model.value);
+    if (publishedSnapshot.value === null) draftSavedAfterPublish.value = true;
     emit("saved");
+    saved = true;
   });
+  if (saved) {
+    ElMessage.success(t(hasUnpublishedChanges.value ? "workflow.draftSavedPublishHint" : "workflow.saved"));
+  }
+}
+/** 审批摘要弹框内直接保存当前流程草稿，沿用既有乐观锁与保存权限；失败时保留弹框及输入。 */
+async function saveSummary() {
+  let saved = false;
+  await run(async () => {
+    const result = await props.api.save(id.value, revision.value, model.value);
+    revision.value = result.revision;
+    baseline.value = JSON.stringify(model.value);
+    if (publishedSnapshot.value === null) draftSavedAfterPublish.value = true;
+    emit("saved");
+    saved = true;
+  });
+  if (saved) {
+    ElMessage.success(t(hasUnpublishedChanges.value ? "workflow.draftSavedPublishHint" : "workflow.saved"));
+    summarySettingsOpen.value = false;
+  }
 }
 async function validate() {
   await run(async () => {
     validation.value = [...new Set([...contractIssues.value, ...await props.api.validate(model.value)])];
   });
 }
-async function publish() {
+async function publish(): Promise<boolean> {
+  let publishedResult: { version: number; revision: number } | undefined;
   await run(async () => {
     // 在保存与发布之前展示全部错误；后端发布事务仍重验，防止绕过或契约并发变化。
     validation.value = [...new Set([...contractIssues.value, ...await props.api.validate(model.value)])];
@@ -287,9 +365,25 @@ async function publish() {
     baseline.value = JSON.stringify(model.value);
     const result = await props.api.publish(id.value, revision.value);
     revision.value = result.revision;
+    publishedVersion.value = result.version;
+    publishedSnapshot.value = canonicalWorkflowModel(model.value);
+    draftSavedAfterPublish.value = false;
     baseline.value = JSON.stringify(model.value);
     emit("saved");
+    publishedResult = result;
   });
+  if (publishedResult) {
+    ElMessage.success(t("workflow.publishedNotice", { version: publishedResult.version }));
+    return true;
+  }
+  return false;
+}
+/** 审批摘要弹框内保存并发布；发布成功或出现校验问题需在页头查看明细时关闭弹框，请求报错时保留弹框。 */
+async function publishSummary() {
+  const published = await publish();
+  if (published || (validation.value && validation.value.length > 0)) {
+    summarySettingsOpen.value = false;
+  }
 }
 async function showVersions() {
   await run(async () => {
@@ -567,16 +661,17 @@ watch(
       always-show-title
     >
       <template #meta>
-        <el-tag class="app-status-tag" :type="dirty ? 'warning' : 'info'">{{
-          t(
-            dirty
-              ? "workflow.unsaved"
-              : revision < 0
-                ? "workflow.newDraft"
-                : "workflow.savedState",
-          )
+        <el-tag class="app-status-tag" :type="designerStatus.tagType">{{
+          designerStatusLabel
         }}</el-tag
-        ><el-tag v-if="!canEdit" type="info">{{
+        ><el-tag
+          v-if="publishedVersion > 0 && designerStatus.kind !== 'published'"
+          class="app-status-tag"
+          type="info"
+        >{{
+          t("workflow.liveVersion", { version: publishedVersion })
+        }}</el-tag
+        ><el-tag v-if="!canEdit" class="app-status-tag" type="info">{{
           t("workflow.readOnly")
         }}</el-tag>
       </template>
@@ -1175,8 +1270,16 @@ watch(
     <ManagedDialog
       v-model="summarySettingsOpen"
       :title="t('workflow.approvalSummarySettings')"
-      width="min(600px, calc(100vw - 32px))"
+      width="min(680px, calc(100vw - 32px))"
+      :busy="busy"
     >
+      <FloatingError
+        v-if="error"
+        :title="error"
+        scope="error"
+        type="error"
+        :closable="false"
+      />
       <el-form label-position="top" :disabled="!canEdit || busy">
         <el-form-item :label="t('workflow.approvalSummaryTitle')">
           <el-input :model-value="model.approvalSummary?.title"
@@ -1192,21 +1295,58 @@ watch(
         </el-form-item>
         <el-form-item :label="t('workflow.approvalSummaryDescription')">
           <el-input :model-value="model.approvalSummary?.description"
-            :disabled="model.mode !== 'APPROVAL'" type="textarea" maxlength="500"
+            :disabled="model.mode !== 'APPROVAL'" type="textarea"
+            :autosize="{ minRows: 8, maxRows: 16 }" maxlength="500" show-word-limit
             @update:model-value="updateApprovalSummary('description', $event)" />
-          <small>{{ t("workflow.approvalSummaryHint", summaryVariables) }}</small>
-          <small v-if="model.approvalSummary?.markdown">
-            {{ t("workflow.approvalSummaryMarkdownHint") }}
-          </small>
-          <small v-if="summaryBusinessFields">
-            {{ t("workflow.approvalSummaryBusinessFields", { fields: summaryBusinessFields }) }}
-          </small>
+          <div class="approval-summary-hints">
+            <small>{{ t("workflow.approvalSummaryHint", summaryVariables) }}</small>
+            <small v-if="model.approvalSummary?.markdown">
+              {{ t("workflow.approvalSummaryMarkdownHint") }}
+            </small>
+            <small v-if="summaryBusinessFields">
+              {{ t("workflow.approvalSummaryBusinessFields", { fields: summaryBusinessFields }) }}
+            </small>
+            <small>{{ t("workflow.approvalSummaryPublishHint") }}</small>
+          </div>
         </el-form-item>
       </el-form>
       <el-button v-if="model.approvalSummary && model.mode !== 'APPROVAL'"
         :disabled="!canEdit || busy" @click="model.approvalSummary = null">
         {{ t("workflow.clearApprovalSummary") }}
       </el-button>
+      <template #footer>
+        <div class="approval-summary-actions">
+          <el-button :disabled="busy" @click="summarySettingsOpen = false">
+            {{ t("organization.cancel") }}
+          </el-button>
+          <el-button
+            v-operation="'WorkflowDefinition.save'"
+            :type="canPublish ? 'default' : 'primary'"
+            :disabled="!canEdit"
+            :loading="busy"
+            @click="saveSummary"
+          >
+            {{ t("workflow.saveDraft") }}
+          </el-button>
+          <el-popconfirm
+            v-if="canPublish"
+            :title="t('workflow.confirmPublish')"
+            @confirm="publishSummary"
+          >
+            <template #reference>
+              <el-button
+                v-operation="'WorkflowDefinition.publish'"
+                type="primary"
+                :disabled="!canEdit || !canPublish"
+                :loading="busy"
+              >
+                <AppIcon name="send" :size="15" />
+                <span>{{ t("workflow.saveAndPublish") }}</span>
+              </el-button>
+            </template>
+          </el-popconfirm>
+        </div>
+      </template>
     </ManagedDialog>
     <ManagedDialog
       v-model="previewOpen"
@@ -1825,5 +1965,25 @@ watch(
     min-height: 44px;
     padding-inline: 6px;
   }
+  .approval-summary-actions > .el-button {
+    min-block-size: 44px;
+  }
+}
+.approval-summary-hints {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-extra-small);
+  line-height: 1.5;
+}
+.approval-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.approval-summary-actions > .el-button {
+  margin: 0;
 }
 </style>

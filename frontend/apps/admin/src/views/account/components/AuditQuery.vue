@@ -12,7 +12,7 @@ import { currentTenant } from "@/utils/tenantContext";
 import { displayInstant, refreshDisplayFormat } from "@/utils/displayFormat";
 
 /** 个人中心承载受权租户或平台审计摘要，复用 Element Plus 表格和分页，不请求敏感原值。 */
-interface Entry { source: string; eventId: string; actor: string | null; actorName?: string; action: string; target: string | null; traceId: string | null; status: number | null; responseTimeMs: number | null; outcome: string | null; reasonCode: string | null; occurredAt: string }
+interface Entry { source: string; eventId: string; actor: string | null; actorName?: string; action: string; actionNameZh?: string | null; actionNameEn?: string | null; target: string | null; traceId: string | null; status: number | null; responseTimeMs: number | null; outcome: string | null; reasonCode: string | null; occurredAt: string }
 /** 独立平台入口忽略应用当前租户；个人中心继续使用当前租户上下文。 */
 const props = defineProps<{ platformCenter?: boolean }>();
 const tenantScope = computed(() => props.platformCenter ? undefined : currentTenant.value);
@@ -53,10 +53,18 @@ const outcomes: Record<string, string> = {
   CALL_FAILED: "account.auditRequestFailed",
   PENDING: "account.auditPending"
 };
-/** 按已知审计码展示功能归属和动作。历史记录未保存来源页面时，未知码保持可追溯。 */
-function auditAction(action: string): string {
-  const key = `account.auditActions.${action.replaceAll(".", "_").replaceAll(":", "_")}`;
-  return te(key) ? t(key) : t("account.auditUnknownAction", { code: action });
+/** 优先展示服务端从唯一对象声明投影的中英文名称，其次回退静态词典，最后保留稳定操作码。 */
+function auditAction(row: Entry): string {
+  const localized = locale.value.toLowerCase().startsWith("zh") ? row.actionNameZh : row.actionNameEn;
+  if (localized) return localized;
+  const key = `account.auditActions.${row.action.replaceAll(".", "_").replaceAll(":", "_")}`;
+  if (te(key)) return t(key);
+  return row.actionNameZh || row.actionNameEn || t("account.auditUnknownAction", { code: row.action });
+}
+/** 将固定审计来源编码映射为本地化显示名称。 */
+function auditSource(source: string): string {
+  const key = `account.auditSources.${source}`;
+  return te(key) ? t(key) : source;
 }
 /** 用与服务器筛选相同的结果定义展示接口和合作方记录。 */
 function auditOutcome(row: Entry): string {
@@ -87,7 +95,7 @@ const title = computed(() => t(props.platformCenter ? 'auditCenter.title' : 'acc
 const columns = computed<ManagementColumn[]>(() => [
   { key: 'outcome', label: t('account.auditOutcome'), minWidth: 130 },
   { key: 'action', label: t('account.auditAction'), minWidth: 225 },
-  { key: 'source', label: t('account.auditSource'), prop: 'source', minWidth: 120 },
+  { key: 'source', label: t('account.auditSource'), minWidth: 120 },
   { key: 'actor', label: t('account.auditActor'), minWidth: 180 },
   { key: 'target', label: t('account.auditTarget'), minWidth: 220 },
   { key: 'trace', label: t('account.auditTrace'), minWidth: 260 },
@@ -204,7 +212,8 @@ onMounted(() => {
       <ManagementTable :title="title" :rows="rows" :columns="columns" :loading="loading" :total="total"
         :empty-text="t(error ? 'account.logsRetry' : 'account.noLogs')" :paginate-locally="false"
         :excel-export="false" @refresh="load">
-        <template #action="{ row }"><span :title="row.action">{{ auditAction(row.action) }}</span></template>
+        <template #action="{ row }"><span :title="row.action">{{ auditAction(row) }}</span></template>
+        <template #source="{ row }">{{ auditSource(row.source) }}</template>
         <template #actor="{ row }">{{ row.source === 'integration' ? row.actor || '—' : row.actorName || t(row.actor ? 'referenceName.unavailable' : 'recordAudit.unknownActor') }}</template>
         <template #target="{ row }">{{ row.target || '—' }}</template>
         <template #trace="{ row }">{{ row.traceId || '—' }}</template>
@@ -223,7 +232,8 @@ onMounted(() => {
       </ManagementTable>
     <ManagedDialog v-if="platformCenter" v-model="detailOpen" :title="t('auditCenter.detail')" width="min(50rem, 96vw)">
       <el-descriptions v-if="detail" :column="1" border>
-        <el-descriptions-item :label="t('account.auditAction')">{{ auditAction(detail.action) }}</el-descriptions-item>
+        <el-descriptions-item :label="t('account.auditAction')">{{ auditAction(detail) }}</el-descriptions-item>
+        <el-descriptions-item :label="t('account.auditSource')">{{ auditSource(detail.source) }}</el-descriptions-item>
         <el-descriptions-item :label="t('auditCenter.actionCode')">{{ detail.action }}</el-descriptions-item>
         <el-descriptions-item :label="t('account.auditActor')">{{ detail.actorName || detail.actor || '—' }}</el-descriptions-item>
         <el-descriptions-item :label="t('account.auditTarget')">{{ detail.target || '—' }}</el-descriptions-item>

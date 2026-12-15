@@ -323,6 +323,14 @@ account:
     operations. Requires management authority and excludes passwords, tokens,
     contact details and raw business values.
   auditSource: Source
+  auditSources:
+    operation: Business Operation
+    platform: Platform Admin
+    authorization: Authorization
+    failure: Key Failure
+    dictionary: Dictionary
+    parameter: Parameter
+    integration: Partner Integration
   auditActor: Actor ID
   auditTarget: "Related record ID / Code"
   auditAction: "Page / Action"
@@ -1322,9 +1330,12 @@ workflow:
   terminalActions: Terminal delivery
   validate: Validate
   saveDraft: Save draft
+  saveAndPublish: Save and publish
   publish: Publish
   confirmPublish: Save and publish a new version? Running instances keep their
     original version.
+  draftSavedPublishHint: Draft saved. Click Publish to apply changes to new instances.
+  publishedNotice: "Published version v{version}. If business configuration pins an older version, update and publish the binding as well."
   validationFailed: Validation failed
   validationPassed: Validation passed
   versions: Published versions
@@ -1349,12 +1360,16 @@ workflow:
   approvalSummaryTitle: Approval summary title
   approvalSummaryDescription: Approval summary description
   approvalSummaryBusinessFields: "Available with document read access and a matching version: {fields}"
+  approvalSummaryPublishHint: "Edits save as a draft and apply to new instances only after publishing. If business configuration pins an older version, update and publish the binding too."
   approvalSummaryHint: "Use {id} or {type}. Leave empty for the default display."
   approvalHistory: Approval history
   approvalProgress: Approval progress
   taskBasicInfo: Basic approval information
   taskDescription: Approval description
   taskDescriptionEmpty: No approval description is available for this task.
+  expandDescription: Expand approval description
+  collapseDescription: Collapse approval description
+  fullscreenDescription: View approval description fullscreen
   viewBusinessDocument: View business document
   startedAt: Started at
   currentNode: Current step
@@ -1591,6 +1606,10 @@ workflow:
   unsaved: Unsaved changes
   savedState: Saved
   newDraft: New draft
+  unpublishedDraft: Unpublished
+  unpublishedChanges: Unpublished changes
+  publishedState: "Published v{version}"
+  liveVersion: "Live v{version}"
   readOnly: Read only
   noCapabilities: No business capabilities are registered. Drafts can be edited;
     publishing requires a registered capability.
