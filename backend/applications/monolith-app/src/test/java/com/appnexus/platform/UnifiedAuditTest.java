@@ -31,6 +31,14 @@ class UnifiedAuditTest extends DatabaseTestSupport {
 
     /** 经真实会话和响应组装验证平台审计契约，集成客户端标识即使形似账号也不查名。 */
     @Test void platformAuditResponsePreservesActorAndResolvesOnlyAccounts() throws Exception {
+        var model=new com.appnexus.platform.managementapi.administration.AuditEventDeclaration().fieldModel().orElseThrow();
+        var entryFields=java.util.Arrays.stream(com.appnexus.platform.audit.AuditQueries.Entry.class.getRecordComponents())
+                .map(component->"items."+component.getName()).collect(java.util.stream.Collectors.toSet());
+        assertThat(model.operations().keySet()).containsExactlyInAnyOrder("list","platformList");
+        for(var access:model.operations().values()){
+            assertThat(access.readable()).containsAll(entryFields);
+            assertThat(access.writable()).isEmpty();
+        }
         administration.initializeAdministrator("admin-test");
         String actor=jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM identity_account WHERE username='admin-test'",String.class);
         String display=jdbc.queryForObject("SELECT display_name FROM identity_account WHERE id=UUID_TO_BIN(?)",String.class,actor);
@@ -39,6 +47,8 @@ class UnifiedAuditTest extends DatabaseTestSupport {
         jdbc.update("INSERT INTO integration_call_audit(tenant_id,client_id,operation,trace_id,status) VALUES(UUID_TO_BIN(?),?,'reference.test',?,200)",
             tenant,actor,UUID.randomUUID().toString().replace("-",""));
 
+        mvc.perform(get("/bff/platform/audits").with(authenticated(actor,0L)).contentType("application/json").content("{\"target\":\"拒绝写入\"}"))
+                .andExpect(status().isBadRequest());
         mvc.perform(get("/bff/platform/audits").param("pageSize","1").with(authenticated(actor,0L)))
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control","no-store"))

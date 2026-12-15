@@ -1,0 +1,313 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="BulkWarehouseReceiptOrder">
+  <!-- 表字段与派生字段先登记，视图把实际请求和返回的路径引用到同一字段；每个端点从视图取得读写上限。 -->
+  <field key="preparation.id" type="UUID" source="bw_inbound_preparation.id，独立待办标识，取自受信分支任务" />
+  <field key="preparation.tenantId" type="UUID" source="bw_inbound_preparation.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="preparation.taskId" type="UUID" source="bw_inbound_preparation.task_id，实际到场作业标识" />
+  <field key="preparation.kind" type="TEXT" source="bw_inbound_preparation.kind，QUALITY 待质检、METER 待计量、RECEIPT 待收货准备" />
+  <field key="preparation.referenceCode" type="TEXT" source="bw_inbound_preparation.reference_code，映射的作业号、模板编码或质量策略，不接收现场凭证" />
+  <field key="preparation.createdBy" type="UUID" source="bw_inbound_preparation.created_by，发起到场的已授权账号" />
+  <field key="preparation.createdAt" type="TIMESTAMP" source="bw_inbound_preparation.created_at，数据库生成的 UTC 创建时间" />
+  <field key="preparation.updatedBy" type="UUID" source="bw_inbound_preparation.updated_by，最后更新账号" />
+  <field key="preparation.updatedAt" type="TIMESTAMP" source="bw_inbound_preparation.updated_at，数据库生成的 UTC 更新时间" />
+  <field key="execution.tenantId" type="UUID" source="bw_receipt_execution.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="execution.taskId" type="UUID" source="bw_receipt_execution.task_id，拥有此回执的作业 UUID，执行前先锁定对应作业" />
+  <field key="execution.receiptId" type="UUID" source="bw_receipt_execution.receipt_id，原入库单 UUID，必须与作业同属" />
+  <field key="execution.operationCode" type="TEXT" source="bw_receipt_execution.operation_code，固定操作编码 POST 或 REVERSE" />
+  <field key="execution.idempotencyKey" type="BINARY" source="bw_receipt_execution.idempotency_key，客户端重试使用的不透明键，按字节比较，1 至 96 字节" />
+  <field key="execution.requestDigest" type="BINARY" source="bw_receipt_execution.request_digest，校验后请求的 SHA-256 二进制摘要，核对相同键是否提交相同事实" />
+  <field key="execution.resultingVersion" type="LONG" source="bw_receipt_execution.resulting_version，原入库单完成此次操作后的版本" />
+  <field key="execution.createdBy" type="UUID" source="bw_receipt_execution.created_by，可信执行账号 UUID，机器主体无账号时为空" />
+  <field key="execution.createdAt" type="TIMESTAMP" source="bw_receipt_execution.created_at，数据库生成的 UTC 创建时间" />
+  <field key="execution.updatedBy" type="UUID" source="bw_receipt_execution.updated_by，可信最后修改账号 UUID，回执不可变，初始与创建账号一致" />
+  <field key="execution.updatedAt" type="TIMESTAMP" source="bw_receipt_execution.updated_at，数据库生成的 UTC 最后修改时间，回执不可变" />
+  <field key="execution.id" type="LONG" source="bw_receipt_execution.id，数据库生成的记录主键" />
+  <field key="receipt.tenantId" type="UUID" source="bw_receipt_order.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="receipt.id" type="UUID" source="bw_receipt_order.id，入库单 UUID" />
+  <field key="receipt.taskId" type="UUID" source="bw_receipt_order.task_id，所属作业单 UUID" />
+  <field key="receipt.noticeId" type="UUID" source="bw_receipt_order.notice_id，来源通知 UUID，与作业单一致" />
+  <field key="receipt.receiptNo" type="TEXT" source="bw_receipt_order.receipt_no，租户内入库单编码" />
+  <field key="receipt.status" type="TEXT" source="bw_receipt_order.status，入库单状态：DRAFT 草稿、POSTED 已过账、VOIDED 已作废、REVERSED 已冲红" />
+  <field key="receipt.activeTaskId" type="UUID" source="bw_receipt_order.active_task_id，草稿和已过账占用作业槽位，作废和冲红均释放槽位" />
+  <field key="receipt.replacesReceiptId" type="UUID" source="bw_receipt_order.replaces_receipt_id，冲红重开所替代的同一作业原入库单 UUID" />
+  <field key="receipt.qualityState" type="TEXT" source="bw_receipt_order.quality_state，本次入账质量状态，区分待化验和已有结论" />
+  <field key="receipt.meteringId" type="UUID" source="bw_receipt_order.metering_id，采用的同作业计量单 UUID，要素收集阶段为空" />
+  <field key="receipt.qualityId" type="UUID" source="bw_receipt_order.quality_id，本次采用的同作业质检版本 UUID，模板无需质检或草稿待绑定时为空" />
+  <field key="receipt.physicalNetKg" type="DECIMAL" source="bw_receipt_order.physical_net_kg，实测物理净重，千克，仅有理计且无实测时为空" />
+  <field key="receipt.deductionKg" type="DECIMAL" source="bw_receipt_order.deduction_kg，影响入库账的扣重总量，千克，默认零" />
+  <field key="receipt.accountingWeightKg" type="DECIMAL" source="bw_receipt_order.accounting_weight_kg，按选定计量基准减扣重所得入库账面重量，千克" />
+  <field key="receipt.postingSnapshot" type="JSON" source="bw_receipt_order.posting_snapshot，固定采用的质量值、计量口径、扣重公式版本、输入输出及单位换算" />
+  <field key="receipt.postedAt" type="TIMESTAMP" source="bw_receipt_order.posted_at，数据库生成的库存过账 UTC 时间，未过账为空" />
+  <field key="receipt.rowVersion" type="LONG" source="bw_receipt_order.row_version，乐观锁版本，从 0 开始，每次变更递增" />
+  <field key="receipt.createdBy" type="UUID" source="bw_receipt_order.created_by，可信创建账号 UUID，系统执行无账号时为空" />
+  <field key="receipt.createdAt" type="TIMESTAMP" source="bw_receipt_order.created_at，数据库生成的 UTC 创建时间" />
+  <field key="receipt.updatedBy" type="UUID" source="bw_receipt_order.updated_by，可信最后修改账号 UUID，系统执行无账号时为空" />
+  <field key="receipt.updatedAt" type="TIMESTAMP" source="bw_receipt_order.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="line.tenantId" type="UUID" source="bw_receipt_order_line.tenant_id，可信租户上下文，查询和变更都须限定同一租户" />
+  <field key="line.id" type="UUID" source="bw_receipt_order_line.id，入库单明细 UUID" />
+  <field key="line.receiptOrderId" type="UUID" source="bw_receipt_order_line.receipt_order_id，所属入库单 UUID" />
+  <field key="line.noticeId" type="UUID" source="bw_receipt_order_line.notice_id，来源入仓通知 UUID" />
+  <field key="line.noticeLineId" type="UUID" source="bw_receipt_order_line.notice_line_id，同一通知的来源明细 UUID" />
+  <field key="line.locationId" type="UUID" source="bw_receipt_order_line.location_id，主数据库位 UUID" />
+  <field key="line.batchNo" type="TEXT" source="bw_receipt_order_line.batch_no，库内批次号" />
+  <field key="line.lpn" type="TEXT" source="bw_receipt_order_line.lpn，钢卷或捆包标识，散货为空" />
+  <field key="line.heatNo" type="TEXT" source="bw_receipt_order_line.heat_no，钢厂炉批号，散货或未录入时为空" />
+  <field key="line.unitId" type="UUID" source="bw_receipt_order_line.unit_id，入账采用的库存单位 UUID" />
+  <field key="line.inventoryQuantity" type="DECIMAL" source="bw_receipt_order_line.inventory_quantity，已分摊的库存基础单位入库量" />
+  <field key="line.accountingWeightKg" type="DECIMAL" source="bw_receipt_order_line.accounting_weight_kg，本行分摊的账面入库重量，千克" />
+  <field key="line.itemSnapshot" type="JSON" source="bw_receipt_order_line.item_snapshot，固定的商品身份、规格、材质、计量换算及批次字段值" />
+  <field key="line.measurementSnapshot" type="JSON" source="bw_receipt_order_line.measurement_snapshot，本行件数、实重或理重及分摊依据，散货可空" />
+  <field key="line.createdBy" type="UUID" source="bw_receipt_order_line.created_by，可信创建账号 UUID，系统执行无账号时为空" />
+  <field key="line.createdAt" type="TIMESTAMP" source="bw_receipt_order_line.created_at，数据库生成的 UTC 创建时间" />
+  <field key="line.updatedBy" type="UUID" source="bw_receipt_order_line.updated_by，可信最后修改账号 UUID，系统执行无账号时为空" />
+  <field key="line.updatedAt" type="TIMESTAMP" source="bw_receipt_order_line.updated_at，数据库生成的 UTC 最后修改时间" />
+  <field key="returnOptionsLPN.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsLPN 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsLPN.noticeId" type="UUID" source="InboundDocumentQueryController.optionsLPN 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsLPN.taskId" type="UUID" source="InboundDocumentQueryController.optionsLPN 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsLPN.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsLPN 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsLPN.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsLPN 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="returnListReceipt.rows.taskVersion" type="LONG" source="InboundDocumentMapper.listReceipt 的固定同租户单据投影；授权结果 rows.taskVersion" />
+  <field key="returnListReceipt.total" type="LONG" source="InboundDocumentMapper.listReceipt 的固定同租户单据投影；授权结果 total" />
+  <field key="returnReadReceipt.collecting" type="BOOLEAN" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 collecting" />
+  <field key="returnReadReceipt.impurityKg" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 impurityKg" />
+  <field key="returnReadReceipt.lines.material" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 lines.material" />
+  <field key="returnReadReceipt.lines.specification" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 lines.specification" />
+  <field key="returnReadReceipt.lines.theoreticalKg" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 lines.theoreticalKg" />
+  <field key="returnReadReceipt.meteringStrategy" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 meteringStrategy" />
+  <field key="returnReadReceipt.meteringVersion" type="LONG" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 meteringVersion" />
+  <field key="returnReadReceipt.moistureKg" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 moistureKg" />
+  <field key="returnReadReceipt.onSiteKg" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 onSiteKg" />
+  <field key="returnReadReceipt.qualityStrategy" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 qualityStrategy" />
+  <field key="returnReadReceipt.stockGranularity" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 stockGranularity" />
+  <field key="returnReadReceipt.taskStatus" type="TEXT" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 taskStatus" />
+  <field key="returnReadReceipt.taskVersion" type="LONG" source="InboundDocumentMapper.readReceipt 的固定同租户单据投影；授权结果 taskVersion" />
+  <field key="returnReadReceipt.audit.createdBy" type="UUID" source="bw_receipt_order：createdBy，只在原结果已授权后补充" />
+  <field key="returnReadReceipt.audit.updatedBy" type="UUID" source="bw_receipt_order：updatedBy，只在原结果已授权后补充" />
+  <field key="returnReadReceipt.audit.createdAt" type="TIMESTAMP" source="bw_receipt_order：createdAt，只在原结果已授权后补充" />
+  <field key="returnReadReceipt.audit.updatedAt" type="TIMESTAMP" source="bw_receipt_order：updatedAt，只在原结果已授权后补充" />
+  <field key="returnReadReceipt.audit.createdByName" type="TEXT" source="bw_receipt_order：createdByName，只在原结果已授权后补充" />
+  <field key="returnReadReceipt.audit.updatedByName" type="TEXT" source="bw_receipt_order：updatedByName，只在原结果已授权后补充" />
+  <field key="returnOptionsBULK.meteringVersion" type="LONG" source="InboundDocumentQueryController.optionsBULK 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 meteringVersion" />
+  <field key="returnOptionsBULK.noticeId" type="UUID" source="InboundDocumentQueryController.optionsBULK 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 noticeId" />
+  <field key="returnOptionsBULK.taskId" type="UUID" source="InboundDocumentQueryController.optionsBULK 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskId" />
+  <field key="returnOptionsBULK.taskNo" type="TEXT" source="InboundDocumentQueryController.optionsBULK 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskNo" />
+  <field key="returnOptionsBULK.taskVersion" type="LONG" source="InboundDocumentQueryController.optionsBULK 的授权用例返回 ResponseEntity&lt;List&lt;ReadInboundDocumentsUseCase.TaskOption&gt;&gt;；授权结果 taskVersion" />
+  <field key="inputInboundReceiptOrderControllerReverseInboundReceiptRequest.taskVersion" type="LONG" source="来自 InboundReceiptOrderController.ReverseInboundReceiptRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnReverseInboundReceipt.receiptId" type="UUID" source="InboundReceiptOrderController.reverseInboundReceipt 的授权用例返回 ResponseEntity&lt;ReverseInboundReceiptUseCase.InboundReceiptReversal&gt;；授权结果 receiptId" />
+  <field key="inputInboundReceiptOrderControllerPostInboundReceiptRequest.taskVersion" type="LONG" source="来自 InboundReceiptOrderController.PostInboundReceiptRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnPostInboundReceipt.receiptId" type="UUID" source="InboundReceiptOrderController.postInboundReceipt 的授权用例返回 ResponseEntity&lt;PostInboundReceiptUseCase.InboundReceiptPosting&gt;；授权结果 receiptId" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.conversionRuleId" type="UUID" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.conversionRuleId" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.conversionRuleVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.conversionRuleVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.kilogramUnitId" type="UUID" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.kilogramUnitId" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.material" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.material" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.areaId" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.position.areaId" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.areaVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.position.areaVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.locationVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.position.locationVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.warehouseId" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.position.warehouseId" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.warehouseVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.position.warehouseVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.specification" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.specification" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.theoreticalKg" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 lines.theoreticalKg" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.meteringVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 meteringVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.steelReceiptNo" type="TEXT" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 steelReceiptNo" />
+  <field key="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.taskVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateSteelReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnCreateSteelDraft.receiptId" type="UUID" source="InboundReceiptOrderController.createSteelDraft 的授权用例返回 ResponseEntity&lt;CreateSteelReceiptDraftUseCase.SteelReceiptDraft&gt;；授权结果 receiptId" />
+  <field key="returnCreateSteelDraft.taskVersion" type="LONG" source="InboundReceiptOrderController.createSteelDraft 的授权用例返回 ResponseEntity&lt;CreateSteelReceiptDraftUseCase.SteelReceiptDraft&gt;；授权结果 taskVersion" />
+  <field key="inputInboundReceiptOrderControllerOpenInboundReceiptRequest.taskVersion" type="LONG" source="来自 InboundReceiptOrderController.OpenInboundReceiptRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnOpenInboundReceipt.receiptId" type="UUID" source="InboundReceiptOrderController.openInboundReceipt 的授权用例返回 ResponseEntity&lt;OpenInboundReceiptUseCase.OpenedInboundReceipt&gt;；授权结果 receiptId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.batchNo" type="TEXT" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 batchNo" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.conversionRuleId" type="UUID" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 conversionRuleId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.conversionRuleVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 conversionRuleVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.kilogramUnitId" type="UUID" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 kilogramUnitId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.meteringVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 meteringVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.noticeLineId" type="UUID" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 noticeLineId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.areaId" type="TEXT" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.areaId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.areaVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.areaVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.locationId" type="TEXT" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.locationId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.locationVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.locationVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.warehouseId" type="TEXT" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.warehouseId" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.warehouseVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 position.warehouseVersion" />
+  <field key="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.taskVersion" type="LONG" source="来自 InboundReceiptOrderController.CreateBulkReceiptDraftRequest，原用例在同一请求内执行领域校验；请求输入 taskVersion" />
+  <field key="returnCreateBulkDraft.receiptId" type="UUID" source="InboundReceiptOrderController.createBulkDraft 的授权用例返回 ResponseEntity&lt;CreateBulkReceiptDraftUseCase.BulkReceiptDraft&gt;；授权结果 receiptId" />
+  <field key="returnCreateBulkDraft.taskVersion" type="LONG" source="InboundReceiptOrderController.createBulkDraft 的授权用例返回 ResponseEntity&lt;CreateBulkReceiptDraftUseCase.BulkReceiptDraft&gt;；授权结果 taskVersion" />
+  <field key="returnWorkbenchReceipt.lines.material" type="TEXT" source="InboundWorkbenchDetailMapper.receipt；经原卡片权限和盲检约束；授权结果 lines.material" />
+  <field key="returnWorkbenchReceipt.lines.specification" type="TEXT" source="InboundWorkbenchDetailMapper.receipt；经原卡片权限和盲检约束；授权结果 lines.specification" />
+  <field key="commandPrepare.jobId" type="UUID" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 jobId" />
+  <field key="commandPrepare.reference" type="TEXT" source="MyBatisInboundTaskRegistrationStore.prepare 按对象固定的待办种类和可信事件登记；请求输入 reference" />
+  <view name="returnOptionsLPN">
+    <bind path="meteringVersion" field="returnOptionsLPN.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsLPN.noticeId" />
+    <bind path="taskId" field="returnOptionsLPN.taskId" />
+    <bind path="taskNo" field="returnOptionsLPN.taskNo" />
+    <bind path="taskVersion" field="returnOptionsLPN.taskVersion" />
+  </view>
+  <view name="returnListReceipt">
+    <bind path="rows.accountingKg" field="receipt.accountingWeightKg" />
+    <bind path="rows.createdAt" field="receipt.createdAt" />
+    <bind path="rows.deductionKg" field="receipt.deductionKg" />
+    <bind path="rows.id" field="receipt.id" />
+    <bind path="rows.number" field="receipt.receiptNo" />
+    <bind path="rows.physicalNetKg" field="receipt.physicalNetKg" />
+    <bind path="rows.postedAt" field="receipt.postedAt" />
+    <bind path="rows.qualityState" field="receipt.qualityState" />
+    <bind path="rows.rowVersion" field="receipt.rowVersion" />
+    <bind path="rows.status" field="receipt.status" />
+    <bind path="rows.taskId" field="receipt.taskId" />
+    <bind path="rows.taskVersion" field="returnListReceipt.rows.taskVersion" />
+    <bind path="total" field="returnListReceipt.total" />
+  </view>
+  <view name="returnReadReceipt">
+    <bind path="accountingKg" field="receipt.accountingWeightKg" />
+    <bind path="collecting" field="returnReadReceipt.collecting" />
+    <bind path="createdAt" field="receipt.createdAt" />
+    <bind path="deductionKg" field="receipt.deductionKg" />
+    <bind path="id" field="receipt.id" />
+    <bind path="impurityKg" field="returnReadReceipt.impurityKg" />
+    <bind path="lines.accountingKg" field="line.accountingWeightKg" />
+    <bind path="lines.batchNo" field="line.batchNo" />
+    <bind path="lines.heatNo" field="line.heatNo" />
+    <bind path="lines.id" field="line.id" />
+    <bind path="lines.inventoryQuantity" field="line.inventoryQuantity" />
+    <bind path="lines.lpn" field="line.lpn" />
+    <bind path="lines.material" field="returnReadReceipt.lines.material" />
+    <bind path="lines.specification" field="returnReadReceipt.lines.specification" />
+    <bind path="lines.theoreticalKg" field="returnReadReceipt.lines.theoreticalKg" />
+    <bind path="meteringStrategy" field="returnReadReceipt.meteringStrategy" />
+    <bind path="meteringVersion" field="returnReadReceipt.meteringVersion" />
+    <bind path="moistureKg" field="returnReadReceipt.moistureKg" />
+    <bind path="noticeId" field="receipt.noticeId" />
+    <bind path="number" field="receipt.receiptNo" />
+    <bind path="onSiteKg" field="returnReadReceipt.onSiteKg" />
+    <bind path="physicalNetKg" field="receipt.physicalNetKg" />
+    <bind path="postedAt" field="receipt.postedAt" />
+    <bind path="qualityState" field="receipt.qualityState" />
+    <bind path="qualityStrategy" field="returnReadReceipt.qualityStrategy" />
+    <bind path="rowVersion" field="receipt.rowVersion" />
+    <bind path="status" field="receipt.status" />
+    <bind path="stockGranularity" field="returnReadReceipt.stockGranularity" />
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskStatus" field="returnReadReceipt.taskStatus" />
+    <bind path="taskVersion" field="returnReadReceipt.taskVersion" />
+    <bind path="audit.createdBy" field="returnReadReceipt.audit.createdBy" />
+    <bind path="audit.updatedBy" field="returnReadReceipt.audit.updatedBy" />
+    <bind path="audit.createdAt" field="returnReadReceipt.audit.createdAt" />
+    <bind path="audit.updatedAt" field="returnReadReceipt.audit.updatedAt" />
+    <bind path="audit.createdByName" field="returnReadReceipt.audit.createdByName" />
+    <bind path="audit.updatedByName" field="returnReadReceipt.audit.updatedByName" />
+  </view>
+  <view name="returnOptionsBULK">
+    <bind path="meteringVersion" field="returnOptionsBULK.meteringVersion" />
+    <bind path="noticeId" field="returnOptionsBULK.noticeId" />
+    <bind path="taskId" field="returnOptionsBULK.taskId" />
+    <bind path="taskNo" field="returnOptionsBULK.taskNo" />
+    <bind path="taskVersion" field="returnOptionsBULK.taskVersion" />
+  </view>
+  <view name="inputInboundReceiptOrderControllerReverseInboundReceiptRequest">
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskVersion" field="inputInboundReceiptOrderControllerReverseInboundReceiptRequest.taskVersion" />
+  </view>
+  <view name="returnReverseInboundReceipt">
+    <bind path="receiptId" field="returnReverseInboundReceipt.receiptId" />
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+  </view>
+  <view name="inputInboundReceiptOrderControllerPostInboundReceiptRequest">
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskVersion" field="inputInboundReceiptOrderControllerPostInboundReceiptRequest.taskVersion" />
+  </view>
+  <view name="returnPostInboundReceipt">
+    <bind path="receiptId" field="returnPostInboundReceipt.receiptId" />
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+  </view>
+  <view name="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest">
+    <bind path="lines.batchNo" field="line.batchNo" />
+    <bind path="lines.conversionRuleId" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.conversionRuleId" />
+    <bind path="lines.conversionRuleVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.conversionRuleVersion" />
+    <bind path="lines.heatNo" field="line.heatNo" />
+    <bind path="lines.kilogramUnitId" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.kilogramUnitId" />
+    <bind path="lines.lpn" field="line.lpn" />
+    <bind path="lines.material" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.material" />
+    <bind path="lines.noticeLineId" field="line.noticeLineId" />
+    <bind path="lines.position.areaId" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.areaId" />
+    <bind path="lines.position.areaVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.areaVersion" />
+    <bind path="lines.position.locationId" field="line.locationId" />
+    <bind path="lines.position.locationVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.locationVersion" />
+    <bind path="lines.position.warehouseId" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.warehouseId" />
+    <bind path="lines.position.warehouseVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.position.warehouseVersion" />
+    <bind path="lines.specification" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.specification" />
+    <bind path="lines.theoreticalKg" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.lines.theoreticalKg" />
+    <bind path="meteringVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.meteringVersion" />
+    <bind path="steelReceiptNo" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.steelReceiptNo" />
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskVersion" field="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest.taskVersion" />
+  </view>
+  <view name="returnCreateSteelDraft">
+    <bind path="receiptId" field="returnCreateSteelDraft.receiptId" />
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+    <bind path="taskVersion" field="returnCreateSteelDraft.taskVersion" />
+  </view>
+  <view name="inputInboundReceiptOrderControllerOpenInboundReceiptRequest">
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskVersion" field="inputInboundReceiptOrderControllerOpenInboundReceiptRequest.taskVersion" />
+  </view>
+  <view name="returnOpenInboundReceipt">
+    <bind path="receiptId" field="returnOpenInboundReceipt.receiptId" />
+    <bind path="receiptNo" field="receipt.receiptNo" />
+  </view>
+  <view name="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest">
+    <bind path="batchNo" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.batchNo" />
+    <bind path="conversionRuleId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.conversionRuleId" />
+    <bind path="conversionRuleVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.conversionRuleVersion" />
+    <bind path="kilogramUnitId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.kilogramUnitId" />
+    <bind path="meteringVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.meteringVersion" />
+    <bind path="noticeLineId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.noticeLineId" />
+    <bind path="position.areaId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.areaId" />
+    <bind path="position.areaVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.areaVersion" />
+    <bind path="position.locationId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.locationId" />
+    <bind path="position.locationVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.locationVersion" />
+    <bind path="position.warehouseId" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.warehouseId" />
+    <bind path="position.warehouseVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.position.warehouseVersion" />
+    <bind path="receiptNo" field="receipt.receiptNo" />
+    <bind path="replacesReceiptId" field="receipt.replacesReceiptId" />
+    <bind path="taskId" field="receipt.taskId" />
+    <bind path="taskVersion" field="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest.taskVersion" />
+  </view>
+  <view name="returnCreateBulkDraft">
+    <bind path="qualityState" field="receipt.qualityState" />
+    <bind path="receiptId" field="returnCreateBulkDraft.receiptId" />
+    <bind path="receiptVersion" field="receipt.rowVersion" />
+    <bind path="taskVersion" field="returnCreateBulkDraft.taskVersion" />
+  </view>
+  <view name="returnWorkbenchReceipt">
+    <bind path="accountingKg" field="receipt.accountingWeightKg" />
+    <bind path="deductionKg" field="receipt.deductionKg" />
+    <bind path="id" field="receipt.id" />
+    <bind path="lines.accountingKg" field="line.accountingWeightKg" />
+    <bind path="lines.batchNo" field="line.batchNo" />
+    <bind path="lines.heatNo" field="line.heatNo" />
+    <bind path="lines.id" field="line.id" />
+    <bind path="lines.lpn" field="line.lpn" />
+    <bind path="lines.material" field="returnWorkbenchReceipt.lines.material" />
+    <bind path="lines.specification" field="returnWorkbenchReceipt.lines.specification" />
+    <bind path="qualityState" field="receipt.qualityState" />
+    <bind path="receiptNo" field="receipt.receiptNo" />
+    <bind path="rowVersion" field="receipt.rowVersion" />
+    <bind path="status" field="receipt.status" />
+  </view>
+  <view name="commandPrepare">
+    <bind path="jobId" field="commandPrepare.jobId" />
+    <bind path="reference" field="commandPrepare.reference" />
+    <bind path="taskId" field="receipt.taskId" />
+  </view>
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsLPN" operation="create_steel_draft" output="returnOptionsLPN" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#listReceipt" operation="list_documents" output="returnListReceipt" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#readReceipt" operation="read_document" output="returnReadReceipt" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundDocumentQueryController#optionsBULK" operation="create_bulk_draft" output="returnOptionsBULK" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundReceiptOrderController#reverseInboundReceipt" operation="reverse" input="inputInboundReceiptOrderControllerReverseInboundReceiptRequest" output="returnReverseInboundReceipt" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundReceiptOrderController#postInboundReceipt" operation="post" input="inputInboundReceiptOrderControllerPostInboundReceiptRequest" output="returnPostInboundReceipt" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundReceiptOrderController#createSteelDraft" operation="create_steel_draft" input="inputInboundReceiptOrderControllerCreateSteelReceiptDraftRequest" output="returnCreateSteelDraft" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundReceiptOrderController#openInboundReceipt" operation="open_draft" input="inputInboundReceiptOrderControllerOpenInboundReceiptRequest" output="returnOpenInboundReceipt" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundReceiptOrderController#createBulkDraft" operation="create_bulk_draft" input="inputInboundReceiptOrderControllerCreateBulkReceiptDraftRequest" output="returnCreateBulkDraft" />
+  <route handler="com.appnexus.bulkwarehousing.adapter.web.inboundexecution.InboundWorkbenchController#workbenchReceipt" operation="read_workbench_receipt" output="returnWorkbenchReceipt" />
+  <route handler="event:prepare" operation="prepare" input="commandPrepare" />
+</object>

@@ -3,7 +3,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { FloatingError, RecordAuditDetails, VxeColumn, VxeTable, setErrorFeedback } from '@appnexus/ui';
+import { FloatingError, InfoHint, RecordAuditDetails, VxeColumn, VxeTable, setErrorFeedback } from '@appnexus/ui';
 import type { BusinessObjectApi } from './index';
 const props=defineProps<{api:BusinessObjectApi;type:string;tab:string;errorText:(e:unknown)=>string}>();
 const emit=defineEmits<{available:[target:string]}>();
@@ -144,123 +144,126 @@ defineExpose({overview,error,mode,trigger,changed,busy,prerequisites:computed(()
  buildLink,refresh:async()=>{clearRecord();await reload();}});
 </script>
 <template>
-  <div v-show="['model','dataAccess','governance'].includes(tab)||(tab==='configuration'&&!!(data?.target||error))" class="studio-runtime" v-loading="busy">
-    <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
-    <div class="runtime-actions">
-      <strong>{{text(tab==='governance'?'logs':tab==='configuration'?'link':'fields')}}</strong>
-      <el-button v-operation="'BusinessObject.studio'" :disabled="busy" @click="clearRecord();run(reload)">{{t('businessObject.refresh')}}</el-button>
-    </div>
-    <template v-if="data && tab==='dataAccess'">
-      <el-alert type="info" :closable="false" :title="text('policy')"/>
-      <VxeTable :data="fields" border="inner" size="small">
-        <VxeColumn :title="t('businessObject.studio.resource')" min-width="180"><template #default>extension.{{ type }}</template></VxeColumn>
-        <VxeColumn field="fieldKey" :title="t('businessObject.field')" min-width="140"/>
-        <VxeColumn field="label" :title="t('businessObject.name')" min-width="140"/>
-      </VxeTable>
+  <el-card shadow="never" v-show="['model','dataAccess','governance'].includes(tab)||(tab==='configuration'&&!!(data?.target||error))" class="detail-section detail-profile-form studio-runtime" v-loading="busy">
+    <template #header>
+      <div class="detail-section-heading runtime-actions">
+        <h2>{{text(tab==='governance'?'logs':tab==='configuration'?'link':'fields')}} <InfoHint v-if="data && (tab==='dataAccess' || tab==='model')" :content="text(tab==='dataAccess'?'policy':'boundary')" /></h2>
+        <el-button v-operation="'BusinessObject.studio'" :disabled="busy" @click="clearRecord();run(reload)">{{t('businessObject.refresh')}}</el-button>
+      </div>
     </template>
-    <template v-if="data && tab==='model'">
-      <el-form inline :disabled="busy">
-        <el-form-item :label="text('key')"><el-input v-model="key" maxlength="64" placeholder="ext_count"/></el-form-item>
-        <el-form-item :label="t('businessObject.name')"><el-input v-model="label" maxlength="100"/></el-form-item>
-        <el-form-item :label="t('businessObject.fieldType')"><el-select v-model="kind" class="runtime-select"><el-option v-for="k in ['TEXT','NUMBER','DATE']" :key="k" :value="k" :label="k"/></el-select></el-form-item>
-        <el-form-item><el-button v-operation="'BusinessObject.configureStudio'" :disabled="!/^ext_[a-z][a-z0-9_]{0,59}$/.test(key)||!label.trim()" @click="configure(false)">{{text('add')}}</el-button></el-form-item>
-      </el-form>
-      <el-alert type="info" :closable="false" :title="text('boundary')"/>
-      <el-collapse>
-        <el-collapse-item v-for="f in fields" :key="f.fieldKey" :title="f.label+' · '+f.fieldKey+' · '+f.fieldType" :name="f.fieldKey">
-          <RecordAuditDetails :audit="f"/>
-        </el-collapse-item>
-      </el-collapse>
-    </template>
-    <template v-if="data && tab==='configuration'">
-      <el-empty v-if="!data.target" :description="text('unsupported')"/>
-      <template v-else>
-        <el-steps :active="mode==='OFF'?0:3" align-center finish-status="success">
-          <el-step :title="text('approved')" />
-          <el-step :title="text('confirmArrival')" :description="mode==='AUTO'?trigger:''"/>
-          <el-step :title="text('task')"/>
-        </el-steps>
-        <el-form label-position="top" :disabled="busy">
-          <el-form-item :label="text('triggerMode')">
-            <el-radio-group v-model="mode">
-              <el-radio-button v-for="m in ['OFF','ON','AUTO']" :key="m" :value="m">{{text(m)}}</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item v-if="mode==='AUTO'" :label="text('event')">
-            <el-select v-model="trigger" :placeholder="text('dateHint')">
-              <el-option v-for="f in dates" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldKey"/>
-            </el-select>
-          </el-form-item>
-          <el-alert v-if="mode==='AUTO'" :title="text('autoHint')" :closable="false" type="info"/>
-          <template v-if="mode!=='OFF'">
-            <el-divider content-position="left">{{t('businessObject.journey.mapArrival')}}</el-divider>
-            <p>{{data.target}} · {{t('businessObject.journey.fixedNotice')}}</p>
-            <el-form-item v-for="k in mappedKeys" :key="k" :label="k==='templateId'||k==='identity'?text(k==='templateId'?'template':'identity')+' · '+k:k">
-              <el-select v-model="mapping[k]" clearable :placeholder="t('businessObject.journey.onSiteInput')">
-                <el-option v-for="f in textFields" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldKey"/>
-              </el-select>
-            </el-form-item>
-            <small>{{t('businessObject.journey.mapHelp')}}</small>
-          </template>
-          <div class="runtime-actions">
-            <el-tag>{{text('active')}} · {{text(link?.fieldType??'OFF')}} {{activeTrigger}}</el-tag>
-            <el-button v-operation="'BusinessObject.configureStudio'" :disabled="mode==='AUTO'&&!trigger" @click="configure(true)">{{text('apply')}}</el-button>
-          </div>
+    <div class="detail-profile-form">
+      <FloatingError v-if="error" :title="error" scope="error" type="error" :closable="false"/>
+      <template v-if="data && tab==='dataAccess'">
+
+        <VxeTable :data="fields" border="inner" size="small">
+          <VxeColumn :title="t('businessObject.studio.resource')" min-width="180"><template #default>extension.{{ type }}</template></VxeColumn>
+          <VxeColumn field="fieldKey" :title="t('businessObject.field')" min-width="140"/>
+          <VxeColumn field="label" :title="t('businessObject.name')" min-width="140"/>
+        </VxeTable>
+      </template>
+      <template v-if="data && tab==='model'">
+        <el-form inline :disabled="busy">
+          <el-form-item :label="text('key')"><el-input v-model="key" maxlength="64" placeholder="ext_count"/></el-form-item>
+          <el-form-item :label="t('businessObject.name')"><el-input v-model="label" maxlength="100"/></el-form-item>
+          <el-form-item :label="t('businessObject.fieldType')"><el-select v-model="kind" class="runtime-select"><el-option v-for="k in ['TEXT','NUMBER','DATE']" :key="k" :value="k" :label="k"/></el-select></el-form-item>
+          <el-form-item><el-button v-operation="'BusinessObject.configureStudio'" :disabled="!/^ext_[a-z][a-z0-9_]{0,59}$/.test(key)||!label.trim()" @click="configure(false)">{{text('add')}}</el-button></el-form-item>
         </el-form>
-        <RecordAuditDetails v-if="link" :audit="link"/>
-        <el-form label-position="top" :disabled="busy">
-          <el-divider content-position="left">{{text('recordTask')}}</el-divider>
-          <template v-if="noticeLookup">
-            <el-form-item :label="text('number')">
-              <el-input v-model="noticeNumber" clearable maxlength="64" :placeholder="text('numberHint')" @input="chooseNotice('');notices=[]">
-                <template #append><el-button v-operation="'BulkWarehouseStockBalance.list_inbound_notices'" @click="run(searchNotices)">{{text('searchNotice')}}</el-button></template>
-              </el-input>
+
+        <el-collapse>
+          <el-collapse-item v-for="f in fields" :key="f.fieldKey" :title="f.label+' · '+f.fieldKey+' · '+f.fieldType" :name="f.fieldKey">
+            <RecordAuditDetails :audit="f"/>
+          </el-collapse-item>
+        </el-collapse>
+      </template>
+      <template v-if="data && tab==='configuration'">
+        <el-empty v-if="!data.target" :description="text('unsupported')"/>
+        <template v-else>
+          <el-steps :active="mode==='OFF'?0:3" align-center finish-status="success">
+            <el-step :title="text('approved')" />
+            <el-step :title="text('confirmArrival')" :description="mode==='AUTO'?trigger:''"/>
+            <el-step :title="text('task')"/>
+          </el-steps>
+          <el-form class="business-border-label-form" label-position="top" :disabled="busy">
+            <el-form-item :label="text('triggerMode')">
+              <el-radio-group v-model="mode">
+                <el-radio-button v-for="m in ['OFF','ON','AUTO']" :key="m" :value="m">{{text(m)}}</el-radio-button>
+              </el-radio-group>
             </el-form-item>
-            <el-form-item v-if="notices.length" :label="text('chooseNotice')">
-              <el-select :model-value="selectedNumber?source:''" @change="chooseNotice">
-                <el-option v-for="n in notices" :key="n.noticeId" :label="n.documentNo" :value="n.noticeId"/>
+            <el-form-item v-if="mode==='AUTO'" :label="text('event')">
+              <template #label>{{text('event')}} <InfoHint :content="text('autoHint')" /></template>
+              <el-select v-model="trigger" :placeholder="text('dateHint')">
+                <el-option v-for="f in dates" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldKey"/>
               </el-select>
             </el-form-item>
-          </template>
-          <el-collapse v-if="!selectedNumber"><el-collapse-item :title="text('advancedId')" name="id">
-            <el-form-item :label="text('source')"><el-input v-model.trim="source" maxlength="36" @input="clearRecord"/></el-form-item>
-          </el-collapse-item></el-collapse>
-          <el-button v-operation="'BusinessObject.recordOptions'" :disabled="!source" @click="run(read)">{{text('read')}}</el-button>
-          <template v-if="record">
-            <template v-if="fields.length">
-              <el-form-item :label="text('fields')">
-                <el-select v-model="attribute" @change="value=current?.fieldValue??''">
-                  <el-option v-for="f in fields" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldType"/>
+            <template v-if="mode!=='OFF'">
+              <el-divider content-position="left">{{t('businessObject.journey.mapArrival')}}</el-divider>
+              <p>{{data.target}} · {{t('businessObject.journey.fixedNotice')}}</p>
+              <el-form-item v-for="k in mappedKeys" :key="k" :label="k==='templateId'||k==='identity'?text(k==='templateId'?'template':'identity')+' · '+k:k">
+                <el-select v-model="mapping[k]" clearable :placeholder="t('businessObject.journey.onSiteInput')">
+                  <el-option v-for="f in textFields" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldKey"/>
                 </el-select>
               </el-form-item>
-              <el-tag v-if="restriction" type="warning">{{text(restriction)}}</el-tag>
-              <el-form-item v-if="restriction!=='HIDDEN'" :label="text('value')">
-                <el-date-picker v-if="automatic&&!restriction" v-model="value" type="date" value-format="YYYY-MM-DD" :disabled="!!current"/>
-                <el-input v-else v-model="value" :readonly="!!restriction" maxlength="200"/>
+              <small>{{t('businessObject.journey.mapHelp')}}</small>
+            </template>
+            <div class="runtime-actions">
+              <el-tag>{{text('active')}} · {{text(link?.fieldType??'OFF')}} {{activeTrigger}}</el-tag>
+              <el-button v-operation="'BusinessObject.configureStudio'" :disabled="mode==='AUTO'&&!trigger" @click="configure(true)">{{text('apply')}}</el-button>
+            </div>
+          </el-form>
+          <RecordAuditDetails v-if="link" :audit="link"/>
+          <el-form class="business-border-label-form" label-position="top" :disabled="busy">
+            <el-divider content-position="left">{{text('recordTask')}}</el-divider>
+            <template v-if="noticeLookup">
+              <el-form-item :label="text('number')">
+                <el-input v-model="noticeNumber" clearable maxlength="64" :placeholder="text('numberHint')" @input="chooseNotice('');notices=[]">
+                  <template #append><el-button v-operation="'BulkWarehouseStockBalance.list_inbound_notices'" @click="run(searchNotices)">{{text('searchNotice')}}</el-button></template>
+                </el-input>
               </el-form-item>
-              <RecordAuditDetails v-if="current" :audit="current"/>
-              <el-button v-if="!automatic&&!restriction" v-operation="'BusinessObject.saveAttribute'" :disabled="!attribute||!value?.trim()" @click="saveValue">{{text('saveValue')}}</el-button>
+              <el-form-item v-if="notices.length" :label="text('chooseNotice')">
+                <el-select :model-value="selectedNumber?source:''" @change="chooseNotice">
+                  <el-option v-for="n in notices" :key="n.noticeId" :label="n.documentNo" :value="n.noticeId"/>
+                </el-select>
+              </el-form-item>
             </template>
-            <template v-if="record.options.creatable && (link?.fieldType==='ON'||(automatic&&!current&&!restriction))">
-              <el-form-item :label="text('template')"><el-select v-model="template" :disabled="!!savedMapping.templateId"><el-option v-for="a in record.options.templates" :key="a.id" :value="a.id" :label="a.code+' · v'+a.version"/></el-select></el-form-item>
-              <el-form-item :label="text('identity')"><el-select v-model="identity" :disabled="!!savedMapping.identity"><el-option v-for="i in record.options.identities" :key="i" :value="i" :label="text(i)"/></el-select></el-form-item>
-              <el-form-item v-if="identity && identity!=='OTHER'" :label="text('identifier')"><el-input v-model="identifier" maxlength="64"/></el-form-item>
-              <el-button v-if="automatic" v-operation="'BusinessObject.saveAttribute'" type="primary" :disabled="!arrivalReady||!value" @click="saveValue">{{text('autoSave')}}</el-button>
-              <el-button v-else v-operation="'BusinessObject.runLink'" type="primary" :disabled="!arrivalReady" @click="execute">{{text('execute')}}</el-button>
+            <el-collapse v-if="!selectedNumber"><el-collapse-item :title="text('advancedId')" name="id">
+              <el-form-item :label="text('source')"><el-input v-model.trim="source" maxlength="36" @input="clearRecord"/></el-form-item>
+            </el-collapse-item></el-collapse>
+            <el-button v-operation="'BusinessObject.recordOptions'" :disabled="!source" @click="run(read)">{{text('read')}}</el-button>
+            <template v-if="record">
+              <template v-if="fields.length">
+                <el-form-item :label="text('fields')">
+                  <el-select v-model="attribute" @change="value=current?.fieldValue??''">
+                    <el-option v-for="f in fields" :key="f.fieldKey" :value="f.fieldKey" :label="f.label+' · '+f.fieldType"/>
+                  </el-select>
+                </el-form-item>
+                <el-tag v-if="restriction" type="warning">{{text(restriction)}}</el-tag>
+                <el-form-item v-if="restriction!=='HIDDEN'" :label="text('value')">
+                  <el-date-picker v-if="automatic&&!restriction" v-model="value" type="date" value-format="YYYY-MM-DD" :disabled="!!current"/>
+                  <el-input v-else v-model="value" :readonly="!!restriction" maxlength="200"/>
+                </el-form-item>
+                <RecordAuditDetails v-if="current" :audit="current"/>
+                <el-button v-if="!automatic&&!restriction" v-operation="'BusinessObject.saveAttribute'" :disabled="!attribute||!value?.trim()" @click="saveValue">{{text('saveValue')}}</el-button>
+              </template>
+              <template v-if="record.options.creatable && (link?.fieldType==='ON'||(automatic&&!current&&!restriction))">
+                <el-form-item :label="text('template')"><el-select v-model="template" :disabled="!!savedMapping.templateId"><el-option v-for="a in record.options.templates" :key="a.id" :value="a.id" :label="a.code+' · v'+a.version"/></el-select></el-form-item>
+                <el-form-item :label="text('identity')"><el-select v-model="identity" :disabled="!!savedMapping.identity"><el-option v-for="i in record.options.identities" :key="i" :value="i" :label="text(i)"/></el-select></el-form-item>
+                <el-form-item v-if="identity && identity!=='OTHER'" :label="text('identifier')"><el-input v-model="identifier" maxlength="64"/></el-form-item>
+                <el-button v-if="automatic" v-operation="'BusinessObject.saveAttribute'" type="primary" :disabled="!arrivalReady||!value" @click="saveValue">{{text('autoSave')}}</el-button>
+                <el-button v-else v-operation="'BusinessObject.runLink'" type="primary" :disabled="!arrivalReady" @click="execute">{{text('execute')}}</el-button>
+              </template>
             </template>
-          </template>
-        </el-form>
-        <el-alert v-if="result" type="success" :closable="false" :title="text('created')+' '+result"/>
+          </el-form>
+          <el-alert v-if="result" type="success" :closable="false" :title="text('created')+' '+result"/>
+        </template>
       </template>
-    </template>
-    <VxeTable v-if="data && tab==='governance'" :data="data.runs" size="small" border="inner">
-      <VxeColumn type="expand"><template #content="{row}"><RecordAuditDetails :audit="row"/></template></VxeColumn>
-      <VxeColumn v-for="k in ['createdAt','requestId','targetOperation','revision','resultCode']" :key="k" :field="k" :title="text(k)" min-width="150"/>
-    </VxeTable>
-  </div>
+      <VxeTable v-if="data && tab==='governance'" :data="data.runs" size="small" border="inner">
+        <VxeColumn type="expand"><template #content="{row}"><RecordAuditDetails :audit="row"/></template></VxeColumn>
+        <VxeColumn v-for="k in ['createdAt','requestId','targetOperation','revision','resultCode']" :key="k" :field="k" :title="text(k)" min-width="150"/>
+      </VxeTable>
+    </div>
+  </el-card>
 </template>
 <style scoped>
-.studio-runtime{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--app-section-gap)}
 .runtime-actions{display:flex;gap:var(--app-section-gap);align-items:center;flex-wrap:wrap}
 .runtime-select{width:var(--el-component-size-large);min-width:9em}
 </style>

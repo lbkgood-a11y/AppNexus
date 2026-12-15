@@ -89,6 +89,18 @@ class TenantParameterTest extends DatabaseTestSupport {
         administration.addMember(actor,owner.tenantId(),ordinary);
         UUID member=UUID.fromString(jdbc.queryForObject("SELECT BIN_TO_UUID(id) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(?) AND account_id=UUID_TO_BIN(?)",String.class,owner.tenantId().toString(),ordinary.toString()));
         var ownerCookie = proxySession(owner.accountId(),owner.tenantId(),owner.memberId());
+        var model=new com.appnexus.platform.appapi.configuration.TenantParameterDeclaration().fieldModel().orElseThrow();
+        for(String table:java.util.List.of("tenant_parameter","tenant_parameter_audit")){
+            var fields=model.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+"."))
+                    .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+            assertThat(fields).containsExactlyInAnyOrderElementsOf(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+        }
+        mvc.perform(put("/api/configuration/parameters/display.time-zone").cookie(ownerCookie)
+                .header("X-Tenant-Context-Version","1").with(csrf()).contentType("application/json")
+                .content("{\"version\":-1,\"value\":\"UTC\",\"tenantId\":\"x\"}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/configuration/parameters").cookie(ownerCookie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].description").exists()).andExpect(jsonPath("$[0].tenantId").doesNotExist());
         String trace = mvc.perform(put("/api/configuration/parameters/display.time-zone").cookie(ownerCookie)
             .with(csrf()).contentType("application/json").content("{\"value\":\"UTC\",\"version\":-1}"))
             .andExpect(status().isOk()).andReturn().getResponse().getHeader("X-Trace-Id");

@@ -9,6 +9,10 @@ import com.appnexus.persistence.mybatis.PlatformScoped;
 @Mapper
 @PlatformScoped(tables={"platform_outbox","business_object_action_batch","platform_event_delivery_attempt","business_object_operation_plan","business_object_action_job","platform_event_delivery","business_object_creation_plan","business_object_extension","business_object_link_run","business_object_extension_value","business_object_audit","business_object_configuration","business_object_configuration_version","business_object_entry_control_audit","business_object_page_relationships","business_object_resolution","business_object_tenant_grant","business_object_type"})
 public interface ConfigurationMapper extends com.appnexus.platform.authorization.DataAccessDeclaration.Executor {
+  /** 已授权行的只读审计投影。数据库会话统一为 UTC，历史未知值保持空。 */
+  String AUDIT_COLUMNS = "BIN_TO_UUID(created_by) AS createdBy,created_at AS createdAt,"
+      + "BIN_TO_UUID(updated_by) AS updatedBy,updated_at AS updatedAt";
+
  /** @return 由原权限用例和该适配器的固定数据边界共同约束的资源编码 */
  @Override default java.util.Set<String> enforcedResources(){return java.util.Set.of("business.object.catalog", "business.object.configuration");}
   /**
@@ -106,12 +110,88 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
   int updateTypeState(@Param("enabled") boolean enabled, @Param("type") String type, @Param("revision") long revision);
 
   /**
-   * tenantGrants 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。
+   * 统计所有对象的有效租户授权数量（仅 enabled=TRUE），供平台目录列表展示，不读取租户明细或配置正文。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一平台权限门禁校验
+   * @return 每行包含 objectType 与 grantCount 的只读聚合结果
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT object_type AS objectType, COUNT(*) AS grantCount FROM business_object_tenant_grant WHERE enabled=TRUE AND #{actor} IS NOT NULL GROUP BY object_type")
+  List<Map<String, Object>> activeGrantCounts(@Param("actor") String actor);
+
+  /**
+   * 批量读取平台已落库的页面入口禁用清单，供平台目录列表统计停用入口数。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一平台权限门禁校验
+   * @return 每行包含 objectType 与 disabledOperations 的只读快照
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT object_type AS objectType, disabled_operations AS disabledOperations FROM business_object_page_relationships WHERE #{actor} IS NOT NULL")
+  List<Map<String, Object>> allDisabledOperations(@Param("actor") String actor);
+
+  /**
+   * 批量读取当前可信租户全部对象的绑定草稿与已发布快照摘要，仅用于租户工作台列表状态汇总。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、revision、publishedVersion、draft、published 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("SELECT object_type AS objectType, revision, published_version AS publishedVersion, draft, published FROM business_object_configuration WHERE tenant_id=#{tenant}")
+  List<Map<String, Object>> tenantConfigurations(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象最新修订的同步创建编排启停状态。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、enabled、targetType 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("""
+    SELECT p.object_type AS objectType, p.enabled, p.target_type AS targetType
+    FROM business_object_creation_plan p
+    JOIN (
+      SELECT object_type, MAX(revision) AS max_rev
+      FROM business_object_creation_plan
+      WHERE tenant_id=UUID_TO_BIN(#{tenant})
+      GROUP BY object_type
+    ) latest ON p.object_type=latest.object_type AND p.revision=latest.max_rev
+    WHERE p.tenant_id=UUID_TO_BIN(#{tenant})
+    """)
+  List<Map<String, Object>> tenantLatestCreations(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象的扩展字段与协作开关（_link）摘要，不读取业务单据属性值。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、fieldKey、fieldType 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("SELECT object_type AS objectType, field_key AS fieldKey, field_type AS fieldType FROM business_object_extension WHERE tenant_id=UUID_TO_BIN(#{tenant})")
+  List<Map<String, Object>> tenantExtensionSummaries(@Param("tenant") String tenant);
+
+  /**
+   * 批量读取当前可信租户各对象各触发操作最新修订的并行编排快照。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @return 每行包含 objectType、sourceOp、snapshot 的只读映射
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"tenant"},serviceRead=true)
+  @Select("""
+    SELECT p.source_type AS objectType, p.source_op AS sourceOp, CAST(p.plan_json AS CHAR) AS snapshot
+    FROM business_object_operation_plan p
+    JOIN (
+      SELECT source_type, source_op, MAX(revision) AS max_rev
+      FROM business_object_operation_plan
+      WHERE tenant_id=UUID_TO_BIN(#{tenant})
+      GROUP BY source_type, source_op
+    ) latest ON p.source_type=latest.source_type AND p.source_op=latest.source_op AND p.revision=latest.max_rev
+    WHERE p.tenant_id=UUID_TO_BIN(#{tenant})
+    """)
+  List<Map<String, Object>> tenantLatestOperationPlans(@Param("tenant") String tenant);
+
+  /**
+   * 查询平台对象的租户授权及只读审计信息，不读取租户配置正文。
+   * @param actor 来自平台认证上下文的账号 UUID，供统一权限门禁核验
    * @param type 已登记业务对象类型编码，不是表名
    * @return 原存储契约定义的查询结果；范围与字段保护由用例执行
    */
-  @Select("SELECT tenant_id,enabled FROM business_object_tenant_grant WHERE object_type=#{type} ORDER BY tenant_id")
-  List<Map<String, Object>> tenantGrants(@Param("type") String type);
+  @com.appnexus.persistence.mybatis.GuardedScope(platformActor="actor",platformPermission="business.object.catalog:manage")
+  @Select("SELECT tenant_id,enabled," + AUDIT_COLUMNS + " FROM business_object_tenant_grant WHERE object_type=#{type} AND #{actor} IS NOT NULL ORDER BY tenant_id")
+  List<Map<String, Object>> tenantGrants(@Param("actor") String actor, @Param("type") String type);
 
   /**
    * saveTenantGrant 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。
@@ -129,7 +209,8 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
    * @param type 已登记业务对象类型编码，不是表名
    * @return 原存储契约定义的查询结果；范围与字段保护由用例执行
    */
-  @Select("SELECT revision,published_version,draft FROM business_object_configuration WHERE tenant_id=#{tenant} AND object_type=#{type}")
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"type"},serviceRead=true)
+  @Select("SELECT revision,published_version,draft," + AUDIT_COLUMNS + " FROM business_object_configuration WHERE tenant_id=#{tenant} AND object_type=#{type}")
   List<Map<String, Object>> configuration(@Param("tenant") String tenant, @Param("type") String type);
 
   /**
@@ -205,6 +286,16 @@ public interface ConfigurationMapper extends com.appnexus.platform.authorization
    */
   @Select("SELECT published,published_version FROM business_object_configuration WHERE tenant_id=#{tenant} AND object_type=#{type} AND published_version>0 FOR SHARE")
   List<Map<String, Object>> sharePublishedConfiguration(@Param("tenant") String tenant, @Param("type") String type);
+
+  /**
+   * configurationVersions 读取最近 20 条不可变发布快照，供历史对比与恢复草稿。
+   * @param tenant 服务端可信租户 UUID，不可由页面自报覆盖
+   * @param type 已登记业务对象类型编码，不是表名
+   * @return 按版本号倒序的历史快照行
+   */
+  @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="business.object.configuration:manage",serviceKeys={"type"},serviceRead=true)
+  @Select("SELECT version,descriptor_version AS descriptorVersion,bindings," + AUDIT_COLUMNS + " FROM business_object_configuration_version WHERE tenant_id=#{tenant} AND object_type=#{type} ORDER BY version DESC LIMIT 20")
+  List<Map<String, Object>> configurationVersions(@Param("tenant") String tenant, @Param("type") String type);
 
   /**
    * descriptorVersion 对应原配置存储契约；平台配置范围由用例校验，所有值参数绑定。

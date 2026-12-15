@@ -10,7 +10,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 /** 流程任务专用入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
 @ConditionalOnProperty(name = "app.workflow.engine.enabled", havingValue = "true")
-public final class WorkflowTaskDeclaration implements Provider {
+public final class WorkflowTaskDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELD_ROUTES=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(WorkflowTaskDeclaration.class,"WorkflowTask");
+    /** @return 当前业务对象内置的字段来源及固定操作投影 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELD_ROUTES;}
+
     /** @return 已挂接到原页面及 API 的对象与操作契约 */
     @Override
     public Descriptor descriptor() {

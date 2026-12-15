@@ -319,8 +319,8 @@ public class BulkWarehousingConfiguration {
   }
 
   @Bean CommodityTemplateDeclaration commodityTemplateDeclaration() {return new CommodityTemplateDeclaration();}
-  @Bean CommodityTemplateController commodityTemplateController(CommodityTemplates templates) {
-    return new CommodityTemplateController(templates);
+  @Bean CommodityTemplateController commodityTemplateController(CommodityTemplates templates,CommodityTemplateDeclaration declaration,tools.jackson.databind.json.JsonMapper json) {
+    return new CommodityTemplateController(templates,declaration.fieldModel().orElseThrow(),json);
   }
 
   /** @param site 原现场权限与作业状态入口 @param tenants 权威成员目录 @return 入库作业唯一声明 */

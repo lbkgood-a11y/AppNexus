@@ -39,11 +39,17 @@ public final class PrintDataContractCommandRuntime implements BusinessObjectComm
         return switch(request.operationCode()){
             case "list" -> {
                 if(!(input instanceof ListOptions))throw unavailable();
-                yield PrintCommandSupport.result(()->printing.contracts(trusted));
+                yield PrintCommandSupport.result(()->{
+                    PrintDataContractDeclaration.requireInput("list",request.command()==null?Map.of():request.command());
+                    return PrintDataContractDeclaration.result("list",printing.contracts(trusted));
+                });
             }
             case "create" -> {
                 if(!(input instanceof ContractDefinition definition))throw unavailable();
-                yield PrintCommandSupport.result(()->printing.createContract(trusted,definition));
+                yield PrintCommandSupport.result(()->{
+                    PrintDataContractDeclaration.requireInput("create",request.command()==null?Map.of():request.command());
+                    return PrintDataContractDeclaration.result("create",printing.createContract(trusted,definition));
+                });
             }
             default -> throw unavailable();
         };

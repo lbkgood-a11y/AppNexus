@@ -1,4 +1,8 @@
 package com.appnexus.masterdata.adapter.web.masterdata;
+import java.util.Map;
+import com.appnexus.masterdata.api.masterdata.MasterProfileFields;
+import com.appnexus.contracts.businessobject.ObjectFieldModel;
+import tools.jackson.databind.json.JsonMapper;
 import com.appnexus.contracts.operation.ResponseReferenceNames;
 import com.appnexus.contracts.operation.ResponseReferenceNames.Binding;
 import com.appnexus.masterdata.api.masterdata.MasterDataManagement;
@@ -23,11 +27,15 @@ public final class WarehouseController {
   @OperationBinding(id="Warehouse.fieldRestrictions", reference=true)
   @GetMapping("/field-restrictions")
   public Object fieldRestrictions(HttpServletRequest request){
-    return service.warehouseFieldRestrictions(context(request));
+    return fields.operations().get("fieldRestrictions").project(service.warehouseFieldRestrictions(context(request)),MasterProfileFields.restrictionPrefix("masterdata.warehouse"));
   }
   /**
    * @param service 负责真实授权和事务的主数据服务 */
-  public WarehouseController(MasterDataManagement service){this.service=service;}
+  private final ObjectFieldModel fields;
+  private final JsonMapper json;
+  public WarehouseController(MasterDataManagement service,@org.springframework.beans.factory.annotation.Qualifier("warehouseDeclaration") com.appnexus.contracts.businessobject.BusinessObjects.Provider declaration,JsonMapper json){
+    this.service=service;this.fields=declaration.fieldModel().orElseThrow();this.json=json;
+  }
   /** 查询仓库管理；id缺省分页，传UUID查询已授权详情；options默认false，true只返回本租户字典，仍复核仓库读取权限。 */
  @com.appnexus.contracts.operation.RecordAuditNames(paths={"audit","rows.audit"})
   @OperationBinding(id="Warehouse.list", reference=true)
@@ -37,19 +45,19 @@ public final class WarehouseController {
      @Binding(path="rows",type="dictionary:warehouse_operating_mode",id="attributes.operatingMode",name="operatingModeName",uuid=false),
      @Binding(path="rows",type="geography",id="attributes.region",name="regionName",uuid=false)})
   @GetMapping("")
-  public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String id,@RequestParam(defaultValue="false") boolean options,@RequestParam(defaultValue="false") boolean geography,@RequestParam(required=false) String organizationAction) {if(organizationAction!=null)return service.warehouseOrganizations(context(r),organizationAction);if(geography)return service.geographyCatalog(context(r),Kind.WAREHOUSE);if(options)return service.warehouseOptions(context(r));return service.list(context(r),Kind.WAREHOUSE,keyword,enabled,page,size,id);}
+  public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String id,@RequestParam(defaultValue="false") boolean options,@RequestParam(defaultValue="false") boolean geography,@RequestParam(required=false) String organizationAction) {if(organizationAction!=null)return view(MasterProfileFields.View.ORGANIZATIONS,service.warehouseOrganizations(context(r),organizationAction));if(geography)return view(MasterProfileFields.View.GEOGRAPHY,service.geographyCatalog(context(r),Kind.WAREHOUSE));if(options)return view(MasterProfileFields.View.OPTIONS,service.warehouseOptions(context(r)));return view(MasterProfileFields.View.RECORDS,service.list(context(r),Kind.WAREHOUSE,keyword,enabled,page,size,id));}
   /** 新增仓库管理；geography 默认 false，为 true 返回本租户地理摘要，仍复核当前业务读取权。真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Warehouse.create", reference=true)
   @PostMapping("")
-  public Object create(HttpServletRequest r,@RequestBody Input input) {return service.create(context(r),Kind.WAREHOUSE,input);}
+  public Object create(HttpServletRequest r,@RequestBody Map<String,Object> input) {return fields.operations().get("create").project(service.create(context(r),Kind.WAREHOUSE,bind("create",input,Input.class)),"");}
   /** 编辑仓库管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Warehouse.update", reference=true)
   @PutMapping("/{id}")
-  public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Input input) {service.update(context(r),Kind.WAREHOUSE,id,input);}
+  public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.update(context(r),Kind.WAREHOUSE,id,bind("update",input,Input.class));}
   /** 启停仓库管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Warehouse.setStatus", reference=true)
   @PutMapping("/{id}/status")
-  public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Status input) {service.setStatus(context(r),Kind.WAREHOUSE,id,input);}
+  public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.setStatus(context(r),Kind.WAREHOUSE,id,bind("setStatus",input,Status.class));}
 
   private static final String LOGIN_WAREHOUSE = WarehouseController.class.getName()+".loginWarehouse";
 
@@ -63,7 +71,7 @@ public final class WarehouseController {
   /** 读取登录候选和当前仓库，停用、撤权及身份切换后不返回旧选择。 */
   @OperationBinding(id="Warehouse.selectLogin", reference=true)
   @GetMapping("/login-selection")
-  public ResponseEntity<LoginWarehouseView> loginSelection(HttpServletRequest request){
+  public ResponseEntity<Map<String,Object>> loginSelection(HttpServletRequest request){
     var context=context(request);
     var options=service.loginWarehouses(context,null);
     var session=request.getSession(false);
@@ -71,21 +79,30 @@ public final class WarehouseController {
     var current=options.stream()
         .filter(option->selectionKey(context,UUID.fromString(option.id())).equals(stored))
         .findFirst().orElse(null);
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new LoginWarehouseView(options,current));
+    var access=fields.operations().get("selectLogin");
+    Map<String,Object> result=new java.util.LinkedHashMap<>();
+    result.put("options",options.stream().map(row->access.project(json.convertValue(row,Map.class),"login.")).toList());
+    result.put("current",current==null?null:access.project(json.convertValue(current,Map.class),"login."));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
   }
 
   /** 通过 Cookie/CSRF 入口保存本次会话选择；每次提交均重新核验功能、行范围和仓库状态。 */
   @OperationBinding(id="Warehouse.selectLogin", reference=true)
   @PutMapping("/login-selection")
-  public ResponseEntity<MasterDataManagement.LoginWarehouse> selectLoginWarehouse(HttpServletRequest request,
-      @RequestBody LoginWarehouseSelection selection){
+  public ResponseEntity<Map<String,Object>> selectLoginWarehouse(HttpServletRequest request,
+      @RequestBody Map<String,Object> raw){
+    var access=fields.operations().get("selectLogin");
+    if(!access.accepts(raw,"login."))throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");
+    LoginWarehouseSelection selection;
+    try{selection=json.convertValue(raw,LoginWarehouseSelection.class);}
+    catch(IllegalArgumentException|tools.jackson.core.JacksonException failure){throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");}
     var context=context(request);
     if(selection.warehouseId()==null)throw new Rejection(400,"MASTER_DATA_INVALID");
     var warehouse=service.loginWarehouses(context,selection.warehouseId()).stream().findFirst()
         .orElseThrow(()->new Rejection(403,"MASTER_DATA_DENIED"));
     // 会话选择绑定可信租户、成员和身份版本；迟到请求只会写入旧上下文的值。
     request.getSession().setAttribute(LOGIN_WAREHOUSE,selectionKey(context,selection.warehouseId()));
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(warehouse);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(access.project(json.convertValue(warehouse,Map.class),"login."));
   }
 
   private static String selectionKey(VerifiedTenantContext context,UUID warehouseId){
@@ -99,4 +116,10 @@ public final class WarehouseController {
     if(!(value instanceof VerifiedTenantContext c))throw new Rejection(403,"MASTER_DATA_DENIED");
     return c;
   }
-}
+  private Object view(MasterProfileFields.View shape,Object authorized){
+    return MasterProfileFields.view(fields,shape,json.convertValue(authorized,Object.class));
+  }
+  private <T> T bind(String operation,Map<String,Object> raw,Class<T> type){
+    if(!fields.operations().get(operation).accepts(raw,""))throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");
+    try{return json.convertValue(raw,type);}catch(IllegalArgumentException|tools.jackson.core.JacksonException failure){throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");}
+  }}

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { VxeTable, VxeColumn } from "@appnexus/ui";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import CodingInput from "@appnexus/business-object/coding-input";
 import { executeObjectCommand, issueObjectCode, listCodingOptions } from "@/api/objectExecution";
-import { FloatingError, InfoHint, ManagedDialog, ManagementTable, PageHeader, RecordAuditDetails, TabbedDetailTemplate, type ManagementColumn, type RecordAudit } from "@appnexus/ui";
+import { FloatingError, InfoHint, ManagedDialog, ManagementTable, PageHeader, RecordAuditDetails, setErrorFeedback, TabbedDetailTemplate, type ManagementColumn, type RecordAudit } from "@appnexus/ui";
 import type { PositionOption, ProductOptions } from "@appnexus/warehousing/flow-types";
+import { businessObjectApi } from "@/api/businessObjects";
+import { canPublishOperation } from "@/directives/operation";
 import { coilFlowApi as api } from "@/api/coilFlow";
 import { http, requestErrorMessage } from "@/utils/http";
 
@@ -25,6 +27,78 @@ const { t, locale } = useI18n();
 const label = (key: string) => t("inboundNotice." + key);
 const pending = ref(false);
 const error = ref("");
+const objectApi = businessObjectApi();
+const extensionObject = "BulkInboundReceipt";
+type ExtensionDefinition = Awaited<ReturnType<typeof objectApi.studio>>["definitions"][number];
+type ExtensionRow = ExtensionDefinition & { value: string; saved: string; valueRevision: number; editable: boolean };
+const extensionRows = ref<ExtensionRow[]>([]);
+const extensionError = ref("");
+const extensionLoading = ref(false);
+const extensionSaving = ref("");
+let extensionGeneration = 0;
+const canReadExtensions = computed(() => !!props.id && !props.approvalVersion &&
+  canPublishOperation("BusinessObject.recordOptions"));
+const canWriteExtensions = computed(() => !props.readonly &&
+  canPublishOperation("BulkInboundReceipt.update") && canPublishOperation("BusinessObject.saveAttribute"));
+const extensionDirty = computed(() => extensionRows.value.some(row => row.editable && row.value.trim() !== row.saved));
+
+/** 只合并后端授权投影。隐藏字段不进入表单，自动到场日期仍由原子建单入口维护。 */
+async function loadExtensions() {
+  const id = props.id;
+  const generation = ++extensionGeneration;
+  extensionRows.value = [];
+  extensionError.value = "";
+  if (!id || !loaded.value || !canReadExtensions.value) { extensionLoading.value = false; return; }
+  extensionLoading.value = true;
+  try {
+    const record = await objectApi.recordOptions(extensionObject, id, true);
+    if (generation !== extensionGeneration) return;
+    const autoField = record.autoField ?? "";
+    const definitions = record.definitions ?? [];
+    const values = new Map(record.values.map(value => [value.fieldKey, value]));
+    extensionRows.value = definitions
+      .filter(field => field.fieldKey.startsWith("ext_") && record.restrictions[field.fieldKey] !== "HIDDEN")
+      .map(field => {
+        const entry = values.get(field.fieldKey);
+        const value = entry?.fieldValue ?? "";
+        return {...field, value, saved: value, valueRevision: entry?.revision ?? -1,
+          editable: !record.restrictions[field.fieldKey] && field.fieldKey !== autoField};
+      });
+  } catch (cause) {
+    if (generation === extensionGeneration) await setErrorFeedback(extensionError, requestErrorMessage(cause));
+  } finally {
+    if (generation === extensionGeneration) extensionLoading.value = false;
+  }
+}
+
+/** 补充字段沿用独立的并发版本及保存事务，避免把部分成功混入单据主表保存。 */
+async function saveExtension(row: ExtensionRow) {
+  const id = props.id;
+  if (!id || !canWriteExtensions.value || !canReadExtensions.value || !row.editable || extensionSaving.value) return;
+  const value = row.value.trim();
+  if (!value || value === row.saved) return;
+  const generation = extensionGeneration;
+  extensionSaving.value = row.fieldKey;
+  try {
+    await objectApi.saveAttribute(extensionObject, id, {fieldKey:row.fieldKey, value, revision:row.valueRevision}, true);
+    const record = await objectApi.recordOptions(extensionObject, id, true);
+    if (generation !== extensionGeneration) return;
+    const entry = record.values.find(item => item.fieldKey === row.fieldKey);
+    if (!entry || record.restrictions[row.fieldKey]) {
+      await loadExtensions();
+      return;
+    }
+    row.value = row.saved = entry.fieldValue;
+    row.valueRevision = entry.revision;
+    ElMessage.success(t("masterData.saved"));
+  } catch (cause) {
+    if (generation === extensionGeneration) await setErrorFeedback(extensionError, requestErrorMessage(cause));
+  } finally {
+    extensionSaving.value = "";
+  }
+}
+watch([() => props.id, loaded, canReadExtensions], () => void loadExtensions(), { immediate:true });
+onUnmounted(() => { extensionGeneration++; });
 const owners = ref<Awaited<ReturnType<typeof api.owners>>>([]);
 const products = ref<Awaited<ReturnType<typeof api.products>>>([]);
 const warehouses = ref<PositionOption[]>([]);
@@ -307,7 +381,7 @@ onMounted(async () => {
 
 /** 请求未确认时沿用原 UUID，修改输入后使用新 UUID。权限与跨行核对始终由原业务端点执行。 */
 async function submit() {
-  if (props.readonly || !valid.value || pending.value) return;
+  if (props.readonly || !valid.value || pending.value || extensionDirty.value || extensionSaving.value) return;
   pending.value = true;
   error.value = "";
   try {
@@ -349,7 +423,7 @@ async function submit() {
   <el-form class="inbound-notice-editor" label-position="top" :disabled="pending || !loaded" @submit.prevent="submit">
     <TabbedDetailTemplate master-data system-last>
       <template #header>
-        <PageHeader :back-label='t("partner.back")' @back="emit('cancel')" :back-disabled="pending" :title="props.id ? text('入仓通知单', 'Inbound notice') : t('coilFlow.steps.inbound')">
+        <PageHeader :back-label='t("partner.back")' @back="emit('cancel')" :back-disabled="pending || !!extensionSaving" :title="props.id ? text('入仓通知单', 'Inbound notice') : t('coilFlow.steps.inbound')">
           <template v-if="props.id && loaded" #meta>
             <el-tag effect="plain">{{ noticeNo }}</el-tag>
             <el-tag class="app-status-tag" type="info">{{ t('inboundNotice.states.' + header.status) }}</el-tag>
@@ -357,7 +431,7 @@ async function submit() {
           <template #actions>
             <el-button v-if="props.readonly && !props.approvalVersion && loaded && props.id && ['ISSUED', 'RECEIVING', 'COMPLETED'].includes(String(header.status))" v-operation="'BulkInboundTask.create_from_notice'"
               type="primary" @click="openTaskDialog">{{ text("入库车次", "Inbound arrivals") }}</el-button>
-            <el-button v-if="!props.readonly" v-operation="operation" type="primary" :loading="pending" :disabled="!valid" native-type="submit">
+            <el-button v-if="!props.readonly" v-operation="operation" type="primary" :loading="pending" :disabled="!valid || extensionDirty || !!extensionSaving" native-type="submit">
               {{ t(props.id ? 'masterData.save' : 'coilFlow.submitNoticeApproval') }}
             </el-button>
           </template>
@@ -422,6 +496,37 @@ async function submit() {
                 <el-form-item :label="label('remark')" class="detail-field-wide"><el-input v-model.trim="remark" maxlength="500" /></el-form-item>
                 </template>
               </div>
+          </el-card>
+          <FloatingError :title="extensionError" scope="error" type="error" :closable="false" />
+          <el-card v-if="extensionRows.length || extensionLoading" v-loading="extensionLoading" shadow="never" class="detail-section">
+            <template #header>
+              <div class="detail-section-heading">
+                <h2>{{text('补充属性','Supplemental fields')}}</h2>
+                <InfoHint v-if="canWriteExtensions" :content="text('补充属性逐项保存。请先保存已修改的补充属性，再保存通知单。', 'Save each supplemental field before saving the notice.')" />
+              </div>
+            </template>
+            <div class="detail-field-grid">
+              <template v-for="row in extensionRows" :key="row.fieldKey">
+                <el-form-item v-if="canWriteExtensions && row.editable" :label="row.label">
+                  <el-date-picker v-if="row.fieldType==='DATE'" v-model="row.value" type="date" value-format="YYYY-MM-DD"
+                    :clearable="false" :disabled="!!extensionSaving" />
+                  <el-input v-else v-model="row.value" :inputmode="row.fieldType==='NUMBER'?'decimal':'text'"
+                    maxlength="200" :disabled="!!extensionSaving" @keydown.enter.prevent>
+                    <template #append>
+                      <el-button v-operation="'BusinessObject.saveAttribute'" :loading="extensionSaving===row.fieldKey"
+                        :disabled="!!extensionSaving || !row.value.trim() || row.value.trim()===row.saved"
+                        :aria-label="text('保存 '+row.label, 'Save '+row.label)" @click="saveExtension(row)">{{t('masterData.save')}}</el-button>
+                    </template>
+                  </el-input>
+                  <el-button v-if="row.fieldType==='DATE'" v-operation="'BusinessObject.saveAttribute'"
+                    :loading="extensionSaving===row.fieldKey" :disabled="!!extensionSaving || !row.value || row.value===row.saved"
+                    :aria-label="text('保存 '+row.label, 'Save '+row.label)" @click="saveExtension(row)">{{t('masterData.save')}}</el-button>
+                </el-form-item>
+                <div v-else class="detail-readonly-field">
+                  <span>{{row.label}}</span><strong>{{row.saved || '—'}}</strong>
+                </div>
+              </template>
+            </div>
           </el-card>
         </div>
       </template>

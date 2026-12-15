@@ -527,7 +527,7 @@ async function recover() {
       <h1>{{ t("workflow.approvalWorkbench") }}</h1>
       <p>{{ t("workflow.approvalWorkbenchDescription") }}</p>
     </header>
-    <div class="workflow-workspace-layout" :class="{ 'is-approval-layout': workspace !== 'designer' }">
+    <div class="workflow-workspace-layout" :class="{ 'is-approval-layout': workspace !== 'designer' }" :data-layout-grid="workspace !== 'designer' ? '' : undefined">
     <div class="workflow-main">
       <section v-if="workspace !== 'designer'" class="approval-overview" :aria-label="t('workflow.approvalWorkbench')">
         <div class="approval-summary">

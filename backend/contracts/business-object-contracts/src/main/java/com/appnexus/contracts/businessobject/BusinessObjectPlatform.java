@@ -41,4 +41,14 @@ public interface BusinessObjectPlatform {
 
   /** 异步投递重新解析成员资格，防止已退出或重新加入的账号沿用旧成员权限。 */
   default String memberKey(BusinessObjects.Context c){throw new SecurityException();}
-}
+  /**
+   * @param context 已通过对应管理域准入的主体
+   * @param platformEntry 是否为平台目录命令
+   * @param route 本操作的固定公共命令视图
+   * @param output 业务用例回执；先执行同一主体的字段保护，再裁剪公开字段
+   * @return 只含该命令许可业务字段的结果信封
+   */
+  default java.util.Map<String,Object> commandProjection(BusinessObjects.Context context,boolean platformEntry,
+          ObjectFieldRoutes.Route route,java.util.Map<String,Object> output){
+    throw new BusinessObjects.Rejection(403,"BUSINESS_OBJECT_DATA_ACCESS_DENIED");
+  }}

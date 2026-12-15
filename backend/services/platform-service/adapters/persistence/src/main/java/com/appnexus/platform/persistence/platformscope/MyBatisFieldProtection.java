@@ -72,7 +72,8 @@ public final class MyBatisFieldProtection implements FieldProtection,DataAccessD
         if(value instanceof Map<?,?> map){var result=new LinkedHashMap<>();map.forEach((key,item)->result.put(key,project(subject,item,cache,depth+1)));return result;}
         Class<?> type=value.getClass();
         if(type.isArray()&&!type.componentType().isPrimitive()){Object result=Array.newInstance(type.componentType(),Array.getLength(value));for(int i=0;i<Array.getLength(value);i++)Array.set(result,i,project(subject,Array.get(value,i),cache,depth+1));return result;}
-        if(!type.isRecord()||!type.getName().startsWith("com.appnexus.platform."))return value;
+        // 业务模块已绑定的响应也须使用同一投影；对未登记的外部类型不做反射遍历。
+        if(!type.isRecord()||(!bindings.containsKey(type)&&!type.getName().startsWith("com.appnexus.platform.")))return value;
         var binding=bindings.get(type);
         var resource=binding==null?null:binding.resource();
         Map<String,FieldSecurity.Mode> modes=Map.of();

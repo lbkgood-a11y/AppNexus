@@ -30,19 +30,28 @@ public final class PrintSceneCommandRuntime implements BusinessObjectCommandRunt
             case "list" -> {
                 if(!(input instanceof ListOptions))throw unavailable();
                 requireNoRecord(request);
-                yield PrintCommandSupport.result(()->printing.scenes(trusted));
+                yield PrintCommandSupport.result(()->{
+                    PrintSceneDeclaration.requireInput("list",request.command()==null?Map.of():request.command());
+                    return PrintSceneDeclaration.result("list",printing.scenes(trusted));
+                });
             }
             case "create" -> {
                 if(!(input instanceof SceneRequest scene))throw unavailable();
                 requireNoRecord(request);
-                yield PrintCommandSupport.result(()->printing.saveScene(trusted,null,scene));
+                yield PrintCommandSupport.result(()->{
+                    PrintSceneDeclaration.requireInput("create",request.command()==null?Map.of():request.command());
+                    return PrintSceneDeclaration.result("create",printing.saveScene(trusted,null,scene));
+                });
             }
             case "update" -> {
                 if(!(input instanceof SceneRequest scene))throw unavailable();
                 if(request.objectId()==null)throw new Rejection(400,"PRINT_INPUT_INVALID");
                 if(request.basisVersion()!=scene.revision())
                     throw new Rejection(409,"BUSINESS_OBJECT_VERSION_CONFLICT");
-                yield PrintCommandSupport.result(()->printing.saveScene(trusted,request.objectId(),scene));
+                yield PrintCommandSupport.result(()->{
+                    PrintSceneDeclaration.requireInput("update",request.command()==null?Map.of():request.command());
+                    return PrintSceneDeclaration.result("update",printing.saveScene(trusted,request.objectId(),scene));
+                });
             }
             default -> throw unavailable();
         };

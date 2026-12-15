@@ -1933,6 +1933,125 @@ businessWorkflow:
   removeReview: Remove approval step
   removeConfirm: Remove this approval step and its dedicated condition, if any? Changes apply only to new submissions after publishing.
 businessObject:
+  catalogTitle: "Business Object Catalog"
+  boundary:
+    scopeView: "Object scope"
+    bucketBusiness: "Business objects"
+    bucketSystem: "System & engine resources"
+    bucketAll: "All"
+    tier: "Governance tier"
+    tiers:
+      CONFIGURABLE_BUSINESS_OBJECT: "Configurable business object"
+      BASIC_BUSINESS_OBJECT: "Basic business object"
+      SYSTEM_RESOURCE: "System & engine resource"
+    grantBlocked:
+      SYSTEM_RESOURCE: "System and engine resources are governed at the platform catalog only and cannot be granted to tenant configuration. Any legacy grant can still be revoked below."
+      BASIC_BUSINESS_OBJECT: "This object has not declared tenant-configurable workflow, print, coding, or orchestration capabilities yet. Any legacy grant can still be revoked below."
+    workbenchHint: "Lists only business objects granted to this tenant that declare configurable workflow, print, coding, or orchestration capabilities."
+    contractReference: "Contract reference"
+    configNav: "Configuration"
+    releaseQueue: "Pending release queue"
+    draftDiff: "Draft vs published diff"
+    diffChange: "Change"
+    diffStatus:
+      added: "Added"
+      modified: "Modified"
+      removed: "Removed"
+      unchanged: "Unchanged"
+    publishedSnapshot: "Currently published"
+    draftSnapshot: "Current draft"
+    historyTitle: "Published history"
+    historyHint: "Published snapshots are immutable. Loading a compatible version into the draft requires review, save, and publish to create a new version."
+    noHistory: "No published history yet"
+    compatible: "Compatible"
+    incompatible: "Contract upgraded"
+    bindingCount: "Bindings"
+    publishedAt: "Published at"
+    restoreDraft: "Load into draft"
+    restoreConfirm: "Load published version v{version} into the current draft? The live version stays unchanged until you save and publish."
+    restoredHint: "Loaded v{version} into draft. Review the diff before saving or publishing."
+    conflictHint: "Configuration was updated by another administrator (revision conflict). Reload the latest configuration now? Unsaved edits will be discarded."
+    registeredFields: "Model fields"
+    registeredFieldsHint: "Displays all code-registered persistent table columns, derived fields, and request field sources (platform governance only)."
+    registeredFieldsSearch: "Search by field key, type, or table column source"
+    fieldSource: "Field source"
+    operationFieldLimits: "Operation read/write field limits"
+    operationFieldSearch: "Search by operation or field"
+    writableFields: "Writable fields"
+    readableFields: "Readable fields"
+    factFieldsHint: "Controlled business fact fields referenced by routing conditions and workflow/print contracts."
+    tabGovernance: "Governance & Grants"
+    tabModel: "Fields & Model"
+    tabCapabilities: "Operations, Access & Capabilities"
+    tabRelations: "Relations & Lifecycle"
+    tabOverview: "Overview"
+    tabConfigure: "Capabilities & Policies"
+    exitCanvas: "Exit canvas"
+    configModule: "Configuration module"
+    currentSummary: "Current summary"
+  modules:
+    bulk-warehousing: "Bulk Warehousing"
+    master-data: "Master Data"
+    organization: "Organization & Personnel"
+    configuration: "Configuration"
+    platform: "Platform Governance"
+    identity: "Identity & Account"
+    tenant: "Tenant Management"
+    authorization: "Authorization & Roles"
+    audit: "Audit"
+    business-object: "Business Object Engine"
+    workflow: "Workflow Engine"
+    print: "Print Engine"
+  capabilityTags:
+    WORKFLOW: "Workflow"
+    PRINT: "Printing"
+    BUSINESS: "Action Binding"
+    CODING: "Auto Coding"
+    CREATION: "Sync Creation"
+    LINK: "Object Link"
+    DATA_ACCESS: "Data Access"
+  listView:
+    searchPlaceholder: "Search name, code, or module"
+    allTiers: "All tiers"
+    allModules: "All modules"
+    allCapabilities: "All capabilities"
+    objectColumn: "Business object"
+    codeVersionColumn: "Code & version"
+    capabilityColumn: "Capabilities"
+    configurableCapabilityColumn: "Configurable capabilities"
+    domainColumn: "Domain & category"
+    governanceColumn: "Grants & entries"
+    grantColumn: "Tenant grants"
+    entryFieldColumn: "Entries & fields"
+    configStatusColumn: "Configuration status"
+    configDetailColumn: "Live & draft summary"
+    platformState: "Platform status"
+    noCapabilities: "Standard only"
+    grantedTenants: "Granted to {count} tenants"
+    ungrantedTenants: "Not granted yet"
+    legacyGrantedTenants: "{count} legacy grants"
+    platformOnlyGovernance: "Platform only"
+    basicObjectNoGrant: "Not configurable"
+    entriesAndFields: "Entries {enabled}/{total} · Fields {fields}"
+    disabledEntriesBadge: "{count} disabled"
+    statusTabs:
+      all: "All objects"
+      UNCONFIGURED: "To configure"
+      DRAFT_PENDING: "Draft pending"
+      CONFIGURED: "Configured"
+    statusLabels:
+      UNCONFIGURED: "To configure"
+      DRAFT_PENDING: "Draft pending"
+      CONFIGURED: "Configured"
+    publishedBindings: "Published v{version} ({count})"
+    draftChanges: "Draft pending ({count})"
+    encodersSummary: "Encoders {enabled}/{total} enabled"
+    creationActive: "Sync creation active"
+    plansActive: "{count} active plans"
+    linkActive: "Link: {mode}"
+    emptyConfigHint: "Not configured yet"
+    startConfigure: "Configure"
+    manageConfigure: "Manage"
   configSummary:
     PASSED: "Passed"
     FAILED: "Failed"
@@ -2449,6 +2568,14 @@ businessObject:
   capabilityOverviewHint: View capabilities that can be linked to workflows, print scenes, or coding rules. Expand an interaction contract to see direct business capabilities.
   noConfigurableCapabilities: This object has no configurable shared capabilities
   contractReference: Contract reference
+  capabilityBindingState:
+    published: Published
+    effective: Effective
+    draft: Draft
+    disabled: Disabled
+    unavailable: Association unavailable
+    unknown: Unknown
+    unbound: Unlinked
   configureCapability: Configure binding
   partnerOperations:
     list: "Query business partners"

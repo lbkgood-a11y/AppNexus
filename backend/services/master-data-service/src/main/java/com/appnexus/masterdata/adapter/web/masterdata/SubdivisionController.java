@@ -6,6 +6,8 @@ import com.appnexus.masterdata.api.masterdata.MasterDataManagement;
 import com.appnexus.contracts.operation.*;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import jakarta.servlet.http.*;
+import tools.jackson.databind.json.JsonMapper;
+import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 import static com.appnexus.masterdata.api.masterdata.MasterData.*;
 
@@ -14,9 +16,15 @@ import static com.appnexus.masterdata.api.masterdata.MasterData.*;
 @RequestMapping("/api/master-data/subdivision")
 public final class SubdivisionController {
   private final MasterDataManagement service;
+  private final JsonMapper json;
   /**
-   * @param service 负责真实授权和事务的主数据服务 */
-  public SubdivisionController(MasterDataManagement service){this.service=service;}
+   * @param service 负责真实授权和事务的主数据服务
+   * @param json 宿主配置的 JSON 映射器，在检查原始字段后绑定业务输入
+   */
+  public SubdivisionController(MasterDataManagement service, JsonMapper json) {
+    this.service = service;
+    this.json = json;
+  }
   /**
    * 查询行政区划；树、标准检索及业务列表沿用同一对象读取鉴权。
    * @param r 宿主可信会话请求，不接受客户端指定租户
@@ -36,19 +44,34 @@ public final class SubdivisionController {
      @Binding(path="rows",type="geography",id="attributes.countryCode",name="countryCodeName",uuid=false),
      @Binding(path="rows",type="geography",id="attributes.parentCode",name="parentCodeName",uuid=false)})
   @GetMapping("")
-  public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="false") boolean standards,@RequestParam(defaultValue="false") boolean tree,@RequestParam(defaultValue="") String parent,@RequestParam(defaultValue="") String scope) {if(tree)return service.geographyTree(context(r),Kind.SUBDIVISION,parent,page,size);if(standards)return service.geographyOptions(context(r),Kind.SUBDIVISION,keyword,page,size);return service.list(context(r),Kind.SUBDIVISION,keyword,enabled,page,size,null,scope);}
+  public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="false") boolean standards,@RequestParam(defaultValue="false") boolean tree,@RequestParam(defaultValue="") String parent,@RequestParam(defaultValue="") String scope) {    var tenant = context(r);
+    if (tree) return MasterRecordFieldModel.geography(Kind.SUBDIVISION,service.geographyTree(tenant,Kind.SUBDIVISION,parent,page,size),json);
+    if (standards) return MasterRecordFieldModel.geography(Kind.SUBDIVISION,service.geographyOptions(tenant,Kind.SUBDIVISION,keyword,page,size),json);
+    var result = service.list(tenant,Kind.SUBDIVISION,keyword,enabled,page,size,null,scope);
+    return MasterRecordFieldModel.page(Kind.SUBDIVISION,"list",result.rows(),result.total(),json);
+  }
   /** 新增行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Subdivision.create",reference=true)
   @PostMapping("")
-  public Object create(HttpServletRequest r,@RequestBody Input input) {return service.create(context(r),Kind.SUBDIVISION,input);}
+  public Object create(HttpServletRequest r,@RequestBody Map<String,Object> input) {
+    var command = MasterRecordFieldModel.input(Kind.SUBDIVISION, "create", input, json, Input.class);
+    var result = service.create(context(r), Kind.SUBDIVISION, command);
+    return MasterRecordFieldModel.of(Kind.SUBDIVISION).operations().get("create").project(result,"");
+  }
   /** 编辑行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Subdivision.update",reference=true)
   @PutMapping("/{id}")
-  public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Input input) {service.update(context(r),Kind.SUBDIVISION,id,input);}
+  public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {
+    var command = MasterRecordFieldModel.input(Kind.SUBDIVISION, "update", input, json, Input.class);
+    service.update(context(r), Kind.SUBDIVISION, id, command);
+  }
   /** 启停行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
   @OperationBinding(id="Subdivision.setStatus",reference=true)
   @PutMapping("/{id}/status")
-  public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Status input) {service.setStatus(context(r),Kind.SUBDIVISION,id,input);}
+  public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {
+    var command = MasterRecordFieldModel.input(Kind.SUBDIVISION, "setStatus", input, json, Status.class);
+    service.setStatus(context(r), Kind.SUBDIVISION, id, command);
+  }
 
   /** 仅信任安全过滤器写入的上下文；响应禁止缓存含个人或合作方信息的档案。 */
   private VerifiedTenantContext context(HttpServletRequest r){

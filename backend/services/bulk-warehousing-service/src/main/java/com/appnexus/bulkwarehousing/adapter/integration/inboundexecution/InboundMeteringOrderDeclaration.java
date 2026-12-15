@@ -11,7 +11,12 @@ import java.util.Map;
 import java.util.Set;
 
 /** 入库计量的唯一声明，当前接入外部整单净重操作。 */
-public final class InboundMeteringOrderDeclaration implements Provider {
+public final class InboundMeteringOrderDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundMeteringOrderDeclaration.class,"BulkInboundMeteringOrder");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
         // 到场事件只允许生成待办，不提供页面入口或现场凭证写入权。

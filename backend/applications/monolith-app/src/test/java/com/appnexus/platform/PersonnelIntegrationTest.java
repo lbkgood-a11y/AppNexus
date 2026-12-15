@@ -1,5 +1,4 @@
 package com.appnexus.platform;
-import com.appnexus.masterdata.domain.personnel.PersonnelSchema;
 import com.appnexus.masterdata.organization.PersonnelManagement;
 import com.appnexus.masterdata.organization.PersonManagement;
 import com.appnexus.masterdata.organization.PersonData;
@@ -186,6 +185,20 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     var f=fixture();String id=person(f,"HTTP-PERSON");
     var selected=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/bff/tenants/current").with(authenticated(f.admin().accountId().toString(),0)).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json").content("{\"tenantId\":\""+f.admin().tenantId()+"\"}" )).andReturn().getResponse();
     assertThat(selected.getStatus()).isEqualTo(200);var cookie=selected.getCookie("JSESSIONID");
+    var declaration=new com.appnexus.masterdata.adapter.web.organization.PersonDeclaration();
+    var fields=declaration.fieldModel().orElseThrow();
+    assertThat(fields.operations().keySet()).containsExactlyInAnyOrderElementsOf(declaration.descriptor().operations().stream().map(op->op.operationCode()).toList());
+    for(String table:java.util.List.of("md_person","md_person_detail","md_person_account","tenant_person_organization","tenant_person_position","md_master_status_change")){
+      var columns=fields.fields().values().stream().map(field->field.source()).filter(source->source.startsWith(table+".")&&source.contains("，"))
+              .map(source->source.substring(table.length()+1,source.indexOf('，'))).collect(java.util.stream.Collectors.toSet());
+      assertThat(columns).containsExactlyInAnyOrderElementsOf(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=?",String.class,table));
+    }
+    var version=jdbc.queryForObject("SELECT version FROM md_person WHERE id=UUID_TO_BIN(?)",Long.class,id);
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/master-data/person/"+id+"/details/contacts").cookie(cookie)
+            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()).contentType("application/json")
+            .content("{\"version\":"+version+",\"values\":{\"contactValue\":\"x\",\"certificateNumber\":\"x\"}}"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest());
+    assertThat(jdbc.queryForObject("SELECT version FROM md_person WHERE id=UUID_TO_BIN(?)",Long.class,id)).isEqualTo(version);
     var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/master-data/person/"+id).cookie(cookie)).andReturn().getResponse();
     assertThat(response.getStatus()).isEqualTo(200);assertThat(response.getHeader("Cache-Control")).contains("no-store");
     var accountOptions=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/access/member-options").cookie(cookie)).andReturn().getResponse();
@@ -269,15 +282,15 @@ class PersonnelIntegrationTest extends DatabaseTestSupport {
     var f=fixture();String id=person(f,"PERSON-1");
     assertThat(master.list(f.admin(),Kind.PERSON,"",null,1,20).rows().getFirst().attributes()).doesNotContainKey("identityNumber");
     var original=personnel.read(f.admin(),id);assertThat(original.audit().createdBy()).isEqualToIgnoringCase(f.admin().accountId().toString());assertThat(original.audit().createdByName()).isEqualTo("人员测试用户");
-    for(var section:PersonnelSchema.Section.values()){
+    for(var section:PersonData.Section.values()){
       var values=new LinkedHashMap<String,String>();
       for(String field:section.required)values.put(field,"测试明细");
       if(section.fields.contains("organizationId"))values.put("organizationId",f.org());
       if(section.fields.contains("positionId"))values.put("positionId",f.position());
-      if(section==PersonnelSchema.Section.CERTIFICATES)values.put("certificateType","VOCATIONAL_QUALIFICATION");
-      if(section==PersonnelSchema.Section.CONTACTS)values.put("contactType","PHONE");
-      if(section==PersonnelSchema.Section.ADDRESSES)values.put("addressType","HOME");
-      if(section==PersonnelSchema.Section.REWARDSPENALTIES)values.put("recordType","REWARD");
+      if(section==PersonData.Section.CERTIFICATES)values.put("certificateType","VOCATIONAL_QUALIFICATION");
+      if(section==PersonData.Section.CONTACTS)values.put("contactType","PHONE");
+      if(section==PersonData.Section.ADDRESSES)values.put("addressType","HOME");
+      if(section==PersonData.Section.REWARDSPENALTIES)values.put("recordType","REWARD");
       if(section.fields.contains("startsOn")){values.put("startsOn","2020-01-01");values.put("endsOn","2021-01-01");}
       String detail=personnel.saveDetail(f.admin(),id,section.code,null,new com.appnexus.masterdata.organization.PersonnelData.DetailInput(version(f,id),values)).get("id");
       assertThat(personnel.read(f.admin(),id).details()).anyMatch(d->d.id().equalsIgnoreCase(detail)&&d.section().equals(section.code));

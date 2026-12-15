@@ -10,6 +10,7 @@ import com.appnexus.platform.tenant.VerifiedTenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -20,67 +21,81 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/configuration/scheduled-tasks")
 public class ScheduledTaskController {
     private final ScheduledTaskManagement tasks;
+    private final tools.jackson.databind.json.JsonMapper json;
 
     /** @param tasks 组合根装配的任务管理用例 */
-    public ScheduledTaskController(ScheduledTaskManagement tasks) {
+    public ScheduledTaskController(ScheduledTaskManagement tasks, tools.jackson.databind.json.JsonMapper json) {
         this.tasks = tasks;
+        this.json = json;
     }
 
     /** 修订号取上次读取的计划，修改并发时拒绝。 */
     public record Update(long revision, Definition definition) {}
     /** 启停显式传目标状态及当前配置修订号。 */
     public record Enable(long revision, boolean enabled) {}
-    /** 同一执行意图重试时复用此 UUID。 */
-    public record RunRequest(UUID requestKey) {}
+
+
 
     @GetMapping("/catalog-options")
     @OperationBinding(id="ScheduledTaskPlan.catalogOptions", reference=true, enforceDeclaredPermission=true)
-    List<CatalogOption> catalogOptions(HttpServletRequest request) {
-        return tasks.catalogOptions(context(request));
+    List<Map<String,Object>> catalogOptions(HttpServletRequest request) {
+        return tasks.catalogOptions(context(request)).stream().map(option -> project("catalogOptions",option,"option.")).toList();
     }
 
     @GetMapping
     @RecordAuditSource(table="scheduled_task_plan")
     @OperationBinding(id="ScheduledTaskPlan.list", reference=true, enforceDeclaredPermission=true)
-    List<Plan> list(HttpServletRequest request, @RequestParam(defaultValue="0") int offset) {
-        return tasks.plans(context(request), offset);
+    List<Map<String,Object>> list(HttpServletRequest request, @RequestParam(defaultValue="0") int offset) {
+        return tasks.plans(context(request), offset).stream().map(plan -> project("list",plan,"")).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @OperationBinding(id="ScheduledTaskPlan.create", reference=true, enforceDeclaredPermission=true)
-    Plan create(HttpServletRequest request, @RequestBody Definition definition) {
-        return tasks.create(context(request), definition);
+    Map<String,Object> create(HttpServletRequest request, @RequestBody Map<String,Object> body) {
+        return project("create",tasks.create(context(request),bind("create",body,"definition.",Definition.class)),"");
     }
 
     @PutMapping("/{id}")
     @OperationBinding(id="ScheduledTaskPlan.update", reference=true, enforceDeclaredPermission=true)
-    Plan update(HttpServletRequest request, @PathVariable UUID id, @RequestBody Update input) {
-        return tasks.update(context(request), id, input.revision(), input.definition());
+    Map<String,Object> update(HttpServletRequest request, @PathVariable UUID id, @RequestBody Map<String,Object> body) {
+        var input=bind("update",body,"",Update.class);
+        return project("update",tasks.update(context(request), id, input.revision(), input.definition()),"");
     }
 
     @PutMapping("/{id}/enabled")
     @OperationBinding(id="ScheduledTaskPlan.enable", reference=true, enforceDeclaredPermission=true)
-    Plan enable(HttpServletRequest request, @PathVariable UUID id, @RequestBody Enable input) {
-        return tasks.enable(context(request), id, input.revision(), input.enabled());
+    Map<String,Object> enable(HttpServletRequest request, @PathVariable UUID id, @RequestBody Map<String,Object> body) {
+        var input=bind("enable",body,"",Enable.class);
+        return project("enable",tasks.enable(context(request), id, input.revision(), input.enabled()),"");
     }
 
     @PostMapping("/preview")
     @OperationBinding(id="ScheduledTaskPlan.preview", reference=true, enforceDeclaredPermission=true)
-    List<Instant> preview(HttpServletRequest request, @RequestBody Definition definition) {
-        return tasks.preview(context(request), definition);
+    List<Instant> preview(HttpServletRequest request, @RequestBody Map<String,Object> body) {
+        var values=tasks.preview(context(request),bind("preview",body,"definition.",Definition.class)); return ScheduledTaskPlanDeclaration.access("preview").readable().contains("previewTime") ? values : List.of();
     }
 
     @PostMapping("/{id}/runs")
     @OperationBinding(id="ScheduledTaskExecution.run", reference=true, enforceDeclaredPermission=true)
-    Run run(HttpServletRequest request, @PathVariable UUID id, @RequestBody RunRequest input) {
-        return tasks.run(context(request), id, input.requestKey());
+    Map<String,Object> run(HttpServletRequest request, @PathVariable UUID id, @RequestBody Map<String,Object> input) {
+        return ScheduledTaskExecutionDeclaration.result("run",tasks.run(context(request), id, ScheduledTaskExecutionDeclaration.requestKey(input)));
     }
 
     @GetMapping("/{id}/runs")
     @OperationBinding(id="ScheduledTaskExecution.list", reference=true, enforceDeclaredPermission=true)
-    List<Run> runs(HttpServletRequest request, @PathVariable UUID id, @RequestParam(defaultValue="0") int offset) {
-        return tasks.runs(context(request), id, offset);
+    List<Map<String,Object>> runs(HttpServletRequest request, @PathVariable UUID id, @RequestParam(defaultValue="0") int offset) {
+        return tasks.runs(context(request), id, offset).stream().map(run -> ScheduledTaskExecutionDeclaration.result("list",run)).toList();
+    }
+
+    private Map<String,Object> project(String operation,Object result,String prefix) {
+        return ScheduledTaskPlanDeclaration.access(operation).project(json.convertValue(result,Map.class),prefix);
+    }
+
+    private <T> T bind(String operation,Map<String,Object> body,String prefix,Class<T> type) {
+        if (!ScheduledTaskPlanDeclaration.access(operation).accepts(body,prefix)) throw new Rejected(Rejection.INVALID);
+        try { return json.convertValue(body,type); }
+        catch (IllegalArgumentException | tools.jackson.core.JacksonException failure) { throw new Rejected(Rejection.INVALID); }
     }
 
     /** @return 稳定的业务拒绝响应，仅显示受控文案 */

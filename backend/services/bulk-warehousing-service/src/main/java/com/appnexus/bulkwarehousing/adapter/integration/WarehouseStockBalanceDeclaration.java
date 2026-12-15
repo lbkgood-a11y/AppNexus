@@ -9,7 +9,12 @@ import java.util.Map;
 import java.util.Set;
 
 /** 入仓通知、库存总览和库存快照的唯一对象声明，复用已有数据资源及授权。 */
-public final class WarehouseStockBalanceDeclaration implements Provider {
+public final class WarehouseStockBalanceDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(WarehouseStockBalanceDeclaration.class,"BulkWarehouseStockBalance");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
   /** {@inheritDoc} */
   @Override public Descriptor descriptor() {
     var document=com.appnexus.contracts.businessobject.DedicatedOperations.operation(WarehouseBalances.OBJECT,

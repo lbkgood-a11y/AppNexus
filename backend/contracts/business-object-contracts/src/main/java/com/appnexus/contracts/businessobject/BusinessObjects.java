@@ -267,6 +267,8 @@ public final class BusinessObjects {
 
   /** 业务代码提供声明；平台激活和租户授权独立维护。 */
   public interface Provider {
+    /** @return 本对象字段来源和操作读写上限；存量缺失声明以空值显式标识。 */
+    default java.util.Optional<ObjectFieldModel> fieldModel(){return java.util.Optional.empty();}
     /** @return 真实跨对象关系；缺省不推断关系或授权。 */
     default List<ObjectRelation> relations(){return List.of();}
     /** @return 显式允许的手工跨对象协作；缺省无可执行目标 */
@@ -338,6 +340,17 @@ public final class BusinessObjects {
   }
   /** 由原 Provider 提供的固定目标适配，原始数据访问与写入仍逐次通过原业务授权。 */
   public interface RecordLink {
+    /**
+     * 在来源对象详情中操作补充字段前，使用原单用例复核记录准入。
+     * @param context 已验证的当前租户和账号
+     * @param record 当前租户内的来源记录
+     * @param write 为 true 时在同一事务锁定并复核原单可编辑状态，为 false 时仅复核原单读取
+     * @throws Rejection 原单无权、状态不允许或对象未接入时拒绝
+     */
+    default void authorizeSupplementalRecord(Context context, UUID record, boolean write) {
+      throw new Rejection(403,"BUSINESS_OBJECT_ACCESS_DENIED");
+    }
+
     /** 校验本业务命令必填项；自动触发可有更严格要求，平台另行检查请求标识和版本。 */
     boolean accepts(LinkInput input,boolean automatic);
     /** @return 可映射的目标字段，顺序对应存量快照槽位，不得擅自重排；默认禁止映射 */

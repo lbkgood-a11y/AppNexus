@@ -1,5 +1,7 @@
 package com.appnexus.platform.managementapi.configuration;
 
+import java.util.Map;
+import tools.jackson.databind.json.JsonMapper;
 import com.appnexus.contracts.operation.EndpointPolicy;
 import com.appnexus.platform.security.*;
 
@@ -20,12 +22,13 @@ public class MenuManagementController {
   private final com.appnexus.platform.configuration.PageOperationCatalog operationCatalog;
   private final com.appnexus.platform.authorization.AccessAuthorization authorization;
 
+  private final JsonMapper json;
   public MenuManagementController(MenuManagement service,
       com.appnexus.platform.authorization.AccessAuthorization authorization,
-      com.appnexus.platform.configuration.PageOperationCatalog operationCatalog) {
+      com.appnexus.platform.configuration.PageOperationCatalog operationCatalog,JsonMapper json) {
     this.service = service;
     this.authorization = authorization;
-    this.operationCatalog = operationCatalog;
+    this.operationCatalog = operationCatalog;this.json=json;
   }
 
   /** 更新请求显式携带乐观锁版本，禁止静默覆盖其他管理员的修改。 */
@@ -66,10 +69,10 @@ public class MenuManagementController {
 
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.features", reference = true, enforceDeclaredPermission = true)
   @GetMapping("/features")
-  ResponseEntity<List<Feature>> features(Authentication authentication) {
+  ResponseEntity<List<Map<String,Object>>> features(Authentication authentication) {
     return result(() -> {
       service.list(actor(authentication));
-      return NavigationPages.routes().stream().map(page -> new Feature(page, operationCatalog.permissions(page.key())))
+      return NavigationPages.routes().stream().map(page -> project("features",new Feature(page, operationCatalog.permissions(page.key())),""))
           .toList();
     });
   }
@@ -77,10 +80,10 @@ public class MenuManagementController {
   /** 页面选择目录复用菜单管理授权，不允许通过输入路径注册任意组件。 */
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.pageOptions", reference = true, enforceDeclaredPermission = true)
   @GetMapping("/pages")
-  ResponseEntity<List<NavigationPages.Page>> pages(Authentication authentication) {
+  ResponseEntity<List<Map<String,Object>>> pages(Authentication authentication) {
     return result(() -> {
       service.list(actor(authentication));
-      return NavigationPages.all();
+      return NavigationPages.all().stream().map(page->project("pageOptions",page,"page.")).toList();
     });
   }
 
@@ -88,31 +91,34 @@ public class MenuManagementController {
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.list", reference = true, enforceDeclaredPermission = true)
   @com.appnexus.contracts.operation.RecordAuditSource(table = "platform_menu", tenant = false)
   @GetMapping
-  ResponseEntity<List<MenuManagement.Menu>> list(Authentication authentication) {
-    return result(() -> service.list(actor(authentication)));
+  ResponseEntity<List<Map<String,Object>>> list(Authentication authentication) {
+    return result(() -> service.list(actor(authentication)).stream().map(menu->project("list",menu,"")).toList());
   }
 
   /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.create", reference = true, enforceDeclaredPermission = true)
   @PostMapping
-  ResponseEntity<MenuManagement.Menu> create(Authentication authentication, @RequestBody Create input) {
-    return result(() -> service.create(actor(authentication), Objects.requireNonNull(input).command()));
+  ResponseEntity<Map<String,Object>> create(Authentication authentication, @RequestBody Map<String,Object> raw) {
+    return result(() -> project("create",service.create(actor(authentication),bind("create",raw,Create.class).command()),""));
   }
 
   /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.update", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
-  ResponseEntity<MenuManagement.Menu> update(Authentication authentication, @PathVariable UUID id,
-      @RequestBody Update input) {
-    return result(() -> service.update(actor(authentication), id, input.version(), input.command()));
+  ResponseEntity<Map<String,Object>> update(Authentication authentication, @PathVariable UUID id,
+      @RequestBody Map<String,Object> raw) {
+    return result(() -> {var input=bind("update",raw,Update.class);return project("update",service.update(actor(authentication),id,input.version(),input.command()),"");});
   }
 
   /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
   @com.appnexus.contracts.operation.OperationBinding(id = "NavigationMenu.delete", reference = true, enforceDeclaredPermission = true)
   @DeleteMapping("/{id}")
-  ResponseEntity<Void> delete(Authentication authentication, @PathVariable UUID id, @RequestParam long version) {
+  ResponseEntity<Void> delete(Authentication authentication, @PathVariable UUID id, @RequestParam Map<String,String> query) {
     return result(() -> {
-      service.delete(actor(authentication), id, version);
+      var submitted=new java.util.LinkedHashMap<>(query);
+      submitted.remove("_csrf");
+      if(!NavigationMenuDeclaration.access("delete").accepts(submitted,""))throw new IllegalArgumentException("非法删除字段");
+      service.delete(actor(authentication),id,Long.parseLong(submitted.get("version")));
       return null;
     });
   }
@@ -122,6 +128,15 @@ public class MenuManagementController {
   }
 
   /** 错误使用稳定业务码；冲突不返回数据库约束名、SQL 或完整请求正文。 */
+  private <T> T bind(String operation,Map<String,Object> body,Class<T> type){
+    if(!NavigationMenuDeclaration.access(operation).accepts(body,""))throw new IllegalArgumentException("菜单字段不在操作声明中");
+    try{return json.convertValue(body,type);}catch(tools.jackson.core.JacksonException failure){throw new IllegalArgumentException("菜单字段类型无效",failure);}
+  }
+
+  private Map<String,Object> project(String operation,Object value,String prefix){
+    return NavigationMenuDeclaration.access(operation).project(json.convertValue(value,Map.class),prefix);
+  }
+
   private <T> ResponseEntity<T> result(Supplier<T> action) {
     try {
       return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(action.get());

@@ -1,5 +1,8 @@
 package com.appnexus.bulkwarehousing.adapter.web.inboundexecution;
 
+import java.util.Map;
+import com.appnexus.contracts.businessobject.ObjectFieldModel;
+import tools.jackson.databind.json.JsonMapper;
 import com.appnexus.bulkwarehousing.api.inboundexecution.CommodityTemplates;
 import com.appnexus.bulkwarehousing.api.inboundexecution.CommodityTemplates.*;
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
@@ -17,30 +20,45 @@ import org.springframework.web.bind.annotation.*;
 public final class CommodityTemplateController {
     private final CommodityTemplates templates;
     /** @param templates 受控发布用例 */
-    public CommodityTemplateController(CommodityTemplates templates){this.templates=templates;}
+    public CommodityTemplateController(CommodityTemplates templates,ObjectFieldModel fields,JsonMapper json){
+        this.templates=templates;this.fields=fields;this.json=json;
+    }
+    private final ObjectFieldModel fields;
+    private final JsonMapper json;
     /** @return 加载已授权分页及总数 */
     @GetMapping
     @RecordAuditSource(table="bw_commodity_template",path="rows")
     @OperationBinding(id="BulkCommodityTemplate.list",reference=true)
-    public ResponseEntity<CommodityTemplatePage> listCommodityTemplates(HttpServletRequest request,
+    public ResponseEntity<Map<String,Object>> listCommodityTemplates(HttpServletRequest request,
             @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(templates.list(context(request),page,pageSize));
+        var result=templates.list(context(request),page,pageSize); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("total",result.total(),"rows",result.rows().stream().map(row->output("list",row)).toList()));
     }
     /** @return 新草稿 */
     @PostMapping
     @OperationBinding(id="BulkCommodityTemplate.save",reference=true)
-    public CommodityTemplateVersion createCommodityTemplate(HttpServletRequest request,@RequestBody CommodityTemplateDraft input){return templates.create(context(request),input);}
+    public Map<String,Object> createCommodityTemplate(HttpServletRequest request,@RequestBody Map<String,Object> body){var input=bind("save",body,"draft.",CommodityTemplateDraft.class);
+        return output("save",templates.create(context(request),input));}
     /** @return 更新后的未发布草稿 */
     @PutMapping("/{id}")
     @OperationBinding(id="BulkCommodityTemplate.save",reference=true)
-    public CommodityTemplateVersion updateCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody CommodityTemplateEdit input){
-        return templates.update(context(request),id,input);
+    public Map<String,Object> updateCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody Map<String,Object> body){
+        var input=bind("save",body,"",CommodityTemplateEdit.class);
+        return output("save",templates.update(context(request),id,input));
     }
     /** @return 发布后的当前版本 */
     @PostMapping("/{id}:publish")
     @OperationBinding(id="BulkCommodityTemplate.publish",reference=true)
-    public CommodityTemplateVersion publishCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody CommodityTemplatePublication input){
-        return templates.publish(context(request),id,input);
+    public Map<String,Object> publishCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody Map<String,Object> body){
+        var input=bind("publish",body,"",CommodityTemplatePublication.class);
+        return output("publish",templates.publish(context(request),id,input));
+    }
+    private <T> T bind(String operation,Map<String,Object> raw,String prefix,Class<T> type){
+        if(!fields.operations().get(operation).accepts(raw,prefix)) throw new Rejection(400,"INBOUND_TEMPLATE_CONFIG_INVALID");
+        try{return json.convertValue(raw,type);}
+        catch(IllegalArgumentException | tools.jackson.core.JacksonException failure){throw new Rejection(400,"INBOUND_TEMPLATE_CONFIG_INVALID");}
+    }
+    private Map<String,Object> output(String operation,CommodityTemplateVersion value){
+        return fields.operations().get(operation).project(json.convertValue(value,Map.class),"");
     }
     private static VerifiedTenantContext context(HttpServletRequest request){
         if(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext c)return c;

@@ -84,11 +84,74 @@ public interface ConfigurationStore {
    */
   int updateTypeState(boolean enabled, String type, long revision);
   /**
+   * 统计所有对象的当前有效租户授权数量（仅 enabled=TRUE），供平台目录列表汇总展示，不返回租户明细或配置正文。
+   * @param actor 已认证平台管理员账号 UUID，供统一平台权限门禁校验
+   * @return 业务对象编码到有效授权租户数的映射；缺省返回空映射以兼容简化测试替身
+   */
+  default Map<String, Integer> activeGrantCounts(String actor) {
+    return Map.of();
+  }
+  /**
+   * 批量读取所有对象已落库的平台入口禁用快照，供平台目录列表统计停用入口数量。
+   * @param actor 已认证平台管理员账号 UUID，供统一平台权限门禁校验
+   * @return 业务对象编码到禁用操作列表 JSON 快照的映射；缺省返回空映射
+   */
+  default Map<String, Object> allDisabledOperations(String actor) {
+    return Map.of();
+  }
+  /**
+   * 为租户业务配置工作台目录汇总签发同事务只读许可，限定当前可信租户。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @param allowed 用例层已复核租户管理员身份的断言回调
+   */
+  default void authorizeTenantCatalog(String tenant, java.util.function.BooleanSupplier allowed) {}
+  /**
+   * 批量读取当前租户下全部业务对象的绑定草稿与已发布快照摘要，供工作台列表展示配置状态。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @return 每行包含 objectType、revision、publishedVersion、draft、published 的只读映射列表
+   */
+  default List<Map<String, Object>> tenantConfigurations(String tenant) {
+    return List.of();
+  }
+  /**
+   * 批量读取当前租户下各业务对象最新修订的同步创建编排启停状态。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @return 每行包含 objectType、enabled、targetType 的只读映射列表
+   */
+  default List<Map<String, Object>> tenantLatestCreations(String tenant) {
+    return List.of();
+  }
+  /**
+   * 批量读取当前租户下各业务对象的扩展字段与跨对象协作开关（_link）摘要。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @return 每行包含 objectType、fieldKey、fieldType 的只读映射列表
+   */
+  default List<Map<String, Object>> tenantExtensionSummaries(String tenant) {
+    return List.of();
+  }
+  /**
+   * 批量读取当前租户下各业务对象各触发操作最新修订的并行编排快照。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @return 每行包含 objectType、sourceOp、snapshot 的只读映射列表
+   */
+  default List<Map<String, Object>> tenantLatestOperationPlans(String tenant) {
+    return List.of();
+  }
+  /**
+   * 批量读取当前租户下各业务对象的编码器配置数量与启用数量，不读取流水或业务单据。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @return 业务对象编码到汇总计数（total、enabled）的映射；未装配编码模块时返回空映射
+   */
+  default Map<String, Map<String, Integer>> tenantEncoderSummaries(String tenant) {
+    return Map.of();
+  }
+  /**
    * 读取对象已配置租户授权，不扩展租户资料权限。
+   * @param actor 已认证平台账号 UUID
    * @param type 已登记业务对象编码
    * @return 授权范围内的原始存储快照或标量；查询不产生写入副作用
    */
-  List<Map<String, Object>> tenantGrants(String type);
+  List<Map<String, Object>> tenantGrants(String actor, String type);
   /**
    * 更新指定租户授权，与审计同事务。
    * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
@@ -164,6 +227,15 @@ public interface ConfigurationStore {
    * @return 授权范围内的原始存储快照或标量；查询不产生写入副作用
    */
   List<Map<String, Object>> sharePublishedConfiguration(String tenant, String type);
+  /**
+   * 读取租户最近已发布的不可变版本快照（最多 20 条，按版本倒序），仅供历史追溯与恢复草稿。
+   * @param tenant 已授权可信租户 UUID，不接受客户端覆盖
+   * @param type 已登记业务对象编码
+   * @return 历史版本记录，默认空列表以兼容未配置历史的测试替身
+   */
+  default List<Map<String, Object>> configurationVersions(String tenant, String type) {
+    return List.of();
+  }
   /**
    * 读取已发布配置对应代码契约版本。
    * @param tenant 已授权可信租户 UUID，不接受客户端覆盖

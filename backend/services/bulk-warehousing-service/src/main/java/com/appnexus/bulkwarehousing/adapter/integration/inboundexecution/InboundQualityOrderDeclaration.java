@@ -13,7 +13,12 @@ import java.util.Map;
 import java.util.Set;
 
 /** 质检单的唯一声明，覆盖采样、复检及过账前的实验室判定。 */
-public final class InboundQualityOrderDeclaration implements Provider {
+public final class InboundQualityOrderDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+    private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
+            com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundQualityOrderDeclaration.class,"BulkInboundQualityOrder");
+    /** @return 此对象内置的字段来源和真实入口逐操作约束 */
+    @Override public com.appnexus.contracts.businessobject.ObjectFieldRoutes fieldRoutes(){return FIELDS;}
+
     /** {@inheritDoc} */
     @Override public Descriptor descriptor() {
         // 到场事件只允许生成待办，不提供页面入口或现场凭证写入权。

@@ -9,6 +9,31 @@ import org.springframework.stereotype.Component;
 /** 任职人员目录唯一声明；保留真实权限和接口，字段目录及响应投影共用本对象的数据权限定义。 */
 @Component
 public final class PersonDirectoryDeclaration implements BusinessObjects.Provider {
+    /** 目录只引用人员主数据的任职候选投影，主表及履历由 Person 所有。 */
+    private static final ObjectFieldModel MODEL = new ObjectFieldModel(Map.of(
+            "id", new ObjectFieldModel.Field("UUID", "Person.id，PersonnelIdentityMapper.active 读取 md_person.id"),
+            "displayName", new ObjectFieldModel.Field("TEXT", "Person.name，PersonnelIdentityMapper.active 读取 md_person.name")),
+            Map.of("list", new ObjectFieldModel.Access(Set.of("id", "displayName"), Set.of())));
+
+    @Override public Optional<ObjectFieldModel> fieldModel() { return Optional.of(MODEL); }
+
+    /** 两个真实入口共用同一读写声明；姓名在输出前按可信主体的字段策略处理。 */
+    static List<Map<String,Object>> list(com.appnexus.masterdata.organization.OrganizationStructure domain,
+            com.appnexus.platform.authorization.FieldProtection protection,
+            com.appnexus.platform.tenant.VerifiedTenantContext tenant, Set<String> submitted) {
+        var access = MODEL.operations().get("list");
+        if (!access.writable().containsAll(submitted)) throw new IllegalArgumentException("目录不接受写入字段");
+        var subject = com.appnexus.platform.authorization.AccessAuthorization.Subject.tenant(
+                tenant.accountId(), tenant.tenantId(), tenant.memberId());
+        return protection.protect(subject,domain.persons()).stream().map(person -> {
+            Map<String,Object> row = new LinkedHashMap<>();
+            row.put("id", person.id());
+            if(person.displayName()!=null)row.put("displayName",person.displayName());
+            row.keySet().retainAll(access.readable());
+            return row;
+        }).toList();
+    }
+
     private java.util.function.Supplier<OrganizationCommandRuntime> commands=()->null;
     /** @param runtime 原组织用例命令端口，延迟取得以避免目录装配循环 */
     @org.springframework.beans.factory.annotation.Autowired

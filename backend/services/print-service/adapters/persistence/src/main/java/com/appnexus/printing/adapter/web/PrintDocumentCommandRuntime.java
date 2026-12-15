@@ -34,16 +34,28 @@ public final class PrintDocumentCommandRuntime implements BusinessObjectCommandR
             case "list" -> {
                 if(!(input instanceof ListOptions))throw unavailable();
                 requireNoId(request);
-                yield PrintCommandSupport.result(()->printing.documents(trusted));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintDocumentDeclaration.FIELDS;
+                    fields.check("list",request.command()==null?Map.of():request.command());
+                    return fields.rows("list",printing.documents(trusted),"");
+                });
             }
             case "create" -> {
                 if(!(input instanceof DocumentRequest options))throw unavailable();
                 requireNoId(request);
-                yield PrintCommandSupport.result(()->printing.saveDocument(trusted,options));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintDocumentDeclaration.FIELDS;
+                    fields.check("create",request.command()==null?Map.of():request.command());
+                    return fields.rows("create",printing.saveDocument(trusted,options),"");
+                });
             }
             case "print" -> {
                 if(!(input instanceof DocumentPrintRequest options))throw unavailable();
-                yield PrintCommandSupport.result(()->printing.print(trusted,request.objectId(),options));
+                yield PrintCommandSupport.result(()->{
+                    var fields=PrintDocumentDeclaration.FIELDS;
+                    fields.check("print",request.command()==null?Map.of():request.command());
+                    return fields.row("print",printing.print(trusted,request.objectId(),options),"job.");
+                });
             }
             default -> throw unavailable();
         };

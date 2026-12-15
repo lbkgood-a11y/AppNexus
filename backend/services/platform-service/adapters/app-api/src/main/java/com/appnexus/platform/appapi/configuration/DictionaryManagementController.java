@@ -20,7 +20,12 @@ import org.springframework.web.bind.annotation.*;
 public class DictionaryManagementController {
  private final DictionaryManagement dictionaries;
  private final com.appnexus.platform.authorization.AccessAuthorization authorization;
- public DictionaryManagementController(DictionaryManagement dictionaries,com.appnexus.platform.authorization.AccessAuthorization authorization){this.dictionaries=dictionaries;this.authorization=authorization;}
+ private final com.appnexus.platform.security.OperationFieldPayloads fields;
+ public DictionaryManagementController(DictionaryManagement dictionaries,com.appnexus.platform.authorization.AccessAuthorization authorization,
+        BusinessDictionaryDeclaration declaration,tools.jackson.databind.json.JsonMapper json){
+     this.dictionaries=dictionaries;this.authorization=authorization;
+     this.fields=new com.appnexus.platform.security.OperationFieldPayloads(declaration.fieldModel().orElseThrow(),json);
+ }
  /** 创建字典请求；编码在创建后不可修改。 */
  public record DictionaryCreate(String code,String name,String description,int sortOrder){DictionaryManagement.CreateDictionary command(){return new DictionaryManagement.CreateDictionary(code,name,description,sortOrder);}}
  /** 编辑字典请求，version 用于拒绝静默覆盖。 */
@@ -35,33 +40,45 @@ public class DictionaryManagementController {
 
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.list", reference=true, enforceDeclaredPermission=true)
   @com.appnexus.contracts.operation.RecordAuditSource(table="tenant_dictionary")
- @GetMapping ResponseEntity<List<DictionaryManagement.Dictionary>> list(Authentication a,HttpServletRequest r){return ok(()->dictionaries.dictionaries(context(a,r)));}
+ @GetMapping ResponseEntity<List<java.util.Map<String,Object>>> list(Authentication a,HttpServletRequest r){return ok(()->fields.rows("list",dictionaries.dictionaries(context(a,r)),""));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.create", reference=true, enforceDeclaredPermission=true)
-  @PostMapping ResponseEntity<DictionaryManagement.Dictionary> create(Authentication a,HttpServletRequest r,@RequestBody DictionaryCreate input){return ok(()->dictionaries.createDictionary(context(a,r),Objects.requireNonNull(input).command()));}
+  @PostMapping ResponseEntity<java.util.Map<String,Object>> create(Authentication a,HttpServletRequest r,@RequestBody java.util.Map<String,Object> body){
+    return ok(()->{var input=fields.bind("create",body,"",DictionaryCreate.class);
+        return fields.row("create",dictionaries.createDictionary(context(a,r),input.command()),"");});
+ }
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.update", reference=true, enforceDeclaredPermission=true)
-  @PutMapping("/{dictionaryId}") ResponseEntity<DictionaryManagement.Dictionary> update(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestBody DictionaryUpdate input){return ok(()->dictionaries.updateDictionary(context(a,r),dictionaryId,Objects.requireNonNull(input).command()));}
+  @PutMapping("/{dictionaryId}") ResponseEntity<java.util.Map<String,Object>> update(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestBody java.util.Map<String,Object> body){
+    return ok(()->{var input=fields.bind("update",body,"",DictionaryUpdate.class);
+        return fields.row("update",dictionaries.updateDictionary(context(a,r),dictionaryId,input.command()),"");});
+ }
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.delete", reference=true, enforceDeclaredPermission=true)
-  @DeleteMapping("/{dictionaryId}") ResponseEntity<Void> delete(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestParam long version){return empty(()->dictionaries.deleteDictionary(context(a,r),dictionaryId,version));}
+  @DeleteMapping("/{dictionaryId}") ResponseEntity<Void> delete(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestParam java.util.Map<String,String> query){return empty(()->dictionaries.deleteDictionary(context(a,r),dictionaryId,fields.version("delete",query,"")));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.items", reference=true, enforceDeclaredPermission=true)
   @com.appnexus.contracts.operation.RecordAuditSource(table="tenant_dictionary_item")
- @GetMapping("/{dictionaryId}/items") ResponseEntity<List<DictionaryManagement.Item>> items(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId){return ok(()->dictionaries.items(context(a,r),dictionaryId));}
+ @GetMapping("/{dictionaryId}/items") ResponseEntity<List<java.util.Map<String,Object>>> items(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId){return ok(()->fields.rows("items",dictionaries.items(context(a,r),dictionaryId),"item."));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.lookup", reference=true, enforceDeclaredPermission=true)
-  @GetMapping("/lookup/{code}") ResponseEntity<List<DictionaryManagement.Item>> lookup(Authentication a,HttpServletRequest r,@PathVariable String code){return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(dictionaries.enabledItems(context(a,r),code));}
+  @GetMapping("/lookup/{code}") ResponseEntity<List<java.util.Map<String,Object>>> lookup(Authentication a,HttpServletRequest r,@PathVariable String code){return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(fields.rows("lookup",dictionaries.enabledItems(context(a,r),code),"item."));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
 
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.createItem", reference=true, enforceDeclaredPermission=true)
-  @PostMapping("/{dictionaryId}/items") ResponseEntity<DictionaryManagement.Item> createItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestBody ItemCreate input){return ok(()->dictionaries.createItem(context(a,r),dictionaryId,Objects.requireNonNull(input).command()));}
+  @PostMapping("/{dictionaryId}/items") ResponseEntity<java.util.Map<String,Object>> createItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@RequestBody java.util.Map<String,Object> body){
+    return ok(()->{var input=fields.bind("createItem",body,"item.",ItemCreate.class);
+        return fields.row("createItem",dictionaries.createItem(context(a,r),dictionaryId,input.command()),"item.");});
+ }
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.updateItem", reference=true, enforceDeclaredPermission=true)
-  @PutMapping("/{dictionaryId}/items/{itemId}") ResponseEntity<DictionaryManagement.Item> updateItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@PathVariable UUID itemId,@RequestBody ItemUpdate input){return ok(()->dictionaries.updateItem(context(a,r),dictionaryId,itemId,Objects.requireNonNull(input).command()));}
+  @PutMapping("/{dictionaryId}/items/{itemId}") ResponseEntity<java.util.Map<String,Object>> updateItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@PathVariable UUID itemId,@RequestBody java.util.Map<String,Object> body){
+    return ok(()->{var input=fields.bind("updateItem",body,"item.",ItemUpdate.class);
+        return fields.row("updateItem",dictionaries.updateItem(context(a,r),dictionaryId,itemId,input.command()),"item.");});
+ }
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="BusinessDictionary.deleteItem", reference=true, enforceDeclaredPermission=true)
-  @DeleteMapping("/{dictionaryId}/items/{itemId}") ResponseEntity<Void> deleteItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@PathVariable UUID itemId,@RequestParam long version){return empty(()->dictionaries.deleteItem(context(a,r),dictionaryId,itemId,version));}
+  @DeleteMapping("/{dictionaryId}/items/{itemId}") ResponseEntity<Void> deleteItem(Authentication a,HttpServletRequest r,@PathVariable UUID dictionaryId,@PathVariable UUID itemId,@RequestParam java.util.Map<String,String> query){return empty(()->dictionaries.deleteItem(context(a,r),dictionaryId,itemId,fields.version("deleteItem",query,"item.")));}
 
  /** 构造可信上下文；缺少租户选择时返回稳定冲突码而不是查询任意租户。 */
  private DictionaryManagement.Context context(Authentication a,HttpServletRequest request){if(!(request.getAttribute(com.appnexus.platform.tenant.VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext c))throw AccountSettingsController.problem(HttpStatus.CONFLICT,"TENANT_REQUIRED","请选择有效租户");return new DictionaryManagement.Context(UUID.fromString(a.getName()),c.tenantId(),c.memberId());}

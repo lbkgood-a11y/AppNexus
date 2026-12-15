@@ -1824,6 +1824,125 @@ businessWorkflow:
   removeReview: 移除此审批步骤
   removeConfirm: 移除该审批步骤及其独立条件（如有）？变更在发布后仅对新提交的单据生效。
 businessObject:
+  catalogTitle: "业务对象目录"
+  boundary:
+    scopeView: "对象范围"
+    bucketBusiness: "业务对象"
+    bucketSystem: "系统与引擎资源"
+    bucketAll: "全部"
+    tier: "治理层级"
+    tiers:
+      CONFIGURABLE_BUSINESS_OBJECT: "可配置业务对象"
+      BASIC_BUSINESS_OBJECT: "基础业务对象"
+      SYSTEM_RESOURCE: "系统与引擎资源"
+    grantBlocked:
+      SYSTEM_RESOURCE: "系统与专业引擎资源仅用于平台契约台账、权限声明与入口管控，禁止开放给租户业务配置；如有历史遗留授权可在此收回。"
+      BASIC_BUSINESS_OBJECT: "该对象尚未声明审批、打印、编码或编排等租户可配置能力，无需开放至租户业务配置；如有历史授权可在此收回。"
+    workbenchHint: "仅展示平台已向当前租户开放且具备审批、打印、编码或编排能力的业务对象。"
+    contractReference: "契约参考"
+    configNav: "配置与装配"
+    releaseQueue: "待发布变更队列"
+    draftDiff: "草稿与生效版差异"
+    diffChange: "变更类型"
+    diffStatus:
+      added: "新增"
+      modified: "修改"
+      removed: "移除"
+      unchanged: "未变"
+    publishedSnapshot: "当前生效版本"
+    draftSnapshot: "当前草稿"
+    historyTitle: "历史发布版本"
+    historyHint: "历史发布快照不可覆写。将兼容版本载入草稿后，需复核差异并执行保存与发布生成新版本。"
+    noHistory: "尚无已发布的历史版本"
+    compatible: "兼容当前契约"
+    incompatible: "契约已升级（不兼容）"
+    bindingCount: "绑定数"
+    publishedAt: "发布时间"
+    restoreDraft: "载入为草稿"
+    restoreConfirm: "将历史发布版本 v{version} 的绑定载入当前编辑草稿？不会覆盖已发布版本，保存并发布后才会生成新版本。"
+    restoredHint: "已将 v{version} 载入草稿，请核对差异后再保存或发布。"
+    conflictHint: "配置已被其他管理员更新（并发版本冲突）。是否立即重新加载最新配置？当前未保存修改将被丢弃。"
+    registeredFields: "模型字段"
+    registeredFieldsHint: "展示代码注册的全部持久化表列、派生字段与请求字段来源（仅平台治理可见）。"
+    registeredFieldsSearch: "按字段键、类型或表列来源搜索"
+    fieldSource: "字段来源"
+    operationFieldLimits: "操作读写字段上限"
+    operationFieldSearch: "按操作或字段搜索"
+    writableFields: "允许写入字段"
+    readableFields: "允许返回字段"
+    factFieldsHint: "供审批/打印条件路由与数据契约引用的受控业务事实字段。"
+    tabGovernance: "治理与开放"
+    tabModel: "字段与数据模型"
+    tabCapabilities: "操作、权限与能力"
+    tabRelations: "关系与生命周期"
+    tabOverview: "配置概览"
+    tabConfigure: "能力与策略配置"
+    exitCanvas: "退出画布"
+    configModule: "配置模块"
+    currentSummary: "当前配置摘要"
+  modules:
+    bulk-warehousing: "大宗仓储"
+    master-data: "主数据"
+    organization: "组织与人员"
+    configuration: "系统配置"
+    platform: "平台治理"
+    identity: "身份与账号"
+    tenant: "租户管理"
+    authorization: "权限与角色"
+    audit: "审计日志"
+    business-object: "业务对象引擎"
+    workflow: "工作流引擎"
+    print: "打印引擎"
+  capabilityTags:
+    WORKFLOW: "审批流程"
+    PRINT: "打印输出"
+    BUSINESS: "动作绑定"
+    CODING: "自动编码"
+    CREATION: "同步创建"
+    LINK: "跨对象协作"
+    DATA_ACCESS: "数据权限"
+  listView:
+    searchPlaceholder: "搜索名称、编码或模块"
+    allTiers: "全部层级"
+    allModules: "全部模块"
+    allCapabilities: "全部能力"
+    objectColumn: "业务对象"
+    codeVersionColumn: "编码与版本"
+    capabilityColumn: "支持能力"
+    configurableCapabilityColumn: "可配置能力"
+    domainColumn: "归属与分类"
+    governanceColumn: "开放与入口"
+    grantColumn: "租户开放"
+    entryFieldColumn: "入口与字段"
+    configStatusColumn: "配置状态"
+    configDetailColumn: "生效与草稿摘要"
+    platformState: "平台状态"
+    noCapabilities: "基础对象"
+    grantedTenants: "已授权 {count} 个租户"
+    ungrantedTenants: "暂未开放租户"
+    legacyGrantedTenants: "遗留授权 {count} 个租户"
+    platformOnlyGovernance: "仅平台治理"
+    basicObjectNoGrant: "不可开放配置"
+    entriesAndFields: "入口 {enabled}/{total} · 字段 {fields}"
+    disabledEntriesBadge: "{count} 停用"
+    statusTabs:
+      all: "全部对象"
+      UNCONFIGURED: "待配置"
+      DRAFT_PENDING: "有未发布草稿"
+      CONFIGURED: "已配置生效"
+    statusLabels:
+      UNCONFIGURED: "待配置"
+      DRAFT_PENDING: "有未发布草稿"
+      CONFIGURED: "已配置生效"
+    publishedBindings: "已发布 v{version}（{count} 条）"
+    draftChanges: "草稿待发布（{count} 条）"
+    encodersSummary: "编码器 {enabled}/{total} 启用"
+    creationActive: "同步创建生效"
+    plansActive: "并行编排 {count} 项"
+    linkActive: "协作：{mode}"
+    emptyConfigHint: "尚未配置规则，点击右侧开始"
+    startConfigure: "去配置"
+    manageConfigure: "管理配置"
   configSummary:
     PASSED: "通过"
     FAILED: "未通过"
@@ -2340,6 +2459,14 @@ businessObject:
   capabilityOverviewHint: 查看可关联流程、打印场景或编码规则的能力。直接执行业务的能力可在交互契约展开行查看。
   noConfigurableCapabilities: 此对象未声明可配置的通用能力
   contractReference: 契约引用
+  capabilityBindingState:
+    published: 已发布
+    effective: 已生效
+    draft: 草稿
+    disabled: 已停用
+    unavailable: 关联不可用
+    unknown: 状态未知
+    unbound: 未关联
   configureCapability: 维护关联配置
   partnerOperations:
     list: "查询客商"
