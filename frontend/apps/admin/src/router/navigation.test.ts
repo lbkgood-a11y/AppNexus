@@ -54,19 +54,23 @@ describe("navigation lifecycle",()=>{
     state.get.mockResolvedValueOnce({tenantId:null,contextVersion:0,items:[task]});await loadNavigation(true);
     expect(canVisitBusinessPath(task.path)).toBe(true);expect(canVisitBusinessPath(designer.path)).toBe(false);
   });
-  it("restores one tag per warehousing workspace while preserving other cached tabs", async () => {
+  it("restores one tag per warehousing and supply-chain workspace while preserving other cached tabs", async () => {
     const receipt = {...page, id:"receipt", component:"warehousing/inbound-receipt-orders",
       path:"/warehousing/inbound-receipt-orders"};
     const notice = {...page, id:"notice", component:"warehousing/inbound-notices", path:"/warehousing/inbound-notices"};
+    const purchaseAgreement = {...page, id:"purchase-agreement", component:"supply-chain/purchase-agreements",
+      path:"/supply-chain/purchase-agreements"};
     const other = {path:"/account/profile"};
     state.tags=[{path:receipt.path},other,{path:receipt.path,query:{document:"old"}},
-      {path:notice.path,query:{number:"notice-1"}},{path:notice.path}];
-    state.get.mockResolvedValueOnce({tenantId:null,contextVersion:0,items:[receipt,notice]});
+      {path:notice.path,query:{number:"notice-1"}},{path:notice.path},
+      {path:purchaseAgreement.path},{path:purchaseAgreement.path,query:{agreement:"id-1"}}];
+    state.get.mockResolvedValueOnce({tenantId:null,contextVersion:0,items:[receipt,notice,purchaseAgreement]});
 
     await loadNavigation();
 
-    expect(state.tags.map(tag=>tag.path)).toEqual([receipt.path,other.path,notice.path]);
+    expect(state.tags.map(tag=>tag.path)).toEqual([receipt.path,other.path,notice.path,purchaseAgreement.path]);
     expect(state.tags[2].query).toEqual({number:"notice-1"});
     expect(state.tags[0].meta).toMatchObject({dynamicLevel:1,reuseOnQueryChange:true});
+    expect(state.tags[3].meta).toMatchObject({dynamicLevel:1,reuseOnQueryChange:true});
   });
 });

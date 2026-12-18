@@ -14,11 +14,16 @@ public class MyBatisOrganizationUnitRepository implements OrganizationUnitReposi
     @Override public Set<String> enforcedResources(){return Set.of("organization.unit");}
     private final OrganizationUnitMapper mapper;
     private final OrganizationDeletionGuardMapper deletionGuard;
+    private final AccountingGroupDeletionGuardMapper accountingGroupDeletionGuard;
     private final OrganizationStructure structure;
     private final AccessPlanning planning;
     private final RowAccessControl rowAccess;
     private final ScopedWriteGate writes;
-    public MyBatisOrganizationUnitRepository(OrganizationUnitMapper mapper,OrganizationDeletionGuardMapper deletionGuard,OrganizationStructure structure,AccessPlanning planning,RowAccessControl rowAccess,ScopedWriteGate writes){this.mapper=mapper;this.deletionGuard=deletionGuard;this.structure=structure;this.planning=planning;this.rowAccess=rowAccess;this.writes=writes;}
+    /** 兼容无核算组删除保护的测试构造入口。 */
+    public MyBatisOrganizationUnitRepository(OrganizationUnitMapper mapper,OrganizationDeletionGuardMapper deletionGuard,OrganizationStructure structure,AccessPlanning planning,RowAccessControl rowAccess,ScopedWriteGate writes){this(mapper,deletionGuard,null,structure,planning,rowAccess,writes);}
+    /** @param mapper 组织持久化Mapper @param deletionGuard 人员与岗位删除保护 @param accountingGroupDeletionGuard 核算组删除保护 @param structure 组织领域入口 @param planning 实时权限计划 @param rowAccess 统一行范围执行器 @param writes 同事务范围写入许可 */
+    @org.springframework.beans.factory.annotation.Autowired
+    public MyBatisOrganizationUnitRepository(OrganizationUnitMapper mapper,OrganizationDeletionGuardMapper deletionGuard,AccountingGroupDeletionGuardMapper accountingGroupDeletionGuard,OrganizationStructure structure,AccessPlanning planning,RowAccessControl rowAccess,ScopedWriteGate writes){this.mapper=mapper;this.deletionGuard=deletionGuard;this.accountingGroupDeletionGuard=accountingGroupDeletionGuard;this.structure=structure;this.planning=planning;this.rowAccess=rowAccess;this.writes=writes;}
     private static final RowAccessControl.Column ID_COLUMN=new RowAccessControl.Column("id",DataGrantRules.ValueType.UUID);
     private static final RowAccessControl.Mapping READ_MAPPING=new RowAccessControl.Mapping("organization.unit",ID_COLUMN,ID_COLUMN,Map.of("organizationId",ID_COLUMN));
     /** 平面兼容入口与标准查询共用公共 SQL 门禁。 */
@@ -68,8 +73,10 @@ public class MyBatisOrganizationUnitRepository implements OrganizationUnitReposi
         var range=rowAccess.organizationRange(plan,"organizationId");
         // 先校验目标，避免通过归属冲突探测范围外组织。
         if(!range.all()&&!range.ids().contains(id.toString()))return false;
-        if(deletionGuard.organizationAssigned(tenant,id.toString()))throw new IllegalStateException("Organization has members");
         writes.authorize(plan,id);
+        if(deletionGuard.organizationAssigned(tenant,id.toString())
+            || (accountingGroupDeletionGuard != null && accountingGroupDeletionGuard.organizationReferencedByAccountingGroup(tenant,id.toString())))
+            throw new IllegalStateException("Organization has members");
         return range.all()?mapper.delete(bytes,id.toString())==1:mapper.deleteExact(bytes,id.toString(),range.ids())==1;
     }
     private VerifiedTenantContext context(){

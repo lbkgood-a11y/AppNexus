@@ -125,6 +125,11 @@ const order = ref<string[]>([]);
 const hidden = ref<string[]>([]);
 const fixed = ref<Record<string, "left" | "right" | undefined>>({});
 const dragged = ref("");
+const isNarrowViewport = ref(false);
+let narrowQuery: MediaQueryList | undefined;
+const syncViewport = () => {
+  isNarrowViewport.value = narrowQuery ? narrowQuery.matches : false;
+};
 const configured = computed(() => order.value.map(key => props.columns.find(column => column.key === key)).filter((column): column is ManagementColumn => Boolean(column)));
 const visible = computed(() => configured.value.filter(column => !hidden.value.includes(column.key)));
 const exporting = ref(false);
@@ -279,6 +284,11 @@ function measure() {
 watch([fullscreen, () => props.fitHeight],async()=>{await nextTick();measure();});
 let observer: ResizeObserver | undefined;
 onMounted(() => {
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    narrowQuery = window.matchMedia("(max-width: 760px)");
+    syncViewport();
+    narrowQuery.addEventListener("change", syncViewport);
+  }
   observer = new ResizeObserver(measure);
   if (tableRegion.value) observer.observe(tableRegion.value);
 });
@@ -290,6 +300,7 @@ watch(tableRegion, (region, previous) => {
 }, { flush: "post" });
 onBeforeUnmount(() => {
   disposed = true;
+  narrowQuery?.removeEventListener("change", syncViewport);
   observer?.disconnect();
 });
 </script>
@@ -362,10 +373,10 @@ onBeforeUnmount(() => {
             </template>
           </vxe-column>
           <vxe-column v-if="$slots.expandContent" type="expand" width="48"><template #content="{ row }"><slot name="expandContent" :row="row" /></template></vxe-column>
-          <vxe-column v-for="column in visible" :key="column.key" :field="column.prop" :title="column.label" :width="column.width" :min-width="column.minWidth || 140" :fixed="fixed[column.key]" :tree-node="!!rowKey && column.key === visible[0]?.key" :show-overflow="column.showOverflow ?? (column.key !== 'operations')">
+          <vxe-column v-for="column in visible" :key="column.key" :field="column.prop" :title="column.label" :width="column.width" :min-width="column.minWidth || 140" :fixed="isNarrowViewport ? undefined : fixed[column.key]" :tree-node="!!rowKey && column.key === visible[0]?.key" :show-overflow="column.showOverflow ?? (column.key !== 'operations')">
             <template #default="{ row }"><slot :name="column.key" :row="row">{{ column.prop ? (row[column.prop] ?? '—') : '—' }}</slot></template>
           </vxe-column>
-          <vxe-column v-if="hasAudit" :title="t('recordAudit.title')" :width="130" fixed="right">
+          <vxe-column v-if="hasAudit" :title="t('recordAudit.title')" :width="130" :fixed="isNarrowViewport ? undefined : 'right'">
             <template #default="{ row }"><el-button v-if="row.audit" link type="primary" @click="showAudit(row)">{{ t('recordAudit.view') }}</el-button><span v-else>—</span></template>
           </vxe-column>
         </vxe-table>
@@ -392,7 +403,8 @@ onBeforeUnmount(() => {
 .management-table-tools :deep(.el-button) { width: 34px; height: 32px; padding: 0; }
 .management-toolbar-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .management-table-region { min-width: 0; }
-.management-pagination { flex-shrink: 0; min-height: 32px; display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--el-border-color-lighter); overflow-x: auto; }
+.management-pagination { flex-shrink: 0; min-height: 32px; display: flex; justify-content: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--el-border-color-lighter); overflow-x: auto; }
+.management-pagination :deep(.app-pagination) { margin-inline-start: auto; }
 .management-column-heading { display: flex; justify-content: space-between; margin-bottom: 8px; }
 .management-column-row { display: flex; align-items: center; gap: 4px; }
 .management-column-row .el-checkbox { flex: 1; min-width: 0; margin-right: 0; }

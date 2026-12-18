@@ -59,6 +59,7 @@ public final class AgreementData {
             UUID companyId,
             UUID departmentId,
             UUID staffId,
+            UUID accountingGroupId,
             UUID counterpartyId,
             UUID supplierId,
             UUID customerId,

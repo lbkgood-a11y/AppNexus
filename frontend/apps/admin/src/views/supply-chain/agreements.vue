@@ -54,6 +54,7 @@ const approvals = ref<AgreementRow[]>([]);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const deleteError = ref("");
+const deletedIds = new Set<string>();
 const cancelControl = ref<HTMLElement>();
 const canEdit = computed(() => Boolean(detail.value?.working)
   && detail.value?.header.approvalState !== "SUBMITTED"
@@ -120,6 +121,53 @@ const commandHints: Record<Command, [string, string]> = {
     "After withdrawal the draft becomes editable again and can be resubmitted."]
 };
 
+/** 提交前检查工作修订是否已具备日期、明细及各适用侧 100% 结算比例，便于弹窗直接给出中文字段提示。 */
+function submissionIssues(kind: Command): string[] {
+  if (kind !== "submit" && kind !== "submitChange") return [];
+  const working = detail.value?.working;
+  const type = page.value?.type;
+  if (!working || !type) return [];
+  const missing: string[] = [];
+  if (!working.header.effectiveDate) missing.push(labels("effectiveDate"));
+  if (!working.header.expiryDate) missing.push(labels("expiryDate"));
+  if (!working.header.currency) missing.push(labels("currency"));
+  if (kind === "submitChange" && !String(working.header.changeReason ?? "").trim()) {
+    missing.push(labels("changeReason"));
+  }
+  if (!working.lines.length) {
+    missing.push(text("商品明细（至少 1 条）", "Product lines (at least 1)"));
+  }
+  const sides = type === "TRIPARTITE" ? ["PURCHASE", "SALES"] : [type];
+  for (const side of sides) {
+    const ratioBp = working.settlements
+      .filter(row => row.side === side)
+      .reduce((sum, row) => sum + Math.round(Number(row.ratio ?? 0) * 10000), 0);
+    if (ratioBp !== 10000) {
+      missing.push(text(
+        `${stateLabel(side)}侧结算方式（比例合计须为 100%）`,
+        `${stateLabel(side)} settlements (ratio total must equal 100%)`
+      ));
+    }
+  }
+  return missing;
+}
+
+function formatSubmissionError(cause: unknown): string {
+  const message = requestErrorMessage(cause);
+  return message.replace(/\(([a-zA-Z0-9_.\[\]-]+)\)$/, (_, path: string) => {
+    const known = fieldLabels[path];
+    return known ? `(${text(...known)} / ${path})` : `(${path})`;
+  });
+}
+
+const commandMissingMessage = computed(() => {
+  const missing = submissionIssues(command.value);
+  return missing.length
+    ? text("当前草稿尚未满足提交条件，请先在「编辑草稿」中补全：" + missing.join("、"),
+      "Complete these required items in Edit draft before submitting: " + missing.join(", "))
+    : "";
+});
+
 function openCommand(kind: Command) {
   command.value = kind;
   commandError.value = "";
@@ -135,6 +183,7 @@ async function runCommand() {
   const row = header.value;
   if (commandBusy.value || !row || row.version === undefined) return;
   const kind = command.value;
+  if (commandMissingMessage.value) return;
   if (kind === "terminate" && (!terminationDate.value || !terminationReason.value.trim())) {
     commandError.value = text("请填写终止日期和终止原因", "Enter the termination date and reason");
     return;
@@ -170,7 +219,7 @@ async function runCommand() {
     await loadDetail(row.id);
     if (kind === "change") openEditor();
   } catch (cause) {
-    if (sequence === readSequence) commandError.value = requestErrorMessage(cause);
+    if (sequence === readSequence) commandError.value = formatSubmissionError(cause);
   } finally {
     commandBusy.value = false;
   }
@@ -199,13 +248,23 @@ const audit = computed<RecordAudit | undefined>(() => {
   const row = detailHeader.value ?? detail.value?.header;
   if (!row) return undefined;
   const stringOrNull = (value: unknown) => typeof value === "string" ? value : null;
-  return { createdBy: stringOrNull(row.createdBy), createdAt: stringOrNull(row.createdAt),
-    updatedBy: stringOrNull(row.updatedBy), updatedAt: stringOrNull(row.updatedAt) };
+  const stringOrUndefined = (value: unknown) => typeof value === "string" ? value : undefined;
+  return {
+    createdBy: stringOrNull(row.createdBy), createdByName: stringOrUndefined(row.createdByName),
+    createdAt: stringOrNull(row.createdAt),
+    updatedBy: stringOrNull(row.updatedBy), updatedByName: stringOrUndefined(row.updatedByName),
+    updatedAt: stringOrNull(row.updatedAt)
+  };
 });
 
 /** 固定列最小宽度由公共表格处理溢出，同一业务字段在窄表和横向滚动中保持列标题。 */
 function columns(fields: string[]): ManagementColumn[] {
-  return fields.map(key => ({ key, prop: key, label: labels(key), minWidth: key === "content" ? 320 : 120 }));
+  return fields.map(key => ({
+    key,
+    prop: key,
+    label: labels(key),
+    minWidth: key === "content" ? 320 : key === "updatedAt" || key === "effectiveAt" ? 190 : key === "agreementNo" || key === "counterAgreementNo" ? 180 : 120
+  }));
 }
 
 const amounts = computed(() => [
@@ -218,17 +277,26 @@ const listColumns = computed<ManagementColumn[]>(() => [
 ]);
 const revisionFields = computed(() => [
   "counterAgreementNo", "counterpartyName", ...(hasPurchase.value ? ["supplierName"] : []),
-  ...(hasSales.value ? ["customerName"] : []), "companyId", "departmentId", "staffId", "accountingGroupId",
-  "agreementNature", "tradeType", "signingType", "signingDate", "signingPlace", "bidNo",
+  ...(hasSales.value ? ["customerName"] : []), "companyName", "departmentName", "staffName", "accountingGroupName",
+  "agreementNatureName", "tradeTypeName", "signingTypeName", "signingDate", "signingPlace", "bidNo",
   "effectiveDate", "expiryDate", "currency", "localCurrency", "localRate", "report1Currency", "report1Rate",
-  "report2Currency", "report2Rate", ...amounts.value, "commissionCurrency", "commissionBasis",
+  "report2Currency", "report2Rate", ...amounts.value, "commissionCurrency", "commissionBasisName",
   "commissionRate", "commissionPartyName", "changeReason", "remark"
-].filter(key => detailHeader.value && Object.hasOwn(detailHeader.value, key)));
+].filter(key => {
+  if (!detailHeader.value) return false;
+  if (Object.hasOwn(detailHeader.value, key)) return true;
+  const sourceKey: Record<string, string> = {
+    companyName: "companyId", departmentName: "departmentId", staffName: "staffId",
+    accountingGroupName: "accountingGroupId", agreementNatureName: "agreementNature",
+    tradeTypeName: "tradeType", signingTypeName: "signingType", commissionBasisName: "commissionBasis"
+  };
+  return Boolean(sourceKey[key] && Object.hasOwn(detailHeader.value, sourceKey[key]));
+}));
 const lineColumns = computed(() => columns(["productName", "unitName", "quantity",
   ...(page.value?.type === "TRIPARTITE" ? ["customerName"] : []),
   ...(hasPurchase.value ? ["purchaseUnitPrice", "purchaseTaxRate"] : []),
   ...(hasSales.value ? ["salesUnitPrice", "salesTaxRate"] : []), "remark"]));
-const settlementColumns = computed(() => columns(["side", "timing", "paymentMethod", "dueDateBasis", "termDays",
+const settlementColumns = computed(() => columns(["side", "timingName", "paymentMethodName", "dueDateBasisName", "termDays",
   "expectedDate", "ratio", ...["amount", "localAmount", "report1Amount", "report2Amount"]
     .filter(key => selectedRevision.value?.settlements.some(row => Object.hasOwn(row, key))), "remark"]));
 const termColumns = computed(() => columns(["termLevel", "termNo", "title", "content"]));
@@ -328,6 +396,7 @@ function editableDraft(): AgreementDraftInput | undefined {
     counterAgreementNo: text("counterAgreementNo"), agreementNature: text("agreementNature"),
     tradeType: text("tradeType"), signingType: text("signingType"),
     companyId: text("companyId"), departmentId: text("departmentId"), staffId: text("staffId"),
+    accountingGroupId: text("accountingGroupId"),
     counterpartyId: text("counterpartyId"), supplierId: text("supplierId"), customerId: text("customerId"),
     signingDate: text("signingDate") ?? null, signingPlace: text("signingPlace"), bidNo: text("bidNo"),
     effectiveDate: text("effectiveDate") ?? null, expiryDate: text("expiryDate") ?? null,
@@ -412,6 +481,12 @@ async function deleteDraft() {
   try {
     await supplyAgreements.deleteDraft(row.id, row.version);
     if (sequence !== readSequence) return;
+    // 记录已删除标识，防止路由退回列表过程中任何异步重读再次查询已删除记录触发 403。
+    deletedIds.add(row.id);
+    readSequence++;
+    detail.value = undefined;
+    revisions.value = [];
+    approvals.value = [];
     deleteOpen.value = false;
     result.value = undefined;
     ElMessage.success(text("草稿已删除", "Draft deleted"));
@@ -425,6 +500,7 @@ async function deleteDraft() {
 
 /** 详情、历史和审批分别由相同的服务端读取操作授权。 */
 async function loadDetail(id: string) {
+  if (deletedIds.has(id)) return;
   const sequence = ++readSequence;
   loading.value = true;
   error.value = "";
@@ -493,7 +569,7 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
     currentPage.value = 1;
     if (!id) { resetQuery(); return; }
   }
-  if (id) {
+  if (id && !deletedIds.has(id)) {
     void nextTick(() => pageHeader.value?.focusBack());
     void loadDetail(id);
   } else {
@@ -510,7 +586,7 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
           <el-input v-model.trim="keyword" maxlength="100" clearable />
         </el-form-item>
         <el-form-item :label="labels('status')">
-          <el-select v-model="statusFilter" clearable>
+          <el-select v-model="statusFilter" clearable style="width: 150px">
             <el-option v-for="value in statuses" :key="value" :value="value" :label="stateLabel(value)" />
           </el-select>
         </el-form-item>
@@ -519,7 +595,7 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
             :start-placeholder="text('起始日期', 'Start date')" :end-placeholder="text('结束日期', 'End date')" />
         </el-form-item>
         <el-form-item :label="text('排序', 'Sort by')">
-          <el-select v-model="sort">
+          <el-select v-model="sort" style="width: 150px">
             <el-option v-for="key in ['updatedAt', 'agreementNo', 'effectiveDate']" :key="key"
               :value="key" :label="labels(key)" />
           </el-select>
@@ -567,7 +643,9 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
   </BusinessWorkspace>
 
   <AgreementEditor v-else-if="editing" v-bind="$attrs" :type="page?.type ?? 'PURCHASE'" :id="selectedId"
-    :initial="editorInitial" :changing="Boolean(selectedId) && changing" :saving="saving" :error="saveError"
+    :initial="editorInitial"
+    :saved-local-currency="(detail?.working?.header?.localCurrency ?? detail?.current?.header?.localCurrency) as string | undefined"
+    :changing="Boolean(selectedId) && changing" :saving="saving" :error="saveError"
     @save="saveDraft">
     <template #header="{ submit, termOpen }">
       <PageHeader ref="pageHeader" :title="selectedId ? (changing ? text('编辑变更草稿', 'Edit change draft') : text('编辑协议草稿', 'Edit agreement draft')) : text('新建协议', 'New agreement')"
@@ -639,6 +717,8 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
             <el-input v-model="withdrawReason" type="textarea" :rows="3" maxlength="500" show-word-limit />
           </el-form-item>
         </el-form>
+        <el-alert v-if="commandMissingMessage" type="warning" :closable="false" show-icon
+          :title="commandMissingMessage" style="margin-bottom: 12px" />
         <FloatingError :title="commandError" />
         <template #footer>
           <el-button v-operation="commandOperations[command]" :disabled="commandBusy" @click="commandOpen = false">
@@ -646,6 +726,7 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
           </el-button>
           <el-button v-operation="commandOperations[command]"
             :type="['terminate', 'discardChange'].includes(command) ? 'danger' : 'primary'"
+            :disabled="Boolean(commandMissingMessage)"
             :loading="commandBusy" @click="runCommand">{{ text(...commandTitles[command]) }}</el-button>
         </template>
       </ManagedDialog>
@@ -711,6 +792,9 @@ watch(() => [page.value?.type, selectedId.value, currentTenant.value?.tenantId] 
             :rows="selectedRevision?.settlements ?? []" :columns="settlementColumns" :loading="revisionLoading"
             :excel-export="false" :refreshable="false" row-key="id">
             <template #side="{ row }">{{ stateLabel(String(row.side ?? "")) }}</template>
+            <template #timingName="{ row }">{{ display(row, 'timingName') }}</template>
+            <template #paymentMethodName="{ row }">{{ display(row, 'paymentMethodName') }}</template>
+            <template #dueDateBasisName="{ row }">{{ display(row, 'dueDateBasisName') }}</template>
           </ManagementTable>
         </el-tab-pane>
         <el-tab-pane :label="text('协议条款', 'Terms')" name="terms" lazy>

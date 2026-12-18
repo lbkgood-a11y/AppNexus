@@ -1,0 +1,221 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="AccountingGroup">
+  <!-- 1. md_accounting_group 全部物理列与衍生字段 -->
+  <field key="id" type="UUID" source="md_accounting_group.id，服务端生成核算组 UUID" />
+  <field key="tenantId" type="UUID" source="md_accounting_group.tenant_id，归属租户 UUID" />
+  <field key="parentId" type="UUID" source="md_accounting_group.parent_id，上级核算组 UUID" />
+  <field key="depth" type="INTEGER" source="md_accounting_group.depth，层级深度 1..6" />
+  <field key="code" type="TEXT" source="md_accounting_group.code，租户内唯一编码，创建后不可修改" />
+  <field key="name" type="TEXT" source="md_accounting_group.name，核算组名称" />
+  <field key="organizationId" type="UUID" source="md_accounting_group.organization_id，所属组织 UUID" />
+  <field key="remarks" type="TEXT" source="md_accounting_group.remarks，备注，最多 500 字符" />
+  <field key="enabled" type="BOOLEAN" source="md_accounting_group.enabled，是否启用" />
+  <field key="version" type="LONG" source="md_accounting_group.version，乐观锁版本" />
+  <field key="createdBy" type="UUID" source="md_accounting_group.created_by，可信创建账号 UUID" />
+  <field key="createdAt" type="TIMESTAMP" source="md_accounting_group.created_at，数据库 UTC 创建时间" />
+  <field key="updatedBy" type="UUID" source="md_accounting_group.updated_by，可信修改账号 UUID" />
+  <field key="updatedAt" type="TIMESTAMP" source="md_accounting_group.updated_at，数据库 UTC 修改时间" />
+
+  <!-- 2. md_accounting_group_department 全部物理列 -->
+  <field key="dept.id" type="UUID" source="md_accounting_group_department.id，关联记录 UUID" />
+  <field key="dept.tenantId" type="UUID" source="md_accounting_group_department.tenant_id，可信租户归属" />
+  <field key="dept.accountingGroupId" type="UUID" source="md_accounting_group_department.accounting_group_id，核算组 UUID" />
+  <field key="dept.departmentId" type="UUID" source="md_accounting_group_department.department_id，部门组织单元 UUID" />
+  <field key="dept.isDefault" type="BOOLEAN" source="md_accounting_group_department.is_default，是否部门默认核算组" />
+  <field key="dept.defaultDepartmentId" type="UUID" source="md_accounting_group_department.default_department_id，生成列：默认时等于部门 UUID" />
+  <field key="dept.createdBy" type="UUID" source="md_accounting_group_department.created_by，创建账号 UUID" />
+  <field key="dept.createdAt" type="TIMESTAMP" source="md_accounting_group_department.created_at，UTC 创建时间" />
+  <field key="dept.updatedBy" type="UUID" source="md_accounting_group_department.updated_by，修改账号 UUID" />
+  <field key="dept.updatedAt" type="TIMESTAMP" source="md_accounting_group_department.updated_at，UTC 修改时间" />
+
+  <!-- 3. 展示派生及公共审计字段 -->
+  <field key="derived.organizationName" type="TEXT" source="tenant_organization_unit.name，所属组织展示名称" />
+  <field key="derived.path" type="TEXT" source="md_accounting_group.name，可见祖先拼接全路径" />
+  <field key="derived.leaf" type="BOOLEAN" source="md_accounting_group.id，授权范围内是否无可见下级节点" />
+  <field key="derived.hasChildren" type="BOOLEAN" source="md_accounting_group.id，是否存在下级节点" />
+  <field key="derived.parentVisible" type="BOOLEAN" source="md_accounting_group.parent_id，上级在当前范围内是否可见" />
+  <field key="derived.departmentCode" type="TEXT" source="tenant_organization_unit.code，部门编码" />
+  <field key="derived.departmentName" type="TEXT" source="tenant_organization_unit.name，部门名称" />
+  <field key="derived.departmentEnabled" type="BOOLEAN" source="tenant_organization_unit.enabled，部门启用状态" />
+  <field key="derived.departmentLinked" type="BOOLEAN" source="md_accounting_group_department.id，是否关联指定部门" />
+  <field key="derived.departmentDefault" type="BOOLEAN" source="md_accounting_group_department.is_default，是否指定部门默认项" />
+  <field key="derived.auditCreatedBy" type="UUID" source="md_accounting_group.created_by，统一记录审计创建人" />
+  <field key="derived.auditCreatedByName" type="TEXT" source="md_accounting_group.created_by，账号名称" />
+  <field key="derived.auditCreatedAt" type="TIMESTAMP" source="md_accounting_group.created_at，统一记录审计创建时间" />
+  <field key="derived.auditUpdatedBy" type="UUID" source="md_accounting_group.updated_by，统一记录审计修改人" />
+  <field key="derived.auditUpdatedByName" type="TEXT" source="md_accounting_group.updated_by，账号名称" />
+  <field key="derived.auditUpdatedAt" type="TIMESTAMP" source="md_accounting_group.updated_at，统一记录审计修改时间" />
+  <field key="derived.pageTotal" type="LONG" source="COUNT(*)，当前筛选与范围下总记录数" />
+  <field key="derived.pageNo" type="INTEGER" source="分页请求页码" />
+  <field key="derived.pageSize" type="INTEGER" source="分页请求每页条数" />
+  <field key="derived.orgParentId" type="UUID" source="tenant_organization_unit.parent_id，上级组织 UUID" />
+  <field key="derived.historyBeforeEnabled" type="BOOLEAN" source="md_master_status_change.before_enabled，变更前启用状态" />
+  <field key="derived.historyAfterEnabled" type="BOOLEAN" source="md_master_status_change.after_enabled，变更后启用状态" />
+  <field key="derived.historyCreatedBy" type="UUID" source="md_master_status_change.created_by，启停操作账号" />
+  <field key="derived.historyCreatedByName" type="TEXT" source="md_master_status_change.created_by，启停操作账号名称" />
+  <field key="derived.historyCreatedAt" type="TIMESTAMP" source="md_master_status_change.created_at，启停操作时间" />
+  <field key="derived.historyVersion" type="LONG" source="md_master_status_change.to_version，变更后版本号" />
+  <field key="derived.actionQuery" type="TEXT" source="客户端传入的组织候选用途动作" />
+  <field key="derived.found" type="BOOLEAN" source="部门是否存在默认核算组" />
+
+  <!-- ===================== 视图 ===================== -->
+  <view name="inCreate">
+    <bind path="parentId" field="parentId" />
+    <bind path="code" field="code" />
+    <bind path="name" field="name" />
+    <bind path="organizationId" field="organizationId" />
+    <bind path="remarks" field="remarks" />
+  </view>
+
+  <view name="inUpdate">
+    <bind path="parentId" field="parentId" />
+    <bind path="name" field="name" />
+    <bind path="organizationId" field="organizationId" />
+    <bind path="remarks" field="remarks" />
+    <bind path="version" field="version" />
+  </view>
+
+  <view name="inMove">
+    <bind path="parentId" field="parentId" />
+    <bind path="version" field="version" />
+  </view>
+
+  <view name="inStatus">
+    <bind path="enabled" field="enabled" />
+    <bind path="version" field="version" />
+  </view>
+
+  <view name="inAssignDepartments">
+    <bind path="version" field="version" />
+    <bind path="departments.departmentId" field="dept.departmentId" />
+    <bind path="departments.isDefault" field="dept.isDefault" />
+  </view>
+
+  <view name="outRecord">
+    <bind path="id" field="id" />
+    <bind path="parentId" field="parentId" />
+    <bind path="depth" field="depth" />
+    <bind path="code" field="code" />
+    <bind path="name" field="name" />
+    <bind path="organizationId" field="organizationId" />
+    <bind path="organizationName" field="derived.organizationName" />
+    <bind path="remarks" field="remarks" />
+    <bind path="enabled" field="enabled" />
+    <bind path="version" field="version" />
+    <bind path="path" field="derived.path" />
+    <bind path="leaf" field="derived.leaf" />
+    <bind path="hasChildren" field="derived.hasChildren" />
+    <bind path="parentVisible" field="derived.parentVisible" />
+    <bind path="departments.departmentId" field="dept.departmentId" />
+    <bind path="departments.departmentCode" field="derived.departmentCode" />
+    <bind path="departments.departmentName" field="derived.departmentName" />
+    <bind path="departments.departmentEnabled" field="derived.departmentEnabled" />
+    <bind path="departments.isDefault" field="dept.isDefault" />
+    <bind path="audit.createdBy" field="derived.auditCreatedBy" />
+    <bind path="audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="audit.createdAt" field="derived.auditCreatedAt" />
+    <bind path="audit.updatedBy" field="derived.auditUpdatedBy" />
+    <bind path="audit.updatedByName" field="derived.auditUpdatedByName" />
+    <bind path="audit.updatedAt" field="derived.auditUpdatedAt" />
+  </view>
+
+  <view name="outPage">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="page" field="derived.pageNo" />
+    <bind path="size" field="derived.pageSize" />
+    <bind path="rows.id" field="id" />
+    <bind path="rows.parentId" field="parentId" />
+    <bind path="rows.depth" field="depth" />
+    <bind path="rows.code" field="code" />
+    <bind path="rows.name" field="name" />
+    <bind path="rows.organizationId" field="organizationId" />
+    <bind path="rows.organizationName" field="derived.organizationName" />
+    <bind path="rows.remarks" field="remarks" />
+    <bind path="rows.enabled" field="enabled" />
+    <bind path="rows.version" field="version" />
+    <bind path="rows.path" field="derived.path" />
+    <bind path="rows.leaf" field="derived.leaf" />
+    <bind path="rows.hasChildren" field="derived.hasChildren" />
+    <bind path="rows.parentVisible" field="derived.parentVisible" />
+    <bind path="rows.departments.departmentId" field="dept.departmentId" />
+    <bind path="rows.departments.departmentCode" field="derived.departmentCode" />
+    <bind path="rows.departments.departmentName" field="derived.departmentName" />
+    <bind path="rows.departments.departmentEnabled" field="derived.departmentEnabled" />
+    <bind path="rows.departments.isDefault" field="dept.isDefault" />
+    <bind path="rows.audit.createdBy" field="derived.auditCreatedBy" />
+    <bind path="rows.audit.createdByName" field="derived.auditCreatedByName" />
+    <bind path="rows.audit.createdAt" field="derived.auditCreatedAt" />
+    <bind path="rows.audit.updatedBy" field="derived.auditUpdatedBy" />
+    <bind path="rows.audit.updatedByName" field="derived.auditUpdatedByName" />
+    <bind path="rows.audit.updatedAt" field="derived.auditUpdatedAt" />
+  </view>
+
+  <view name="outOrgOptions">
+    <bind path="id" field="organizationId" />
+    <bind path="code" field="code" />
+    <bind path="name" field="name" />
+    <bind path="parentId" field="derived.orgParentId" />
+    <bind path="enabled" field="enabled" />
+  </view>
+
+  <view name="outDepartments">
+    <bind path="departmentId" field="dept.departmentId" />
+    <bind path="departmentCode" field="derived.departmentCode" />
+    <bind path="departmentName" field="derived.departmentName" />
+    <bind path="departmentEnabled" field="derived.departmentEnabled" />
+    <bind path="isDefault" field="dept.isDefault" />
+  </view>
+
+  <view name="outSelectablePage">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="page" field="derived.pageNo" />
+    <bind path="size" field="derived.pageSize" />
+    <bind path="rows.id" field="id" />
+    <bind path="rows.code" field="code" />
+    <bind path="rows.name" field="name" />
+    <bind path="rows.organizationId" field="organizationId" />
+    <bind path="rows.organizationName" field="derived.organizationName" />
+    <bind path="rows.parentId" field="parentId" />
+    <bind path="rows.path" field="derived.path" />
+    <bind path="rows.leaf" field="derived.leaf" />
+    <bind path="rows.version" field="version" />
+    <bind path="rows.departmentLinked" field="derived.departmentLinked" />
+    <bind path="rows.departmentDefault" field="derived.departmentDefault" />
+  </view>
+
+  <view name="outDefaultOption">
+    <bind path="found" field="derived.found" />
+    <bind path="option.id" field="id" />
+    <bind path="option.code" field="code" />
+    <bind path="option.name" field="name" />
+    <bind path="option.organizationId" field="organizationId" />
+    <bind path="option.parentId" field="parentId" />
+    <bind path="option.path" field="derived.path" />
+    <bind path="option.leaf" field="derived.leaf" />
+    <bind path="option.version" field="version" />
+  </view>
+
+  <view name="outHistory">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="rows.version" field="derived.historyVersion" />
+    <bind path="rows.beforeEnabled" field="derived.historyBeforeEnabled" />
+    <bind path="rows.afterEnabled" field="derived.historyAfterEnabled" />
+    <bind path="rows.createdBy" field="derived.historyCreatedBy" />
+    <bind path="rows.createdByName" field="derived.historyCreatedByName" />
+    <bind path="rows.createdAt" field="derived.historyCreatedAt" />
+  </view>
+
+  <!-- ===================== 端点绑定 ===================== -->
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#list" operation="list" output="outPage" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#selectable" operation="list" output="outSelectablePage" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#defaultForDepartment" operation="list" output="outDefaultOption" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#read" operation="list" output="outRecord" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#organizationOptions" operation="organizationOptions" output="outOrgOptions" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#create" operation="create" input="inCreate" output="outRecord" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#update" operation="update" input="inUpdate" output="outRecord" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#move" operation="move" input="inMove" output="outRecord" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#setStatus" operation="setStatus" input="inStatus" output="outRecord" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#readStatusHistory" operation="readStatusHistory" output="outHistory" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#listDepartments" operation="listDepartments" output="outDepartments" />
+  <route handler="com.appnexus.masterdata.adapter.web.accountinggroup.AccountingGroupController#assignDepartments" operation="assignDepartments" input="inAssignDepartments" output="outRecord" />
+</object>

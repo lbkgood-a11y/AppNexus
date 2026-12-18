@@ -1,0 +1,732 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="SupplyAgreement">
+  <!-- 供应链协议全量物理表列、派生名称与审计字段声明；供端到端入参拦截、响应投影及对象目录核验使用。 -->
+
+  <!-- 1. agr_agreement（协议头，26 列） -->
+  <field key="agreement.id" type="UUID" source="agr_agreement.id，服务端生成的协议 UUID" />
+  <field key="agreement.tenantId" type="UUID" source="agr_agreement.tenant_id，归属租户 UUID" />
+  <field key="agreement.agreementNo" type="TEXT" source="agr_agreement.agreement_no，租户内唯一的协议编号" />
+  <field key="agreement.agreementType" type="ENUM" source="agr_agreement.agreement_type，PURCHASE/SALES/TRIPARTITE" />
+  <field key="agreement.status" type="ENUM" source="agr_agreement.status，DRAFT/EFFECTIVE/EXPIRED/TERMINATED" />
+  <field key="agreement.pendingAction" type="ENUM" source="agr_agreement.pending_action，NONE/CREATE/CHANGE/TERMINATION" />
+  <field key="agreement.approvalState" type="ENUM" source="agr_agreement.approval_state，SUBMITTED/APPROVED/REJECTED/WITHDRAWN" />
+  <field key="agreement.approvalRound" type="INTEGER" source="agr_agreement.approval_round，审批轮次" />
+  <field key="agreement.approvalInstanceId" type="TEXT" source="agr_agreement.approval_instance_id，本轮工作流实例标识" />
+  <field key="agreement.approvalDeliveryId" type="TEXT" source="agr_agreement.approval_delivery_id，终态投递幂等标识" />
+  <field key="agreement.approvalApplicantId" type="UUID" source="agr_agreement.approval_applicant_id，发起本轮审批的可信账号" />
+  <field key="agreement.currentRevisionId" type="UUID" source="agr_agreement.current_revision_id，当前生效修订 UUID" />
+  <field key="agreement.workingRevisionId" type="UUID" source="agr_agreement.working_revision_id，当前工作修订 UUID" />
+  <field key="agreement.revisionNo" type="INTEGER" source="agr_agreement.revision_no，当前生效版本号" />
+  <field key="agreement.companyId" type="UUID" source="agr_agreement.company_id，治理修订法人组织 UUID" />
+  <field key="agreement.departmentId" type="UUID" source="agr_agreement.department_id，治理修订业务部门 UUID" />
+  <field key="agreement.staffId" type="UUID" source="agr_agreement.staff_id，治理修订业务员 UUID" />
+  <field key="agreement.firstEffectiveAt" type="TIMESTAMP" source="agr_agreement.first_effective_at，首次生效 UTC 时间" />
+  <field key="agreement.currentEffectiveAt" type="TIMESTAMP" source="agr_agreement.current_effective_at，当前版本生效 UTC 时间" />
+  <field key="agreement.terminationDate" type="DATE" source="agr_agreement.termination_date，申请或生效的终止业务日期" />
+  <field key="agreement.terminationReason" type="TEXT" source="agr_agreement.termination_reason，终止原因" />
+  <field key="agreement.version" type="LONG" source="agr_agreement.version，乐观锁及审批依据版本" />
+  <field key="agreement.createdBy" type="UUID" source="agr_agreement.created_by，创建账号 UUID" />
+  <field key="agreement.createdAt" type="TIMESTAMP" source="agr_agreement.created_at，UTC 创建时间" />
+  <field key="agreement.updatedBy" type="UUID" source="agr_agreement.updated_by，最后修改账号 UUID" />
+  <field key="agreement.updatedAt" type="TIMESTAMP" source="agr_agreement.updated_at，UTC 修改时间" />
+
+  <!-- 2. agr_agreement_revision（协议修订，53 列） -->
+  <field key="rev.id" type="UUID" source="agr_agreement_revision.id，修订 UUID" />
+  <field key="rev.tenantId" type="UUID" source="agr_agreement_revision.tenant_id，归属租户 UUID" />
+  <field key="rev.agreementId" type="UUID" source="agr_agreement_revision.agreement_id，所属协议 UUID" />
+  <field key="rev.revisionKind" type="ENUM" source="agr_agreement_revision.revision_kind，CREATE/CHANGE" />
+  <field key="rev.revisionStatus" type="ENUM" source="agr_agreement_revision.revision_status，DRAFT/SUBMITTED/EFFECTIVE/SUPERSEDED/DISCARDED" />
+  <field key="rev.revisionNo" type="INTEGER" source="agr_agreement_revision.revision_no，生效版本号" />
+  <field key="rev.baseRevisionId" type="UUID" source="agr_agreement_revision.base_revision_id，来源修订 UUID" />
+  <field key="rev.changeReason" type="TEXT" source="agr_agreement_revision.change_reason，变更原因" />
+  <field key="rev.discardReason" type="ENUM" source="agr_agreement_revision.discard_reason，放弃修订原因" />
+  <field key="rev.counterAgreementNo" type="TEXT" source="agr_agreement_revision.counter_agreement_no，对方协议号" />
+  <field key="rev.agreementNature" type="TEXT" source="agr_agreement_revision.agreement_nature，协议性质字典值" />
+  <field key="rev.tradeType" type="TEXT" source="agr_agreement_revision.trade_type，贸易类型字典值" />
+  <field key="rev.signingType" type="TEXT" source="agr_agreement_revision.signing_type，签约类型字典值" />
+  <field key="rev.companyId" type="UUID" source="agr_agreement_revision.company_id，法人组织 UUID" />
+  <field key="rev.departmentId" type="UUID" source="agr_agreement_revision.department_id，业务部门 UUID" />
+  <field key="rev.staffId" type="UUID" source="agr_agreement_revision.staff_id，业务员 UUID" />
+  <field key="rev.accountingGroupId" type="UUID" source="agr_agreement_revision.accounting_group_id，关联核算组 UUID" />
+  <field key="rev.counterpartyId" type="UUID" source="agr_agreement_revision.counterparty_id，协议方客商 UUID" />
+  <field key="rev.supplierId" type="UUID" source="agr_agreement_revision.supplier_id，供应商客商 UUID" />
+  <field key="rev.customerId" type="UUID" source="agr_agreement_revision.customer_id，客户客商 UUID" />
+  <field key="rev.signingDate" type="DATE" source="agr_agreement_revision.signing_date，签约业务日期" />
+  <field key="rev.signingPlace" type="TEXT" source="agr_agreement_revision.signing_place，签约地点" />
+  <field key="rev.bidNo" type="TEXT" source="agr_agreement_revision.bid_no，中标编号" />
+  <field key="rev.effectiveDate" type="DATE" source="agr_agreement_revision.effective_date，生效日期" />
+  <field key="rev.expiryDate" type="DATE" source="agr_agreement_revision.expiry_date，失效日期" />
+  <field key="rev.currency" type="TEXT" source="agr_agreement_revision.currency，原币代码" />
+  <field key="rev.localCurrency" type="TEXT" source="agr_agreement_revision.local_currency，本币快照代码" />
+  <field key="rev.localRate" type="DECIMAL" source="agr_agreement_revision.local_rate，折本币汇率" />
+  <field key="rev.rateSource" type="ENUM" source="agr_agreement_revision.rate_source，汇率来源 MANUAL" />
+  <field key="rev.report1Currency" type="TEXT" source="agr_agreement_revision.report1_currency，第一报告币快照" />
+  <field key="rev.report2Currency" type="TEXT" source="agr_agreement_revision.report2_currency，第二报告币快照" />
+  <field key="rev.report1Rate" type="DECIMAL" source="agr_agreement_revision.report1_rate，折第一报告币汇率" />
+  <field key="rev.report2Rate" type="DECIMAL" source="agr_agreement_revision.report2_rate，折第二报告币汇率" />
+  <field key="rev.commissionCurrency" type="TEXT" source="agr_agreement_revision.commission_currency，付佣币种" />
+  <field key="rev.commissionBasis" type="TEXT" source="agr_agreement_revision.commission_basis，付佣依据字典值" />
+  <field key="rev.commissionRate" type="DECIMAL" source="agr_agreement_revision.commission_rate，佣金比例" />
+  <field key="rev.commissionPartyId" type="UUID" source="agr_agreement_revision.commission_party_id，付佣客户 UUID" />
+  <field key="rev.remark" type="TEXT" source="agr_agreement_revision.remark，修订备注" />
+  <field key="rev.submittedAt" type="TIMESTAMP" source="agr_agreement_revision.submitted_at，提交审批时间" />
+  <field key="rev.approvedAt" type="TIMESTAMP" source="agr_agreement_revision.approved_at，终审通过时间" />
+  <field key="rev.effectiveAt" type="TIMESTAMP" source="agr_agreement_revision.effective_at，生效时间" />
+  <field key="rev.workingKey" type="INTEGER" source="agr_agreement_revision.working_key，工作修订唯一生成列" />
+  <field key="rev.effectiveKey" type="INTEGER" source="agr_agreement_revision.effective_key，生效修订唯一生成列" />
+  <field key="rev.purchaseAmount" type="DECIMAL" source="agr_agreement_revision.purchase_amount，采购侧原币含税总额" />
+  <field key="rev.purchaseLocalAmount" type="DECIMAL" source="agr_agreement_revision.purchase_local_amount，采购侧本币含税总额" />
+  <field key="rev.purchaseReport1Amount" type="DECIMAL" source="agr_agreement_revision.purchase_report1_amount，采购侧第一报告币含税总额" />
+  <field key="rev.purchaseReport2Amount" type="DECIMAL" source="agr_agreement_revision.purchase_report2_amount，采购侧第二报告币含税总额" />
+  <field key="rev.salesAmount" type="DECIMAL" source="agr_agreement_revision.sales_amount，销售侧原币含税总额" />
+  <field key="rev.salesLocalAmount" type="DECIMAL" source="agr_agreement_revision.sales_local_amount，销售侧本币含税总额" />
+  <field key="rev.salesReport1Amount" type="DECIMAL" source="agr_agreement_revision.sales_report1_amount，销售侧第一报告币含税总额" />
+  <field key="rev.salesReport2Amount" type="DECIMAL" source="agr_agreement_revision.sales_report2_amount，销售侧第二报告币含税总额" />
+  <field key="rev.createdBy" type="UUID" source="agr_agreement_revision.created_by，创建账号 UUID" />
+  <field key="rev.createdAt" type="TIMESTAMP" source="agr_agreement_revision.created_at，UTC 创建时间" />
+  <field key="rev.updatedBy" type="UUID" source="agr_agreement_revision.updated_by，最后修改账号 UUID" />
+  <field key="rev.updatedAt" type="TIMESTAMP" source="agr_agreement_revision.updated_at，UTC 修改时间" />
+
+  <!-- 3. agr_agreement_line（商品明细，31 列） -->
+  <field key="line.id" type="UUID" source="agr_agreement_line.id，明细行 UUID" />
+  <field key="line.tenantId" type="UUID" source="agr_agreement_line.tenant_id，归属租户 UUID" />
+  <field key="line.revisionId" type="UUID" source="agr_agreement_line.revision_id，所属修订 UUID" />
+  <field key="line.lineKey" type="UUID" source="agr_agreement_line.line_key，跨版本稳定行标识" />
+  <field key="line.sortOrder" type="INTEGER" source="agr_agreement_line.sort_order，内部排序值" />
+  <field key="line.productId" type="UUID" source="agr_agreement_line.product_id，商品 UUID" />
+  <field key="line.unitId" type="UUID" source="agr_agreement_line.unit_id，计量单位 UUID" />
+  <field key="line.quantity" type="DECIMAL" source="agr_agreement_line.quantity，数量" />
+  <field key="line.customerId" type="UUID" source="agr_agreement_line.customer_id，有效客户 UUID" />
+  <field key="line.inheritsCustomer" type="BOOLEAN" source="agr_agreement_line.inherits_customer，是否继承修订头客户" />
+  <field key="line.customerKey" type="BINARY" source="agr_agreement_line.customer_key，有效客户唯一性生成列" />
+  <field key="line.remark" type="TEXT" source="agr_agreement_line.remark，明细备注" />
+  <field key="line.purchaseUnitPrice" type="DECIMAL" source="agr_agreement_line.purchase_unit_price，采购含税单价" />
+  <field key="line.purchaseTaxRate" type="DECIMAL" source="agr_agreement_line.purchase_tax_rate，采购税率" />
+  <field key="line.purchaseAmountInclTax" type="DECIMAL" source="agr_agreement_line.purchase_amount_incl_tax，采购含税金额" />
+  <field key="line.purchaseTaxAmount" type="DECIMAL" source="agr_agreement_line.purchase_tax_amount，采购税额" />
+  <field key="line.purchaseAmountExclTax" type="DECIMAL" source="agr_agreement_line.purchase_amount_excl_tax，采购不含税金额" />
+  <field key="line.purchaseUnitPriceExclTax" type="DECIMAL" source="agr_agreement_line.purchase_unit_price_excl_tax，采购不含税单价" />
+  <field key="line.purchaseLocalAmount" type="DECIMAL" source="agr_agreement_line.purchase_local_amount，采购本币含税金额" />
+  <field key="line.purchaseReport1Amount" type="DECIMAL" source="agr_agreement_line.purchase_report1_amount，采购第一报告币金额" />
+  <field key="line.purchaseReport2Amount" type="DECIMAL" source="agr_agreement_line.purchase_report2_amount，采购第二报告币金额" />
+  <field key="line.salesUnitPrice" type="DECIMAL" source="agr_agreement_line.sales_unit_price，销售含税单价" />
+  <field key="line.salesTaxRate" type="DECIMAL" source="agr_agreement_line.sales_tax_rate，销售税率" />
+  <field key="line.salesAmountInclTax" type="DECIMAL" source="agr_agreement_line.sales_amount_incl_tax，销售含税金额" />
+  <field key="line.salesTaxAmount" type="DECIMAL" source="agr_agreement_line.sales_tax_amount，销售税额" />
+  <field key="line.salesAmountExclTax" type="DECIMAL" source="agr_agreement_line.sales_amount_excl_tax，销售不含税金额" />
+  <field key="line.salesUnitPriceExclTax" type="DECIMAL" source="agr_agreement_line.sales_unit_price_excl_tax，销售不含税单价" />
+  <field key="line.salesLocalAmount" type="DECIMAL" source="agr_agreement_line.sales_local_amount，销售本币含税金额" />
+  <field key="line.salesReport1Amount" type="DECIMAL" source="agr_agreement_line.sales_report1_amount，销售第一报告币金额" />
+  <field key="line.salesReport2Amount" type="DECIMAL" source="agr_agreement_line.sales_report2_amount，销售第二报告币金额" />
+  <field key="line.createdBy" type="UUID" source="agr_agreement_line.created_by，创建账号 UUID" />
+  <field key="line.createdAt" type="TIMESTAMP" source="agr_agreement_line.created_at，UTC 创建时间" />
+  <field key="line.updatedBy" type="UUID" source="agr_agreement_line.updated_by，修改账号 UUID" />
+  <field key="line.updatedAt" type="TIMESTAMP" source="agr_agreement_line.updated_at，UTC 修改时间" />
+
+  <!-- 4. agr_agreement_settlement（结算方式，20 列） -->
+  <field key="settlement.id" type="UUID" source="agr_agreement_settlement.id，结算行 UUID" />
+  <field key="settlement.tenantId" type="UUID" source="agr_agreement_settlement.tenant_id，归属租户 UUID" />
+  <field key="settlement.revisionId" type="UUID" source="agr_agreement_settlement.revision_id，所属修订 UUID" />
+  <field key="settlement.sortOrder" type="INTEGER" source="agr_agreement_settlement.sort_order，结算排序" />
+  <field key="settlement.side" type="ENUM" source="agr_agreement_settlement.side，PURCHASE/SALES" />
+  <field key="settlement.timing" type="TEXT" source="agr_agreement_settlement.timing，结算时点字典值" />
+  <field key="settlement.paymentMethod" type="TEXT" source="agr_agreement_settlement.payment_method，付款方式字典值" />
+  <field key="settlement.dueDateBasis" type="TEXT" source="agr_agreement_settlement.due_date_basis，到期日期依据字典值" />
+  <field key="settlement.termDays" type="INTEGER" source="agr_agreement_settlement.term_days，账期天数" />
+  <field key="settlement.expectedDate" type="DATE" source="agr_agreement_settlement.expected_date，预计结算日期" />
+  <field key="settlement.ratio" type="DECIMAL" source="agr_agreement_settlement.ratio，结算比例" />
+  <field key="settlement.amount" type="DECIMAL" source="agr_agreement_settlement.amount，原币结算金额" />
+  <field key="settlement.localAmount" type="DECIMAL" source="agr_agreement_settlement.local_amount，本币结算金额" />
+  <field key="settlement.report1Amount" type="DECIMAL" source="agr_agreement_settlement.report1_amount，第一报告币结算金额" />
+  <field key="settlement.report2Amount" type="DECIMAL" source="agr_agreement_settlement.report2_amount，第二报告币结算金额" />
+  <field key="settlement.remark" type="TEXT" source="agr_agreement_settlement.remark，结算备注" />
+  <field key="settlement.createdBy" type="UUID" source="agr_agreement_settlement.created_by，创建账号 UUID" />
+  <field key="settlement.createdAt" type="TIMESTAMP" source="agr_agreement_settlement.created_at，UTC 创建时间" />
+  <field key="settlement.updatedBy" type="UUID" source="agr_agreement_settlement.updated_by，修改账号 UUID" />
+  <field key="settlement.updatedAt" type="TIMESTAMP" source="agr_agreement_settlement.updated_at，UTC 修改时间" />
+
+  <!-- 5. agr_agreement_term（手工条款，14 列） -->
+  <field key="term.id" type="UUID" source="agr_agreement_term.id，条款 UUID" />
+  <field key="term.tenantId" type="UUID" source="agr_agreement_term.tenant_id，归属租户 UUID" />
+  <field key="term.revisionId" type="UUID" source="agr_agreement_term.revision_id，所属修订 UUID" />
+  <field key="term.sortOrder" type="INTEGER" source="agr_agreement_term.sort_order，条款排序" />
+  <field key="term.termLevel" type="INTEGER" source="agr_agreement_term.term_level，条款层级 1..5" />
+  <field key="term.termNo" type="TEXT" source="agr_agreement_term.term_no，条款编号" />
+  <field key="term.title" type="TEXT" source="agr_agreement_term.title，条款标题" />
+  <field key="term.content" type="TEXT" source="agr_agreement_term.content，条款正文" />
+  <field key="term.templateId" type="UUID" source="agr_agreement_term.template_id，条款模板 UUID" />
+  <field key="term.templateLineId" type="UUID" source="agr_agreement_term.template_line_id，条款模板行 UUID" />
+  <field key="term.createdBy" type="UUID" source="agr_agreement_term.created_by，创建账号 UUID" />
+  <field key="term.createdAt" type="TIMESTAMP" source="agr_agreement_term.created_at，UTC 创建时间" />
+  <field key="term.updatedBy" type="UUID" source="agr_agreement_term.updated_by，修改账号 UUID" />
+  <field key="term.updatedAt" type="TIMESTAMP" source="agr_agreement_term.updated_at，UTC 修改时间" />
+
+  <!-- 6. agr_agreement_approval（审批轮次历史，16 列） -->
+  <field key="approval.id" type="UUID" source="agr_agreement_approval.id，审批轮次 UUID" />
+  <field key="approval.tenantId" type="UUID" source="agr_agreement_approval.tenant_id，归属租户 UUID" />
+  <field key="approval.agreementId" type="UUID" source="agr_agreement_approval.agreement_id，所属协议 UUID" />
+  <field key="approval.roundNo" type="INTEGER" source="agr_agreement_approval.round_no，审批轮次" />
+  <field key="approval.purpose" type="ENUM" source="agr_agreement_approval.purpose，CREATE/CHANGE/TERMINATION" />
+  <field key="approval.revisionId" type="UUID" source="agr_agreement_approval.revision_id，审批依据修订 UUID" />
+  <field key="approval.basisVersion" type="LONG" source="agr_agreement_approval.basis_version，协议依据版本" />
+  <field key="approval.instanceId" type="TEXT" source="agr_agreement_approval.instance_id，流程实例标识" />
+  <field key="approval.applicantId" type="UUID" source="agr_agreement_approval.applicant_id，发起账号 UUID" />
+  <field key="approval.result" type="ENUM" source="agr_agreement_approval.result，APPROVED/REJECTED/WITHDRAWN" />
+  <field key="approval.deliveryId" type="TEXT" source="agr_agreement_approval.delivery_id，终态投递幂等标识" />
+  <field key="approval.submittedAt" type="TIMESTAMP" source="agr_agreement_approval.submitted_at，提交审批时间" />
+  <field key="approval.completedAt" type="TIMESTAMP" source="agr_agreement_approval.completed_at，审批完成时间" />
+  <field key="approval.createdBy" type="UUID" source="agr_agreement_approval.created_by，创建账号 UUID" />
+  <field key="approval.createdAt" type="TIMESTAMP" source="agr_agreement_approval.created_at，UTC 创建时间" />
+  <field key="approval.updatedBy" type="UUID" source="agr_agreement_approval.updated_by，修改账号 UUID" />
+  <field key="approval.updatedAt" type="TIMESTAMP" source="agr_agreement_approval.updated_at，UTC 修改时间" />
+
+  <!-- 7. 引用名称解析、审计展示与分页衍生字段 -->
+  <field key="derived.pageTotal" type="LONG" source="COUNT(*)，当前筛选条件下的记录总数" />
+  <field key="derived.companyName" type="TEXT" source="tenant_organization_unit.name，法人组织名称" />
+  <field key="derived.departmentName" type="TEXT" source="tenant_organization_unit.name，业务部门名称" />
+  <field key="derived.staffName" type="TEXT" source="md_person.display_name，业务员姓名" />
+  <field key="derived.accountingGroupName" type="TEXT" source="md_accounting_group.name，核算组名称" />
+  <field key="derived.counterpartyName" type="TEXT" source="md_partner.name，协议方名称" />
+  <field key="derived.supplierName" type="TEXT" source="md_partner.name，供应商名称" />
+  <field key="derived.customerName" type="TEXT" source="md_partner.name，客户名称" />
+  <field key="derived.commissionPartyName" type="TEXT" source="md_partner.name，付佣客户名称" />
+  <field key="derived.productName" type="TEXT" source="md_product_v1.name，商品名称" />
+  <field key="derived.unitName" type="TEXT" source="md_product_unit.name，计量单位名称" />
+  <field key="derived.agreementNatureName" type="TEXT" source="sys_dictionary_item.name，协议性质名称" />
+  <field key="derived.tradeTypeName" type="TEXT" source="sys_dictionary_item.name，贸易类型名称" />
+  <field key="derived.signingTypeName" type="TEXT" source="sys_dictionary_item.name，签约类型名称" />
+  <field key="derived.commissionBasisName" type="TEXT" source="sys_dictionary_item.name，付佣依据名称" />
+  <field key="derived.timingName" type="TEXT" source="sys_dictionary_item.name，结算时点名称" />
+  <field key="derived.paymentMethodName" type="TEXT" source="sys_dictionary_item.name，付款方式名称" />
+  <field key="derived.dueDateBasisName" type="TEXT" source="sys_dictionary_item.name，到期依据名称" />
+  <field key="derived.createdByName" type="TEXT" source="sys_account.display_name，创建账号名称" />
+  <field key="derived.updatedByName" type="TEXT" source="sys_account.display_name，最后修改账号名称" />
+
+  <!-- ===================== 请求入参视图 ===================== -->
+  <view name="inDraft">
+    <bind path="agreementNo" field="agreement.agreementNo" />
+    <bind path="agreementType" field="agreement.agreementType" />
+    <bind path="counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="agreementNature" field="rev.agreementNature" />
+    <bind path="tradeType" field="rev.tradeType" />
+    <bind path="signingType" field="rev.signingType" />
+    <bind path="companyId" field="rev.companyId" />
+    <bind path="departmentId" field="rev.departmentId" />
+    <bind path="staffId" field="rev.staffId" />
+    <bind path="accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="counterpartyId" field="rev.counterpartyId" />
+    <bind path="supplierId" field="rev.supplierId" />
+    <bind path="customerId" field="rev.customerId" />
+    <bind path="signingDate" field="rev.signingDate" />
+    <bind path="signingPlace" field="rev.signingPlace" />
+    <bind path="bidNo" field="rev.bidNo" />
+    <bind path="effectiveDate" field="rev.effectiveDate" />
+    <bind path="expiryDate" field="rev.expiryDate" />
+    <bind path="currency" field="rev.currency" />
+    <bind path="localRate" field="rev.localRate" />
+    <bind path="report1Rate" field="rev.report1Rate" />
+    <bind path="report2Rate" field="rev.report2Rate" />
+    <bind path="commissionCurrency" field="rev.commissionCurrency" />
+    <bind path="commissionBasis" field="rev.commissionBasis" />
+    <bind path="commissionRate" field="rev.commissionRate" />
+    <bind path="commissionPartyId" field="rev.commissionPartyId" />
+    <bind path="remark" field="rev.remark" />
+    <bind path="changeReason" field="rev.changeReason" />
+    <bind path="lines.lineKey" field="line.lineKey" />
+    <bind path="lines.productId" field="line.productId" />
+    <bind path="lines.unitId" field="line.unitId" />
+    <bind path="lines.quantity" field="line.quantity" />
+    <bind path="lines.customerId" field="line.customerId" />
+    <bind path="lines.purchaseUnitPrice" field="line.purchaseUnitPrice" />
+    <bind path="lines.purchaseTaxRate" field="line.purchaseTaxRate" />
+    <bind path="lines.salesUnitPrice" field="line.salesUnitPrice" />
+    <bind path="lines.salesTaxRate" field="line.salesTaxRate" />
+    <bind path="lines.remark" field="line.remark" />
+    <bind path="settlements.side" field="settlement.side" />
+    <bind path="settlements.timing" field="settlement.timing" />
+    <bind path="settlements.paymentMethod" field="settlement.paymentMethod" />
+    <bind path="settlements.dueDateBasis" field="settlement.dueDateBasis" />
+    <bind path="settlements.termDays" field="settlement.termDays" />
+    <bind path="settlements.expectedDate" field="settlement.expectedDate" />
+    <bind path="settlements.ratio" field="settlement.ratio" />
+    <bind path="settlements.remark" field="settlement.remark" />
+    <bind path="terms.termLevel" field="term.termLevel" />
+    <bind path="terms.termNo" field="term.termNo" />
+    <bind path="terms.title" field="term.title" />
+    <bind path="terms.content" field="term.content" />
+  </view>
+
+  <view name="inVersion">
+    <bind path="version" field="agreement.version" />
+  </view>
+
+  <view name="inTerminate">
+    <bind path="version" field="agreement.version" />
+    <bind path="terminationDate" field="agreement.terminationDate" />
+    <bind path="reason" field="agreement.terminationReason" />
+  </view>
+
+  <!-- ===================== 响应出参视图 ===================== -->
+  <view name="outId">
+    <bind path="id" field="agreement.id" />
+  </view>
+
+  <view name="outChangeId">
+    <bind path="workingRevisionId" field="agreement.workingRevisionId" />
+  </view>
+
+  <view name="outList">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="rows.id" field="agreement.id" />
+    <bind path="rows.agreementNo" field="agreement.agreementNo" />
+    <bind path="rows.agreementType" field="agreement.agreementType" />
+    <bind path="rows.status" field="agreement.status" />
+    <bind path="rows.pendingAction" field="agreement.pendingAction" />
+    <bind path="rows.approvalState" field="agreement.approvalState" />
+    <bind path="rows.revisionNo" field="agreement.revisionNo" />
+    <bind path="rows.version" field="agreement.version" />
+    <bind path="rows.approvalRound" field="agreement.approvalRound" />
+    <bind path="rows.approvalInstanceId" field="agreement.approvalInstanceId" />
+    <bind path="rows.terminationDate" field="agreement.terminationDate" />
+    <bind path="rows.terminationReason" field="agreement.terminationReason" />
+    <bind path="rows.firstEffectiveAt" field="agreement.firstEffectiveAt" />
+    <bind path="rows.currentEffectiveAt" field="agreement.currentEffectiveAt" />
+    <bind path="rows.companyId" field="agreement.companyId" />
+    <bind path="rows.companyName" field="derived.companyName" />
+    <bind path="rows.departmentId" field="agreement.departmentId" />
+    <bind path="rows.departmentName" field="derived.departmentName" />
+    <bind path="rows.staffId" field="agreement.staffId" />
+    <bind path="rows.staffName" field="derived.staffName" />
+    <bind path="rows.currentRevisionId" field="agreement.currentRevisionId" />
+    <bind path="rows.workingRevisionId" field="agreement.workingRevisionId" />
+    <bind path="rows.counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="rows.counterpartyId" field="rev.counterpartyId" />
+    <bind path="rows.counterpartyName" field="derived.counterpartyName" />
+    <bind path="rows.effectiveDate" field="rev.effectiveDate" />
+    <bind path="rows.expiryDate" field="rev.expiryDate" />
+    <bind path="rows.currency" field="rev.currency" />
+    <bind path="rows.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="rows.salesAmount" field="rev.salesAmount" />
+    <bind path="rows.createdBy" field="agreement.createdBy" />
+    <bind path="rows.createdByName" field="derived.createdByName" />
+    <bind path="rows.createdAt" field="agreement.createdAt" />
+    <bind path="rows.updatedBy" field="agreement.updatedBy" />
+    <bind path="rows.updatedByName" field="derived.updatedByName" />
+    <bind path="rows.updatedAt" field="agreement.updatedAt" />
+  </view>
+
+  <view name="outReferencePage">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="rows.agreementId" field="agreement.id" />
+    <bind path="rows.agreementNo" field="agreement.agreementNo" />
+    <bind path="rows.agreementType" field="agreement.agreementType" />
+    <bind path="rows.revisionNo" field="agreement.revisionNo" />
+    <bind path="rows.counterpartyId" field="rev.counterpartyId" />
+    <bind path="rows.supplierId" field="rev.supplierId" />
+    <bind path="rows.customerId" field="rev.customerId" />
+    <bind path="rows.companyId" field="agreement.companyId" />
+    <bind path="rows.currency" field="rev.currency" />
+    <bind path="rows.effectiveDate" field="rev.effectiveDate" />
+    <bind path="rows.expiryDate" field="rev.expiryDate" />
+  </view>
+
+  <view name="outRevisions">
+    <bind path="id" field="rev.id" />
+    <bind path="revisionNo" field="rev.revisionNo" />
+    <bind path="revisionStatus" field="rev.revisionStatus" />
+    <bind path="effectiveAt" field="rev.effectiveAt" />
+    <bind path="changeReason" field="rev.changeReason" />
+    <bind path="companyId" field="rev.companyId" />
+    <bind path="companyName" field="derived.companyName" />
+    <bind path="departmentId" field="rev.departmentId" />
+    <bind path="departmentName" field="derived.departmentName" />
+    <bind path="staffId" field="rev.staffId" />
+    <bind path="staffName" field="derived.staffName" />
+    <bind path="accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="agreementNature" field="rev.agreementNature" />
+    <bind path="agreementNatureName" field="derived.agreementNatureName" />
+    <bind path="tradeType" field="rev.tradeType" />
+    <bind path="tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="signingType" field="rev.signingType" />
+    <bind path="signingTypeName" field="derived.signingTypeName" />
+    <bind path="commissionBasis" field="rev.commissionBasis" />
+    <bind path="commissionBasisName" field="derived.commissionBasisName" />
+    <bind path="createdBy" field="rev.createdBy" />
+    <bind path="createdByName" field="derived.createdByName" />
+    <bind path="createdAt" field="rev.createdAt" />
+    <bind path="updatedBy" field="rev.updatedBy" />
+    <bind path="updatedByName" field="derived.updatedByName" />
+    <bind path="updatedAt" field="rev.updatedAt" />
+  </view>
+
+  <view name="outApprovals">
+    <bind path="id" field="approval.id" />
+    <bind path="roundNo" field="approval.roundNo" />
+    <bind path="purpose" field="approval.purpose" />
+    <bind path="instanceId" field="approval.instanceId" />
+    <bind path="result" field="approval.result" />
+    <bind path="submittedAt" field="approval.submittedAt" />
+    <bind path="completedAt" field="approval.completedAt" />
+  </view>
+
+  <view name="outRevision">
+    <bind path="header.id" field="rev.id" />
+    <bind path="header.revisionNo" field="rev.revisionNo" />
+    <bind path="header.revisionKind" field="rev.revisionKind" />
+    <bind path="header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="header.changeReason" field="rev.changeReason" />
+    <bind path="header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="header.counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="header.agreementNature" field="rev.agreementNature" />
+    <bind path="header.agreementNatureName" field="derived.agreementNatureName" />
+    <bind path="header.tradeType" field="rev.tradeType" />
+    <bind path="header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="header.signingType" field="rev.signingType" />
+    <bind path="header.signingTypeName" field="derived.signingTypeName" />
+    <bind path="header.signingDate" field="rev.signingDate" />
+    <bind path="header.signingPlace" field="rev.signingPlace" />
+    <bind path="header.bidNo" field="rev.bidNo" />
+    <bind path="header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="header.expiryDate" field="rev.expiryDate" />
+    <bind path="header.currency" field="rev.currency" />
+    <bind path="header.localCurrency" field="rev.localCurrency" />
+    <bind path="header.localRate" field="rev.localRate" />
+    <bind path="header.report1Currency" field="rev.report1Currency" />
+    <bind path="header.report2Currency" field="rev.report2Currency" />
+    <bind path="header.report1Rate" field="rev.report1Rate" />
+    <bind path="header.report2Rate" field="rev.report2Rate" />
+    <bind path="header.commissionCurrency" field="rev.commissionCurrency" />
+    <bind path="header.commissionBasis" field="rev.commissionBasis" />
+    <bind path="header.commissionBasisName" field="derived.commissionBasisName" />
+    <bind path="header.commissionRate" field="rev.commissionRate" />
+    <bind path="header.commissionPartyId" field="rev.commissionPartyId" />
+    <bind path="header.commissionPartyName" field="derived.commissionPartyName" />
+    <bind path="header.remark" field="rev.remark" />
+    <bind path="header.companyId" field="rev.companyId" />
+    <bind path="header.companyName" field="derived.companyName" />
+    <bind path="header.departmentId" field="rev.departmentId" />
+    <bind path="header.departmentName" field="derived.departmentName" />
+    <bind path="header.staffId" field="rev.staffId" />
+    <bind path="header.staffName" field="derived.staffName" />
+    <bind path="header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="header.counterpartyId" field="rev.counterpartyId" />
+    <bind path="header.counterpartyName" field="derived.counterpartyName" />
+    <bind path="header.supplierId" field="rev.supplierId" />
+    <bind path="header.supplierName" field="derived.supplierName" />
+    <bind path="header.customerId" field="rev.customerId" />
+    <bind path="header.customerName" field="derived.customerName" />
+    <bind path="header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="header.salesAmount" field="rev.salesAmount" />
+    <bind path="header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="header.createdBy" field="rev.createdBy" />
+    <bind path="header.createdByName" field="derived.createdByName" />
+    <bind path="header.createdAt" field="rev.createdAt" />
+    <bind path="header.updatedBy" field="rev.updatedBy" />
+    <bind path="header.updatedByName" field="derived.updatedByName" />
+    <bind path="header.updatedAt" field="rev.updatedAt" />
+
+    <bind path="lines.id" field="line.id" />
+    <bind path="lines.lineKey" field="line.lineKey" />
+    <bind path="lines.productId" field="line.productId" />
+    <bind path="lines.productName" field="derived.productName" />
+    <bind path="lines.unitId" field="line.unitId" />
+    <bind path="lines.unitName" field="derived.unitName" />
+    <bind path="lines.quantity" field="line.quantity" />
+    <bind path="lines.customerId" field="line.customerId" />
+    <bind path="lines.customerName" field="derived.customerName" />
+    <bind path="lines.inheritsCustomer" field="line.inheritsCustomer" />
+    <bind path="lines.purchaseUnitPrice" field="line.purchaseUnitPrice" />
+    <bind path="lines.purchaseTaxRate" field="line.purchaseTaxRate" />
+    <bind path="lines.salesUnitPrice" field="line.salesUnitPrice" />
+    <bind path="lines.salesTaxRate" field="line.salesTaxRate" />
+    <bind path="lines.remark" field="line.remark" />
+
+    <bind path="settlements.id" field="settlement.id" />
+    <bind path="settlements.side" field="settlement.side" />
+    <bind path="settlements.timing" field="settlement.timing" />
+    <bind path="settlements.timingName" field="derived.timingName" />
+    <bind path="settlements.paymentMethod" field="settlement.paymentMethod" />
+    <bind path="settlements.paymentMethodName" field="derived.paymentMethodName" />
+    <bind path="settlements.dueDateBasis" field="settlement.dueDateBasis" />
+    <bind path="settlements.dueDateBasisName" field="derived.dueDateBasisName" />
+    <bind path="settlements.termDays" field="settlement.termDays" />
+    <bind path="settlements.expectedDate" field="settlement.expectedDate" />
+    <bind path="settlements.ratio" field="settlement.ratio" />
+    <bind path="settlements.amount" field="settlement.amount" />
+    <bind path="settlements.localAmount" field="settlement.localAmount" />
+    <bind path="settlements.report1Amount" field="settlement.report1Amount" />
+    <bind path="settlements.report2Amount" field="settlement.report2Amount" />
+    <bind path="settlements.remark" field="settlement.remark" />
+
+    <bind path="terms.id" field="term.id" />
+    <bind path="terms.termLevel" field="term.termLevel" />
+    <bind path="terms.termNo" field="term.termNo" />
+    <bind path="terms.title" field="term.title" />
+    <bind path="terms.content" field="term.content" />
+  </view>
+
+  <view name="outDetail">
+    <bind path="header.id" field="agreement.id" />
+    <bind path="header.agreementNo" field="agreement.agreementNo" />
+    <bind path="header.agreementType" field="agreement.agreementType" />
+    <bind path="header.status" field="agreement.status" />
+    <bind path="header.pendingAction" field="agreement.pendingAction" />
+    <bind path="header.approvalState" field="agreement.approvalState" />
+    <bind path="header.revisionNo" field="agreement.revisionNo" />
+    <bind path="header.version" field="agreement.version" />
+    <bind path="header.approvalRound" field="agreement.approvalRound" />
+    <bind path="header.approvalInstanceId" field="agreement.approvalInstanceId" />
+    <bind path="header.terminationDate" field="agreement.terminationDate" />
+    <bind path="header.terminationReason" field="agreement.terminationReason" />
+    <bind path="header.firstEffectiveAt" field="agreement.firstEffectiveAt" />
+    <bind path="header.currentEffectiveAt" field="agreement.currentEffectiveAt" />
+    <bind path="header.companyId" field="agreement.companyId" />
+    <bind path="header.companyName" field="derived.companyName" />
+    <bind path="header.departmentId" field="agreement.departmentId" />
+    <bind path="header.departmentName" field="derived.departmentName" />
+    <bind path="header.staffId" field="agreement.staffId" />
+    <bind path="header.staffName" field="derived.staffName" />
+    <bind path="header.currentRevisionId" field="agreement.currentRevisionId" />
+    <bind path="header.workingRevisionId" field="agreement.workingRevisionId" />
+    <bind path="header.counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="header.counterpartyId" field="rev.counterpartyId" />
+    <bind path="header.counterpartyName" field="derived.counterpartyName" />
+    <bind path="header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="header.expiryDate" field="rev.expiryDate" />
+    <bind path="header.currency" field="rev.currency" />
+    <bind path="header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="header.salesAmount" field="rev.salesAmount" />
+    <bind path="header.createdBy" field="agreement.createdBy" />
+    <bind path="header.createdByName" field="derived.createdByName" />
+    <bind path="header.createdAt" field="agreement.createdAt" />
+    <bind path="header.updatedBy" field="agreement.updatedBy" />
+    <bind path="header.updatedByName" field="derived.updatedByName" />
+    <bind path="header.updatedAt" field="agreement.updatedAt" />
+
+    <!-- current revision -->
+    <bind path="current.header.id" field="rev.id" />
+    <bind path="current.header.revisionNo" field="rev.revisionNo" />
+    <bind path="current.header.revisionKind" field="rev.revisionKind" />
+    <bind path="current.header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="current.header.changeReason" field="rev.changeReason" />
+    <bind path="current.header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="current.header.counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="current.header.agreementNature" field="rev.agreementNature" />
+    <bind path="current.header.agreementNatureName" field="derived.agreementNatureName" />
+    <bind path="current.header.tradeType" field="rev.tradeType" />
+    <bind path="current.header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="current.header.signingType" field="rev.signingType" />
+    <bind path="current.header.signingTypeName" field="derived.signingTypeName" />
+    <bind path="current.header.signingDate" field="rev.signingDate" />
+    <bind path="current.header.signingPlace" field="rev.signingPlace" />
+    <bind path="current.header.bidNo" field="rev.bidNo" />
+    <bind path="current.header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="current.header.expiryDate" field="rev.expiryDate" />
+    <bind path="current.header.currency" field="rev.currency" />
+    <bind path="current.header.localCurrency" field="rev.localCurrency" />
+    <bind path="current.header.localRate" field="rev.localRate" />
+    <bind path="current.header.report1Currency" field="rev.report1Currency" />
+    <bind path="current.header.report2Currency" field="rev.report2Currency" />
+    <bind path="current.header.report1Rate" field="rev.report1Rate" />
+    <bind path="current.header.report2Rate" field="rev.report2Rate" />
+    <bind path="current.header.commissionCurrency" field="rev.commissionCurrency" />
+    <bind path="current.header.commissionBasis" field="rev.commissionBasis" />
+    <bind path="current.header.commissionBasisName" field="derived.commissionBasisName" />
+    <bind path="current.header.commissionRate" field="rev.commissionRate" />
+    <bind path="current.header.commissionPartyId" field="rev.commissionPartyId" />
+    <bind path="current.header.commissionPartyName" field="derived.commissionPartyName" />
+    <bind path="current.header.remark" field="rev.remark" />
+    <bind path="current.header.companyId" field="rev.companyId" />
+    <bind path="current.header.companyName" field="derived.companyName" />
+    <bind path="current.header.departmentId" field="rev.departmentId" />
+    <bind path="current.header.departmentName" field="derived.departmentName" />
+    <bind path="current.header.staffId" field="rev.staffId" />
+    <bind path="current.header.staffName" field="derived.staffName" />
+    <bind path="current.header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="current.header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="current.header.counterpartyId" field="rev.counterpartyId" />
+    <bind path="current.header.counterpartyName" field="derived.counterpartyName" />
+    <bind path="current.header.supplierId" field="rev.supplierId" />
+    <bind path="current.header.supplierName" field="derived.supplierName" />
+    <bind path="current.header.customerId" field="rev.customerId" />
+    <bind path="current.header.customerName" field="derived.customerName" />
+    <bind path="current.header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="current.header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="current.header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="current.header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="current.header.salesAmount" field="rev.salesAmount" />
+    <bind path="current.header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="current.header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="current.header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="current.header.createdBy" field="rev.createdBy" />
+    <bind path="current.header.createdByName" field="derived.createdByName" />
+    <bind path="current.header.createdAt" field="rev.createdAt" />
+    <bind path="current.header.updatedBy" field="rev.updatedBy" />
+    <bind path="current.header.updatedByName" field="derived.updatedByName" />
+    <bind path="current.header.updatedAt" field="rev.updatedAt" />
+
+    <bind path="current.lines.id" field="line.id" />
+    <bind path="current.lines.lineKey" field="line.lineKey" />
+    <bind path="current.lines.productId" field="line.productId" />
+    <bind path="current.lines.productName" field="derived.productName" />
+    <bind path="current.lines.unitId" field="line.unitId" />
+    <bind path="current.lines.unitName" field="derived.unitName" />
+    <bind path="current.lines.quantity" field="line.quantity" />
+    <bind path="current.lines.customerId" field="line.customerId" />
+    <bind path="current.lines.customerName" field="derived.customerName" />
+    <bind path="current.lines.inheritsCustomer" field="line.inheritsCustomer" />
+    <bind path="current.lines.purchaseUnitPrice" field="line.purchaseUnitPrice" />
+    <bind path="current.lines.purchaseTaxRate" field="line.purchaseTaxRate" />
+    <bind path="current.lines.salesUnitPrice" field="line.salesUnitPrice" />
+    <bind path="current.lines.salesTaxRate" field="line.salesTaxRate" />
+    <bind path="current.lines.remark" field="line.remark" />
+
+    <bind path="current.settlements.id" field="settlement.id" />
+    <bind path="current.settlements.side" field="settlement.side" />
+    <bind path="current.settlements.timing" field="settlement.timing" />
+    <bind path="current.settlements.timingName" field="derived.timingName" />
+    <bind path="current.settlements.paymentMethod" field="settlement.paymentMethod" />
+    <bind path="current.settlements.paymentMethodName" field="derived.paymentMethodName" />
+    <bind path="current.settlements.dueDateBasis" field="settlement.dueDateBasis" />
+    <bind path="current.settlements.dueDateBasisName" field="derived.dueDateBasisName" />
+    <bind path="current.settlements.termDays" field="settlement.termDays" />
+    <bind path="current.settlements.expectedDate" field="settlement.expectedDate" />
+    <bind path="current.settlements.ratio" field="settlement.ratio" />
+    <bind path="current.settlements.amount" field="settlement.amount" />
+    <bind path="current.settlements.localAmount" field="settlement.localAmount" />
+    <bind path="current.settlements.report1Amount" field="settlement.report1Amount" />
+    <bind path="current.settlements.report2Amount" field="settlement.report2Amount" />
+    <bind path="current.settlements.remark" field="settlement.remark" />
+
+    <bind path="current.terms.id" field="term.id" />
+    <bind path="current.terms.termLevel" field="term.termLevel" />
+    <bind path="current.terms.termNo" field="term.termNo" />
+    <bind path="current.terms.title" field="term.title" />
+    <bind path="current.terms.content" field="term.content" />
+
+    <!-- working revision -->
+    <bind path="working.header.id" field="rev.id" />
+    <bind path="working.header.revisionNo" field="rev.revisionNo" />
+    <bind path="working.header.revisionKind" field="rev.revisionKind" />
+    <bind path="working.header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="working.header.changeReason" field="rev.changeReason" />
+    <bind path="working.header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="working.header.counterAgreementNo" field="rev.counterAgreementNo" />
+    <bind path="working.header.agreementNature" field="rev.agreementNature" />
+    <bind path="working.header.agreementNatureName" field="derived.agreementNatureName" />
+    <bind path="working.header.tradeType" field="rev.tradeType" />
+    <bind path="working.header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="working.header.signingType" field="rev.signingType" />
+    <bind path="working.header.signingTypeName" field="derived.signingTypeName" />
+    <bind path="working.header.signingDate" field="rev.signingDate" />
+    <bind path="working.header.signingPlace" field="rev.signingPlace" />
+    <bind path="working.header.bidNo" field="rev.bidNo" />
+    <bind path="working.header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="working.header.expiryDate" field="rev.expiryDate" />
+    <bind path="working.header.currency" field="rev.currency" />
+    <bind path="working.header.localCurrency" field="rev.localCurrency" />
+    <bind path="working.header.localRate" field="rev.localRate" />
+    <bind path="working.header.report1Currency" field="rev.report1Currency" />
+    <bind path="working.header.report2Currency" field="rev.report2Currency" />
+    <bind path="working.header.report1Rate" field="rev.report1Rate" />
+    <bind path="working.header.report2Rate" field="rev.report2Rate" />
+    <bind path="working.header.commissionCurrency" field="rev.commissionCurrency" />
+    <bind path="working.header.commissionBasis" field="rev.commissionBasis" />
+    <bind path="working.header.commissionBasisName" field="derived.commissionBasisName" />
+    <bind path="working.header.commissionRate" field="rev.commissionRate" />
+    <bind path="working.header.commissionPartyId" field="rev.commissionPartyId" />
+    <bind path="working.header.commissionPartyName" field="derived.commissionPartyName" />
+    <bind path="working.header.remark" field="rev.remark" />
+    <bind path="working.header.companyId" field="rev.companyId" />
+    <bind path="working.header.companyName" field="derived.companyName" />
+    <bind path="working.header.departmentId" field="rev.departmentId" />
+    <bind path="working.header.departmentName" field="derived.departmentName" />
+    <bind path="working.header.staffId" field="rev.staffId" />
+    <bind path="working.header.staffName" field="derived.staffName" />
+    <bind path="working.header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="working.header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="working.header.counterpartyId" field="rev.counterpartyId" />
+    <bind path="working.header.counterpartyName" field="derived.counterpartyName" />
+    <bind path="working.header.supplierId" field="rev.supplierId" />
+    <bind path="working.header.supplierName" field="derived.supplierName" />
+    <bind path="working.header.customerId" field="rev.customerId" />
+    <bind path="working.header.customerName" field="derived.customerName" />
+    <bind path="working.header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="working.header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="working.header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="working.header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="working.header.salesAmount" field="rev.salesAmount" />
+    <bind path="working.header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="working.header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="working.header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="working.header.createdBy" field="rev.createdBy" />
+    <bind path="working.header.createdByName" field="derived.createdByName" />
+    <bind path="working.header.createdAt" field="rev.createdAt" />
+    <bind path="working.header.updatedBy" field="rev.updatedBy" />
+    <bind path="working.header.updatedByName" field="derived.updatedByName" />
+    <bind path="working.header.updatedAt" field="rev.updatedAt" />
+
+    <bind path="working.lines.id" field="line.id" />
+    <bind path="working.lines.lineKey" field="line.lineKey" />
+    <bind path="working.lines.productId" field="line.productId" />
+    <bind path="working.lines.productName" field="derived.productName" />
+    <bind path="working.lines.unitId" field="line.unitId" />
+    <bind path="working.lines.unitName" field="derived.unitName" />
+    <bind path="working.lines.quantity" field="line.quantity" />
+    <bind path="working.lines.customerId" field="line.customerId" />
+    <bind path="working.lines.customerName" field="derived.customerName" />
+    <bind path="working.lines.inheritsCustomer" field="line.inheritsCustomer" />
+    <bind path="working.lines.purchaseUnitPrice" field="line.purchaseUnitPrice" />
+    <bind path="working.lines.purchaseTaxRate" field="line.purchaseTaxRate" />
+    <bind path="working.lines.salesUnitPrice" field="line.salesUnitPrice" />
+    <bind path="working.lines.salesTaxRate" field="line.salesTaxRate" />
+    <bind path="working.lines.remark" field="line.remark" />
+
+    <bind path="working.settlements.id" field="settlement.id" />
+    <bind path="working.settlements.side" field="settlement.side" />
+    <bind path="working.settlements.timing" field="settlement.timing" />
+    <bind path="working.settlements.timingName" field="derived.timingName" />
+    <bind path="working.settlements.paymentMethod" field="settlement.paymentMethod" />
+    <bind path="working.settlements.paymentMethodName" field="derived.paymentMethodName" />
+    <bind path="working.settlements.dueDateBasis" field="settlement.dueDateBasis" />
+    <bind path="working.settlements.dueDateBasisName" field="derived.dueDateBasisName" />
+    <bind path="working.settlements.termDays" field="settlement.termDays" />
+    <bind path="working.settlements.expectedDate" field="settlement.expectedDate" />
+    <bind path="working.settlements.ratio" field="settlement.ratio" />
+    <bind path="working.settlements.amount" field="settlement.amount" />
+    <bind path="working.settlements.localAmount" field="settlement.localAmount" />
+    <bind path="working.settlements.report1Amount" field="settlement.report1Amount" />
+    <bind path="working.settlements.report2Amount" field="settlement.report2Amount" />
+    <bind path="working.settlements.remark" field="settlement.remark" />
+
+    <bind path="working.terms.id" field="term.id" />
+    <bind path="working.terms.termLevel" field="term.termLevel" />
+    <bind path="working.terms.termNo" field="term.termNo" />
+    <bind path="working.terms.title" field="term.title" />
+    <bind path="working.terms.content" field="term.content" />
+  </view>
+
+  <!-- ===================== 端点路由（14 HTTP + 1 定时任务） ===================== -->
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#references" operation="reference" output="outReferencePage" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#list" operation="list" output="outList" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#detail" operation="list" output="outDetail" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#revisions" operation="list" output="outRevisions" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#revision" operation="list" output="outRevision" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#approvals" operation="list" output="outApprovals" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#delete" operation="delete" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#create" operation="create" input="inDraft" output="outId" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#update" operation="update" input="inDraft" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#submit" operation="submit" input="inVersion" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#change" operation="change" input="inVersion" output="outChangeId" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#discardChange" operation="discardChange" input="inVersion" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#submitChange" operation="submitChange" input="inVersion" />
+  <route handler="com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#terminate" operation="terminate" input="inTerminate" />
+  <route handler="scheduled:expire" operation="expire" />
+</object>

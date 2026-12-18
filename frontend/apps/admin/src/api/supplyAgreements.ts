@@ -81,6 +81,7 @@ export interface AgreementDraftInput {
   companyId?: string;
   departmentId?: string;
   staffId?: string;
+  accountingGroupId?: string;
   counterpartyId?: string;
   supplierId?: string;
   customerId?: string;
@@ -108,11 +109,16 @@ export interface AgreementDraftInput {
 const root = "/api/supply-agreements";
 const item = (id: string) => root + "/" + encodeURIComponent(id);
 
+/** 获取当前会话 CSRF 请求头；所有状态变更请求（含 DELETE）均须携带。 */
+async function csrfHeaders(): Promise<Record<string, string>> {
+  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
+  return { [csrf.headerName]: csrf.token };
+}
+
 /** 所有写入取当前会话 CSRF；失败不自动重放，同一用户命令重试时复用原幂等键。 */
 async function write<T>(method: "post" | "put", url: string, data: unknown, requestId: string): Promise<T> {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
   return http.request<T>(method, url, {
-    data, headers: { [csrf.headerName]: csrf.token, "Idempotency-Key": requestId }
+    data, headers: { ...(await csrfHeaders()), "Idempotency-Key": requestId }
   });
 }
 
@@ -135,9 +141,9 @@ export const supplyAgreements = {
   revision(id: string, revisionNo: number) {
     return http.request<AgreementRevision>("get", item(id) + "/revisions/" + String(revisionNo));
   },
-  /** 请求删除已确认的草稿；服务端复核当前记录权限、状态和乐观版本。 */
-  deleteDraft(id: string, version: number) {
-    return http.request<void>("delete", item(id), { params: { version } });
+  /** 请求删除已确认的草稿；携带 CSRF 凭据并由服务端复核当前记录权限、状态和乐观版本。 */
+  async deleteDraft(id: string, version: number) {
+    return http.request<void>("delete", item(id), { params: { version }, headers: await csrfHeaders() });
   },
   /** 读取当前主体获准查看的审批轮次。 */
   approvals(id: string) {

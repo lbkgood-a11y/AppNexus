@@ -34,11 +34,14 @@ public interface AgreementApprovalMapper {
     @Select("<script> SELECT " + AgreementQueryMapper.HEAD + """
             , a.approval_round approvalRound, a.approval_instance_id approvalInstanceId,
             a.approval_delivery_id approvalDeliveryId, BIN_TO_UUID(a.approval_applicant_id) approvalApplicantId,
+            cur.basis_version approvalBasisVersion,
             r.currency, r.effective_date effectiveDate, r.expiry_date expiryDate, r.change_reason changeReason,
             r.purchase_amount purchaseAmount, r.sales_amount salesAmount,
             BIN_TO_UUID(r.company_id) revisionCompanyId, BIN_TO_UUID(r.department_id) revisionDepartmentId,
             BIN_TO_UUID(r.staff_id) revisionStaffId, UTC_TIMESTAMP(6) databaseNow
             FROM agr_agreement a
+            JOIN agr_agreement_approval cur ON cur.tenant_id = a.tenant_id AND cur.agreement_id = a.id
+             AND cur.round_no = a.approval_round
             JOIN agr_agreement_revision r ON r.tenant_id = a.tenant_id AND r.agreement_id = a.id
              AND r.id = COALESCE(a.working_revision_id, a.current_revision_id)
             WHERE a.tenant_id = UUID_TO_BIN(#{tenant}) AND a.id = UUID_TO_BIN(#{id}) AND a.approval_state IS NOT NULL
@@ -47,25 +50,34 @@ public interface AgreementApprovalMapper {
     Map<String, Object> approval(@Param("tenant") String tenant, @Param("id") String id,
             @Param("lock") boolean lock);
 
-    /** 变更通过时封存原生效修订；必须先于新修订生效，以满足生效修订唯一约束。 */
+    /** 变更通过时封存原生效修订；必须先于新修订生效，以满足生效修订唯一约束，并复核协议头当前申请人。 */
     @GuardedScope(tenant = "tenant", serviceOperation = "system.supplychain.agreement.approval", serviceKeys = {"id", "actor"})
     @Update("UPDATE agr_agreement_revision SET revision_status = 'SUPERSEDED', updated_by = NULL,"
-            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'EFFECTIVE'")
+            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'EFFECTIVE'"
+            + " AND EXISTS (SELECT 1 FROM agr_agreement h WHERE h.tenant_id = UUID_TO_BIN(#{tenant})"
+            + " AND h.id = UUID_TO_BIN(#{id}) AND h.approval_applicant_id = UUID_TO_BIN(#{actor})"
+            + " AND h.approval_state = 'SUBMITTED')")
     int supersede(@Param("tenant") String tenant, @Param("id") String id, @Param("actor") String actor,
             @Param("revision") String revision);
 
-    /** 驳回或撤回后工作修订回到草稿，可修改后重新提交。 */
+    /** 驳回或撤回后工作修订回到草稿，可修改后重新提交；复核协议头当前申请人与提交态。 */
     @GuardedScope(tenant = "tenant", serviceOperation = "system.supplychain.agreement.approval", serviceKeys = {"id", "actor"})
     @Update("UPDATE agr_agreement_revision SET revision_status = 'DRAFT', updated_by = NULL,"
-            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'SUBMITTED'")
+            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'SUBMITTED'"
+            + " AND EXISTS (SELECT 1 FROM agr_agreement h WHERE h.tenant_id = UUID_TO_BIN(#{tenant})"
+            + " AND h.id = UUID_TO_BIN(#{id}) AND h.approval_applicant_id = UUID_TO_BIN(#{actor})"
+            + " AND h.approval_state = 'SUBMITTED')")
     int rejectRevision(@Param("tenant") String tenant, @Param("id") String id, @Param("actor") String actor,
             @Param("revision") String revision);
 
-    /** 审批通过时工作修订生效并分配版本号；提交和终审时间由数据库生成。 */
+    /** 审批通过时工作修订生效并分配版本号；提交和终审时间由数据库生成，复核协议头当前申请人与提交态。 */
     @GuardedScope(tenant = "tenant", serviceOperation = "system.supplychain.agreement.approval", serviceKeys = {"id", "actor"})
     @Update("UPDATE agr_agreement_revision SET revision_status = 'EFFECTIVE', revision_no = #{revisionNo},"
             + " approved_at = CURRENT_TIMESTAMP(6), effective_at = CURRENT_TIMESTAMP(6), updated_by = NULL,"
-            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'SUBMITTED'")
+            + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + REVISION + " AND revision_status = 'SUBMITTED'"
+            + " AND EXISTS (SELECT 1 FROM agr_agreement h WHERE h.tenant_id = UUID_TO_BIN(#{tenant})"
+            + " AND h.id = UUID_TO_BIN(#{id}) AND h.approval_applicant_id = UUID_TO_BIN(#{actor})"
+            + " AND h.approval_state = 'SUBMITTED')")
     int effectRevision(@Param("tenant") String tenant, @Param("id") String id, @Param("actor") String actor,
             @Param("revision") String revision, @Param("revisionNo") int revisionNo);
 
@@ -104,12 +116,12 @@ public interface AgreementApprovalMapper {
             @Param("terminationDate") LocalDate terminationDate,
             @Param("terminationReason") String terminationReason);
 
-    /** 同一事务登记审批轮次的终态和交付回执；已签发的轮次不再改动。 */
+    /** 同一事务登记审批轮次的终态和交付回执；复核轮次申请人与实例标识，已签发的轮次不再改动。 */
     @GuardedScope(tenant = "tenant", serviceOperation = "system.supplychain.agreement.approval", serviceKeys = {"id", "actor"})
     @Update("UPDATE agr_agreement_approval SET result = #{result}, delivery_id = #{delivery},"
             + " completed_at = CURRENT_TIMESTAMP(6), updated_by = NULL, updated_at = CURRENT_TIMESTAMP(6)"
             + " WHERE" + TENANT + " AND agreement_id = UUID_TO_BIN(#{id}) AND round_no = #{round}"
-            + " AND instance_id = #{instance} AND result IS NULL")
+            + " AND instance_id = #{instance} AND applicant_id = UUID_TO_BIN(#{actor}) AND result IS NULL")
     int finishApproval(@Param("tenant") String tenant, @Param("id") String id, @Param("actor") String actor,
             @Param("round") int round, @Param("instance") String instance, @Param("result") String result,
             @Param("delivery") String delivery);

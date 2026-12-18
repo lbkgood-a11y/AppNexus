@@ -101,6 +101,10 @@ public class MyBatisAgreementLifecycle implements AgreementLifecycle {
         String agreement = id.toString();
         var row = lock(plan, agreement);
         var head = AgreementRows.state(row);
+        gate.authorize(plan, id);
+        if (head.currentRevisionId() == null) {
+            throw stateConflict();
+        }
         var current = mapper.lockRevision(tenant(plan), agreement, head.currentRevisionId().toString());
         if (current == null || !"EFFECTIVE".equals(current.get("revisionStatus"))) {
             throw stateConflict();
@@ -115,7 +119,6 @@ public class MyBatisAgreementLifecycle implements AgreementLifecycle {
         } catch (IllegalArgumentException invalid) {
             throw new AgreementRejection(400, "AGREEMENT_INVALID", "terminationDate", invalid.getMessage());
         }
-        gate.authorize(plan, id);
         freezeAndStart(plan, agreement, version, next, Agreement.Action.TERMINATION, null, "terminate",
                 next.terminationDate(), next.terminationReason(), start);
     }

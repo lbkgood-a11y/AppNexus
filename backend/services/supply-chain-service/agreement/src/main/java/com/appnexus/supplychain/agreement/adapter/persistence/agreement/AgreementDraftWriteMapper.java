@@ -42,6 +42,23 @@ public interface AgreementDraftWriteMapper {
     Map<String, Object> lockRevision(@Param("tenant") String tenant, @Param("id") String id,
             @Param("revision") String revision);
 
+    /**
+     * 读取已锁定工作修订现有明细的跨版本稳定标识，供未显式回传 lineKey 的草稿保存按同商品及有效客户延续原标识。
+     *
+     * @param tenant 可信租户 UUID
+     * @param id 协议 UUID
+     * @param revision 已锁定的工作修订 UUID
+     * @return 现有明细的 lineKey、productId 及有效 customerId
+     */
+    @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = "update")
+    @Select("SELECT BIN_TO_UUID(l.line_key) lineKey, BIN_TO_UUID(l.product_id) productId,"
+            + " BIN_TO_UUID(l.customer_id) customerId FROM agr_agreement_line l"
+            + " JOIN agr_agreement_revision r ON r.tenant_id = l.tenant_id AND r.id = l.revision_id"
+            + " WHERE l.tenant_id = UUID_TO_BIN(#{tenant}) AND r.agreement_id = UUID_TO_BIN(#{id})"
+            + " AND l.revision_id = UUID_TO_BIN(#{revision}) ORDER BY l.sort_order, l.id")
+    java.util.List<Map<String, Object>> existingLineKeys(@Param("tenant") String tenant,
+            @Param("id") String id, @Param("revision") String revision);
+
     /** 首次写入协议头；工作修订指针在修订落库后回填。 */
     @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = "create")
     @Insert("INSERT INTO agr_agreement(tenant_id,id,agreement_no,agreement_type,status,pending_action,approval_round,"
@@ -71,20 +88,21 @@ public interface AgreementDraftWriteMapper {
     @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = "create")
     @Insert("INSERT INTO agr_agreement_revision(tenant_id,id,agreement_id,revision_kind,revision_status,"
             + "counter_agreement_no,agreement_nature,trade_type,signing_type,company_id,department_id,staff_id,"
-            + "counterparty_id,supplier_id,customer_id,signing_date,signing_place,bid_no,effective_date,"
-            + "expiry_date,currency,local_currency,local_rate,report1_currency,report2_currency,report1_rate,"
-            + "report2_rate,commission_currency,commission_basis,commission_rate,commission_party_id,remark,"
-            + "purchase_amount,purchase_local_amount,purchase_report1_amount,purchase_report2_amount,"
+            + "accounting_group_id,counterparty_id,supplier_id,customer_id,signing_date,signing_place,bid_no,"
+            + "effective_date,expiry_date,currency,local_currency,local_rate,report1_currency,report2_currency,"
+            + "report1_rate,report2_rate,commission_currency,commission_basis,commission_rate,commission_party_id,"
+            + "remark,purchase_amount,purchase_local_amount,purchase_report1_amount,purchase_report2_amount,"
             + "sales_amount,sales_local_amount,sales_report1_amount,sales_report2_amount,created_by,updated_by)"
             + " VALUES(UUID_TO_BIN(#{tenant}),UUID_TO_BIN(#{revision}),UUID_TO_BIN(#{id}),'CREATE','DRAFT',"
             + "#{r.counterAgreementNo},#{r.agreementNature},#{r.tradeType},#{r.signingType},"
             + "UUID_TO_BIN(#{r.companyId}),UUID_TO_BIN(#{r.departmentId}),UUID_TO_BIN(#{r.staffId}),"
-            + "UUID_TO_BIN(#{r.counterpartyId}),UUID_TO_BIN(#{r.supplierId}),UUID_TO_BIN(#{r.customerId}),"
-            + "#{r.signingDate},#{r.signingPlace},#{r.bidNo},#{r.effectiveDate},#{r.expiryDate},#{r.currency},"
-            + "#{r.localCurrency},#{r.localRate},#{r.report1Currency},#{r.report2Currency},#{r.report1Rate},"
-            + "#{r.report2Rate},#{r.commissionCurrency},#{r.commissionBasis},#{r.commissionRate},"
-            + "UUID_TO_BIN(#{r.commissionPartyId}),#{r.remark},#{r.purchase.amount},#{r.purchase.localAmount},"
-            + "#{r.purchase.report1Amount},#{r.purchase.report2Amount},#{r.sales.amount},#{r.sales.localAmount},"
+            + "UUID_TO_BIN(#{r.accountingGroupId}),UUID_TO_BIN(#{r.counterpartyId}),UUID_TO_BIN(#{r.supplierId}),"
+            + "UUID_TO_BIN(#{r.customerId}),#{r.signingDate},#{r.signingPlace},#{r.bidNo},#{r.effectiveDate},"
+            + "#{r.expiryDate},#{r.currency},#{r.localCurrency},#{r.localRate},#{r.report1Currency},"
+            + "#{r.report2Currency},#{r.report1Rate},#{r.report2Rate},#{r.commissionCurrency},"
+            + "#{r.commissionBasis},#{r.commissionRate},UUID_TO_BIN(#{r.commissionPartyId}),#{r.remark},"
+            + "#{r.purchase.amount},#{r.purchase.localAmount},#{r.purchase.report1Amount},"
+            + "#{r.purchase.report2Amount},#{r.sales.amount},#{r.sales.localAmount},"
             + "#{r.sales.report1Amount},#{r.sales.report2Amount},UUID_TO_BIN(#{actor}),UUID_TO_BIN(#{actor}))")
     int insertRevision(@Param("tenant") String tenant, @Param("id") String id,
             @Param("revision") String revision, @Param("actor") String actor,
@@ -95,7 +113,8 @@ public interface AgreementDraftWriteMapper {
     @Update("UPDATE agr_agreement_revision SET counter_agreement_no=#{r.counterAgreementNo},"
             + " agreement_nature=#{r.agreementNature}, trade_type=#{r.tradeType}, signing_type=#{r.signingType},"
             + " company_id=UUID_TO_BIN(#{r.companyId}), department_id=UUID_TO_BIN(#{r.departmentId}),"
-            + " staff_id=UUID_TO_BIN(#{r.staffId}), counterparty_id=UUID_TO_BIN(#{r.counterpartyId}),"
+            + " staff_id=UUID_TO_BIN(#{r.staffId}), accounting_group_id=UUID_TO_BIN(#{r.accountingGroupId}),"
+            + " counterparty_id=UUID_TO_BIN(#{r.counterpartyId}),"
             + " supplier_id=UUID_TO_BIN(#{r.supplierId}), customer_id=UUID_TO_BIN(#{r.customerId}),"
             + " signing_date=#{r.signingDate}, signing_place=#{r.signingPlace}, bid_no=#{r.bidNo},"
             + " effective_date=#{r.effectiveDate}, expiry_date=#{r.expiryDate}, currency=#{r.currency},"

@@ -36,7 +36,8 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
             "StorageArea","StorageLocation","Subdivision","Tenant","TenantInvitation","TenantMember","TenantParameter",
             "TenantRole","Warehouse","WorkflowDefinition","WorkflowInstance","WorkflowJob","WorkflowTask",
             "BulkInboundReceipt","BulkWarehouseStockBalance","ManagedAttachment","AttachmentUploadPolicy",
-            "BulkWarehouseReceiptOrder","BulkInboundMeteringOrder","BulkInboundQualityOrder","BulkCommodityTemplate","BulkInboundTask","ErrorMessage")
+            "BulkWarehouseReceiptOrder","BulkInboundMeteringOrder","BulkInboundQualityOrder","BulkCommodityTemplate","BulkInboundTask","ErrorMessage",
+            "SupplyAgreement","AccountingGroup")
         .doesNotContain("AccountProfile","AccountMfa","AccountSession","AccountRoleAssignment",
                 "MemberRoleAssignment","MemberAuthorization","OrganizationLeader","DictionaryItem","RoleAuthorization");
   }
@@ -46,7 +47,8 @@ class ObjectExecutionAssemblyTest extends WorkflowDatabaseTestSupport {
     var expected=Set.of("TenantInvitation","TenantParameter","NavigationMenu","BusinessObject","AuditEvent",
         "PlatformRole","TenantRole","AuthorizationTemplate","PermissionCatalog",
         "Person","OrganizationType","OrganizationRelation","Position","PositionAssignment","BusinessDictionary",
-        "Warehouse","ProductCategory","ProductAttribute","ProductTemplate","ProductUnit",
+        "Warehouse","ProductCategory","ProductAttribute","ProductTemplate","ProductUnit","AccountingGroup",
+        "SupplyAgreement",
         "WorkflowDefinition","WorkflowInstance","WorkflowTask","WorkflowJob",
         "PrintDataContract","PrintDevice","PrintDocument","PrintJob","PrintOutput","PrintScene","PrintTemplate");
     var migrated=providers.stream().map(Provider::descriptor).filter(d->expected.contains(d.objectType())).toList();

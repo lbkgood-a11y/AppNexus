@@ -65,6 +65,7 @@ class OrganizationFieldModelIntegrationTest extends DatabaseTestSupport {
         mvc.perform(post("/api/organization/units").cookie(cookie).with(csrf()).contentType("application/json")
                 .content("{\"name\":\"不得新增\",\"enabled\":true}")).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(?) AND name='不得新增'",Integer.class,tenant)).isZero();
+        legalEntityCurrencyUsesDeclaredFields(tenant);
         String type=create("types",Map.of("code","FIXTURE","name","组织类型"));
         change("types",type,Map.of("name","组织类型二","enabled",true,"version",0));
         String first=unit("ORG1",type),second=unit("ORG2",type);
@@ -78,6 +79,30 @@ class OrganizationFieldModelIntegrationTest extends DatabaseTestSupport {
         jdbc.update("INSERT INTO md_person(id,tenant_id,code,name) VALUES(UUID_TO_BIN(?),UUID_TO_BIN(?),'P1','人员')",person,tenant);
         String assignment=create("assignments",Map.of("personId",person,"positionId",position,"startsAt","2026-01-01T00:00:00Z"));
         change("assignments",assignment,Map.of("endsAt","2027-01-01T00:00:00Z","enabled",true,"version",0));
+    }
+
+    /** 通过真实租户端点验证法人本币可读写，并拒绝客户端自报租户。 */
+    private void legalEntityCurrencyUsesDeclaredFields(String tenant) throws Exception {
+        var legalTypes=jdbc.queryForList("SELECT BIN_TO_UUID(id) FROM tenant_organization_type WHERE tenant_id=UUID_TO_BIN(?) AND code='LEGAL_ENTITY'",String.class,tenant);
+        String type=legalTypes.isEmpty()?create("types",Map.of("code","LEGAL_ENTITY","name","法人组织")):legalTypes.getFirst();
+        var response=mvc.perform(post(ROOT+"units").cookie(cookie).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("typeId",type,"code","LEGAL_TEST","name","法人组织测试","localCurrency","CNY"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.localCurrency").value("CNY"))
+                .andExpect(jsonPath("$.tenantId").doesNotExist()).andReturn().getResponse();
+        String id=json.readTree(response.getContentAsString()).get("id").asString();
+        String query="SELECT local_currency FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(?) AND id=UUID_TO_BIN(?)";
+        var changes=Map.of("name","法人组织测试","enabled",true,"version",0,"localCurrency","EUR");
+        var disallowed=new HashMap<>(changes);
+        disallowed.put("tenantId",UUID.randomUUID().toString());
+        mvc.perform(put(ROOT+"units/"+id).cookie(cookie).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(disallowed))).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject(query,String.class,tenant,id)).isEqualTo("CNY");
+        mvc.perform(put(ROOT+"units/"+id).cookie(cookie).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsString(changes))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.localCurrency").value("EUR"));
+        mvc.perform(get(ROOT+"units").cookie(cookie)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'LEGAL_TEST')].localCurrency",org.hamcrest.Matchers.contains("EUR")));
+        assertThat(jdbc.queryForObject(query,String.class,tenant,id)).isEqualTo("EUR");
     }
 
     private String unit(String code,String type) throws Exception {

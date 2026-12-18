@@ -171,8 +171,8 @@ public final class BusinessObjectService implements BusinessObjectManagement {
 
   /** {@inheritDoc} */
   @Override public Resolution verifyApproval(Context c, String id, String type, String object, long basis,
-      Map<String, String> facts, String purpose, String entry) {
-    return bindings.verifyApproval(c, id, type, object, basis, facts, purpose, entry);
+      Map<String, String> snapshot, String purpose, String entry) {
+    return bindings.verifyApproval(c, id, type, object, basis, snapshot, purpose, entry);
   }
 
   /** {@inheritDoc} */

@@ -83,11 +83,15 @@ export function requestErrorMessage(error: unknown): string {
     if (status !== undefined && status >= 400 && status < 500 && safeOnline?.trim() && !/[{}]/.test(safeOnline)) {
       return safeOnline;
     }
-    for (const namespace of ["errorMessages.errors", "account.validation", "productErrors", "personnel.codes", "masterData.codes", "businessObject.codes",
+    for (const namespace of ["errorMessages.errors", "account.validation", "productErrors", "personnel.codes", "masterData.codes", "supplyAgreement.codes", "businessObject.codes",
       "printing.codes", "workflow.codes", "organization.errors", "administration.errors", "menuManagement.errors",
       "roleManagement.errors", "dictionary.errors"]) {
       const key = namespace + "." + code;
-      if (hasTranslation(key)) return t(key);
+      if (hasTranslation(key)) {
+        const field = body?.field;
+        const safePath = typeof field === "string" && field.length <= 120 && /^[a-zA-Z0-9_.\[\]-]+$/.test(field);
+        return namespace === "supplyAgreement.codes" && safePath ? t(key) + " (" + field + ")" : t(key);
+      }
     }
   }
   return t("account.requestFailed");

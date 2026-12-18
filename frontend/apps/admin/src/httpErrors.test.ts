@@ -8,7 +8,7 @@ vi.mock("axios", async importOriginal => {
   const original = await importOriginal<typeof import("axios")>();
   return { ...original, default: { ...original.default, create: () => ({ request: transport.request }) } };
 });
-vi.mock("@/plugins/i18n", () => ({ i18n: { global: { locale: language, t: (key: string) => key, te: (key: string) => key === "dataContractErrors.DATA_FIELD_TYPE_INVALID" } } }));
+vi.mock("@/plugins/i18n", () => ({ i18n: { global: { locale: language, t: (key: string) => key, te: (key: string) => key === "dataContractErrors.DATA_FIELD_TYPE_INVALID" || key === "supplyAgreement.codes.AGREEMENT_INVALID" } } }));
 vi.mock("@/utils/tenantContext", async () => {
   const { shallowRef } = await import("vue");
   return { currentTenant: shallowRef(), beginTenantWrite: () => transport.finish, reloadTenant: vi.fn() };
@@ -159,6 +159,13 @@ describe("请求异常协议边界", () => {
       return Promise.resolve({ data: ["old"] });
     });
     await expect(http.request("get", "/api/acceptance")).rejects.toSatisfy(Axios.isCancel);
+  });
+  it("供应链协议错误码映射翻译并保留受控字段路径", () => {
+    const error = failure(400, "AGREEMENT_INVALID");
+    error.response!.data = { code: "AGREEMENT_INVALID", field: "lines[0].purchase.taxRate" };
+    expect(requestErrorMessage(error)).toBe("supplyAgreement.codes.AGREEMENT_INVALID (lines[0].purchase.taxRate)");
+    error.response!.data = { code: "AGREEMENT_INVALID", field: "<script>" };
+    expect(requestErrorMessage(error)).toBe("supplyAgreement.codes.AGREEMENT_INVALID");
   });
   it("401即使来自旧租户仍执行会话清理且只发一次请求", async () => {
     currentTenant.value = { tenantId: "a", memberId: "m", name: "A", version: 1 };

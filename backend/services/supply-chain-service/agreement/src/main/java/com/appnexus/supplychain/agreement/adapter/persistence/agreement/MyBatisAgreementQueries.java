@@ -115,9 +115,18 @@ public class MyBatisAgreementQueries implements AgreementQueries, DataAccessExec
                 mapper.terms(tenant, agreement, revision, predicate));
     }
 
-    /** 同一权威计划保护两个侧别及所有折算金额；敏感原文在 HTTP 序列化前移除。 */
+    /** 同一权威计划保护两个侧别及所有折算金额；敏感原文在 HTTP 序列化前移除，SQL DATE 按业务日输出 YYYY-MM-DD。 */
     private static Map<String, Object> project(Map<String, Object> row, AccessPlan plan) {
-        var result = new LinkedHashMap<>(row);
+        var result = new LinkedHashMap<String, Object>(row.size());
+        row.forEach((key, value) -> {
+            if (value instanceof java.sql.Date sqlDate) {
+                result.put(key, sqlDate.toLocalDate().toString());
+            } else if (value instanceof java.time.LocalDate localDate) {
+                result.put(key, localDate.toString());
+            } else {
+                result.put(key, value);
+            }
+        });
         if (hidden(plan, "contractAmount")) {
             AMOUNTS.forEach(result::remove);
         }

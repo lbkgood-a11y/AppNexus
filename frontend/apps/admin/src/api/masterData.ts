@@ -1,8 +1,11 @@
+import { createAccountingGroupApi, type AccountingGroupApi } from "@appnexus/master-data/accounting-group";
 import { executeObjectCommand, issueObjectCode, listCodingOptions } from "./objectExecution";
 import { http } from "@/utils/http";
 import { masterDataOperations, type MasterDataApi, type MasterDataKind } from "@appnexus/master-data";
 /** 固定主数据路径，租户与操作者只由服务端会话确定。 */
 const path=(kind:MasterDataKind,id?:string)=>"/api/master-data/"+kind+(id?"/"+encodeURIComponent(id):"");
+/** 核算组独立 API 适配器；沿用宿主 CSRF 与可信租户上下文。 */
+export const accountingGroupApi: AccountingGroupApi = createAccountingGroupApi(http);
 /** 写入使用当前会话 CSRF；版本防覆盖，重复编码防重复创建，不自动重放写请求。 */
 async function mutate<T>(method:"post"|"put"|"delete",url:string,data:object):Promise<T>{
   const csrf=await http.request<{headerName:string;token:string}>("get","/bff/csrf");

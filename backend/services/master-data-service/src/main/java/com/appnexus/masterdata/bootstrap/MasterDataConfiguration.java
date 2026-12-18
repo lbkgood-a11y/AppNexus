@@ -71,6 +71,7 @@ public class MasterDataConfiguration {
       String tenant=event.tenantId().toString();
       writes.authorizeServiceOperation(event.tenantId(),"organization.type:seed",java.util.List.of(tenant),()->true);
       mapper.seedType(tenant,"LEGAL_ENTITY","法人组织");
+      mapper.seedType(tenant,"ACCOUNTING","核算组织");
     }
   }
   /**
@@ -129,4 +130,30 @@ public class MasterDataConfiguration {
   @Bean public com.appnexus.masterdata.application.product.ProductService productService(AccessAuthorization access,com.appnexus.contracts.operation.OperationPreviewProof proof,com.appnexus.masterdata.application.product.ProductRepository records,com.appnexus.masterdata.application.product.ProductCommandRepository commands,com.appnexus.masterdata.application.product.ProductAggregateRepository aggregates,com.appnexus.masterdata.application.product.ProductListQueries list,com.appnexus.masterdata.application.product.ProductCatalogQueries catalog,com.appnexus.masterdata.application.product.ProductAuthorization authorization,com.appnexus.masterdata.application.product.ProductExecutionTransaction transaction,com.appnexus.masterdata.application.product.ProductContent content,com.appnexus.masterdata.application.product.AttributeRuleContent rules,com.appnexus.masterdata.application.product.ProductCompletenessService completeness){return new com.appnexus.masterdata.application.product.ProductService(access,proof,records,commands,aggregates,list,catalog,authorization,transaction,content,rules,completeness);}
   /** 商品完整性纯应用协调装配，存储只提供事实与状态写入。 */
   @Bean public com.appnexus.masterdata.application.product.ProductCompletenessService productCompleteness(com.appnexus.masterdata.application.product.ProductCompletenessFacts facts,com.appnexus.masterdata.application.product.ProductRepository records){return new com.appnexus.masterdata.application.product.ProductCompletenessService(facts,records);}
+
+  /** 核算组持久化适配器兼数据权限真实执行器。 */
+  @Bean public com.appnexus.masterdata.adapter.persistence.accountinggroup.MyBatisAccountingGroupRepository accountingGroupRepository(
+      com.appnexus.masterdata.adapter.persistence.accountinggroup.AccountingGroupMapper mapper,
+      com.appnexus.masterdata.adapter.persistence.MasterStatusHistoryMapper statusHistoryMapper,
+      com.appnexus.platform.authorization.RowAccessControl rowAccess,
+      com.appnexus.platform.authorization.ScopedWriteGate writes,
+      PlatformTransactionManager manager) {
+    return new com.appnexus.masterdata.adapter.persistence.accountinggroup.MyBatisAccountingGroupRepository(
+        mapper, statusHistoryMapper, rowAccess, writes, manager);
+  }
+
+  /** 核算组领域与组织适配装配；供管理控制层及供应链协议公开端口复用。 */
+  @Bean public com.appnexus.masterdata.application.accountinggroup.AccountingGroupService accountingGroupService(
+      com.appnexus.platform.authorization.AccessPlanning planning,
+      com.appnexus.platform.authorization.RowAccessControl rowAccess,
+      com.appnexus.masterdata.application.accountinggroup.AccountingGroupRepository repo,
+      com.appnexus.masterdata.organization.OrganizationStructure organizations,
+      com.appnexus.masterdata.organization.LegalEntityDirectory legalEntities,
+      com.appnexus.masterdata.application.masterdata.StatusHistoryQuery statusHistory,
+      PlatformTransactionManager manager) {
+    var deptDir = new com.appnexus.masterdata.adapter.integration.accountinggroup.OrganizationDepartmentAdapter(
+        organizations, legalEntities, manager);
+    return new com.appnexus.masterdata.application.accountinggroup.AccountingGroupService(
+        planning, rowAccess, repo, deptDir, statusHistory);
+  }
 }

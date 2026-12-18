@@ -6,12 +6,22 @@ import com.appnexus.contracts.businessobject.BusinessObjectRuntime;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.DedicatedOperations;
 import com.appnexus.contracts.businessobject.InteractionContract;
+import com.appnexus.contracts.businessobject.ObjectFieldModel;
+import com.appnexus.contracts.businessobject.ObjectFieldRoutes;
+import com.appnexus.platform.tenant.TenantAccess;
+import com.appnexus.platform.tenant.VerifiedTenantContext;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementManagement;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementReferences;
+import com.appnexus.supplychain.agreement.api.agreement.ExpireAgreementsUseCase;
+import com.appnexus.supplychain.agreement.api.agreement.ReadAgreementsUseCase;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -19,7 +29,9 @@ import java.util.stream.Stream;
  * SupplyAgreement 的唯一声明。三个菜单共享统一查询、草稿写入、草稿删除、下游引用，
  * 以及提交审批、变更和终止的权限；三种审批用途各声明一个工作流能力，终态由公共审批桥接回写。
  */
-public final class SupplyAgreementDeclaration implements Provider {
+public final class SupplyAgreementDeclaration implements Provider, ObjectFieldRoutes.Provider {
+    private static final ObjectFieldRoutes FIELD_ROUTES =
+            ObjectFieldRoutes.load(SupplyAgreementDeclaration.class, "SupplyAgreement");
     /** 提交新建审批的工作流能力引用，租户按协议类型条件绑定流程。 */
     static final String CREATE_APPROVAL = "supplyAgreementApproval";
     /** 提交变更审批的工作流能力引用。 */
@@ -41,19 +53,119 @@ public final class SupplyAgreementDeclaration implements Provider {
             new Field("effectiveDate", "生效日期", "Effective date", "TEXT", "", false),
             new Field("expiryDate", "失效日期", "Expiry date", "TEXT", "", false));
 
+    /** 审批工作台按原单读取授权后可展示的摘要字段。 */
+    private static final Set<String> SUMMARY_FIELDS = Set.of(
+            "agreementNo", AGREEMENT_TYPE, "counterpartyName", "currency", "effectiveDate", "expiryDate",
+            "contractAmount", "changeReason", "terminationDate", "terminationReason", "lineDetails");
+
     private final Supplier<BusinessObjectRuntime> runtime;
+    private final Supplier<ReadAgreementsUseCase> agreements;
+    private final Supplier<TenantAccess> tenants;
 
     /**
+     * 供不装配查询与成员目录的契约单元测试使用。
+     *
      * @param runtime 审批运行端口的延迟提供者，避免声明与运行端口互相依赖形成装配环
      */
     public SupplyAgreementDeclaration(Supplier<BusinessObjectRuntime> runtime) {
-        this.runtime = runtime;
+        this(runtime, () -> null, () -> null);
+    }
+
+    /**
+     * @param runtime 审批运行端口的延迟提供者，避免声明与运行端口互相依赖形成装配环
+     * @param agreements 原单授权查询用例延迟提供者，供审批摘要按原读取权限与字段保护投影
+     * @param tenants 可信租户成员目录延迟提供者
+     */
+    public SupplyAgreementDeclaration(Supplier<BusinessObjectRuntime> runtime,
+                                      Supplier<ReadAgreementsUseCase> agreements,
+                                      Supplier<TenantAccess> tenants) {
+        this.runtime = Objects.requireNonNull(runtime);
+        this.agreements = Objects.requireNonNull(agreements);
+        this.tenants = Objects.requireNonNull(tenants);
     }
 
     /** {@inheritDoc} */
     @Override
     public BusinessObjectRuntime runtime() {
         return runtime.get();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Optional<ObjectFieldModel> fieldModel() {
+        return Optional.of(FIELD_ROUTES.model());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ObjectFieldRoutes fieldRoutes() {
+        return FIELD_ROUTES;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String approvalDocumentOperation() {
+        return "SupplyAgreement.list";
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Set<String> approvalSummaryFields() {
+        return SUMMARY_FIELDS;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Set<String> approvalSummaryMarkdownFields() {
+        return Set.of("lineDetails");
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public Map<String, String> readApprovalSummary(Context context, String recordId, long version, Set<String> fields) {
+        if (!SUMMARY_FIELDS.containsAll(fields)) {
+            throw new Rejection(403, "BUSINESS_OBJECT_FIELD_UNDECLARED");
+        }
+        ReadAgreementsUseCase reader = agreements.get();
+        TenantAccess access = tenants.get();
+        if (reader == null || access == null) {
+            return Map.of();
+        }
+        UUID actor = UUID.fromString(context.actorId());
+        UUID tenant = UUID.fromString(context.tenantId());
+        var member = access.available(actor).stream().filter(item -> tenant.equals(item.tenantId())).findFirst()
+                .orElseThrow(() -> new Rejection(403, "BUSINESS_OBJECT_ACCESS_DENIED"));
+        var trusted = new VerifiedTenantContext(actor, tenant, member.memberId(), 1,
+                optionalId(context.personId()), optionalId(context.organizationId()));
+        var detail = reader.detail(trusted, UUID.fromString(recordId));
+        var header = detail.header();
+        if (!(header.get("version") instanceof Number currentVersion) || currentVersion.longValue() != version) {
+            return Map.of();
+        }
+        var revision = detail.working() != null ? detail.working() : detail.current();
+        var revHeader = revision == null ? Map.<String, Object>of() : revision.header();
+        var values = new LinkedHashMap<String, String>();
+        for (String field : fields) {
+            String value = switch (field) {
+                case "agreementNo" -> stringValue(header.get("agreementNo"));
+                case AGREEMENT_TYPE -> stringValue(header.get(AGREEMENT_TYPE));
+                case "counterpartyName" -> stringValue(revHeader.get("counterpartyName"));
+                case "currency" -> stringValue(revHeader.get("currency"));
+                case "effectiveDate" -> stringValue(revHeader.get("effectiveDate"));
+                case "expiryDate" -> stringValue(revHeader.get("expiryDate"));
+                case "contractAmount" -> stringValue("PURCHASE".equals(header.get(AGREEMENT_TYPE))
+                        ? revHeader.get("purchaseAmount") : revHeader.get("salesAmount"));
+                case "changeReason" -> stringValue(revHeader.get("changeReason"));
+                case "terminationDate" -> stringValue(header.get("terminationDate"));
+                case "terminationReason" -> stringValue(header.get("terminationReason"));
+                case "lineDetails" -> revision == null ? null : summaryLines(revision.lines());
+                default -> throw new IllegalStateException("BUSINESS_OBJECT_FIELD_UNDECLARED");
+            };
+            if (value != null && !value.isBlank()) {
+                values.put(field, value);
+            }
+        }
+        return Map.copyOf(values);
     }
 
     /** {@inheritDoc} */
@@ -102,6 +214,10 @@ public final class SupplyAgreementDeclaration implements Provider {
                         "termination", "supply.agreement.termination", List.of(
                                 new Field("terminationDate", "终止日期", "Termination date", "TEXT", "", true),
                                 new Field("terminationReason", "终止原因", "Termination reason", "TEXT", "", true))));
+        var expire = new Operation("expire", "协议到期扫描", "Expire overdue agreements",
+                ExpireAgreementsUseCase.AUTHORITY, ExpireAgreementsUseCase.OPERATION, null, List.of(),
+                new InteractionContract(ExpireAgreementsUseCase.OPERATION, 1, "SupplyAgreement", "expire",
+                        "协议到期扫描", "Expire overdue agreements", InteractionContract.Trigger.SCHEDULE, List.of()));
         // 审批事实字段必须同时登记为数据资源字段，否则统一字段投影会丢弃它们；只开放只读限制。
         var fields = List.of(
                 sensitive("contractAmount", "协议金额", "Agreement amount"),
@@ -133,8 +249,46 @@ public final class SupplyAgreementDeclaration implements Provider {
                 4, Category.TRANSACTION,
                 List.of(new Field(AGREEMENT_TYPE, "协议类型", "Agreement type", "TEXT", "", false)),
                 List.of(list, create, update, delete, reference, submit, change, discardChange, submitChange,
-                        terminate),
+                        terminate, expire),
                 access, List.of(new CodingField("agreementNo", "create", 64)));
+    }
+
+    private static String summaryLines(List<Map<String, Object>> lines) {
+        var table = new StringBuilder("| # | 商品 / Product | 单位 / Unit | 数量 / Qty | 备注 / Notes |\n| --- | --- | --- | ---: | --- |");
+        int index = 0;
+        for (var line : lines) {
+            table.append("\n| ").append(++index).append(" | ")
+                    .append(markdownCell(stringValue(line.get("productName"))))
+                    .append(" | ").append(markdownCell(stringValue(line.get("unitName"))))
+                    .append(" | ").append(markdownCell(stringValue(line.get("quantity"))))
+                    .append(" | ").append(markdownCell(stringValue(line.get("remark")))).append(" |");
+        }
+        return table.toString();
+    }
+
+    private static String markdownCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        var escaped = new StringBuilder();
+        value.codePoints().forEach(code -> {
+            if (Character.isISOControl(code)) {
+                escaped.append(' ');
+            } else if (code < 128 && !Character.isLetterOrDigit(code) && code != ' ') {
+                escaped.append("&#").append(code).append(';');
+            } else {
+                escaped.appendCodePoint(code);
+            }
+        });
+        return escaped.toString();
+    }
+
+    private static String stringValue(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static UUID optionalId(String value) {
+        return value == null || value.isBlank() ? null : UUID.fromString(value);
     }
 
     /**

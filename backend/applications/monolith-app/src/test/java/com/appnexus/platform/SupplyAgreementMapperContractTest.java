@@ -49,10 +49,15 @@ class SupplyAgreementMapperContractTest {
         assertThat(descriptor.version()).isEqualTo(4);
         assertThat(descriptor.operations()).extracting(operation -> operation.operationCode())
                 .containsExactly("list", "create", "update", "delete", "reference", "submit", "change",
-                        "discardChange", "submitChange", "terminate");
+                        "discardChange", "submitChange", "terminate", "expire");
         var reference = descriptor.operations().get(4);
         assertThat(reference.permissionCode()).isEqualTo("supplychain.agreement:reference");
         assertThat(reference.pageOperation()).isNull();
+        var expire = descriptor.operations().get(10);
+        assertThat(expire.permissionCode()).isEqualTo("system.supplychain.agreement.expire");
+        assertThat(expire.pageOperation()).isNull();
+        assertThat(expire.interaction().trigger()).isEqualTo(
+                com.appnexus.contracts.businessobject.InteractionContract.Trigger.SCHEDULE);
         assertThat(descriptor.codingFields()).singleElement().satisfies(field -> {
             assertThat(field.field()).isEqualTo("agreementNo");
             assertThat(field.operationCode()).isEqualTo("create");

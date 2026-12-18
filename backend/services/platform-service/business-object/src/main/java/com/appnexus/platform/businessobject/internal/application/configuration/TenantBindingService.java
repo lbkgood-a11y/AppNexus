@@ -237,9 +237,15 @@ final class TenantBindingService {
   }
 
   Resolution verifyApproval(Context c, String id, String type, String object, long basis,
-      Map<String, String> facts, String purpose, String entry) {
+      Map<String, String> snapshot, String purpose, String entry) {
+    var descriptor = catalog.descriptor(type);
+    // 解析只冻结对象用于匹配绑定的事实。审批快照另含任务展示字段，按同一声明提取事实后仍做完整相等校验。
+    var facts = new HashMap<String, String>();
+    for (var field : descriptor.fields()) {
+      if (snapshot.containsKey(field.key())) facts.put(field.key(), snapshot.get(field.key()));
+    }
     var result = verify(c, id, type, object, basis, facts);
-    var contract = catalog.approval(catalog.descriptor(type), catalog.action(type, result.operationCode()));
+    var contract = catalog.approval(descriptor, catalog.action(type, result.operationCode()));
     if (!contract.purpose().equals(purpose) || !contract.entry().equals(entry))
       fail(409, "BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED");
     return result;

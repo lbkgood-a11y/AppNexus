@@ -19,7 +19,8 @@ public final class StatusHistory {
         ATTRIBUTE_GROUP("ProductAttribute.group", "masterdata.productattribute"),
         ATTRIBUTE("ProductAttribute", "masterdata.productattribute"),
         TEMPLATE("ProductTemplate", "masterdata.producttemplate"),
-        CONVERSION("ProductUnit.conversion", "masterdata.productunit");
+        CONVERSION("ProductUnit.conversion", "masterdata.productunit"),
+        ACCOUNTING_GROUP("AccountingGroup", "masterdata.accountinggroup");
 
         public final String code;
         public final String resource;

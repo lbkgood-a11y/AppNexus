@@ -12,6 +12,12 @@
  /*appnexus-bind:access*/
  ORDER BY type_id,parent_id,name
  </select>
+ <select id="scopedUnitsByIds" resultType="map">
+ SELECT BIN_TO_UUID(id) id,code,BIN_TO_UUID(type_id) typeId,BIN_TO_UUID(parent_id) parentId,name,enabled,version,local_currency localCurrency FROM tenant_organization_unit WHERE tenant_id=#{__verifiedTenant}
+ AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">UUID_TO_BIN(#{id})</foreach>
+ /*appnexus-bind:access*/
+ ORDER BY type_id,parent_id,name
+ </select>
  <!-- 组织类型按不可变编码返回；本币随单元列读取，未配置时为空。 -->
  <select id="organization" resultType="map">
  SELECT BIN_TO_UUID(unit.id) id,unit.enabled enabled,type.code typeCode,unit.local_currency localCurrency

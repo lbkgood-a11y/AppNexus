@@ -6,12 +6,21 @@ import com.appnexus.masterdata.organization.OrganizationStructure; import java.t
 import org.springframework.http.*; import org.springframework.web.bind.annotation.*;
 /** 组织领域 HTTP 入口；权限由权限中心能力校验，组织域只维护结构和任职约束。 */
 @RestController @EndpointPolicy(EndpointPolicy.Domain.TENANT_BUSINESS) @RequestMapping("/api/organization/domain") public class OrganizationDomainController {
- private final OrganizationStructure domain; public OrganizationDomainController(OrganizationStructure domain){this.domain=domain;}
- public record TypeInput(String code,String name,Boolean enabled,Long version) {} public record UnitInput(String code,UUID typeId,UUID parentId,String name,Boolean enabled,Long version,String localCurrency) {}
  private final OrganizationStructure domain; private final com.appnexus.platform.authorization.FieldProtection protection; private final tools.jackson.databind.json.JsonMapper json;
  /** @param domain 组织业务用例 @param protection 平台字段保护 @param json 应用请求与响应映射器 */
  public OrganizationDomainController(OrganizationStructure domain,com.appnexus.platform.authorization.FieldProtection protection,tools.jackson.databind.json.JsonMapper json){this.domain=domain;this.protection=protection;this.json=json;}
- public record TypeInput(String code,String name,Boolean enabled,Long version) {} public record UnitInput(String code,UUID typeId,UUID parentId,String name,Boolean enabled,Long version) {}
+ public record TypeInput(String code,String name,Boolean enabled,Long version) {}
+ /**
+  * 组织单元写入请求，由操作字段模型约束输入。
+  * @param code 新组织编码，1 至 50 个字符
+  * @param typeId 新建时的组织类型 UUID
+  * @param parentId 新建时的父组织 UUID，顶级组织为空
+  * @param name 组织名称，最多 100 字符
+  * @param enabled 修改时的启用状态
+  * @param version 修改时的原记录版本，用于乐观锁
+  * @param localCurrency 法人组织必填的 ISO 4217 本币代码，其他类型为空
+  */
+ public record UnitInput(String code,UUID typeId,UUID parentId,String name,Boolean enabled,Long version,String localCurrency) {}
  public record MoveInput(UUID parentId,long version) {} public record RelationInput(String relationType,UUID sourceId,UUID targetId) {} public record PositionInput(UUID organizationId,String code,String name,Boolean enabled,Long version) {}
  public record AssignmentInput(UUID personId,UUID positionId,Instant startsAt,Instant endsAt,Boolean enabled,Long version) {} public record LeaderInput(UUID organizationId,UUID assignmentId,boolean selected) {}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
@@ -34,19 +43,14 @@ import org.springframework.http.*; import org.springframework.web.bind.annotatio
   @com.appnexus.contracts.operation.RecordAuditSource(table="tenant_organization_unit")
  @ResponseReferenceNames({
      @Binding(path="",type="organization",id="parentId",name="parentName")})
- @GetMapping("/units") List<?> units(){return domain.units();} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.create",reference=true, enforceDeclaredPermission=true)
-  @PostMapping("/units") ResponseEntity<?> createUnit(@RequestBody UnitInput i){return ResponseEntity.status(201).body(domain.createUnit(code(i.code()),Objects.requireNonNull(i.typeId()),i.parentId(),name(i.name()),i.localCurrency()));} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.update",reference=true, enforceDeclaredPermission=true)
-  @PutMapping("/units/{id}") Object updateUnit(@PathVariable UUID id,@RequestBody UnitInput i){return domain.updateUnit(id,name(i.name()),required(i.enabled()),required(i.version()),i.localCurrency());} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.move",reference=true, enforceDeclaredPermission=true)
-  @PostMapping("/units/{id}/move") Object move(@PathVariable UUID id,@RequestBody MoveInput i){return domain.moveUnit(id,i.parentId(),i.version());} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.inspectImpact",reference=true, enforceDeclaredPermission=true)
-  @GetMapping("/units/{id}/impact") Object impact(@PathVariable UUID id){return domain.impact(id);}
  @GetMapping("/units") Object units(){return OrganizationUnitDeclaration.output("list",domain.units(),json);} @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.create",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/units") ResponseEntity<?> createUnit(@RequestBody Map<String,Object> raw){
     var i=OrganizationUnitDeclaration.bind("create",raw,UnitInput.class,json);
-    return ResponseEntity.status(201).body(OrganizationUnitDeclaration.output("create",domain.createUnit(code(i.code()),Objects.requireNonNull(i.typeId()),i.parentId(),name(i.name())),json));
+    return ResponseEntity.status(201).body(OrganizationUnitDeclaration.output("create",domain.createUnit(code(i.code()),Objects.requireNonNull(i.typeId()),i.parentId(),name(i.name()),i.localCurrency()),json));
  } @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.update",reference=true, enforceDeclaredPermission=true)
   @PutMapping("/units/{id}") Object updateUnit(@PathVariable UUID id,@RequestBody Map<String,Object> raw){
     var i=OrganizationUnitDeclaration.bind("update",raw,UnitInput.class,json);
-    return OrganizationUnitDeclaration.output("update",domain.updateUnit(id,name(i.name()),required(i.enabled()),required(i.version())),json);
+    return OrganizationUnitDeclaration.output("update",domain.updateUnit(id,name(i.name()),required(i.enabled()),required(i.version()),i.localCurrency()),json);
  } @com.appnexus.contracts.operation.OperationBinding(id="OrganizationUnit.move",reference=true, enforceDeclaredPermission=true)
   @PostMapping("/units/{id}/move") Object move(@PathVariable UUID id,@RequestBody Map<String,Object> raw){
     var i=OrganizationUnitDeclaration.bind("move",raw,MoveInput.class,json);

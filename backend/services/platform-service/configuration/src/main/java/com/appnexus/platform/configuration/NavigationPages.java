@@ -26,6 +26,7 @@ public final class NavigationPages {
         return List.of(
             new Page("organization/personnel","/organization/personnel","人员管理","Personnel",MenuManagement.Scope.TENANT,"masterdata.person:read",Gate.PERMISSION),
             new Page("master-data/partner","/master-data/partner","客商管理","Business partners",MenuManagement.Scope.TENANT,"masterdata.partner:read",Gate.PERMISSION),
+            new Page("master-data/accounting-group","/master-data/accounting-group","核算组管理","Accounting groups",MenuManagement.Scope.TENANT,"masterdata.accountinggroup:read",Gate.PERMISSION),
             new Page("master-data/storage","/master-data/storage","库区与库位","Storage areas and locations",MenuManagement.Scope.TENANT,"masterdata.storagearea:read",Gate.PERMISSION),
             new Page("master-data/warehouse","/master-data/warehouse","仓库管理","Warehouses",MenuManagement.Scope.TENANT,"masterdata.warehouse:read",Gate.PERMISSION),
             supplyAgreement("purchase-agreements","采购协议","Purchase agreements"),

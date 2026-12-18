@@ -251,8 +251,21 @@ const noticeTitle = computed(() =>
     ? t(validation.value.length ? "workflow.validationFailed" : "workflow.validationPassed")
     : t(unsupportedDocument.value ? "businessWorkflow.unsupportedDocument" : "businessWorkflow.requiredContractHint"),
 );
-watch(validation, result => { if (result !== null) noticesOpen.value = true; });
-watch(hasNotices, present => { noticesOpen.value = present; });
+watch(validation, result => {
+  if (result === null) return;
+  if (result.length > 0 || contractIssues.value.length > 0 || unsupportedDocument.value) {
+    noticesOpen.value = true;
+    return;
+  }
+  noticesOpen.value = false;
+  ElMessage.success(t("workflow.validationPassed"));
+});
+watch(hasNotices, present => {
+  if (!present) noticesOpen.value = false;
+  else if (contractIssues.value.length > 0 || unsupportedDocument.value || (validation.value && validation.value.length > 0)) {
+    noticesOpen.value = true;
+  }
+});
 
 /** 从校验浮层定位到节点或流程配置，关闭浮层后编辑区域保持原有布局。 */
 function locateValidationIssue(issue: string) {
@@ -711,6 +724,7 @@ watch(
         v-else-if="catalog"
         v-model="model"
         :catalog="catalog"
+        :businesses="businesses"
         :validation="validation"
         :disabled="!canEdit || busy"
       />
@@ -826,7 +840,7 @@ watch(
             >
           </div>
           <div class="canvas-display-tools">
-          <el-switch v-model="showGrid" size="small" :active-text="t('workflow.showGrid')" :aria-label="t('workflow.showGrid')" />
+          <el-checkbox v-model="showGrid" size="small">{{ t("workflow.showGrid") }}</el-checkbox>
           <el-tooltip :content="t('workflow.dragHint')">
             <span tabindex="0" class="canvas-help" :aria-label="t('workflow.dragHint')">
               <AppIcon name="information" :size="16" />
@@ -931,13 +945,12 @@ watch(
                         :label="
                           t('workflow.completions.' + value)
                         " /></el-select></el-form-item
-                  ><el-form-item :label="t('workflow.allowSelf')"
-                    ><el-switch v-model="node.allowSelf" /></el-form-item
+                  ><el-form-item
+                    ><el-checkbox v-model="node.allowSelf">{{ t("workflow.allowSelf") }}</el-checkbox></el-form-item
                   ><el-form-item
                     v-if="node.kind === 'HANDLE'"
-                    :label="t('workflow.separate')"
-                    ><el-switch v-model="node.separate"
-                  /></el-form-item>
+                    ><el-checkbox v-model="node.separate">{{ t("workflow.separate") }}</el-checkbox></el-form-item
+                  >
                   <div class="full">
                     <h3>{{ t("workflow.people") }}</h3>
                     <div
@@ -1235,8 +1248,8 @@ watch(
                     model.nodes.find((n) => n.id === edge.from)?.kind ===
                     'CHOICE'
                   "
-                  ><el-form-item :label="t('workflow.defaultEdge')"
-                    ><el-switch v-model="edge.defaultEdge" /></el-form-item
+                  ><el-form-item
+                    ><el-checkbox v-model="edge.defaultEdge">{{ t("workflow.defaultEdge") }}</el-checkbox></el-form-item
                   ><template v-if="!edge.defaultEdge"
                     ><el-form-item :label="t('workflow.condition')"
                       ><el-select v-model="edge.field" clearable
