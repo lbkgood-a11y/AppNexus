@@ -75,7 +75,8 @@ class SupplyAgreementApprovalIntegrationTest extends WorkflowDatabaseTestSupport
 
         configure(party);
         submit(party.outsider(), id, 0, 403, "AGREEMENT_ACCESS_DENIED");
-        submit(party.ordinary(), id, 0, 403, "AGREEMENT_ACCESS_DENIED");
+        // 未授予提交权限的本租户普通成员在统一操作拦截器即被阻断。
+        submit(party.ordinary(), id, 0, 403, "OPERATION_NOT_AUTHORIZED");
         submit(party.owner(), id, 9, 409, "AGREEMENT_VERSION_CONFLICT");
         submit(party.owner(), id, 0, 204, null);
         assertThat(state(party.tenant().toString(), id)).isEqualTo("DRAFT:SUBMITTED");
@@ -134,17 +135,19 @@ class SupplyAgreementApprovalIntegrationTest extends WorkflowDatabaseTestSupport
         assertThat(jdbc.queryForObject("SELECT revision_status FROM agr_agreement_revision WHERE id=UUID_TO_BIN(?)",
                 String.class, change)).isEqualTo("DRAFT");
 
-        // 重新提交生成新轮次和新实例；旧轮次的终态重放不得改动当前轮次。
+        // 重新提交生成新轮次（第 3 轮）和新实例；旧轮次的终态重放不得改动当前轮次。
         command(party.owner(), API + "/" + id + ":submit-change", Map.of("version", version(party.tenant().toString(), id)), 204);
-        assertThat(approvals(party.tenant().toString(), id)).isEqualTo(2);
-        assertThat(instances(party.tenant().toString(), id)).isEqualTo(2);
+        assertThat(approvals(party.tenant().toString(), id)).isEqualTo(3);
+        assertThat(instances(party.tenant().toString(), id)).isEqualTo(3);
         replayTerminalOf(party.tenant().toString(), firstInstance);
         awaitAttempted(party.tenant().toString(), firstInstance);
         assertThat(state(party.tenant().toString(), id)).isEqualTo("EFFECTIVE:SUBMITTED");
         assertThat(jdbc.queryForObject("SELECT result FROM agr_agreement_approval WHERE agreement_id=UUID_TO_BIN(?)"
-                + " AND round_no=1", String.class, id)).isEqualTo("REJECTED");
+                + " AND round_no=1", String.class, id)).isEqualTo("APPROVED");
+        assertThat(jdbc.queryForObject("SELECT result FROM agr_agreement_approval WHERE agreement_id=UUID_TO_BIN(?)"
+                + " AND round_no=2", String.class, id)).isEqualTo("REJECTED");
 
-        // 发起人撤回当前轮次后回到可编辑的变更草稿。
+        // 发起人撤回当前轮次（第 3 轮）后回到可编辑的变更草稿。
         mvc.perform(post("/api/workflow/instances/{id}/withdraw", instance(party.tenant().toString(), id)).cookie(party.owner())
                         .with(csrf()).header("Idempotency-Key", id()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"补充资料后重提\"}"))
@@ -154,7 +157,7 @@ class SupplyAgreementApprovalIntegrationTest extends WorkflowDatabaseTestSupport
         assertThat(jdbc.queryForObject("SELECT revision_status FROM agr_agreement_revision WHERE id=UUID_TO_BIN(?)",
                 String.class, change)).isEqualTo("DRAFT");
         assertThat(jdbc.queryForObject("SELECT result FROM agr_agreement_approval WHERE agreement_id=UUID_TO_BIN(?)"
-                + " AND round_no=2", String.class, id)).isEqualTo("WITHDRAWN");
+                + " AND round_no=3", String.class, id)).isEqualTo("WITHDRAWN");
     }
 
     /** 变更通过后封存旧版本并切换生效版本；放弃变更保留历史；终止通过后不可再变更。 */
@@ -179,9 +182,13 @@ class SupplyAgreementApprovalIntegrationTest extends WorkflowDatabaseTestSupport
                 String.class, id)).isEqualTo(effective);
 
         String change = change(party.owner(), id, version(party.tenant().toString(), id));
+        String existingLineKey = lineKeys(party.tenant().toString(), id).getFirst();
         var changed = fixture.purchase("APPROVAL-2");
         changed.put("changeReason", "延长有效期");
         changed.put("expiryDate", LocalDate.of(2028, 11, 30).toString());
+        changed.put("lines", List.of(Map.of("lineKey", existingLineKey, "productId", fixture.product.toString(),
+                "unitId", fixture.unit.toString(), "quantity", 2,
+                "purchaseUnitPrice", new BigDecimal("56.50"), "purchaseTaxRate", new BigDecimal("0.13"))));
         mvc.perform(put(API + "/" + id).cookie(party.owner()).with(csrf())
                         .param("version", String.valueOf(version(party.tenant().toString(), id)))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(changed)))
@@ -528,7 +535,7 @@ class SupplyAgreementApprovalIntegrationTest extends WorkflowDatabaseTestSupport
 
     private String instance(String tenant, String id) {
         return jdbc.queryForObject("SELECT id FROM wf_instance WHERE tenant_id=? AND object_id=?"
-                + " ORDER BY started_at DESC LIMIT 1", String.class, tenant, id);
+                + " ORDER BY created_at DESC LIMIT 1", String.class, tenant, id);
     }
 
     private String state(String tenant, String id) {

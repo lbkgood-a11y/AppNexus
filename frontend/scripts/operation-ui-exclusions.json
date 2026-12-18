@@ -36,7 +36,7 @@
     "reason": "仅清除本地草稿中的摘要，持久化仍走已有流程保存权限。"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/supply-chain/agreements.vue\",\"el-button\",\"cancelEdit\",null,null,\"{{ text('取消', 'Cancel') }}\"]",
+    "key": "[\"frontend/modules/supply-chain/src/AgreementWorkspace.vue\",\"el-button\",\"cancelEdit\",null,null,\"{{ t(\\\"supplyAgreement.actions.cancel\\\") }}\"]",
     "reason": "取消关闭本地协议表单，无读写请求。"
   },
   {

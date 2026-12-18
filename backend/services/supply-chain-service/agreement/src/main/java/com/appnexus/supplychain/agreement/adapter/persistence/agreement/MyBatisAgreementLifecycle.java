@@ -101,6 +101,11 @@ public class MyBatisAgreementLifecycle implements AgreementLifecycle {
         String agreement = id.toString();
         var row = lock(plan, agreement);
         var head = AgreementRows.state(row);
+        if (head.currentRevisionId() == null) {
+            throw stateConflict();
+        }
+        // lockRevision 绑定了单记录写入范围许可，必须在读取当前生效修订前签发同一协议的事务许可。
+        gate.authorize(plan, id);
         var current = mapper.lockRevision(tenant(plan), agreement, head.currentRevisionId().toString());
         if (current == null || !"EFFECTIVE".equals(current.get("revisionStatus"))) {
             throw stateConflict();
@@ -115,7 +120,6 @@ public class MyBatisAgreementLifecycle implements AgreementLifecycle {
         } catch (IllegalArgumentException invalid) {
             throw new AgreementRejection(400, "AGREEMENT_INVALID", "terminationDate", invalid.getMessage());
         }
-        gate.authorize(plan, id);
         freezeAndStart(plan, agreement, version, next, Agreement.Action.TERMINATION, null, "terminate",
                 next.terminationDate(), next.terminationReason(), start);
     }

@@ -187,6 +187,106 @@ class SupplyAgreementWriteIntegrationTest extends DatabaseTestSupport {
                 .andExpect(jsonPath("$.code").value("AGREEMENT_LEGAL_ENTITY_REQUIRED"));
     }
 
+    /** 双向核对 SupplyAgreement 6 张自有表物理列与 fieldModel 一致，并验证 HTTP 层拦截伪造系统字段。 */
+    @Test
+    void fieldModelCoversAllSixAgreementTablesAndRejectsUndeclaredHttpFields() throws Exception {
+        var model = new com.appnexus.supplychain.agreement.adapter.integration.agreement.SupplyAgreementDeclaration(() -> null)
+                .fieldModel().orElseThrow();
+        var tables = List.of("agr_agreement", "agr_agreement_revision", "agr_agreement_line",
+                "agr_agreement_settlement", "agr_agreement_term", "agr_agreement_approval");
+        for (String table : tables) {
+            var actualColumns = new java.util.TreeSet<>(jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?",
+                    String.class, table));
+            assertThat(actualColumns).as("自有表 %s 物理列不应为空", table).isNotEmpty();
+            var declaredColumns = model.fields().values().stream()
+                    .map(field -> field.source())
+                    .filter(source -> source.startsWith(table + "."))
+                    .map(source -> source.substring((table + ".").length()).split("[^a-zA-Z0-9_]", 2)[0])
+                    .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+            assertThat(declaredColumns).as("表 %s 字段声明须与 MySQL 实际物理列逐列一致", table)
+                    .containsExactlyElementsOf(actualColumns);
+        }
+
+        UUID tenant = tenant();
+        var admin = member(tenant);
+        bootstrap.initialize(tenant, admin.memberId());
+        Cookie session = session(tenant, admin);
+        var fixture = new Fixture(tenant, admin.account());
+        for (var forgedEntry : Map.of("tenantId", tenant.toString(), "status", "EFFECTIVE",
+                "purchaseAmount", 9999).entrySet()) {
+            var payload = fixture.purchase();
+            payload.put("agreementNo", "WRITE-FORGED-" + forgedEntry.getKey());
+            payload.put(forgedEntry.getKey(), forgedEntry.getValue());
+            mvc.perform(post(API).cookie(session).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)))
+                    .andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM agr_agreement WHERE tenant_id = UUID_TO_BIN(?)",
+                Integer.class, tenant.toString())).isZero();
+    }
+
+    /** 校验协议列表、总数和下游引用核心查询在代表性租户样本上命中租户前缀索引（C06）。 */
+    @Test
+    void listCountAndReferenceQueriesHitTenantIndexesInExplain() {
+        UUID tenant = tenant();
+        String tenantStr = tenant.toString();
+        var admin = member(tenant);
+        var fixture = new Fixture(tenant, admin.account());
+        for (int i = 0; i < 20; i++) {
+            UUID agreementId = UUID.randomUUID();
+            UUID revisionId = UUID.randomUUID();
+            jdbc.update("""
+                    INSERT INTO agr_agreement(id, tenant_id, agreement_no, agreement_type, status, pending_action,
+                      revision_no, company_id, department_id, staff_id, created_by, updated_by)
+                    VALUES(UUID_TO_BIN(?), UUID_TO_BIN(?), ?, 'PURCHASE', 'EFFECTIVE', 'NONE',
+                      1, UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?))
+                    """, agreementId.toString(), tenantStr, "EXPLAIN-AGR-" + i,
+                    fixture.company.toString(), fixture.department.toString(), fixture.staff.toString(),
+                    admin.account().toString(), admin.account().toString());
+            jdbc.update("""
+                    INSERT INTO agr_agreement_revision(id, tenant_id, agreement_id, revision_kind, revision_status,
+                      revision_no, company_id, department_id, staff_id, counterparty_id, supplier_id,
+                      effective_date, expiry_date, currency, local_currency, local_rate, created_by, updated_by)
+                    VALUES(UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), 'CREATE', 'EFFECTIVE',
+                      1, UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?),
+                      '2026-12-01', '2027-11-30', 'CNY', 'CNY', 1, UUID_TO_BIN(?), UUID_TO_BIN(?))
+                    """, revisionId.toString(), tenantStr, agreementId.toString(),
+                    fixture.company.toString(), fixture.department.toString(), fixture.staff.toString(),
+                    fixture.counterparty.toString(), fixture.supplier.toString(),
+                    admin.account().toString(), admin.account().toString());
+            jdbc.update("""
+                    UPDATE agr_agreement SET current_revision_id = UUID_TO_BIN(?)
+                    WHERE tenant_id = UUID_TO_BIN(?) AND id = UUID_TO_BIN(?)
+                    """, revisionId.toString(), tenantStr, agreementId.toString());
+        }
+        jdbc.execute("ANALYZE TABLE agr_agreement, agr_agreement_revision");
+        var listPlan = jdbc.queryForList("""
+                EXPLAIN SELECT BIN_TO_UUID(a.id) FROM agr_agreement a
+                JOIN agr_agreement_revision r ON r.tenant_id = a.tenant_id AND r.agreement_id = a.id
+                 AND r.id = COALESCE(a.current_revision_id, a.working_revision_id)
+                WHERE a.tenant_id = UUID_TO_BIN(?) AND a.agreement_type = 'PURCHASE' AND a.status = 'EFFECTIVE'
+                ORDER BY a.updated_at DESC, a.id DESC LIMIT 20 OFFSET 0
+                """, tenantStr);
+        var refPlan = jdbc.queryForList("""
+                EXPLAIN SELECT BIN_TO_UUID(a.id) FROM agr_agreement a
+                JOIN agr_agreement_revision r ON r.tenant_id = a.tenant_id AND r.agreement_id = a.id
+                 AND r.id = a.current_revision_id AND r.revision_no = a.revision_no
+                WHERE a.tenant_id = UUID_TO_BIN(?) AND r.revision_status = 'EFFECTIVE'
+                  AND a.status = 'EFFECTIVE' AND '2026-12-15' BETWEEN r.effective_date AND r.expiry_date
+                  AND a.agreement_type IN ('PURCHASE', 'TRIPARTITE') AND r.supplier_id = UUID_TO_BIN(?)
+                ORDER BY a.agreement_no, a.id LIMIT 20 OFFSET 0
+                """, tenantStr, fixture.supplier.toString());
+        for (var plan : List.of(listPlan, refPlan)) {
+            assertThat(plan).isNotEmpty();
+            assertThat(plan).allSatisfy(row -> {
+                assertThat(row.get("key")).as("查询计划必须命中索引: %s", row).isNotNull();
+                assertThat(String.valueOf(row.get("type"))).as("禁止全表扫描: %s", row).isNotEqualToIgnoringCase("ALL");
+            });
+        }
+    }
+
     /** 构造一份可通过引用与组织校验的真实协议草稿输入。 */
     private final class Fixture {
         private final UUID tenant;

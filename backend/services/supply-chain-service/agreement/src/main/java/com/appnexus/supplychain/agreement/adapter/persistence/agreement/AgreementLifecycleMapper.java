@@ -103,6 +103,7 @@ public interface AgreementLifecycleMapper {
     @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = {"submit", "change", "terminate"})
     @Update("UPDATE agr_agreement SET pending_action = #{purpose}, approval_state = 'SUBMITTED',"
             + " approval_round = #{round}, approval_applicant_id = UUID_TO_BIN(#{actor}),"
+            + " approval_instance_id = NULL, approval_delivery_id = NULL,"
             + " termination_date = #{terminationDate}, termination_reason = #{terminationReason},"
             + " version = version + 1, updated_by = UUID_TO_BIN(#{actor}), updated_at = CURRENT_TIMESTAMP(6)"
             + " WHERE" + TENANT + AGREEMENT + " AND version = #{version}")

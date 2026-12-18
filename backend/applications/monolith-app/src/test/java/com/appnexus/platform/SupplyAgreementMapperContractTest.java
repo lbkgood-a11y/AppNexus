@@ -169,4 +169,22 @@ class SupplyAgreementMapperContractTest {
         assertThat(configuration.getMappedStatement(approval + "finishApproval").getBoundSql(input).getSql())
                 .contains("round_no = ?", "instance_id = ?", "result IS NULL");
     }
+
+    /** 验证 SupplyAgreement 字段模型覆盖全部 10 个操作及 14 个路由，并拦截越界/伪造入参字段。 */
+    @Test
+    void fieldModelCoversAllDeclaredOperationsAndRejectsForgedInputs() {
+        var declaration = new SupplyAgreementDeclaration(() -> null);
+        var model = declaration.fieldModel().orElseThrow();
+        var descriptorOps = declaration.descriptor().operations().stream()
+                .map(operation -> operation.operationCode()).toList();
+        assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(descriptorOps);
+        assertThat(declaration.fieldRoutes().routes()).hasSize(14);
+        var createRoute = declaration.fieldRoutes().routes()
+                .get("com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#create");
+        assertThat(createRoute).isNotNull();
+        assertThat(createRoute.accepts(Map.of("agreementNo", "A-1", "agreementType", "PURCHASE"))).isTrue();
+        assertThat(createRoute.accepts(Map.of("agreementNo", "A-1", "tenantId", UUID.randomUUID().toString()))).isFalse();
+        assertThat(createRoute.accepts(Map.of("agreementNo", "A-1", "purchaseAmount", 999))).isFalse();
+        assertThat(createRoute.accepts(Map.of("agreementNo", "A-1", "status", "EFFECTIVE"))).isFalse();
+    }
 }

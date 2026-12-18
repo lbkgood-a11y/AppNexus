@@ -34,6 +34,9 @@ importers:
       '@appnexus/security':
         specifier: workspace:*
         version: link:../../infra/security
+      '@appnexus/supply-chain':
+        specifier: workspace:*
+        version: link:../../modules/supply-chain
       '@appnexus/tenant':
         specifier: workspace:*
         version: link:../../modules/tenant
@@ -184,7 +187,7 @@ importers:
         version: 5.1.3(supports-color@7.2.0)(vue@3.5.44(typescript@6.0.3))
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -212,7 +215,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   infra/ui:
     dependencies:
@@ -245,7 +248,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   modules/authorization:
     dependencies:
@@ -270,7 +273,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -301,7 +304,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -338,7 +341,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -350,7 +353,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   modules/localization:
     devDependencies:
@@ -359,7 +362,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   modules/master-data:
     dependencies:
@@ -387,7 +390,7 @@ importers:
     devDependencies:
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   modules/print:
     dependencies:
@@ -430,7 +433,38 @@ importers:
         version: 8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1)
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+      vue-tsc:
+        specifier: ^3.1.4
+        version: 3.3.14(typescript@6.0.3)
+
+  modules/supply-chain:
+    dependencies:
+      '@appnexus/business-object':
+        specifier: workspace:*
+        version: link:../business-object
+      '@appnexus/ui':
+        specifier: workspace:*
+        version: link:../../infra/ui
+      element-plus:
+        specifier: ^2.13.6
+        version: 2.14.7(vue@3.5.44(typescript@6.0.3))
+      vue:
+        specifier: ^3.5.31
+        version: 3.5.44(typescript@6.0.3)
+      vue-i18n:
+        specifier: ^11.3.0
+        version: 11.4.18(vue@3.5.44(typescript@6.0.3))
+      vue-router:
+        specifier: ^5.0.4
+        version: 5.4.0(@vue/compiler-sfc@3.5.44)(esbuild@0.27.7)(pinia@3.0.4(typescript@6.0.3)(vue@3.5.44(typescript@6.0.3)))(rolldown@1.2.16)(rollup@4.67.5)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
+    devDependencies:
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^4.0.0
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -458,7 +492,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
 
   modules/warehousing:
     dependencies:
@@ -504,7 +538,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^4.0.0
-        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
+        version: 4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))
       vue-tsc:
         specifier: ^3.1.4
         version: 3.3.14(typescript@6.0.3)
@@ -5968,7 +6002,7 @@ snapshots:
       sass: 1.107.1
       yaml: 2.9.1
 
-  vitest@4.1.12(@types/node@20.19.43)(jsdom@16.7.0(supports-color@7.2.0))(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1)):
+  vitest@4.1.12(@types/node@20.19.43)(jsdom@16.7.0)(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1)):
     dependencies:
       '@vitest/expect': 4.1.12
       '@vitest/mocker': 4.1.12(vite@8.3.5(@types/node@20.19.43)(esbuild@0.27.7)(jiti@2.7.0)(sass@1.107.1)(yaml@2.9.1))

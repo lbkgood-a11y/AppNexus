@@ -6,6 +6,7 @@ import com.appnexus.contracts.businessobject.BusinessObjectRuntime;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.DedicatedOperations;
 import com.appnexus.contracts.businessobject.InteractionContract;
+import com.appnexus.contracts.businessobject.ObjectFieldRoutes;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementManagement;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementReferences;
 import java.util.Arrays;
@@ -19,7 +20,10 @@ import java.util.stream.Stream;
  * SupplyAgreement 的唯一声明。三个菜单共享统一查询、草稿写入、草稿删除、下游引用，
  * 以及提交审批、变更和终止的权限；三种审批用途各声明一个工作流能力，终态由公共审批桥接回写。
  */
-public final class SupplyAgreementDeclaration implements Provider {
+public final class SupplyAgreementDeclaration implements ObjectFieldRoutes.Provider {
+    /** 由同包内置 XML 加载的全量物理列、操作读写上限与 HTTP 端点字段路由。 */
+    private static final ObjectFieldRoutes FIELD_ROUTES = ObjectFieldRoutes.load(
+            SupplyAgreementDeclaration.class, "SupplyAgreement");
     /** 提交新建审批的工作流能力引用，租户按协议类型条件绑定流程。 */
     static final String CREATE_APPROVAL = "supplyAgreementApproval";
     /** 提交变更审批的工作流能力引用。 */
@@ -48,6 +52,12 @@ public final class SupplyAgreementDeclaration implements Provider {
      */
     public SupplyAgreementDeclaration(Supplier<BusinessObjectRuntime> runtime) {
         this.runtime = runtime;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public ObjectFieldRoutes fieldRoutes() {
+        return FIELD_ROUTES;
     }
 
     /** {@inheritDoc} */

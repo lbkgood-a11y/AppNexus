@@ -1,3 +1,8 @@
+import type {
+  AgreementOption,
+  AgreementOptionsApi,
+  AgreementOrganizationOption
+} from "@appnexus/supply-chain";
 import { http } from "@/utils/http";
 import { masterDataApi } from "@/api/masterData";
 import { organizationApi } from "@/api/organization";
@@ -5,11 +10,8 @@ import { personnelApi } from "@/api/personnel";
 import { productCatalogApi } from "@/api/productCatalog";
 import { productV1Api } from "@/api/productV1";
 
-/** 选项只用于页面选择，服务端在保存和提交时重新校验引用资格。 */
-export interface Option { value: string; label: string }
-
-/** 组织类型与单元，用于筛选法人组织和业务部门。 */
-export interface OrganizationOption extends Option { typeCode: string; enabled: boolean; localCurrency?: string | null }
+export type Option = AgreementOption;
+export type OrganizationOption = AgreementOrganizationOption;
 
 const dictionary = (code: string) =>
   http.request<{ value: string; name: string }[]>("get", "/api/configuration/dictionaries/lookup/" + encodeURIComponent(code));
@@ -18,8 +20,8 @@ const dictionary = (code: string) =>
 async function directoryOptions<T extends { id: string; name?: string }>(
   read: (page: number, size: number) => Promise<{ rows: T[]; total: number }>,
   available: (row: T) => boolean = () => true
-): Promise<Option[]> {
-  const options: Option[] = [];
+): Promise<AgreementOption[]> {
+  const options: AgreementOption[] = [];
   const pageSize = 100;
   for (let page = 1; ; page++) {
     const { rows, total } = await read(page, pageSize);
@@ -29,9 +31,9 @@ async function directoryOptions<T extends { id: string; name?: string }>(
 }
 
 /** 协议编辑复用各目录已授权的读取接口，服务端仍复核实际引用资格。 */
-export const agreementOptions = {
+export const agreementOptions: AgreementOptionsApi = {
   /** 组织类型和单元；法人组织按不可变类型编码识别。 */
-  async organizations(): Promise<OrganizationOption[]> {
+  async organizations(): Promise<AgreementOrganizationOption[]> {
     const [types, units] = await Promise.all([organizationApi.types(), organizationApi.treeUnits()]);
     const codes = new Map(types.map(type => [type.id, type.code]));
     return units.map(unit => ({
@@ -40,19 +42,19 @@ export const agreementOptions = {
     }));
   },
   /** 人员档案选项，用于选择业务员。 */
-  staff(): Promise<Option[]> {
+  staff(): Promise<AgreementOption[]> {
     return directoryOptions((page, size) => personnelApi.list("person", { keyword: "", enabled: true, page, size }));
   },
   /** 客商选项；角色由服务端按引用类型复核，页面不做角色判定。 */
-  partners(): Promise<Option[]> {
+  partners(): Promise<AgreementOption[]> {
     return directoryOptions((page, size) => masterDataApi.list("partner", { keyword: "", enabled: true, page, size }));
   },
   /** 商品选项。 */
-  products(): Promise<Option[]> {
+  products(): Promise<AgreementOption[]> {
     return directoryOptions((page, size) => productV1Api.list({ name: "", code: "", archived: false, page, size }));
   },
   /** 商品计量单位选项。 */
-  units(): Promise<Option[]> {
+  units(): Promise<AgreementOption[]> {
     return directoryOptions((page, size) => productCatalogApi.list("unit", { keyword: "", page, size }),
       row => row.enabled);
   },
@@ -70,6 +72,3 @@ export const agreementOptions = {
   dueDateBases: () => dictionary("supply_due_date_basis"),
   commissionBases: () => dictionary("supply_commission_basis")
 };
-
-/** ISO 4217 币种候选，沿用租户参数页的币种选择方式。 */
-export const currencies = Intl.supportedValuesOf("currency");

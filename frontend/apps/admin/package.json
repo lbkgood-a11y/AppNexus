@@ -18,6 +18,7 @@
     "@appnexus/master-data": "workspace:*",
     "@appnexus/print": "workspace:*",
     "@appnexus/security": "workspace:*",
+    "@appnexus/supply-chain": "workspace:*",
     "@appnexus/tenant": "workspace:*",
     "@appnexus/ui": "workspace:*",
     "@appnexus/warehousing": "workspace:*",

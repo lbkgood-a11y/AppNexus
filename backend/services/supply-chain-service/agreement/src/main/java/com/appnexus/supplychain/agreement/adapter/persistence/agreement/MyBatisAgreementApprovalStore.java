@@ -40,7 +40,9 @@ public class MyBatisAgreementApprovalStore implements AgreementApprovalStore {
     public void complete(String tenant, String id, String actor, long basisVersion, String deliveryId,
                          String instanceId, String result, AgreementBusinessClock clock) {
         var row = mapper.approval(tenant, id, true);
-        if (row == null) {
+        if (row == null || !java.util.Objects.equals(instanceId, row.get("approvalInstanceId"))
+                || !java.util.Objects.equals(actor, row.get("approvalApplicantId"))
+                || row.get("approvalDeliveryId") != null) {
             throw stateConflict();
         }
         var head = AgreementRows.state(row);
@@ -99,7 +101,11 @@ public class MyBatisAgreementApprovalStore implements AgreementApprovalStore {
         put(values, "changeReason", row.get("changeReason"));
         put(values, "terminationDate", text(row.get("terminationDate")));
         put(values, "terminationReason", row.get("terminationReason"));
-        return new ApprovalRecord(((Number) row.get("version")).longValue(), (String) row.get("departmentId"),
+        // 返回当前审批轮次冻结时的依据版本（approvalBasisVersion），使终态回写推进头版本后，
+        // 同一轮次的可靠交付重放仍能通过公共审批桥接的幂等校验；开启新轮次后依据版本随之变化。
+        Number basis = row.get("approvalBasisVersion") instanceof Number value
+                ? value : (Number) row.get("version");
+        return new ApprovalRecord(basis.longValue(), (String) row.get("departmentId"),
                 (String) row.get("approvalApplicantId"), (String) row.get("approvalState"),
                 (String) row.get("approvalInstanceId"), (String) row.get("approvalDeliveryId"), values);
     }
