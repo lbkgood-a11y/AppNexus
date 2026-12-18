@@ -13,10 +13,8 @@
   </parent>
   <artifactId>supply-chain-agreement</artifactId>
   <dependencies>
-    <!-- 协议使用主数据的公开批量引用契约补齐授权名称。 -->
+    <!-- 协议使用主数据的公开批量引用、组织与人员契约，不读取主数据内部实现或自有表。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>master-data-service</artifactId><version>${project.version}</version></dependency>
-    <!-- 组织归属与人员归属只经公开契约校验，不读取组织或人员自有表。 -->
-    <dependency><groupId>com.appnexus</groupId><artifactId>master-data-organization-contracts</artifactId><version>${project.version}</version></dependency>
     <!-- 协议报告币读取租户参数公开端口。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>platform-configuration</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.appnexus</groupId><artifactId>platform-tenant</artifactId><version>${project.version}</version></dependency>

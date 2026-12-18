@@ -61,11 +61,6 @@
     </dependency>
     <dependency>
       <groupId>com.appnexus</groupId>
-      <artifactId>master-data-organization-contracts</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.appnexus</groupId>
       <artifactId>platform-authorization</artifactId>
       <version>${project.version}</version>
     </dependency>

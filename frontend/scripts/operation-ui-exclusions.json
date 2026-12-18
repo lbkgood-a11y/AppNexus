@@ -36,12 +36,12 @@
     "reason": "仅清除本地草稿中的摘要，持久化仍走已有流程保存权限。"
   },
   {
-    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = false\",null,null,\"{{ t(\\\"organization.cancel\\\") }}\"]",
-    "reason": "仅关闭审批摘要设置弹窗，不提交服务端请求。"
-  },
-  {
     "key": "[\"frontend/apps/admin/src/views/supply-chain/agreements.vue\",\"el-button\",\"cancelEdit\",null,null,\"{{ text('取消', 'Cancel') }}\"]",
     "reason": "取消关闭本地协议表单，无读写请求。"
+  },
+  {
+    "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = false\",null,null,\"{{ t(\\\"organization.cancel\\\") }}\"]",
+    "reason": "仅关闭审批摘要设置弹窗，不提交服务端请求。"
   },
   {
     "key": "[\"frontend/modules/workflow/src/WorkflowCenter.vue\",\"el-button\",\"deadlineDay = deadlineDay === day.key ? '' : day.key\",null,null,\"{{ day.label }} {{ day.day }}\"]",

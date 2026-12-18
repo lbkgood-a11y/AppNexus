@@ -7,8 +7,7 @@
   <dependencies>
     <!-- 组织用例使用公共错误入口传递稳定冲突码。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>error-model</artifactId><version>${project.version}</version></dependency>
-    <!-- 人员用例沿用平台公开的组织、人员及授权契约。 -->
-    <dependency><groupId>com.appnexus</groupId><artifactId>master-data-organization-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 组织与人员契约已归入本模块，授权仍通过平台公开契约接入。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>platform-authorization</artifactId><version>${project.version}</version></dependency>
     <!-- 历史Java迁移复用Flyway连接，不改变事务所有权或迁移资源。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>mybatis-migration</artifactId><version>${project.version}</version></dependency>
