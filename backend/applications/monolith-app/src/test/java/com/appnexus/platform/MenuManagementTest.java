@@ -380,9 +380,18 @@ class MenuManagementTest extends DatabaseTestSupport {
   var warehouses=ownerItems.stream().filter(item->item.code().equals("builtin.navigation.masterdata.warehouses")).findFirst().orElseThrow();
   var masterData=ownerItems.stream().filter(item->item.code().equals("builtin.navigation.master-data")).findFirst().orElseThrow();
   var warehousing=ownerItems.stream().filter(item->item.code().equals("builtin.navigation.warehousing")).findFirst().orElseThrow();
+  var supplyChain=ownerItems.stream().filter(item->item.code().equals("builtin.navigation.supply-chain")).findFirst().orElseThrow();
+  var agreements=ownerItems.stream().filter(item->item.code().equals("builtin.navigation.supply-chain.agreements")).findFirst().orElseThrow();
   assertThat(products.parentId()).isEqualTo(masterData.id());
   assertThat(warehouses.parentId()).isEqualTo(masterData.id());
   assertThat(warehouses.titleZh()).isEqualTo("仓库资料");
+  assertThat(supplyChain.parentId()).isNull();
+  assertThat(supplyChain.titleZh()).isEqualTo("供应链管理");
+  assertThat(agreements.parentId()).isEqualTo(supplyChain.id());
+  assertThat(agreements.titleZh()).isEqualTo("协议管理");
+  assertThat(agreements.titleEn()).isEqualTo("Agreement management");
+  assertThat(ownerItems.stream().filter(item->agreements.id().equals(item.parentId())).map(MenuManagement.Menu::component))
+      .containsExactly("supply-chain/purchase-agreements","supply-chain/sales-agreements","supply-chain/tripartite-agreements");
   assertThat(warehousing.parentId()).isNull();
   assertThat(warehousing.titleZh()).isEqualTo("仓储管理");
   assertThat(warehousing.titleEn()).isEqualTo("Warehouse management");
@@ -421,7 +430,7 @@ class MenuManagementTest extends DatabaseTestSupport {
           "warehousing/inbound-quality-orders","warehousing/inbound-metering-orders","warehousing/inbound-receipt-orders",
           "warehousing/inbound-templates","warehousing/inbound-tasks").contains(item.component()));
   assertThat(navigation.current(account,tenant.id(),member,1).items()).extracting(MenuManagement.Menu::id)
-    .doesNotContain(products.id(),warehouses.id(),warehousing.id());
+    .doesNotContain(products.id(),warehouses.id(),warehousing.id(),supplyChain.id(),agreements.id());
   // 待办及本人单据入口可存在；不能把公共导航存在误判为获得组织或配置管理权。
   assertThat(navigation.current(account,tenant.id(),member,1).items()).extracting(MenuManagement.Menu::component)
     .doesNotContain("organization/index","roles/index","business-objects/index","platform/business-objects",
