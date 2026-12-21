@@ -73,4 +73,41 @@ describe("navigation lifecycle",()=>{
     expect(state.tags[0].meta).toMatchObject({dynamicLevel:1,reuseOnQueryChange:true});
     expect(state.tags[3].meta).toMatchObject({dynamicLevel:1,reuseOnQueryChange:true});
   });
+  it("builds nested supply-chain -> agreements directory tree and hides empty directory", async () => {
+    const supplyChain:MenuNode={id:"sc-root",parentId:null,type:"DIRECTORY",code:"builtin.navigation.supply-chain",
+      titleZh:"供应链管理",titleEn:"Supply chain",icon:"ri/folder-line",scope:"TENANT",sortOrder:45,visible:true,enabled:true,version:0};
+    const agreementsDir:MenuNode={id:"sc-agreements",parentId:"sc-root",type:"DIRECTORY",code:"builtin.navigation.supply-chain.agreements",
+      titleZh:"协议管理",titleEn:"Agreement management",icon:"ri/folder-line",scope:"TENANT",sortOrder:1,visible:true,enabled:true,version:0};
+    const purchase:MenuNode={...page,id:"sc-po",parentId:"sc-agreements",code:"builtin.navigation.supply-chain.purchase-agreements",
+      titleZh:"采购协议",titleEn:"Purchase agreements",path:"/supply-chain/purchase-agreements",
+      component:"supply-chain/purchase-agreements",sortOrder:1,visible:true};
+    const sales:MenuNode={...page,id:"sc-so",parentId:"sc-agreements",code:"builtin.navigation.supply-chain.sales-agreements",
+      titleZh:"销售协议",titleEn:"Sales agreements",path:"/supply-chain/sales-agreements",
+      component:"supply-chain/sales-agreements",sortOrder:2,visible:true};
+    const tripartite:MenuNode={...page,id:"sc-tp",parentId:"sc-agreements",code:"builtin.navigation.supply-chain.tripartite-agreements",
+      titleZh:"三方协议",titleEn:"Tripartite agreements",path:"/supply-chain/tripartite-agreements",
+      component:"supply-chain/tripartite-agreements",sortOrder:3,visible:true};
+
+    state.get.mockResolvedValueOnce({tenantId:null,contextVersion:0,items:[supplyChain,agreementsDir,purchase,sales,tripartite]});
+    await loadNavigation();
+    expect(state.store.handleWholeMenus).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        meta:expect.objectContaining({title:expect.objectContaining({"zh-CN":"供应链管理"})}),
+        children:[
+          expect.objectContaining({
+            meta:expect.objectContaining({title:expect.objectContaining({"zh-CN":"协议管理"})}),
+            children:[
+              expect.objectContaining({path:"/supply-chain/purchase-agreements"}),
+              expect.objectContaining({path:"/supply-chain/sales-agreements"}),
+              expect.objectContaining({path:"/supply-chain/tripartite-agreements"})
+            ]
+          })
+        ]
+      })
+    ]);
+
+    state.get.mockResolvedValueOnce({tenantId:null,contextVersion:0,items:[supplyChain,agreementsDir]});
+    await loadNavigation(true);
+    expect(state.store.handleWholeMenus).toHaveBeenLastCalledWith([]);
+  });
 });
