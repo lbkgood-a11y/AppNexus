@@ -291,7 +291,7 @@ watch(tree, nodes => {
       </template>
     </BusinessWorkspace>
 
-    <ManagedDialog :model-value="Boolean(dialog)" :title="t('organization.' + dialog + 'Dialog')" width="min(600px, calc(100vw - 32px))" :busy="saving" @update:model-value="value => { if (!value) dialog = '' }">
+    <ManagedDialog :model-value="Boolean(dialog)" :title="dialog ? t('organization.' + dialog + 'Dialog') : ''" width="min(600px, calc(100vw - 32px))" :busy="saving" @update:model-value="value => { if (!value) dialog = '' }">
       <FloatingError v-if="dialogError" class="organization-dialog-error" :title="dialogError" scope="dialogError" type="error" show-icon :closable="false" />
       <el-form class="business-border-label-form" label-position="top" @submit.prevent="save">
         <template v-if="['type', 'unit', 'position'].includes(dialog)"><el-form-item v-if="!selected" :label="t('organization.code')" required><el-input v-model="code" maxlength="50" show-word-limit /></el-form-item><el-form-item v-else :label="t('organization.code')"><span>{{selected.code}}</span></el-form-item><el-form-item v-if="selected" :label="t('organization.status')"><el-tag class="app-status-tag" :type="selected.enabled?'success':'info'">{{t(selected.enabled?'organization.enabled':'organization.disabled')}}</el-tag></el-form-item><el-form-item :label="dialog === 'position' ? t('organization.positionName') : t('organization.name')" required><el-input v-model="name" maxlength="100" show-word-limit /></el-form-item></template>

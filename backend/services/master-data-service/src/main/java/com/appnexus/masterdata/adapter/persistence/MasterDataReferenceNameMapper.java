@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.*;
 
 /** 仅查询主数据自有表的名称投影；行范围由与原档案读取相同的公共谓词强制绑定。 */
 @Mapper
-@PlatformScoped(tables={"md_partner","md_warehouse","md_product_v1","md_product_unit","md_product_specification","md_product_sku","md_storage_area","md_storage_location"})
+@PlatformScoped(tables={"md_partner","md_warehouse","md_product_v1","md_product_unit","md_product_unit_conversion","md_product_specification","md_product_sku","md_storage_area","md_storage_location","md_accounting_group"})
 public interface MasterDataReferenceNameMapper {
     String IDS="<foreach collection='ids' item='id' open='(' separator=',' close=')'>UUID_TO_BIN(#{id})</foreach>";
 
@@ -59,4 +59,24 @@ public interface MasterDataReferenceNameMapper {
     @GuardedScope(tenant="tenant",catalogPublication="masterdata.productunit:read")
     @Select({"<script>","SELECT BIN_TO_UUID(id) id,name FROM md_product_unit WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id IN",IDS,"</script>"})
     List<Map<String,Object>> units(@Param("tenant") String tenant,@Param("ids") List<String> ids);
+
+    /** @param tenant 可信租户 UUID @param ids 当前批的商品 UUID @param access 商品读取范围 @return 商品基础单位及计量配置 */
+    @GuardedScope(tenant="tenant",predicate="access",resource="masterdata.product",actions="read")
+    @Select({"<script>","SELECT BIN_TO_UUID(id) id,BIN_TO_UUID(base_unit_id) baseUnitId,measurement_config measurementConfig FROM md_product_v1 WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND status='ENABLED' AND id IN",IDS,"/*appnexus-bind:access*/</script>"})
+    List<Map<String,Object>> productUnits(@Param("tenant") String tenant,@Param("ids") List<String> ids,@Param("access") Predicate access);
+
+    /** @param tenant 可信租户 UUID @param ids 计量单位 UUID @return 计量单位量纲和启用状态 */
+    @GuardedScope(tenant="tenant",catalogPublication="masterdata.productunit:read")
+    @Select({"<script>","SELECT BIN_TO_UUID(id) id,dimension_code dimensionCode,enabled FROM md_product_unit WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND id IN",IDS,"</script>"})
+    List<Map<String,Object>> unitMetadata(@Param("tenant") String tenant,@Param("ids") List<String> ids);
+
+    /** @param tenant 可信租户 UUID @param ids 相关单位 UUID @return 已启用的单位换算配对 */
+    @GuardedScope(tenant="tenant",catalogPublication="masterdata.productunit:read")
+    @Select({"<script>","SELECT BIN_TO_UUID(source_unit_id) sourceId,BIN_TO_UUID(target_unit_id) targetId FROM md_product_unit_conversion WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND enabled=TRUE AND (source_unit_id IN",IDS,"OR target_unit_id IN",IDS,")</script>"})
+    List<Map<String,Object>> unitConversions(@Param("tenant") String tenant,@Param("ids") List<String> ids);
+
+    /** @param tenant 可信租户 UUID @param ids 当前批的核算组 UUID @param access 核算组读取范围 @return 可见核算组名称及启用状态 */
+    @GuardedScope(tenant="tenant",predicate="access",resource="masterdata.accountinggroup",actions="read")
+    @Select({"<script>","SELECT BIN_TO_UUID(g.id) id,g.name,g.enabled FROM md_accounting_group g WHERE g.tenant_id=UUID_TO_BIN(#{tenant}) AND g.id IN",IDS,"/*appnexus-bind:access*/</script>"})
+    List<Map<String,Object>> accountingGroups(@Param("tenant") String tenant,@Param("ids") List<String> ids,@Param("access") Predicate access);
 }

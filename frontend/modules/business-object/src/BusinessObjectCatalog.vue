@@ -311,7 +311,7 @@ async function activate(row: CatalogRow) {
   const targetEnabled = !row.enabled;
   try {
     await ElMessageBox.confirm(
-      t(targetEnabled ? 'businessObject.confirmEnable' : 'businessObject.confirmDisable', { name: name(row.descriptor) }),
+      t(targetEnabled ? 'businessObject.enableConfirm' : 'businessObject.disableConfirm', { name: name(row.descriptor) }),
       t(targetEnabled ? 'businessObject.enable' : 'businessObject.disable'),
       { type: targetEnabled ? 'info' : 'warning' }
     );

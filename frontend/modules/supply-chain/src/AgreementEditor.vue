@@ -2,6 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import CodingInput from "@appnexus/business-object/coding-input";
+import AccountingGroupSelect from "@appnexus/master-data/accounting-group-select";
+import type { AccountingGroupApi } from "@appnexus/master-data/accounting-group";
 import { FloatingError, ManagedDialog, TabbedDetailTemplate, VxeColumn, VxeTable } from "@appnexus/ui";
 import {
   AGREEMENT_CURRENCIES,
@@ -22,6 +24,8 @@ const props = defineProps<{
   /** 已保存的草稿标识；为空表示新建。 */
   id?: string;
   initial?: AgreementDraftInput;
+  /** 编辑时加载的修订原快照本币，用于提示用户法人组织本币变化后的汇率确认。 */
+  savedLocalCurrency?: string;
   /** 为 true 时编辑的是变更草稿，显示变更原因；新建草稿不得提交变更原因。 */
   changing?: boolean;
   saving: boolean;
@@ -30,6 +34,8 @@ const props = defineProps<{
   optionsApi: AgreementOptionsApi;
   /** 宿主注入的对象编码候选与发号端口。 */
   codingApi: AgreementCodingApi;
+  /** 宿主注入的核算组查询与部门默认核算组端口。 */
+  accountingGroupApi: AccountingGroupApi;
   /** 宿主注入的安全错误文案提取函数。 */
   errorText: (cause: unknown) => string;
 }>();
@@ -62,11 +68,13 @@ const departments = computed(() => organizations.value.filter(row => row.typeCod
 const selectedCompany = computed(() => legalEntities.value.find(row => row.value === draft.value.companyId));
 /** 法人组织本币由服务端读取，页面只据此判断同币种是否固定为 1。 */
 const localCurrency = computed(() => selectedCompany.value?.localCurrency ?? "");
+const localCurrencyWarning = ref("");
 
 function emptyDraft(type: AgreementType): AgreementDraftInput {
   return {
     agreementNo: "", agreementType: type, counterAgreementNo: "", agreementNature: "", tradeType: "",
-    signingType: "", companyId: "", departmentId: "", staffId: "", counterpartyId: "", supplierId: "",
+    signingType: "", companyId: "", departmentId: "", staffId: "", accountingGroupId: "",
+    counterpartyId: "", supplierId: "",
     customerId: "", signingDate: null, signingPlace: "", bidNo: "", effectiveDate: null, expiryDate: null,
     currency: "", localRate: null, report1Rate: null, report2Rate: null, commissionCurrency: "",
     commissionBasis: "", commissionRate: null, commissionPartyId: "", remark: "",
@@ -108,8 +116,40 @@ async function loadOptions() {
 watch(() => [props.type, props.id, props.initial] as const, ([type, , initial]) => {
   draft.value = initial ? structuredClone(initial) : emptyDraft(type);
   localError.value = "";
+  localCurrencyWarning.value = "";
   void loadOptions();
 }, { immediate: true });
+
+watch(localCurrency, (current, previous) => {
+  if (!current) {
+    localCurrencyWarning.value = "";
+    return;
+  }
+  const changedFromSaved = Boolean(props.savedLocalCurrency) && current !== props.savedLocalCurrency;
+  const changedInForm = Boolean(previous) && current !== previous;
+  if (changedFromSaved || changedInForm) {
+    if (!sameCurrency(current)) {
+      draft.value.localRate = null;
+      localCurrencyWarning.value = t("supplyAgreement.messages.localCurrencyChanged", { currency: current });
+    } else {
+      localCurrencyWarning.value = "";
+    }
+  }
+});
+
+/** 切换业务部门时清空已选核算组并尝试带出部门默认核算组；无权限或未配置时保持留空。 */
+async function handleDepartmentChange(departmentId?: string) {
+  draft.value.accountingGroupId = "";
+  if (!departmentId) return;
+  try {
+    const res = await props.accountingGroupApi.defaultForDepartment(departmentId);
+    if (res.found && res.option && draft.value.departmentId === departmentId) {
+      draft.value.accountingGroupId = res.option.id;
+    }
+  } catch {
+    // 部门无默认核算组或缺少权限时保持留空由用户选填或服务端兜底。
+  }
+}
 
 /** 同币种汇率由服务端固定为 1；页面同步显示，避免用户误填。 */
 function sameCurrency(target?: string) {
@@ -118,8 +158,9 @@ function sameCurrency(target?: string) {
 
 function addLine() {
   draft.value.lines.push({
-    productId: "", unitId: "", quantity: undefined, purchaseUnitPrice: undefined,
-    purchaseTaxRate: undefined, salesUnitPrice: undefined, salesTaxRate: undefined, remark: ""
+    productId: "", unitId: "", quantity: undefined,
+    purchaseUnitPrice: undefined, purchaseTaxRate: hasPurchase.value ? 0 : undefined,
+    salesUnitPrice: undefined, salesTaxRate: hasSales.value ? 0 : undefined, remark: ""
   });
 }
 
@@ -170,6 +211,11 @@ function numberOrNull(value: unknown) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function optionalText(value?: string | null) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 function submit() {
   if (props.saving || termOpen.value) return;
   localError.value = "";
@@ -197,31 +243,100 @@ function submit() {
     localError.value = t("supplyAgreement.validation.currencyRequired");
     return;
   }
+  for (let index = 0; index < draft.value.lines.length; index++) {
+    const line = draft.value.lines[index];
+    const rowNo = index + 1;
+    if (!line.productId || !line.unitId) {
+      localError.value = t("supplyAgreement.validation.lineProductUnitRequired", { row: rowNo });
+      activeTab.value = "lines";
+      return;
+    }
+    const qty = numberOrNull(line.quantity);
+    if (qty === null || qty <= 0) {
+      localError.value = t("supplyAgreement.validation.lineQuantityPositive", { row: rowNo });
+      activeTab.value = "lines";
+      return;
+    }
+    if (hasPurchase.value) {
+      const price = numberOrNull(line.purchaseUnitPrice);
+      const rate = numberOrNull(line.purchaseTaxRate) ?? 0;
+      if (price === null || price < 0) {
+        localError.value = t("supplyAgreement.validation.linePurchasePriceInvalid", { row: rowNo });
+        activeTab.value = "lines";
+        return;
+      }
+      if (rate < 0 || rate >= 1) {
+        localError.value = t("supplyAgreement.validation.linePurchaseTaxRateInvalid", { row: rowNo });
+        activeTab.value = "lines";
+        return;
+      }
+    }
+    if (hasSales.value) {
+      const price = numberOrNull(line.salesUnitPrice);
+      const rate = numberOrNull(line.salesTaxRate) ?? 0;
+      if (price === null || price < 0) {
+        localError.value = t("supplyAgreement.validation.lineSalesPriceInvalid", { row: rowNo });
+        activeTab.value = "lines";
+        return;
+      }
+      if (rate < 0 || rate >= 1) {
+        localError.value = t("supplyAgreement.validation.lineSalesTaxRateInvalid", { row: rowNo });
+        activeTab.value = "lines";
+        return;
+      }
+    }
+  }
   const payload: AgreementDraftInput = {
-    ...draft.value,
+    agreementNo: draft.value.agreementNo.trim(),
+    agreementType: draft.value.agreementType,
+    counterAgreementNo: optionalText(draft.value.counterAgreementNo),
+    agreementNature: optionalText(draft.value.agreementNature),
+    tradeType: optionalText(draft.value.tradeType),
+    signingType: optionalText(draft.value.signingType),
+    companyId: draft.value.companyId,
+    departmentId: draft.value.departmentId,
+    staffId: draft.value.staffId,
+    accountingGroupId: optionalText(draft.value.accountingGroupId),
+    counterpartyId: draft.value.counterpartyId,
+    supplierId: optionalText(draft.value.supplierId),
+    customerId: optionalText(draft.value.customerId),
+    signingDate: draft.value.signingDate || null,
+    signingPlace: optionalText(draft.value.signingPlace),
+    bidNo: optionalText(draft.value.bidNo),
+    effectiveDate: draft.value.effectiveDate || null,
+    expiryDate: draft.value.expiryDate || null,
+    currency: draft.value.currency,
     localRate: sameCurrency(localCurrency.value) ? 1 : numberOrNull(draft.value.localRate),
     report1Rate: sameCurrency(reportCurrencies.value.report1) ? 1 : numberOrNull(draft.value.report1Rate),
     report2Rate: sameCurrency(reportCurrencies.value.report2) ? 1 : numberOrNull(draft.value.report2Rate),
+    commissionCurrency: optionalText(draft.value.commissionCurrency),
+    commissionBasis: optionalText(draft.value.commissionBasis),
     commissionRate: numberOrNull(draft.value.commissionRate),
+    commissionPartyId: optionalText(draft.value.commissionPartyId),
+    remark: optionalText(draft.value.remark),
     lines: draft.value.lines.map(line => ({
-      lineKey: line.lineKey || undefined, productId: line.productId || undefined, unitId: line.unitId || undefined,
+      lineKey: optionalText(line.lineKey), productId: optionalText(line.productId), unitId: optionalText(line.unitId),
       quantity: numberOrNull(line.quantity) ?? undefined,
-      customerId: props.type === "TRIPARTITE" ? (line.customerId || undefined) : undefined,
-      purchaseUnitPrice: numberOrNull(line.purchaseUnitPrice) ?? undefined,
-      purchaseTaxRate: numberOrNull(line.purchaseTaxRate) ?? undefined,
-      salesUnitPrice: numberOrNull(line.salesUnitPrice) ?? undefined,
-      salesTaxRate: numberOrNull(line.salesTaxRate) ?? undefined,
-      remark: line.remark || undefined
+      customerId: props.type === "TRIPARTITE" ? optionalText(line.customerId) : undefined,
+      purchaseUnitPrice: hasPurchase.value ? (numberOrNull(line.purchaseUnitPrice) ?? undefined) : undefined,
+      purchaseTaxRate: hasPurchase.value ? (numberOrNull(line.purchaseTaxRate) ?? 0) : undefined,
+      salesUnitPrice: hasSales.value ? (numberOrNull(line.salesUnitPrice) ?? undefined) : undefined,
+      salesTaxRate: hasSales.value ? (numberOrNull(line.salesTaxRate) ?? 0) : undefined,
+      remark: optionalText(line.remark)
     })),
     settlements: draft.value.settlements.map(settlement => ({
-      side: settlement.side, timing: settlement.timing, paymentMethod: settlement.paymentMethod,
-      dueDateBasis: settlement.dueDateBasis, termDays: settlement.termDays ?? null,
-      expectedDate: settlement.expectedDate || null, ratio: numberOrNull(settlement.ratio) ?? undefined,
-      remark: settlement.remark || undefined
+      side: optionalText(settlement.side),
+      timing: optionalText(settlement.timing),
+      paymentMethod: optionalText(settlement.paymentMethod),
+      dueDateBasis: optionalText(settlement.dueDateBasis),
+      termDays: settlement.termDays ?? null,
+      expectedDate: settlement.expectedDate || null,
+      ratio: numberOrNull(settlement.ratio) ?? undefined,
+      remark: optionalText(settlement.remark)
     })),
     terms: draft.value.terms.map(term => ({ ...term })),
     // 服务端拒绝在非变更草稿上提交变更原因，新建与首次草稿保存时省略该字段。
-    changeReason: props.changing ? (draft.value.changeReason?.trim() || undefined) : undefined
+    changeReason: props.changing ? optionalText(draft.value.changeReason) : undefined
   };
   emit("save", payload);
 }
@@ -292,7 +407,7 @@ function submit() {
               </el-select>
             </el-form-item>
             <el-form-item :label="t('supplyAgreement.fields.departmentId')" required>
-              <el-select v-model="draft.departmentId" filterable clearable>
+              <el-select v-model="draft.departmentId" filterable clearable @change="handleDepartmentChange">
                 <el-option v-for="row in departments" :key="row.value" :label="row.label" :value="row.value" />
               </el-select>
             </el-form-item>
@@ -300,6 +415,14 @@ function submit() {
               <el-select v-model="draft.staffId" filterable clearable>
                 <el-option v-for="row in staff" :key="row.value" :label="row.label" :value="row.value" />
               </el-select>
+            </el-form-item>
+            <el-form-item :label="t('supplyAgreement.fields.accountingGroupId')">
+              <AccountingGroupSelect
+                v-model="draft.accountingGroupId"
+                :department-id="draft.departmentId"
+                :api="accountingGroupApi"
+                :placeholder="t('supplyAgreement.placeholders.accountingGroup')"
+              />
             </el-form-item>
             <el-form-item :label="t('supplyAgreement.fields.counterpartyName')" required>
               <el-select v-model="draft.counterpartyId" filterable clearable>
@@ -339,15 +462,16 @@ function submit() {
               <span>{{ localCurrency || "—" }}</span>
             </el-form-item>
             <el-form-item :label="t('supplyAgreement.fields.localRate')">
-              <el-input-number v-if="!sameCurrency(localCurrency)" v-model="draft.localRate" :min="0" :precision="6" :controls="false" />
+              <el-input-number v-if="!sameCurrency(localCurrency)" v-model="draft.localRate" :min="0" :precision="6" :step="0.000001" :controls="false" />
               <span v-else>1</span>
+              <div v-if="localCurrencyWarning" class="el-form-item__error">{{ localCurrencyWarning }}</div>
             </el-form-item>
             <template v-if="reportCurrencies.report1">
               <el-form-item :label="t('supplyAgreement.fields.report1Currency')">
                 <span>{{ reportCurrencies.report1 }}</span>
               </el-form-item>
               <el-form-item :label="t('supplyAgreement.fields.report1Rate')">
-                <el-input-number v-if="!sameCurrency(reportCurrencies.report1)" v-model="draft.report1Rate" :min="0" :precision="6" :controls="false" />
+                <el-input-number v-if="!sameCurrency(reportCurrencies.report1)" v-model="draft.report1Rate" :min="0" :precision="6" :step="0.000001" :controls="false" />
                 <span v-else>1</span>
               </el-form-item>
             </template>
@@ -356,7 +480,7 @@ function submit() {
                 <span>{{ reportCurrencies.report2 }}</span>
               </el-form-item>
               <el-form-item :label="t('supplyAgreement.fields.report2Rate')">
-                <el-input-number v-if="!sameCurrency(reportCurrencies.report2)" v-model="draft.report2Rate" :min="0" :precision="6" :controls="false" />
+                <el-input-number v-if="!sameCurrency(reportCurrencies.report2)" v-model="draft.report2Rate" :min="0" :precision="6" :step="0.000001" :controls="false" />
                 <span v-else>1</span>
               </el-form-item>
             </template>
@@ -379,7 +503,7 @@ function submit() {
               </el-select>
             </el-form-item>
             <el-form-item :label="t('supplyAgreement.fields.commissionRate')">
-              <el-input-number v-model="draft.commissionRate" :min="0" :max="1" :precision="4" :controls="false" />
+              <el-input-number v-model="draft.commissionRate" :min="0" :max="1" :precision="4" :step="0.0001" :controls="false" />
             </el-form-item>
             <el-form-item :label="t('supplyAgreement.fields.commissionPartyName')">
               <el-select v-model="draft.commissionPartyId" filterable clearable>
@@ -406,25 +530,25 @@ function submit() {
     <template #tabs>
       <el-tabs v-model="activeTab" :inert="saving">
         <el-tab-pane :label="t('supplyAgreement.tabs.lines')" name="lines" lazy>
-          <VxeTable :data="draft.lines" border="inner" size="small" :column-config="{ resizable: true }" max-height="420">
+          <VxeTable class="agreement-editor-subtable" :data="draft.lines" border="inner" size="small" :column-config="{ resizable: true }" max-height="420">
             <VxeColumn type="seq" :title="t('supplyAgreement.fields.seq')" width="70" />
-            <VxeColumn field="productId" :title="t('supplyAgreement.fields.productName')" min-width="180">
+            <VxeColumn field="productId" :title="t('supplyAgreement.fields.productName') + ' *'" min-width="180">
               <template #default="{ row }">
                 <el-select v-model="row.productId" filterable clearable>
                   <el-option v-for="option in products" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="unitId" :title="t('supplyAgreement.fields.unitName')" min-width="140">
+            <VxeColumn field="unitId" :title="t('supplyAgreement.fields.unitName') + ' *'" min-width="140">
               <template #default="{ row }">
                 <el-select v-model="row.unitId" filterable clearable>
                   <el-option v-for="option in units" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="quantity" :title="t('supplyAgreement.fields.quantity')" min-width="130">
+            <VxeColumn field="quantity" :title="t('supplyAgreement.fields.quantity') + ' *'" min-width="135">
               <template #default="{ row }">
-                <el-input-number v-model="row.quantity" :min="0" :precision="6" :controls="false" />
+                <el-input-number v-model="row.quantity" :min="0" :precision="6" :step="0.000001" :controls="false" />
               </template>
             </VxeColumn>
             <VxeColumn v-if="type === 'TRIPARTITE'" field="customerId" :title="t('supplyAgreement.fields.lineCustomer')" min-width="180">
@@ -439,24 +563,24 @@ function submit() {
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn v-if="hasPurchase" field="purchaseUnitPrice" :title="t('supplyAgreement.fields.purchaseUnitPrice')" min-width="150">
+            <VxeColumn v-if="hasPurchase" field="purchaseUnitPrice" :title="t('supplyAgreement.fields.purchaseUnitPrice') + ' *'" min-width="155">
               <template #default="{ row }">
-                <el-input-number v-model="row.purchaseUnitPrice" :min="0" :precision="6" :controls="false" />
+                <el-input-number v-model="row.purchaseUnitPrice" :min="0" :precision="6" :step="0.000001" :controls="false" />
               </template>
             </VxeColumn>
-            <VxeColumn v-if="hasPurchase" field="purchaseTaxRate" :title="t('supplyAgreement.fields.purchaseTaxRate')" min-width="130">
+            <VxeColumn v-if="hasPurchase" field="purchaseTaxRate" :title="t('supplyAgreement.fields.purchaseTaxRateRequired')" min-width="145">
               <template #default="{ row }">
-                <el-input-number v-model="row.purchaseTaxRate" :min="0" :max="0.9999" :precision="4" :controls="false" />
+                <el-input-number v-model="row.purchaseTaxRate" :min="0" :max="0.9999" :precision="4" :step="0.0001" :controls="false" placeholder="0.13" />
               </template>
             </VxeColumn>
-            <VxeColumn v-if="hasSales" field="salesUnitPrice" :title="t('supplyAgreement.fields.salesUnitPrice')" min-width="150">
+            <VxeColumn v-if="hasSales" field="salesUnitPrice" :title="t('supplyAgreement.fields.salesUnitPrice') + ' *'" min-width="155">
               <template #default="{ row }">
-                <el-input-number v-model="row.salesUnitPrice" :min="0" :precision="6" :controls="false" />
+                <el-input-number v-model="row.salesUnitPrice" :min="0" :precision="6" :step="0.000001" :controls="false" />
               </template>
             </VxeColumn>
-            <VxeColumn v-if="hasSales" field="salesTaxRate" :title="t('supplyAgreement.fields.salesTaxRate')" min-width="130">
+            <VxeColumn v-if="hasSales" field="salesTaxRate" :title="t('supplyAgreement.fields.salesTaxRateRequired')" min-width="145">
               <template #default="{ row }">
-                <el-input-number v-model="row.salesTaxRate" :min="0" :max="0.9999" :precision="4" :controls="false" />
+                <el-input-number v-model="row.salesTaxRate" :min="0" :max="0.9999" :precision="4" :step="0.0001" :controls="false" placeholder="0.13" />
               </template>
             </VxeColumn>
             <VxeColumn field="remark" :title="t('supplyAgreement.fields.remark')" min-width="160">
@@ -475,7 +599,7 @@ function submit() {
           </div>
         </el-tab-pane>
         <el-tab-pane :label="t('supplyAgreement.tabs.settlements')" name="settlements" lazy>
-          <VxeTable :data="draft.settlements" border="inner" size="small" :column-config="{ resizable: true }" max-height="320">
+          <VxeTable class="agreement-editor-subtable" :data="draft.settlements" border="inner" size="small" :column-config="{ resizable: true }" max-height="320">
             <VxeColumn field="side" :title="t('supplyAgreement.fields.side')" min-width="120">
               <template #default="{ row }">
                 <el-select v-model="row.side">
@@ -484,40 +608,40 @@ function submit() {
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="timing" :title="t('supplyAgreement.fields.timing')" min-width="140">
+            <VxeColumn field="timing" :title="t('supplyAgreement.fields.timing')" min-width="145">
               <template #default="{ row }">
                 <el-select v-model="row.timing">
                   <el-option v-for="option in dictionary('timing')" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="paymentMethod" :title="t('supplyAgreement.fields.paymentMethod')" min-width="140">
+            <VxeColumn field="paymentMethod" :title="t('supplyAgreement.fields.paymentMethod')" min-width="145">
               <template #default="{ row }">
                 <el-select v-model="row.paymentMethod">
                   <el-option v-for="option in dictionary('paymentMethod')" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="dueDateBasis" :title="t('supplyAgreement.fields.dueDateBasis')" min-width="140">
+            <VxeColumn field="dueDateBasis" :title="t('supplyAgreement.fields.dueDateBasis')" min-width="145">
               <template #default="{ row }">
                 <el-select v-model="row.dueDateBasis">
                   <el-option v-for="option in dictionary('dueDateBasis')" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </template>
             </VxeColumn>
-            <VxeColumn field="termDays" :title="t('supplyAgreement.fields.termDays')" min-width="120">
+            <VxeColumn field="termDays" :title="t('supplyAgreement.fields.termDays')" min-width="130">
               <template #default="{ row }">
                 <el-input-number v-model="row.termDays" :min="0" :precision="0" :controls="false" />
               </template>
             </VxeColumn>
-            <VxeColumn field="expectedDate" :title="t('supplyAgreement.fields.expectedDate')" min-width="150">
+            <VxeColumn field="expectedDate" :title="t('supplyAgreement.fields.expectedDate')" min-width="170">
               <template #default="{ row }">
                 <el-date-picker v-model="row.expectedDate" type="date" value-format="YYYY-MM-DD" />
               </template>
             </VxeColumn>
-            <VxeColumn field="ratio" :title="t('supplyAgreement.fields.ratio')" min-width="120">
+            <VxeColumn field="ratio" :title="t('supplyAgreement.fields.ratio')" min-width="130">
               <template #default="{ row }">
-                <el-input-number v-model="row.ratio" :min="0" :max="1" :precision="4" :controls="false" />
+                <el-input-number v-model="row.ratio" :min="0" :max="1" :precision="4" :step="0.0001" :controls="false" />
               </template>
             </VxeColumn>
             <VxeColumn field="remark" :title="t('supplyAgreement.fields.remark')" min-width="160">
@@ -594,5 +718,15 @@ function submit() {
 </template>
 
 <style scoped>
-.agreement-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.agreement-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+.agreement-editor-subtable :deep(.el-select),
+.agreement-editor-subtable :deep(.el-input-number),
+.agreement-editor-subtable :deep(.el-date-editor) {
+  width: 100%;
+}
 </style>

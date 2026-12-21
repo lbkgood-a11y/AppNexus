@@ -63,8 +63,12 @@ public final class AgreementSubmissionValidator {
         var lines = toLines(submission.lines());
         var settlements = toSettlements(submission.settlements());
         requireReferences(context, revision, lines);
-        organizations.requireLegalEntityCurrency(context, uuid(revision.get("companyId")),
+        String currentLocalCurrency = organizations.requireLegalEntityCurrency(context, uuid(revision.get("companyId")),
                 uuid(revision.get("departmentId")), uuid(revision.get("staffId")));
+        if (!currentLocalCurrency.equals(text(revision.get("localCurrency")))) {
+            throw new AgreementRejection(400, "AGREEMENT_INVALID", "localRate",
+                    "法人组织本币已变更，请重新保存草稿并确认本币汇率后再提交");
+        }
         requireDictionaries(context, revision, settlements);
 
         boolean change = submission.head().pendingAction() == Agreement.Action.CHANGE;
@@ -93,15 +97,26 @@ public final class AgreementSubmissionValidator {
         addKey(keys, ACTIVE_SUPPLIER, uuid(revision.get("supplierId")));
         addKey(keys, ACTIVE_CUSTOMER, uuid(revision.get("customerId")));
         addKey(keys, ACTIVE_CUSTOMER, uuid(revision.get("commissionPartyId")));
+        var unitPairs = new ArrayList<AgreementReferenceChecks.ProductUnit>();
         for (var line : lines) {
             addKey(keys, PRODUCT, line.productId());
             addKey(keys, PRODUCT_UNIT, line.unitId());
+            if (line.productId() != null && line.unitId() != null) {
+                unitPairs.add(new AgreementReferenceChecks.ProductUnit(line.productId(), line.unitId()));
+            }
         }
         for (var customer : overriddenCustomers(lines)) {
             addKey(keys, ACTIVE_CUSTOMER, customer);
         }
         if (!keys.isEmpty()) {
             references.requireAvailable(context, List.copyOf(keys));
+        }
+        if (!unitPairs.isEmpty()) {
+            references.requireCompatibleUnits(context, List.copyOf(unitPairs));
+        }
+        UUID accountingGroupId = uuid(revision.get("accountingGroupId"));
+        if (accountingGroupId != null) {
+            references.requireSelectableAccountingGroup(context, accountingGroupId, uuid(revision.get("departmentId")));
         }
     }
 
@@ -186,7 +201,11 @@ public final class AgreementSubmissionValidator {
     }
 
     private static String text(Object value) {
-        return value == null ? null : value.toString();
+        if (value == null) {
+            return null;
+        }
+        String text = value.toString();
+        return text.isBlank() ? null : text;
     }
 
     private static LocalDate date(Object value) {

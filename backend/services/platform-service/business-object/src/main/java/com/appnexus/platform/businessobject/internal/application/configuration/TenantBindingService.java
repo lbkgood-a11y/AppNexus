@@ -236,21 +236,15 @@ final class TenantBindingService {
     return result;
   }
 
-  /**
-   * 校验工作流启动前的公共操作解析结果。工作流快照包含审批能力契约声明的全部字段，
-   * 此处仅按对象声明的条件事实字段投影后与解析记录逐项比对，确保绑定条件未被篡改，
-   * 同时允许审批能力契约携带比条件字段更丰富的只读展示字段。
-   */
   Resolution verifyApproval(Context c, String id, String type, String object, long basis,
-      Map<String, String> facts, String purpose, String entry) {
+      Map<String, String> snapshot, String purpose, String entry) {
     var descriptor = catalog.descriptor(type);
-    Map<String, String> basisFacts = new LinkedHashMap<>();
+    // 解析只冻结对象用于匹配绑定的事实。审批快照另含任务展示字段，按同一声明提取事实后仍做完整相等校验。
+    var facts = new HashMap<String, String>();
     for (var field : descriptor.fields()) {
-      if (facts != null && facts.containsKey(field.key())) {
-        basisFacts.put(field.key(), facts.get(field.key()));
-      }
+      if (snapshot.containsKey(field.key())) facts.put(field.key(), snapshot.get(field.key()));
     }
-    var result = verify(c, id, type, object, basis, basisFacts);
+    var result = verify(c, id, type, object, basis, facts);
     var contract = catalog.approval(descriptor, catalog.action(type, result.operationCode()));
     if (!contract.purpose().equals(purpose) || !contract.entry().equals(entry))
       fail(409, "BUSINESS_OBJECT_APPROVAL_CONTRACT_REQUIRED");

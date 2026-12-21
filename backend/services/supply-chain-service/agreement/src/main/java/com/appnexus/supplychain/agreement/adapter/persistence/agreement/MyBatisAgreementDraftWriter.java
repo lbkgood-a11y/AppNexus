@@ -85,6 +85,7 @@ public class MyBatisAgreementDraftWriter implements AgreementDraftWriter {
         }
         var prepared = prepare.prepare(new LockedDraft((String) row.get("agreementNo"),
                 AgreementRevision.Type.valueOf((String) row.get("agreementType")), head, current));
+        var reusableKeys = reusableLineKeys(mapper.existingLineKeys(tenant, agreement, revision), prepared);
         try {
             mapper.deleteTerms(tenant, agreement, revision);
             mapper.deleteSettlements(tenant, agreement, revision);
@@ -93,7 +94,7 @@ public class MyBatisAgreementDraftWriter implements AgreementDraftWriter {
                     || mapper.updateHead(tenant, agreement, version, actor, prepared) != 1) {
                 throw new Rejection(409, "AGREEMENT_VERSION_CONFLICT");
             }
-            writeChildren(tenant, agreement, revision, actor, prepared);
+            writeChildren(tenant, agreement, revision, actor, prepared, reusableKeys);
         } catch (DuplicateKeyException duplicated) {
             throw new Rejection(409, "AGREEMENT_INVALID");
         }
@@ -101,10 +102,18 @@ public class MyBatisAgreementDraftWriter implements AgreementDraftWriter {
 
     private void writeChildren(String tenant, String agreement, String revision, String actor,
                                PreparedRevision prepared) {
+        writeChildren(tenant, agreement, revision, actor, prepared, new java.util.LinkedHashMap<>());
+    }
+
+    private void writeChildren(String tenant, String agreement, String revision, String actor,
+                               PreparedRevision prepared, Map<String, String> reusableKeys) {
         int order = 0;
         for (var line : prepared.lines()) {
-            // 新明细由服务端生成跨修订稳定标识；已有明细沿用客户端提交的原标识。
-            String lineKey = line.lineKey() == null ? UUID.randomUUID().toString() : line.lineKey();
+            // 新明细由服务端生成跨修订稳定标识；已有明细优先沿用客户端提交的原标识，未提交时按同商品与有效客户复用本工作修订原标识。
+            String naturalKey = lineIdentity(line.productId(), line.customerId());
+            String lineKey = line.lineKey() != null ? line.lineKey()
+                    : reusableKeys.containsKey(naturalKey) ? reusableKeys.remove(naturalKey)
+                    : UUID.randomUUID().toString();
             mapper.insertLine(tenant, agreement, revision, UUID.randomUUID().toString(), order++, actor,
                     new PreparedRevision.Line(lineKey, line.productId(), line.unitId(), line.quantity(),
                             line.customerId(), line.inheritsCustomer(), line.purchaseUnitPrice(),
@@ -120,5 +129,27 @@ public class MyBatisAgreementDraftWriter implements AgreementDraftWriter {
         for (var term : prepared.terms()) {
             mapper.insertTerm(tenant, agreement, revision, UUID.randomUUID().toString(), order++, actor, term);
         }
+    }
+
+    private static Map<String, String> reusableLineKeys(java.util.List<Map<String, Object>> existing,
+                                                        PreparedRevision prepared) {
+        var claimed = new java.util.HashSet<String>();
+        for (var line : prepared.lines()) {
+            if (line.lineKey() != null) {
+                claimed.add(line.lineKey());
+            }
+        }
+        var reusable = new java.util.LinkedHashMap<String, String>();
+        for (var row : existing) {
+            if (row.get("lineKey") instanceof String key && !claimed.contains(key)
+                    && row.get("productId") instanceof String product) {
+                reusable.putIfAbsent(lineIdentity(product, (String) row.get("customerId")), key);
+            }
+        }
+        return reusable;
+    }
+
+    private static String lineIdentity(String productId, String customerId) {
+        return productId + ":" + java.util.Objects.toString(customerId, "");
     }
 }

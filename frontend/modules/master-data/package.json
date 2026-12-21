@@ -13,7 +13,10 @@
     "./product-catalog-types": "./src/product/catalog.ts",
     "./product": "./src/product/ProductManagement.vue",
     "./product-types": "./src/product/product.ts",
-    "./product-sku": "./src/product/ProductSkuManagement.vue"
+    "./product-sku": "./src/product/ProductSkuManagement.vue",
+    "./accounting-group": "./src/accounting-group/accountingGroup.ts",
+    "./accounting-group-management": "./src/accounting-group/AccountingGroupManagement.vue",
+    "./accounting-group-select": "./src/accounting-group/AccountingGroupSelect.vue"
   },
   "dependencies": {
     "@appnexus/business-object": "workspace:*",

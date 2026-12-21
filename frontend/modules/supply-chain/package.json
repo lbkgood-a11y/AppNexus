@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@appnexus/business-object": "workspace:*",
+    "@appnexus/master-data": "workspace:*",
     "@appnexus/ui": "workspace:*"
   },
   "devDependencies": {

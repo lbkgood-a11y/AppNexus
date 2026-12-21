@@ -11,11 +11,13 @@ import {
   appendBusinessReview,
   removeBusinessReview,
 } from "./businessConfiguration";
-import type { BusinessConfiguration, Edge, WorkflowModel } from "./index";
+import type { BusinessConfiguration, Capability, Edge, WorkflowModel } from "./index";
 
 /** 业务审批配置组合视图；只编辑受控图和目录内能力，保存发布由父设计器统一完成。 */
 const props = defineProps<{
   catalog: BusinessConfiguration;
+  /** 可用业务能力目录，用于在同对象存在多个审批契约时展示具体用途标签。 */
+  businesses?: Capability[];
   disabled: boolean;
   /** 最近一次真实校验的结果；null 表示当前草稿尚未校验。 */
   validation: string[] | null;
@@ -24,6 +26,15 @@ const model = defineModel<WorkflowModel>({ required: true });
 const { t, locale } = useI18n();
 const label = (value: { nameZh: string; nameEn: string }) =>
   locale.value.startsWith("en") ? value.nameEn : value.nameZh;
+/** 同对象可能声明新建、变更、终止等多个审批契约，下拉选项需附带能力或用途以防混淆。 */
+const documentLabel = (doc: BusinessConfiguration["documents"][number]) => {
+  const objectName = label(doc.profile);
+  const capabilityName = props.businesses?.find((b) => b.key === doc.capability)?.name;
+  if (capabilityName && capabilityName !== objectName) {
+    return `${objectName} · ${capabilityName}`;
+  }
+  return doc.profile.purpose ? `${objectName} · ${doc.profile.purpose}` : objectName;
+};
 const document = computed(() =>
   props.catalog.documents.find(
     (d) =>
@@ -179,7 +190,7 @@ function setOutcome(result: string, capability?: string) {
               v-for="doc in catalog.documents"
               :key="doc.capability"
               :value="doc.capability"
-              :label="label(doc.profile)"
+              :label="documentLabel(doc)"
             />
           </el-select>
         </el-form-item>
@@ -288,9 +299,9 @@ function setOutcome(result: string, capability?: string) {
                 <el-button :disabled="disabled" @click="review.people.push({ kind: 'MEMBER', reference: '' })">
                   {{ t("businessWorkflow.addApprover") }}
                 </el-button>
-                <el-form-item :label="t('businessWorkflow.selfApproval')" label-position="left" label-width="auto">
-                  <el-switch v-model="review.allowSelf" :disabled="profile?.accountOnlyApproval" />
-                </el-form-item>
+                <el-checkbox v-model="review.allowSelf" :disabled="profile?.accountOnlyApproval">
+                  {{ t("businessWorkflow.selfApproval") }}
+                </el-checkbox>
                 <InfoHint :content="t('businessWorkflow.nodeActionHint')" />
               </div>
               <el-popconfirm

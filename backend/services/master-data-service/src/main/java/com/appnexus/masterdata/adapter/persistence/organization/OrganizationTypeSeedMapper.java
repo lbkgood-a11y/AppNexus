@@ -24,6 +24,6 @@ public interface OrganizationTypeSeedMapper {
             serviceOperation = "organization.type:seed", serviceKeys = {"tenant"})
     @Insert("INSERT INTO tenant_organization_type(tenant_id,id,code,name) "
             + "SELECT UUID_TO_BIN(#{tenant}),UUID_TO_BIN(UUID()),#{code},#{name} "
-            + "WHERE NOT EXISTS(SELECT 1 FROM tenant_organization_type WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND code=#{code})")
+            + "WHERE NOT EXISTS(SELECT 1 FROM tenant_organization_type WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND (code=#{code} OR name=#{name}))")
     int seedType(@Param("tenant") String tenant, @Param("code") String code, @Param("name") String name);
 }

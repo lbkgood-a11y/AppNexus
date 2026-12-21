@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
+import type { AccountingGroupApi } from "@appnexus/master-data/accounting-group";
 import {
   AppPagination, BusinessWorkspace, FloatingError, ManagedDialog, ManagementTable, PageHeader, RecordAuditDetails,
   TabbedDetailTemplate, type ManagementColumn, type RecordAudit
@@ -31,6 +32,8 @@ const props = defineProps<{
   optionsApi: AgreementOptionsApi;
   /** 宿主注入的对象编码候选与发号端口。 */
   codingApi: AgreementCodingApi;
+  /** 宿主注入的核算组查询与部门默认核算组端口。 */
+  accountingGroupApi: AccountingGroupApi;
   /** 宿主注入的工作流撤回命令，复用统一审批撤回接口。 */
   withdraw: (instanceId: string, reason: string) => Promise<unknown>;
   /** 当前会话租户标识，变化时重置列表与详情状态。 */
@@ -83,6 +86,7 @@ const approvals = ref<AgreementRow[]>([]);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const deleteError = ref("");
+const deletedIds = new Set<string>();
 const cancelControl = ref<HTMLElement>();
 const canEdit = computed(() => Boolean(detail.value?.working)
   && detail.value?.header.approvalState !== "SUBMITTED"
@@ -128,6 +132,52 @@ const commandOperations: Record<Command, string> = {
   terminate: "SupplyAgreement.terminate", withdraw: "WorkflowInstance.withdraw"
 };
 
+/** 提交前检查工作修订是否已具备日期、明细及各适用侧 100% 结算比例，便于弹窗直接给出本地化字段提示。 */
+function submissionIssues(kind: Command): string[] {
+  if (kind !== "submit" && kind !== "submitChange") return [];
+  const working = detail.value?.working;
+  const type = page.value?.type;
+  if (!working || !type) return [];
+  const missing: string[] = [];
+  if (!working.header.effectiveDate) missing.push(labels("effectiveDate"));
+  if (!working.header.expiryDate) missing.push(labels("expiryDate"));
+  if (!working.header.currency) missing.push(labels("currency"));
+  if (kind === "submitChange" && !String(working.header.changeReason ?? "").trim()) {
+    missing.push(labels("changeReason"));
+  }
+  if (!working.lines.length) {
+    missing.push(t("supplyAgreement.validation.submitMissingLines"));
+  }
+  const sides = type === "TRIPARTITE" ? ["PURCHASE", "SALES"] : [type];
+  for (const side of sides) {
+    const ratioBp = working.settlements
+      .filter(row => row.side === side)
+      .reduce((sum, row) => sum + Math.round(Number(row.ratio ?? 0) * 10000), 0);
+    if (ratioBp !== 10000) {
+      missing.push(t("supplyAgreement.validation.submitMissingSettlements", { side: stateLabel(side) }));
+    }
+  }
+  return missing;
+}
+
+/** 将服务端返回的字段路径后缀补充为本地化字段名，便于用户定位缺失或错误项。 */
+function formatSubmissionError(cause: unknown): string {
+  const message = props.errorText(cause);
+  return message.replace(/\(([a-zA-Z0-9_.\[\]-]+)\)$/, (_, path: string) => {
+    const key = "supplyAgreement.fields." + path;
+    return te(key) ? `(${t(key)} / ${path})` : `(${path})`;
+  });
+}
+
+const commandMissingMessage = computed(() => {
+  const missing = submissionIssues(command.value);
+  return missing.length
+    ? t("supplyAgreement.validation.submitMissing", {
+        items: missing.join(t("supplyAgreement.validation.listSeparator"))
+      })
+    : "";
+});
+
 function openCommand(kind: Command) {
   command.value = kind;
   commandError.value = "";
@@ -143,6 +193,7 @@ async function runCommand() {
   const row = header.value;
   if (commandBusy.value || !row || row.version === undefined) return;
   const kind = command.value;
+  if (commandMissingMessage.value) return;
   if (kind === "terminate" && (!terminationDate.value || !terminationReason.value.trim())) {
     commandError.value = t("supplyAgreement.validation.terminationRequired");
     return;
@@ -176,7 +227,7 @@ async function runCommand() {
     await loadDetail(row.id);
     if (kind === "change") openEditor();
   } catch (cause) {
-    if (sequence === readSequence) commandError.value = props.errorText(cause);
+    if (sequence === readSequence) commandError.value = formatSubmissionError(cause);
   } finally {
     commandBusy.value = false;
   }
@@ -205,15 +256,23 @@ const audit = computed<RecordAudit | undefined>(() => {
   const row = detailHeader.value ?? detail.value?.header;
   if (!row) return undefined;
   const stringOrNull = (value: unknown) => (typeof value === "string" ? value : null);
+  const stringOrUndefined = (value: unknown) => (typeof value === "string" ? value : undefined);
   return {
-    createdBy: stringOrNull(row.createdBy), createdAt: stringOrNull(row.createdAt),
-    updatedBy: stringOrNull(row.updatedBy), updatedAt: stringOrNull(row.updatedAt)
+    createdBy: stringOrNull(row.createdBy), createdByName: stringOrUndefined(row.createdByName),
+    createdAt: stringOrNull(row.createdAt),
+    updatedBy: stringOrNull(row.updatedBy), updatedByName: stringOrUndefined(row.updatedByName),
+    updatedAt: stringOrNull(row.updatedAt)
   };
 });
 
 /** 固定列最小宽度由公共表格处理溢出，同一业务字段在窄表和横向滚动中保持列标题。 */
 function columns(fields: string[]): ManagementColumn[] {
-  return fields.map(key => ({ key, prop: key, label: labels(key), minWidth: key === "content" ? 320 : 120 }));
+  return fields.map(key => ({
+    key,
+    prop: key,
+    label: labels(key),
+    minWidth: key === "content" ? 320 : key === "updatedAt" || key === "effectiveAt" ? 190 : key === "agreementNo" || key === "counterAgreementNo" ? 180 : 120
+  }));
 }
 
 const amounts = computed(() => [
@@ -226,17 +285,26 @@ const listColumns = computed<ManagementColumn[]>(() => [
 ]);
 const revisionFields = computed(() => [
   "counterAgreementNo", "counterpartyName", ...(hasPurchase.value ? ["supplierName"] : []),
-  ...(hasSales.value ? ["customerName"] : []), "companyId", "departmentId", "staffId", "accountingGroupId",
-  "agreementNature", "tradeType", "signingType", "signingDate", "signingPlace", "bidNo",
+  ...(hasSales.value ? ["customerName"] : []), "companyName", "departmentName", "staffName", "accountingGroupName",
+  "agreementNatureName", "tradeTypeName", "signingTypeName", "signingDate", "signingPlace", "bidNo",
   "effectiveDate", "expiryDate", "currency", "localCurrency", "localRate", "report1Currency", "report1Rate",
-  "report2Currency", "report2Rate", ...amounts.value, "commissionCurrency", "commissionBasis",
+  "report2Currency", "report2Rate", ...amounts.value, "commissionCurrency", "commissionBasisName",
   "commissionRate", "commissionPartyName", "changeReason", "remark"
-].filter(key => detailHeader.value && Object.hasOwn(detailHeader.value, key)));
+].filter(key => {
+  if (!detailHeader.value) return false;
+  if (Object.hasOwn(detailHeader.value, key)) return true;
+  const sourceKey: Record<string, string> = {
+    companyName: "companyId", departmentName: "departmentId", staffName: "staffId",
+    accountingGroupName: "accountingGroupId", agreementNatureName: "agreementNature",
+    tradeTypeName: "tradeType", signingTypeName: "signingType", commissionBasisName: "commissionBasis"
+  };
+  return Boolean(sourceKey[key] && Object.hasOwn(detailHeader.value, sourceKey[key]));
+}));
 const lineColumns = computed(() => columns(["productName", "unitName", "quantity",
   ...(page.value?.type === "TRIPARTITE" ? ["customerName"] : []),
   ...(hasPurchase.value ? ["purchaseUnitPrice", "purchaseTaxRate"] : []),
   ...(hasSales.value ? ["salesUnitPrice", "salesTaxRate"] : []), "remark"]));
-const settlementColumns = computed(() => columns(["side", "timing", "paymentMethod", "dueDateBasis", "termDays",
+const settlementColumns = computed(() => columns(["side", "timingName", "paymentMethodName", "dueDateBasisName", "termDays",
   "expectedDate", "ratio", ...["amount", "localAmount", "report1Amount", "report2Amount"]
     .filter(key => selectedRevision.value?.settlements.some(row => Object.hasOwn(row, key))), "remark"]));
 const termColumns = computed(() => columns(["termLevel", "termNo", "title", "content"]));
@@ -338,6 +406,7 @@ function editableDraft(): AgreementDraftInput | undefined {
     counterAgreementNo: textValue("counterAgreementNo"), agreementNature: textValue("agreementNature"),
     tradeType: textValue("tradeType"), signingType: textValue("signingType"),
     companyId: textValue("companyId"), departmentId: textValue("departmentId"), staffId: textValue("staffId"),
+    accountingGroupId: textValue("accountingGroupId"),
     counterpartyId: textValue("counterpartyId"), supplierId: textValue("supplierId"), customerId: textValue("customerId"),
     signingDate: textValue("signingDate") ?? null, signingPlace: textValue("signingPlace"), bidNo: textValue("bidNo"),
     effectiveDate: textValue("effectiveDate") ?? null, expiryDate: textValue("expiryDate") ?? null,
@@ -422,6 +491,12 @@ async function deleteDraft() {
   try {
     await props.api.deleteDraft(row.id, row.version);
     if (sequence !== readSequence) return;
+    // 记录已删除标识，防止路由退回列表过程中任何异步重读再次查询已删除记录触发 403。
+    deletedIds.add(row.id);
+    readSequence++;
+    detail.value = undefined;
+    revisions.value = [];
+    approvals.value = [];
     deleteOpen.value = false;
     result.value = undefined;
     ElMessage.success(t("supplyAgreement.messages.draftDeleted"));
@@ -435,6 +510,7 @@ async function deleteDraft() {
 
 /** 详情、历史和审批分别由相同的服务端读取操作授权。 */
 async function loadDetail(id: string) {
+  if (deletedIds.has(id)) return;
   const sequence = ++readSequence;
   loading.value = true;
   error.value = "";
@@ -503,7 +579,7 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
     currentPage.value = 1;
     if (!id) { resetQuery(); return; }
   }
-  if (id) {
+  if (id && !deletedIds.has(id)) {
     void nextTick(() => pageHeader.value?.focusBack());
     void loadDetail(id);
   } else {
@@ -520,7 +596,7 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
           <el-input v-model.trim="keyword" maxlength="100" clearable />
         </el-form-item>
         <el-form-item :label="labels('status')">
-          <el-select v-model="statusFilter" clearable>
+          <el-select v-model="statusFilter" clearable style="width: 150px">
             <el-option v-for="value in statuses" :key="value" :value="value" :label="stateLabel(value)" />
           </el-select>
         </el-form-item>
@@ -534,7 +610,7 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
           />
         </el-form-item>
         <el-form-item :label="t('supplyAgreement.filters.sortBy')">
-          <el-select v-model="sort">
+          <el-select v-model="sort" style="width: 150px">
             <el-option
               v-for="key in ['updatedAt', 'agreementNo', 'effectiveDate']"
               :key="key"
@@ -606,11 +682,13 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
     :type="page?.type ?? 'PURCHASE'"
     :id="selectedId"
     :initial="editorInitial"
+    :saved-local-currency="(detail?.working?.header?.localCurrency ?? detail?.current?.header?.localCurrency) as string | undefined"
     :changing="Boolean(selectedId) && changing"
     :saving="saving"
     :error="saveError"
     :options-api="optionsApi"
     :coding-api="codingApi"
+    :accounting-group-api="accountingGroupApi"
     :error-text="errorText"
     @save="saveDraft"
   >
@@ -754,6 +832,14 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
             <el-input v-model="withdrawReason" type="textarea" :rows="3" maxlength="500" show-word-limit />
           </el-form-item>
         </el-form>
+        <el-alert
+          v-if="commandMissingMessage"
+          type="warning"
+          :closable="false"
+          show-icon
+          :title="commandMissingMessage"
+          style="margin-bottom: 12px"
+        />
         <FloatingError :title="commandError" />
         <template #footer>
           <el-button v-operation="commandOperations[command]" :disabled="commandBusy" @click="commandOpen = false">
@@ -762,6 +848,7 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
           <el-button
             v-operation="commandOperations[command]"
             :type="['terminate', 'discardChange'].includes(command) ? 'danger' : 'primary'"
+            :disabled="Boolean(commandMissingMessage)"
             :loading="commandBusy"
             @click="runCommand"
           >
@@ -863,6 +950,9 @@ watch(() => [page.value?.type, selectedId.value, props.tenantId] as const, ([typ
             row-key="id"
           >
             <template #side="{ row }">{{ stateLabel(String(row.side ?? "")) }}</template>
+            <template #timingName="{ row }">{{ display(row, "timingName") }}</template>
+            <template #paymentMethodName="{ row }">{{ display(row, "paymentMethodName") }}</template>
+            <template #dueDateBasisName="{ row }">{{ display(row, "dueDateBasisName") }}</template>
           </ManagementTable>
         </el-tab-pane>
         <el-tab-pane :label="t('supplyAgreement.tabs.terms')" name="terms" lazy>

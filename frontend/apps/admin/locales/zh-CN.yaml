@@ -2839,7 +2839,7 @@ printWorkbench:
     horizontal: "垂直居中"
 
 # 主数据五类档案页面文案；不包含权限或业务配置。
-masterData: {"recordVersion": "版本", "title": "主数据管理", "person": "人员管理", "partner": "客商管理", "warehouse": "仓库管理", "country-region": "国别地区", "product": "商品管理", "description": "统一维护当前租户的基础档案，按独立权限管理资料和启停状态。", "keyword": "关键词", "code": "编码", "name": "名称", "status": "状态", "all": "全部", "enabled": "启用", "disabled": "停用", "search": "查询", "reset": "重置", "create": "新增", "edit": "编辑", "enable": "启用", "disable": "停用", "actions": "操作", "save": "保存", "cancel": "取消", "saved": "保存成功", "statusSaved": "状态已更新", "required": "请填写此字段", "codeRule": "编码须为 1–64 位字母、数字、点、下划线或短横线", "countryRule": "请填写两位大写字母代码", "alpha3Rule": "请填写三位大写字母代码", "numericRule": "请填写三位数字代码", "emailRule": "请填写有效邮箱", "noPermission": "没有查看此类档案的权限", "unavailable": "数据暂不可用，请重试", "retry": "重新加载", "empty": "暂无符合条件的档案", "confirmDisable": "停用“{name}”后将不再用于新增业务引用，历史资料保留。", "confirmEnable": "启用“{name}”后可重新用于业务选择。", "confirmTitle": "变更档案状态", "codeHint": "创建后编码不可修改；同一租户同类档案内唯一。", "scopeHint": "客商按归属组织执行数据权限；其他档案按各自已接入的权限规则管理。", "countryHint": "选择上级洲后维护国别节点；允许自定义编码，也可检索标准编码填充资料。已有编码不可修改，标准三字码与数字码须匹配，数字码保留前导零。", "personHint": "业务人员档案独立于登录账号和组织任职，不授予登录或业务权限。", "fields": {"englishName": "英文名称", "phone": "联系电话", "email": "电子邮箱", "partnerType": "客商类型", "creditCode": "统一社会信用代码", "contactName": "联系人", "address": "地址", "alpha3Code": "三位字母代码", "numericCode": "三位数字代码", "specification": "规格型号", "unit": "基本单位", "barcode": "条码", "countryCode": "所属国别编码", "subdivisionType": "区划类型", "parentCode": "上级标准编码", "areaType": "库区类型", "capacity": "库容（吨）", "remarks": "备注"}, "partnerTypes": {"CUSTOMER": "客户", "SUPPLIER": "供应商", "BOTH": "客户及供应商"}, "codes": {"DATA_FIELD_WRITE_DENIED": "当前字段受只读或脱敏限制，不能修改或通过删除明细清除。", "PARTNER_ORGANIZATION_REQUIRED": "请选择客商归属组织。", "MASTER_DATA_DENIED": "没有此类主数据的操作权限。", "MASTER_DATA_INPUT_INVALID": "档案字段不符合要求，请检查编码、名称及必填字段。", "MASTER_DATA_CODE_CONFLICT": "该编码已存在，请核实是否已创建。", "MASTER_DATA_CHANGED": "档案已变化或当前不可访问，请保留输入并重新加载后核实。", "STORAGE_ACTIVE_CHILDREN": "请先停用所有启用的下级库区或库位。"}, "subdivision": "行政区划", "selectGeography": "检索标准编码", "geographyUnavailable": "标准编码目录未加载，请重新加载；若持续失败，请确认后端已更新并重启。", "storage-area": "库区管理", "storage-location": "库位管理"}
+masterData: {"recordVersion": "版本", "title": "主数据管理", "person": "人员管理", "partner": "客商管理", "warehouse": "仓库管理", "country-region": "国别地区", "product": "商品管理", "accounting-group": "核算组管理", "description": "统一维护当前租户的基础档案，按独立权限管理资料和启停状态。", "keyword": "关键词", "code": "编码", "name": "名称", "status": "状态", "all": "全部", "enabled": "启用", "disabled": "停用", "search": "查询", "reset": "重置", "create": "新增", "edit": "编辑", "enable": "启用", "disable": "停用", "actions": "操作", "save": "保存", "cancel": "取消", "saved": "保存成功", "statusSaved": "状态已更新", "required": "请填写此字段", "codeRule": "编码须为 1–64 位字母、数字、点、下划线或短横线", "countryRule": "请填写两位大写字母代码", "alpha3Rule": "请填写三位大写字母代码", "numericRule": "请填写三位数字代码", "emailRule": "请填写有效邮箱", "noPermission": "没有查看此类档案的权限", "unavailable": "数据暂不可用，请重试", "retry": "重新加载", "empty": "暂无符合条件的档案", "confirmDisable": "停用“{name}”后将不再用于新增业务引用，历史资料保留。", "confirmEnable": "启用“{name}”后可重新用于业务选择。", "confirmTitle": "变更档案状态", "codeHint": "创建后编码不可修改；同一租户同类档案内唯一。", "scopeHint": "客商按归属组织执行数据权限；其他档案按各自已接入的权限规则管理。", "countryHint": "选择上级洲后维护国别节点；允许自定义编码，也可检索标准编码填充资料。已有编码不可修改，标准三字码与数字码须匹配，数字码保留前导零。", "personHint": "业务人员档案独立于登录账号和组织任职，不授予登录或业务权限。", "fields": {"englishName": "英文名称", "phone": "联系电话", "email": "电子邮箱", "partnerType": "客商类型", "creditCode": "统一社会信用代码", "contactName": "联系人", "address": "地址", "alpha3Code": "三位字母代码", "numericCode": "三位数字代码", "specification": "规格型号", "unit": "基本单位", "barcode": "条码", "countryCode": "所属国别编码", "subdivisionType": "区划类型", "parentCode": "上级标准编码", "areaType": "库区类型", "capacity": "库容（吨）", "remarks": "备注"}, "partnerTypes": {"CUSTOMER": "客户", "SUPPLIER": "供应商", "BOTH": "客户及供应商"}, "codes": {"DATA_FIELD_WRITE_DENIED": "当前字段受只读或脱敏限制，不能修改或通过删除明细清除。", "PARTNER_ORGANIZATION_REQUIRED": "请选择客商归属组织。", "MASTER_DATA_DENIED": "没有此类主数据的操作权限。", "MASTER_DATA_INPUT_INVALID": "档案字段不符合要求，请检查编码、名称及必填字段。", "MASTER_DATA_CODE_CONFLICT": "该编码已存在，请核实是否已创建。", "MASTER_DATA_CHANGED": "档案已变化或当前不可访问，请保留输入并重新加载后核实。", "STORAGE_ACTIVE_CHILDREN": "请先停用所有启用的下级库区或库位。", "ACCOUNTING_GROUP_INVALID": "核算组输入不合法，请检查编码、名称和所属组织。", "ACCOUNTING_GROUP_ORGANIZATION_UNAVAILABLE": "所选所属组织不可用、已停用或不在当前授权范围。", "ACCOUNTING_GROUP_PARENT_NOT_FOUND": "所选上级核算组不存在或不可访问。", "ACCOUNTING_GROUP_PARENT_DISABLED": "上级核算组当前处于停用状态，不能挂载或启用下级节点。", "ACCOUNTING_GROUP_CODE_DUPLICATED": "核算组编码已存在，请核实后更换编码。", "ACCOUNTING_GROUP_VERSION_CONFLICT": "核算组数据已发生变化，请刷新后重试。", "ACCOUNTING_GROUP_STATUS_UNCHANGED": "核算组当前已处于目标状态。", "ACCOUNTING_GROUP_HAS_ENABLED_CHILDREN": "存在启用的下级核算组，请先停用全部下级节点。", "ACCOUNTING_GROUP_DEPARTMENT_DUPLICATE": "适用部门列表中存在重复部门。", "ACCOUNTING_GROUP_DEPARTMENT_DISABLED": "所选适用部门当前不可用或已停用。", "ACCOUNTING_GROUP_UNAVAILABLE": "所选核算组不可用、已停用或无权访问。", "ACCOUNTING_GROUP_DEPTH_EXCEEDED": "核算组树层级最多支持 6 级，无法继续下移或新增下级。", "ACCOUNTING_GROUP_CYCLE": "不能将核算组设为其自身或下级节点的下级。"}, "subdivision": "行政区划", "selectGeography": "检索标准编码", "geographyUnavailable": "标准编码目录未加载，请重新加载；若持续失败，请确认后端已更新并重启。", "storage-area": "库区管理", "storage-location": "库位管理"}
 
 # 人员档案字段、明细及多对多关联文案；不包含配置或真实人员数据。
 personnel: {"invalidRemarks": "最多输入 500 个字符，不能包含制表符、换行等控制字符。", "view": "查看", "title": "人员档案", "basic": "基本信息", "system": "系统信息", "code": "人员编码", "name": "中文名", "createdName": "创建人", "createdAt": "创建时间", "updatedName": "修改人", "updatedAt": "修改时间", "unknownHistory": "历史数据未记录", "back": "返回列表", "new": "新增人员", "details": "档案详情", "assignments": "关联租户账号", "organizationId": "组织", "positionId": "岗位", "memberId": "租户账号", "organizationName": "所属组织", "userName": "关联用户", "active": "关联有效", "inactive": "关联已失效", "addDetail": "新增明细", "editDetail": "编辑明细", "deleteDetail": "删除明细", "addAssignment": "关联账号", "editAssignment": "修改账号关联", "unassign": "解除关联", "confirmDelete": "删除此条“{section}”明细？此操作不会删除人员档案。", "confirmUnassign": "解除与“{name}”的关联？该用户将不能通过此关联代表该人员。", "dirty": "基础资料尚未保存，请先保存或返回放弃修改，再维护明细和关联。", "saveFirst": "保存人员档案后可维护明细和组织用户关联。", "discard": "有未保存的修改，是否放弃并返回列表？", "discardAction": "放弃修改", "reloadWarning": "重新加载将丢弃当前未保存的输入，是否继续？", "assignmentHint": "从当前租户有效账号选择关联。账号与组织没有直接关系；组织及岗位属于人员。关联不增加业务权限。", "organizationHint": "人员的有效组织归属与岗位任职是业务组织的唯一来源，主组织与任职有效期分别维护。", "required": "请填写必填字段", "dateRange": "结束日期不能早于开始日期", "birthFuture": "出生日期不能晚于今天", "status": "启停状态", "employmentStatus": "在职状态", "retry": "重新加载", "readOnly": "只读档案", "saved": "保存成功", "all": "全部", "enabled": "启用", "disabled": "停用", "latestLoadFailed": "保存已成功，但最新详情读取失败。请重新加载核实，勿重复提交。", "fields": {"englishName": "英文名", "gender": "性别", "birthDate": "出生日期", "ethnicity": "民族", "nativePlace": "籍贯", "politicalStatus": "政治面貌", "identityType": "证件类型", "identityNumber": "证件号码", "phone": "联系电话", "email": "电子邮箱", "workNature": "工作性质", "bloodType": "血型", "emergencyContact": "紧急联系人", "emergencyPhone": "紧急联系电话", "maritalStatus": "婚姻状况", "hobbies": "爱好特长", "skillLevel": "工作技能等级", "educationLevel": "最高学历", "employmentStatus": "人员在职状态", "remarks": "备注", "certificateType": "证书类型", "certificateNumber": "证书号", "certificateStatus": "证书状态", "passedOn": "通过时间", "startsOn": "有效时间（始）", "endsOn": "有效时间（终）", "trainingName": "培训名称", "provider": "培训机构", "result": "培训结果", "awardName": "奖项名称", "issuer": "颁发/处理单位", "awardedOn": "获奖日期", "contactType": "联系类型", "contactValue": "联系内容", "addressType": "地址类型", "countryRegion": "国别地区", "province": "省/州", "city": "城市", "address": "详细地址", "postalCode": "邮政编码", "employer": "工作单位", "department": "部门", "jobTitle": "职位", "recordType": "奖惩类型", "reason": "事由", "recordedOn": "奖惩日期", "school": "学校", "major": "专业", "degree": "学位", "isPrimary": "主组织", "enabled": "关系启用"}, "sections": {"organizations": "所属组织", "positions": "所在岗位", "certificates": "资格证书", "training": "培训信息", "awards": "获奖信息", "contacts": "联系方式", "addresses": "联系地址", "workHistory": "工作履历", "rewardsPenalties": "奖惩信息", "education": "教育履历"}, "choices": {"MALE": "男", "FEMALE": "女", "OTHER": "其他", "UNDISCLOSED": "未说明", "NATIONAL_ID": "居民身份证", "PASSPORT": "护照", "FULL_TIME": "全职", "PART_TIME": "兼职", "CONTRACT": "合同工", "INTERN": "实习", "A": "A 型", "B": "B 型", "AB": "AB 型", "O": "O 型", "UNKNOWN": "未知", "SINGLE": "未婚", "MARRIED": "已婚", "DIVORCED": "离异", "WIDOWED": "丧偶", "ACTIVE": "在职", "PROBATION": "试用", "LEAVE": "离职", "RETIRED": "退休", "VALID": "有效", "EXPIRED": "过期", "REVOKED": "撤销", "PENDING": "待确认", "REWARD": "奖励", "PENALTY": "处罚", "PRIMARY": "小学", "JUNIOR_HIGH": "初中", "SENIOR_HIGH": "高中", "VOCATIONAL": "中专/技校", "ASSOCIATE": "大专", "BACHELOR": "本科", "MASTER": "硕士", "DOCTOR": "博士", "JUNIOR": "初级", "INTERMEDIATE": "中级", "SENIOR": "高级", "TECHNICIAN": "技师", "SENIOR_TECHNICIAN": "高级技师", "true": "是", "false": "否"}, "codes": {"PERSON_NOT_FOUND": "人员不存在或当前不可访问。", "PERSON_USER_UNAVAILABLE": "账号在当前租户已不可用，请重新选择。", "PERSON_USER_DUPLICATE": "此组织、用户与人员的关联已存在。", "PERSON_ORGANIZATION_UNAVAILABLE": "组织或岗位已停用或不属于当前租户，请重新选择。", "PERSON_CONTEXT_REQUIRED": "请选择当前有效的人员身份与业务组织。"}, "profileDetails": "详细信息", "collapseDetails": "收起详细信息", "expandDetails": "展开详细信息"}
@@ -3969,8 +3969,28 @@ errorMessages:
     SCHEDULED_TASK_CATALOG_MISSING: "目录项或开放租户不存在。"
     SCHEDULED_TASK_CATALOG_CONFLICT: "目录编码重复或修订号已变化，请刷新后重试。"
 
-# 供应链协议页面、字段、状态、审批命令与校验文案。
+# 供应链协议页面、字段、状态、审批命令、校验及错误码文案。
 supplyAgreement:
+  codes:
+    AGREEMENT_INVALID: 协议填写内容不符合要求，请检查对应字段。
+    AGREEMENT_TYPE_UNSUPPORTED: 协议类型不受支持。
+    AGREEMENT_ACCESS_DENIED: 没有操作或查看该协议的权限。
+    AGREEMENT_REFERENCE_UNAVAILABLE: 所选关联档案、核算组或字典项不可用或已停用。
+    AGREEMENT_LEGAL_ENTITY_REQUIRED: 请选择有效的启用法人组织。
+    AGREEMENT_LOCAL_CURRENCY_UNCONFIGURED: 所选法人组织尚未配置本币币种，请先在组织管理中维护。
+    AGREEMENT_UNIT_INCOMPATIBLE: 明细商品与所选计量单位不兼容或未启用。
+    AGREEMENT_STATE_CONFLICT: 当前协议状态已变更，不能执行此操作，请刷新后核对。
+    AGREEMENT_VERSION_CONFLICT: 协议已被其他人更新，请重新加载后再试。
+    AGREEMENT_RENEWAL_NOT_ALLOWED: 已终止的协议不可变更或续期。
+    AGREEMENT_CHANGE_IN_PROGRESS: 存在进行中的变更或终止审批事项，请先处理当前事项。
+    AGREEMENT_LINES_REQUIRED: 提交审批前须至少填写一条有效商品明细。
+    AGREEMENT_SETTLEMENT_MISMATCH: 结算方式侧别或分摊比例合计须为 100%（1）。
+    AGREEMENT_PARTY_TYPE_INVALID: 客商类型与当前协议类型不匹配。
+    AGREEMENT_RATE_REQUIRED: 非本币或报告币折算汇率必填且大于 0。
+    AGREEMENT_APPROVAL_REQUIRED: 请先发起并配置有效的审批流程后再提交。
+    AGREEMENT_DATABASE_TIME_UNSUPPORTED: 服务端数据库时间不可用，请稍后重试。
+    AGREEMENT_NO_DUPLICATED: 协议编号已存在，请核实后修改。
+    AGREEMENT_NOT_FOUND: 协议不存在或无权访问。
   pages:
     default: "供应链协议"
     purchase: "采购协议"
@@ -3992,6 +4012,7 @@ supplyAgreement:
     endDate: "结束日期"
     changeReason: "提交变更审批前必须填写"
     inheritHeaderCustomer: "默认继承主表客户"
+    accountingGroup: "选填；切换部门将带出默认核算组"
   sections:
     agreementInfo: "协议信息"
     ownershipAndParties: "归属与协议方"
@@ -4055,6 +4076,7 @@ supplyAgreement:
     loadFailed: "查询失败"
     optionsLoadFailed: "选项加载失败"
     unavailableOnPage: "此协议在当前页面不可用"
+    localCurrencyChanged: "法人组织本币已变更为 {currency}，请重新确认本币汇率后再保存提交"
   validation:
     agreementNoRequired: "请填写协议编号"
     ownershipRequired: "请选择法人组织、业务部门和业务员"
@@ -4065,6 +4087,16 @@ supplyAgreement:
     termRequired: "条款标题和正文必填"
     terminationRequired: "请填写终止日期和终止原因"
     withdrawalReasonRequired: "请填写撤回原因"
+    lineProductUnitRequired: "第 {row} 行明细请选择商品与计量单位"
+    lineQuantityPositive: "第 {row} 行明细数量须大于 0"
+    linePurchasePriceInvalid: "第 {row} 行明细请填写有效的采购含税单价"
+    linePurchaseTaxRateInvalid: "第 {row} 行明细采购税率须在 [0, 1) 范围内"
+    lineSalesPriceInvalid: "第 {row} 行明细请填写有效的销售含税单价"
+    lineSalesTaxRateInvalid: "第 {row} 行明细销售税率须在 [0, 1) 范围内"
+    submitMissing: "当前草稿尚未满足提交条件，请先在「编辑草稿」中补全：{items}"
+    listSeparator: "、"
+    submitMissingLines: "商品明细（至少 1 条）"
+    submitMissingSettlements: "{side}侧结算方式（比例合计须为 100%）"
   states:
     DRAFT: "草稿"
     EFFECTIVE: "已生效"
@@ -4091,9 +4123,13 @@ supplyAgreement:
     counterAgreementNo: "对方协议号"
     counterpartyName: "协议方"
     companyId: "法人组织"
+    companyName: "法人组织"
     departmentId: "业务部门"
+    departmentName: "业务部门"
     staffId: "业务员"
+    staffName: "业务员"
     accountingGroupId: "核算组"
+    accountingGroupName: "核算组"
     supplierName: "供应商"
     customerName: "客户"
     lineCustomer: "明细客户"
@@ -4109,13 +4145,17 @@ supplyAgreement:
     signingDate: "签约日期"
     signingPlace: "签约地点"
     agreementNature: "协议性质"
+    agreementNatureName: "协议性质"
     tradeType: "贸易类型"
+    tradeTypeName: "贸易类型"
     signingType: "签约类型"
+    signingTypeName: "签约类型"
     bidNo: "中标编号"
     purchaseAmount: "采购金额"
     salesAmount: "销售金额"
     commissionCurrency: "付佣币种"
     commissionBasis: "付佣依据"
+    commissionBasisName: "付佣依据"
     commissionRate: "佣金比例"
     commissionPartyName: "付佣客户"
     revisionNo: "版本"
@@ -4130,12 +4170,17 @@ supplyAgreement:
     quantity: "数量"
     purchaseUnitPrice: "采购含税单价"
     purchaseTaxRate: "采购税率"
+    purchaseTaxRateRequired: "采购税率 [0,1) *"
     salesUnitPrice: "销售含税单价"
     salesTaxRate: "销售税率"
+    salesTaxRateRequired: "销售税率 [0,1) *"
     side: "侧别"
     timing: "结算时点"
+    timingName: "结算时点"
     paymentMethod: "付款方式"
+    paymentMethodName: "付款方式"
     dueDateBasis: "到期依据"
+    dueDateBasisName: "到期依据"
     termDays: "账期天数"
     expectedDate: "预计结算日期"
     ratio: "结算比例"

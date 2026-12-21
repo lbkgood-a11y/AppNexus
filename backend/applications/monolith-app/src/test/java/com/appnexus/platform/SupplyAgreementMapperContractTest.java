@@ -49,10 +49,15 @@ class SupplyAgreementMapperContractTest {
         assertThat(descriptor.version()).isEqualTo(4);
         assertThat(descriptor.operations()).extracting(operation -> operation.operationCode())
                 .containsExactly("list", "create", "update", "delete", "reference", "submit", "change",
-                        "discardChange", "submitChange", "terminate");
+                        "discardChange", "submitChange", "terminate", "expire");
         var reference = descriptor.operations().get(4);
         assertThat(reference.permissionCode()).isEqualTo("supplychain.agreement:reference");
         assertThat(reference.pageOperation()).isNull();
+        var expire = descriptor.operations().get(10);
+        assertThat(expire.permissionCode()).isEqualTo("system.supplychain.agreement.expire");
+        assertThat(expire.pageOperation()).isNull();
+        assertThat(expire.interaction().trigger()).isEqualTo(
+                com.appnexus.contracts.businessobject.InteractionContract.Trigger.SCHEDULE);
         assertThat(descriptor.codingFields()).singleElement().satisfies(field -> {
             assertThat(field.field()).isEqualTo("agreementNo");
             assertThat(field.operationCode()).isEqualTo("create");
@@ -170,7 +175,7 @@ class SupplyAgreementMapperContractTest {
                 .contains("round_no = ?", "instance_id = ?", "result IS NULL");
     }
 
-    /** 验证 SupplyAgreement 字段模型覆盖全部 10 个操作及 14 个路由，并拦截越界/伪造入参字段。 */
+    /** 验证 SupplyAgreement 字段模型覆盖全部 11 个操作及 15 个路由（14 HTTP + 1 定时到期），并拦截越界/伪造入参字段。 */
     @Test
     void fieldModelCoversAllDeclaredOperationsAndRejectsForgedInputs() {
         var declaration = new SupplyAgreementDeclaration(() -> null);
@@ -178,7 +183,7 @@ class SupplyAgreementMapperContractTest {
         var descriptorOps = declaration.descriptor().operations().stream()
                 .map(operation -> operation.operationCode()).toList();
         assertThat(model.operations().keySet()).containsExactlyInAnyOrderElementsOf(descriptorOps);
-        assertThat(declaration.fieldRoutes().routes()).hasSize(14);
+        assertThat(declaration.fieldRoutes().routes()).hasSize(15);
         var createRoute = declaration.fieldRoutes().routes()
                 .get("com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController#create");
         assertThat(createRoute).isNotNull();

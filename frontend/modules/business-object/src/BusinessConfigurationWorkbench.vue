@@ -429,14 +429,28 @@ const operators = (fieldKey: string) =>
 
 function addBinding() {
   if (!selected.value) return;
-  const first = pageOperations(selected.value)[0];
-  if (!first) return;
-  const service = (first.interaction.capabilities[0]?.service as Binding['service']) ?? 'BUSINESS';
+  const operations = pageOperations(selected.value);
+  // 若当前按操作能力过滤，新增绑定优先沿用该过滤操作并纳入可见集合，避免新建卡片被过滤隐藏。
+  const targetOperation = (focusedCapability.value
+    ? operations.find(op => op.operationId === focusedCapability.value?.operation)
+    : undefined) ?? operations[0];
+  if (!targetOperation) return;
+  const supported = targetOperation.interaction.capabilities.map(cap => cap.service as Binding['service']);
+  const service = (focusedCapability.value && supported.includes(focusedCapability.value.service as Binding['service'])
+    ? (focusedCapability.value.service as Binding['service'])
+    : supported[0]) ?? 'BUSINESS';
+  const id = crypto.randomUUID();
   bindings.value.push({
-    id: crypto.randomUUID(), name: '', definitionId: null, definitionVersion: 0,
-    operationCode: first.operationCode, service, operationId: first.operationId,
+    id, name: '', definitionId: null, definitionVersion: 0,
+    operationCode: targetOperation.operationCode, service, operationId: targetOperation.operationId,
     sceneCode: null, conditions: []
   });
+  if (focusedCapability.value) {
+    focusedCapability.value = {
+      ...focusedCapability.value,
+      bindingIds: new Set([...focusedCapability.value.bindingIds, id])
+    };
+  }
 }
 function changeService(b: Binding) {
   if (b.service !== 'WORKFLOW') { b.definitionId = null; b.definitionVersion = 0; }

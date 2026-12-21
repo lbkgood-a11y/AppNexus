@@ -123,16 +123,20 @@ public final class AgreementDraftPreparation {
         Totals sales = totals(preparedLines, false);
         var preparedSettlements = prepareSettlements(draft.settlements(), settlements, purchase, sales);
 
-        return new PreparedRevision(agreementNo, type, draft.counterAgreementNo(), draft.agreementNature(),
-                draft.tradeType(), draft.signingType(), text(draft.companyId()), text(draft.departmentId()),
-                text(draft.staffId()), text(draft.counterpartyId()), text(draft.supplierId()), text(draft.customerId()),
-                draft.signingDate(), draft.signingPlace(), draft.bidNo(), effectiveDate, expiryDate,
+        return new PreparedRevision(agreementNo, type, blankToNull(draft.counterAgreementNo()),
+                blankToNull(draft.agreementNature()), blankToNull(draft.tradeType()), blankToNull(draft.signingType()),
+                text(draft.companyId()), text(draft.departmentId()),
+                text(draft.staffId()), text(draft.accountingGroupId()),
+                text(draft.counterpartyId()), text(draft.supplierId()), text(draft.customerId()),
+                draft.signingDate(), blankToNull(draft.signingPlace()), blankToNull(draft.bidNo()),
+                effectiveDate, expiryDate,
                 currency == null ? null : currency.getCurrencyCode(), localCurrency,
                 rate(currency, localCurrency, draft.localRate()),
                 blank(settings.report1()) ? null : settings.report1(), rate(currency, settings.report1(), draft.report1Rate()),
                 blank(settings.report2()) ? null : settings.report2(), rate(currency, settings.report2(), draft.report2Rate()),
-                draft.commissionCurrency(), draft.commissionBasis(), commissionRate, text(commissionPartyId),
-                draft.remark(), changeReason, preparedLines, preparedSettlements, terms, purchase, sales);
+                blankToNull(draft.commissionCurrency()), blankToNull(draft.commissionBasis()),
+                commissionRate, text(commissionPartyId),
+                blankToNull(draft.remark()), changeReason, preparedLines, preparedSettlements, terms, purchase, sales);
     }
 
     /**
@@ -303,6 +307,7 @@ public final class AgreementDraftPreparation {
 
     private void requireReferences(VerifiedTenantContext context, AgreementDraft draft, List<AgreementRevision.Line> lines) {
         Set<Key> keys = new LinkedHashSet<>();
+        var unitPairs = new ArrayList<AgreementReferenceChecks.ProductUnit>();
         addKey(keys, ACTIVE_PARTNER, draft.counterpartyId());
         addKey(keys, ACTIVE_SUPPLIER, draft.supplierId());
         addKey(keys, ACTIVE_CUSTOMER, draft.customerId());
@@ -310,10 +315,19 @@ public final class AgreementDraftPreparation {
         for (var line : lines) {
             addKey(keys, PRODUCT, line.productId());
             addKey(keys, PRODUCT_UNIT, line.unitId());
+            if (line.productId() != null && line.unitId() != null) {
+                unitPairs.add(new AgreementReferenceChecks.ProductUnit(line.productId(), line.unitId()));
+            }
             addKey(keys, ACTIVE_CUSTOMER, line.customerOverride());
         }
         if (!keys.isEmpty()) {
             references.requireAvailable(context, List.copyOf(keys));
+        }
+        if (!unitPairs.isEmpty()) {
+            references.requireCompatibleUnits(context, List.copyOf(unitPairs));
+        }
+        if (draft.accountingGroupId() != null) {
+            references.requireSelectableAccountingGroup(context, draft.accountingGroupId(), draft.departmentId());
         }
     }
 
@@ -527,6 +541,10 @@ public final class AgreementDraftPreparation {
     /** 持久化记录统一使用规范 UUID 文本，避免驱动按对象序列化标识。 */
     private static String text(UUID value) {
         return value == null ? null : value.toString();
+    }
+
+    private static String blankToNull(String value) {
+        return blank(value) ? null : value.trim();
     }
 
     private static boolean blank(String value) {

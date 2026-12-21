@@ -20,4 +20,28 @@ public interface MasterDataReferenceNames extends ReferenceNames.Source<Verified
     String SPECIFICATION="product-specification";
     String SKU="product-sku";
     String SKU_SPECIFICATION="product-sku-specification";
+    /** 核算组名称，含停用；用于已生效协议、修订快照及历史单据展示。 */
+    String ACCOUNTING_GROUP="accounting-group";
+    /** 启用中的核算组，用于协议草稿与提交审批前的可用性校验。 */
+    String ACTIVE_ACCOUNTING_GROUP="active-accounting-group";
+
+    /**
+     * 商品与计量单位配对键。
+     *
+     * @param productId 商品 UUID
+     * @param unitId 计量单位 UUID
+     */
+    record ProductUnitCheck(java.util.UUID productId, java.util.UUID unitId) {}
+
+    /**
+     * 校验商品与计量单位的归属及兼容关系；当商品未配置基础单位时只校验单位可用且已启用。
+     *
+     * @param context 可信租户和成员
+     * @param productUnits 需要核验的商品与单位配对集合
+     * @return 不兼容或不可用的配对列表；全部兼容返回空列表
+     */
+    default java.util.List<ProductUnitCheck> incompatibleProductUnits(
+            VerifiedTenantContext context, java.util.Collection<ProductUnitCheck> productUnits) {
+        return java.util.List.of();
+    }
 }

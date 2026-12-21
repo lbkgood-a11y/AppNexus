@@ -5,6 +5,9 @@ import static com.appnexus.supplychain.agreement.api.agreement.ReadAgreementsUse
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
 import com.appnexus.contracts.data.DataContract;
 import com.appnexus.contracts.operation.OperationBinding;
+import com.appnexus.contracts.operation.RecordAuditNames;
+import com.appnexus.contracts.operation.ResponseReferenceNames;
+import com.appnexus.contracts.operation.ResponseReferenceNames.Binding;
 import com.appnexus.platform.tenant.VerifiedTenantContext;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementData;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementManagement;
@@ -71,6 +74,12 @@ public final class SupplyAgreementController {
     /** 查询指定类型协议；页码默认 1，页容量默认 20，排序默认按更新时间降序。 */
     @GetMapping(PATH)
     @OperationBinding(id = "SupplyAgreement.list", reference = true, enforceDeclaredPermission = true)
+    @RecordAuditNames(paths = {"rows"})
+    @ResponseReferenceNames({
+        @Binding(path = "rows", type = "organization", id = "companyId", name = "companyName"),
+        @Binding(path = "rows", type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(path = "rows", type = "person", id = "staffId", name = "staffName")
+    })
     public ResponseEntity<ReadAgreementsUseCase.Page> list(HttpServletRequest request,
             @RequestParam String agreementType, @RequestParam(required = false) String status,
             @RequestParam(required = false) String pendingAction, @RequestParam(required = false) String keyword,
@@ -87,6 +96,34 @@ public final class SupplyAgreementController {
     /** @param request 已认证请求 @param id 协议 UUID @return 受控协议详情 */
     @GetMapping(PATH + "/{id}")
     @OperationBinding(id = "SupplyAgreement.list", reference = true, enforceDeclaredPermission = true)
+    @RecordAuditNames(paths = {"header", "current.header", "working.header"})
+    @ResponseReferenceNames({
+        @Binding(path = "header", type = "organization", id = "companyId", name = "companyName"),
+        @Binding(path = "header", type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(path = "header", type = "person", id = "staffId", name = "staffName"),
+        @Binding(path = "current.header", type = "organization", id = "companyId", name = "companyName"),
+        @Binding(path = "current.header", type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(path = "current.header", type = "person", id = "staffId", name = "staffName"),
+        @Binding(path = "current.header", type = "accounting-group", id = "accountingGroupId", name = "accountingGroupName"),
+        @Binding(path = "current.header", type = "dictionary:supply_agreement_nature", id = "agreementNature", uuid = false, name = "agreementNatureName"),
+        @Binding(path = "current.header", type = "dictionary:supply_trade_type", id = "tradeType", uuid = false, name = "tradeTypeName"),
+        @Binding(path = "current.header", type = "dictionary:supply_signing_type", id = "signingType", uuid = false, name = "signingTypeName"),
+        @Binding(path = "current.header", type = "dictionary:supply_commission_basis", id = "commissionBasis", uuid = false, name = "commissionBasisName"),
+        @Binding(path = "current.settlements", type = "dictionary:supply_settlement_timing", id = "timing", uuid = false, name = "timingName"),
+        @Binding(path = "current.settlements", type = "dictionary:supply_payment_method", id = "paymentMethod", uuid = false, name = "paymentMethodName"),
+        @Binding(path = "current.settlements", type = "dictionary:supply_due_date_basis", id = "dueDateBasis", uuid = false, name = "dueDateBasisName"),
+        @Binding(path = "working.header", type = "organization", id = "companyId", name = "companyName"),
+        @Binding(path = "working.header", type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(path = "working.header", type = "person", id = "staffId", name = "staffName"),
+        @Binding(path = "working.header", type = "accounting-group", id = "accountingGroupId", name = "accountingGroupName"),
+        @Binding(path = "working.header", type = "dictionary:supply_agreement_nature", id = "agreementNature", uuid = false, name = "agreementNatureName"),
+        @Binding(path = "working.header", type = "dictionary:supply_trade_type", id = "tradeType", uuid = false, name = "tradeTypeName"),
+        @Binding(path = "working.header", type = "dictionary:supply_signing_type", id = "signingType", uuid = false, name = "signingTypeName"),
+        @Binding(path = "working.header", type = "dictionary:supply_commission_basis", id = "commissionBasis", uuid = false, name = "commissionBasisName"),
+        @ResponseReferenceNames.Binding(path = "working.settlements", type = "dictionary:supply_settlement_timing", id = "timing", uuid = false, name = "timingName"),
+        @ResponseReferenceNames.Binding(path = "working.settlements", type = "dictionary:supply_payment_method", id = "paymentMethod", uuid = false, name = "paymentMethodName"),
+        @ResponseReferenceNames.Binding(path = "working.settlements", type = "dictionary:supply_due_date_basis", id = "dueDateBasis", uuid = false, name = "dueDateBasisName")
+    })
     public ResponseEntity<ReadAgreementsUseCase.Detail> detail(HttpServletRequest request, @PathVariable UUID id) {
         return response(agreements.detail(context(request), id));
     }
@@ -94,6 +131,17 @@ public final class SupplyAgreementController {
     /** @param request 已认证请求 @param id 协议 UUID @return 受控修订列表 */
     @GetMapping(PATH + "/{id}/revisions")
     @OperationBinding(id = "SupplyAgreement.list", reference = true, enforceDeclaredPermission = true)
+    @RecordAuditNames(paths = {""})
+    @ResponseReferenceNames({
+        @Binding(type = "organization", id = "companyId", name = "companyName"),
+        @Binding(type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(type = "person", id = "staffId", name = "staffName"),
+        @Binding(type = "accounting-group", id = "accountingGroupId", name = "accountingGroupName"),
+        @Binding(type = "dictionary:supply_agreement_nature", id = "agreementNature", uuid = false, name = "agreementNatureName"),
+        @Binding(type = "dictionary:supply_trade_type", id = "tradeType", uuid = false, name = "tradeTypeName"),
+        @Binding(type = "dictionary:supply_signing_type", id = "signingType", uuid = false, name = "signingTypeName"),
+        @Binding(type = "dictionary:supply_commission_basis", id = "commissionBasis", uuid = false, name = "commissionBasisName")
+    })
     public ResponseEntity<List<Map<String, Object>>> revisions(HttpServletRequest request, @PathVariable UUID id) {
         return response(agreements.revisions(context(request), id));
     }
@@ -101,6 +149,20 @@ public final class SupplyAgreementController {
     /** @param request 已认证请求 @param id 协议 UUID @param revisionNo 正整数版本号 @return 受控修订详情 */
     @GetMapping(PATH + "/{id}/revisions/{revisionNo}")
     @OperationBinding(id = "SupplyAgreement.list", reference = true, enforceDeclaredPermission = true)
+    @RecordAuditNames(paths = {"header"})
+    @ResponseReferenceNames({
+        @Binding(path = "header", type = "organization", id = "companyId", name = "companyName"),
+        @Binding(path = "header", type = "organization", id = "departmentId", name = "departmentName"),
+        @Binding(path = "header", type = "person", id = "staffId", name = "staffName"),
+        @Binding(path = "header", type = "accounting-group", id = "accountingGroupId", name = "accountingGroupName"),
+        @Binding(path = "header", type = "dictionary:supply_agreement_nature", id = "agreementNature", uuid = false, name = "agreementNatureName"),
+        @Binding(path = "header", type = "dictionary:supply_trade_type", id = "tradeType", uuid = false, name = "tradeTypeName"),
+        @Binding(path = "header", type = "dictionary:supply_signing_type", id = "signingType", uuid = false, name = "signingTypeName"),
+        @Binding(path = "header", type = "dictionary:supply_commission_basis", id = "commissionBasis", uuid = false, name = "commissionBasisName"),
+        @Binding(path = "settlements", type = "dictionary:supply_settlement_timing", id = "timing", uuid = false, name = "timingName"),
+        @Binding(path = "settlements", type = "dictionary:supply_payment_method", id = "paymentMethod", uuid = false, name = "paymentMethodName"),
+        @Binding(path = "settlements", type = "dictionary:supply_due_date_basis", id = "dueDateBasis", uuid = false, name = "dueDateBasisName")
+    })
     public ResponseEntity<ReadAgreementsUseCase.Revision> revision(HttpServletRequest request,
             @PathVariable UUID id, @PathVariable int revisionNo) {
         return response(agreements.revision(context(request), id, revisionNo));

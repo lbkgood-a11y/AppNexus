@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AgreementWorkspace from "@appnexus/supply-chain/agreements";
+import { accountingGroupApi } from "@/api/masterData";
 import { issueObjectCode, listCodingOptions } from "@/api/objectExecution";
 import { supplyAgreements } from "@/api/supplyAgreements";
 import { workflowApi } from "@/api/workflow";
@@ -22,6 +23,7 @@ const codingApi = {
     :api="supplyAgreements"
     :options-api="agreementOptions"
     :coding-api="codingApi"
+    :accounting-group-api="accountingGroupApi"
     :withdraw="workflowApi.withdraw"
     :tenant-id="currentTenant?.tenantId"
     :error-text="requestErrorMessage"

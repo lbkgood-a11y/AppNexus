@@ -59,7 +59,8 @@ public interface AgreementLifecycleMapper {
     @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = {"submit", "change", "terminate"})
     @Select("SELECT BIN_TO_UUID(r.id) id, r.revision_status revisionStatus, r.change_reason changeReason,"
             + " BIN_TO_UUID(r.company_id) companyId, BIN_TO_UUID(r.department_id) departmentId,"
-            + " BIN_TO_UUID(r.staff_id) staffId, BIN_TO_UUID(r.counterparty_id) counterpartyId,"
+            + " BIN_TO_UUID(r.staff_id) staffId, BIN_TO_UUID(r.accounting_group_id) accountingGroupId,"
+            + " BIN_TO_UUID(r.counterparty_id) counterpartyId,"
             + " BIN_TO_UUID(r.supplier_id) supplierId, BIN_TO_UUID(r.customer_id) customerId,"
             + " BIN_TO_UUID(r.commission_party_id) commissionPartyId, r.agreement_nature agreementNature,"
             + " r.trade_type tradeType, r.signing_type signingType, r.commission_basis commissionBasis,"
@@ -189,10 +190,11 @@ public interface AgreementLifecycleMapper {
             @Param("revision") String revision, @Param("source") String source,
             @Param("actor") String actor);
 
-    /** 发起变更：切换工作修订指针并清空上一轮审批状态；生效修订指针不变。 */
+    /** 发起变更：切换工作修订指针并清空上一轮审批状态与实例回执；生效修订指针不变。 */
     @GuardedScope(tenant = "tenant", recordId = "id", resource = "supplychain.agreement", actions = "change")
     @Update("UPDATE agr_agreement SET working_revision_id = UUID_TO_BIN(#{revision}), pending_action = 'CHANGE',"
-            + " approval_state = NULL, version = version + 1, updated_by = UUID_TO_BIN(#{actor}),"
+            + " approval_state = NULL, approval_instance_id = NULL, approval_delivery_id = NULL,"
+            + " approval_applicant_id = NULL, version = version + 1, updated_by = UUID_TO_BIN(#{actor}),"
             + " updated_at = CURRENT_TIMESTAMP(6) WHERE" + TENANT + AGREEMENT + " AND version = #{version}")
     int startChange(@Param("tenant") String tenant, @Param("id") String id, @Param("version") long version,
             @Param("revision") String revision, @Param("actor") String actor);

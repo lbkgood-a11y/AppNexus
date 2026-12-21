@@ -97,6 +97,7 @@ export interface AgreementDraftInput {
   companyId?: string;
   departmentId?: string;
   staffId?: string;
+  accountingGroupId?: string;
   counterpartyId?: string;
   supplierId?: string;
   customerId?: string;

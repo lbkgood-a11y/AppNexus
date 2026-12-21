@@ -39,6 +39,7 @@ const pages = {
   "master-data/product-unit": {path:"/master-data/product-unit",name:"MasterDataProductUnit",component:()=>import("@/views/master-data/product-unit.vue")},
   "master-data/product-attribute": {path:"/master-data/product-attribute",name:"MasterDataProductAttribute",component:()=>import("@/views/master-data/product-attribute.vue")},
   "master-data/product-template": {path:"/master-data/product-template",name:"MasterDataProductTemplate",component:()=>import("@/views/master-data/product-template.vue")},
+  "master-data/accounting-group": {path:"/master-data/accounting-group",name:"MasterDataAccountingGroup",component:()=>import("@/views/master-data/accounting-group.vue")},
   "warehousing/inbound-templates": {path:"/warehousing/inbound-templates",name:"WarehousingInboundTemplates",
     component:()=>import("@/views/warehousing/inbound-templates.vue")},
 
@@ -110,10 +111,10 @@ export function loadNavigation(force=false):Promise<void> {
       const page=pages[item.component as keyof typeof pages];
       if(!page||page.path!==item.path||paths.has(page.path))throw new Error("Unregistered or duplicate navigation page");
       paths.add(page.path);
-      // 仓储页面的查询参数可定位单据，整个业务工作区只占一个平台标签。
-      const warehouseWorkspace = page.path.startsWith("/warehousing/");
+      // 仓储与供应链单据工作区的查询参数可定位单据，整个业务工作区只占一个平台标签。
+      const singleWorkspace = page.path.startsWith("/warehousing/") || page.path.startsWith("/supply-chain/");
       routes.push({...page,meta:{title:{"zh-CN":item.titleZh,zh:item.titleZh,en:item.titleEn},icon:navigationIcon(item),showLink:item.visible,navigation:true,
-        ...(warehouseWorkspace ? {dynamicLevel:1,reuseOnQueryChange:true} : {})}});
+        ...(singleWorkspace ? {dynamicLevel:1,reuseOnQueryChange:true} : {})}});
     }
     const menus=buildNavigationMenus(snapshot.items);
     const bindNames=(items:typeof menus)=>items.forEach(item=>{

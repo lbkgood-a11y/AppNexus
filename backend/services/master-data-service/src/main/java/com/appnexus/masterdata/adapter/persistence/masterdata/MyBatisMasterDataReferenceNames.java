@@ -23,6 +23,8 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
     private final PartnerDataAccess partner;
     private final ProductAccess product;
     private final StandardCrudScope warehouse;
+    private final AccessPlanning planning;
+    private final RowAccessControl rows;
     private final AccessAuthorization authorization;
     private final ScopedWriteGate gate;
     private final TransactionTemplate transaction;
@@ -36,6 +38,8 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
         this.mapper=mapper;
         this.partner=partner;
         this.product=product;
+        this.planning=planning;
+        this.rows=rows;
         this.warehouse=new StandardCrudScope(planning,rows,references,MyBatisMasterDataRelations.warehouseMapping(""));
         this.authorization=authorization;
         this.gate=gate;
@@ -51,6 +55,95 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
             ids.computeIfAbsent(key.type(),ignored->new LinkedHashSet<>()).add(id);
         }
         return read(context,ids);
+    }
+
+    /** {@inheritDoc} */
+    @Override public List<ProductUnitCheck> incompatibleProductUnits(
+            VerifiedTenantContext context, Collection<ProductUnitCheck> productUnits){
+        if(productUnits==null||productUnits.isEmpty())return List.of();
+        var pairs=List.copyOf(productUnits);
+        var subject=new AccessAuthorization.Subject(context.accountId(),context.tenantId(),context.memberId(),
+            context.personId(),context.organizationId());
+        var productScope=visible(()->product.predicate(context,"read"));
+        if(productScope==null||!authorization.hasPermission(subject,UNIT_READ))return pairs;
+        String tenant=context.tenantId().toString();
+        var productIds=pairs.stream().map(p->p.productId().toString()).distinct().toList();
+        var productsById=new HashMap<String,Map<String,Object>>();
+        for(int i=0;i<productIds.size();i+=ReferenceNames.MAX_BATCH){
+            var batch=productIds.subList(i,Math.min(productIds.size(),i+ReferenceNames.MAX_BATCH));
+            for(var row:mapper.productUnits(tenant,batch,productScope)){
+                productsById.put(normalizedId(row.get("id")),row);
+            }
+        }
+        var unitIds=new LinkedHashSet<String>();
+        for(var pair:pairs)unitIds.add(pair.unitId().toString());
+        for(var row:productsById.values()){
+            String base=normalizedId(row.get("baseUnitId"));
+            if(base!=null)unitIds.add(base);
+        }
+        var unitMeta=new HashMap<String,Map<String,Object>>();
+        var conversionEdges=new HashSet<String>();
+        if(!unitIds.isEmpty()){
+            var unitList=List.copyOf(unitIds);
+            transaction.execute(status->{
+                gate.authorizeCatalogPublication(authorization,subject,UNIT_READ);
+                for(int i=0;i<unitList.size();i+=ReferenceNames.MAX_BATCH){
+                    var batch=unitList.subList(i,Math.min(unitList.size(),i+ReferenceNames.MAX_BATCH));
+                    for(var row:mapper.unitMetadata(tenant,batch))unitMeta.put(normalizedId(row.get("id")),row);
+                    for(var conv:mapper.unitConversions(tenant,batch)){
+                        String s=normalizedId(conv.get("sourceId")),t=normalizedId(conv.get("targetId"));
+                        if(s!=null&&t!=null){conversionEdges.add(s+"|"+t);conversionEdges.add(t+"|"+s);}
+                    }
+                }
+                return null;
+            });
+        }
+        var incompatible=new ArrayList<ProductUnitCheck>();
+        for(var pair:pairs){
+            String pid=pair.productId().toString().toLowerCase(Locale.ROOT);
+            String uid=pair.unitId().toString().toLowerCase(Locale.ROOT);
+            var productRow=productsById.get(pid);
+            var unitRow=unitMeta.get(uid);
+            if(productRow==null||unitRow==null||!enabled(unitRow)){
+                incompatible.add(pair);continue;
+            }
+            String baseId=normalizedId(productRow.get("baseUnitId"));
+            if(baseId==null||baseId.equals(uid))continue;
+            if(measurementConfiguredUnits(productRow.get("measurementConfig")).contains(uid))continue;
+            if(conversionEdges.contains(baseId+"|"+uid))continue;
+            var baseRow=unitMeta.get(baseId);
+            String baseDim=baseRow!=null&&baseRow.get("dimensionCode") instanceof String s&&!s.isBlank()?s:null;
+            String unitDim=unitRow.get("dimensionCode") instanceof String s&&!s.isBlank()?s:null;
+            if(baseDim!=null&&baseDim.equals(unitDim))continue;
+            incompatible.add(pair);
+        }
+        return List.copyOf(incompatible);
+    }
+
+    private static String normalizedId(Object value){
+        return value instanceof String s&&!s.isBlank()?s.toLowerCase(Locale.ROOT):null;
+    }
+
+    private static Set<String> measurementConfiguredUnits(Object raw){
+        if(!(raw instanceof String json)||json.isBlank())return Set.of();
+        try{
+            var tree=new tools.jackson.databind.json.JsonMapper().readTree(json);
+            var ids=new HashSet<String>();
+            for(String section:List.of("units","packaging")){
+                var array=tree.get(section);
+                if(array!=null&&array.isArray()){
+                    for(var item:array){
+                        var idNode=item.get("unitId");
+                        if(idNode!=null&&!idNode.isNull()&&!idNode.asString("").isBlank()){
+                            ids.add(idNode.asString("").toLowerCase(Locale.ROOT));
+                        }
+                    }
+                }
+            }
+            return ids;
+        }catch(Exception ignored){
+            return Set.of();
+        }
     }
 
     /** 按对象类型执行固定批量查询，原对象拒绝时整个类型不可见。 */
@@ -102,6 +195,26 @@ public final class MyBatisMasterDataReferenceNames implements MasterDataReferenc
                 return mapper.units(tenant,batch(ids,PRODUCT_UNIT));
             });
             put(result,PRODUCT_UNIT,"name",units);
+        }
+        var groupIds=union(ids,ACCOUNTING_GROUP,ACTIVE_ACCOUNTING_GROUP);
+        if(!groupIds.isEmpty()){
+            RowAccessControl.Predicate scope=null;
+            try{
+                var plan=planning.plan(subject,"masterdata.accountinggroup:read","masterdata.accountinggroup");
+                var compiled=rows.predicate(plan,new RowAccessControl.Mapping(
+                    "masterdata.accountinggroup",
+                    new RowAccessControl.Column("g.id",DataGrantRules.ValueType.UUID),
+                    new RowAccessControl.Column("g.organization_id",DataGrantRules.ValueType.UUID),
+                    Map.of("organizationId",new RowAccessControl.Column("g.organization_id",DataGrantRules.ValueType.UUID),
+                        "code",new RowAccessControl.Column("g.code",DataGrantRules.ValueType.TEXT),
+                        "name",new RowAccessControl.Column("g.name",DataGrantRules.ValueType.TEXT),
+                        "createdBy",new RowAccessControl.Column("g.created_by",DataGrantRules.ValueType.UUID))));
+                scope=new RowAccessControl.Predicate(compiled.sql(),compiled.parameters(),plan);
+            }catch(SecurityException|Rejection denied){scope=null;}
+            if(scope!=null){
+                putActive(result,ACCOUNTING_GROUP,ACTIVE_ACCOUNTING_GROUP,
+                    mapper.accountingGroups(tenant,groupIds,scope));
+            }
         }
         result.keySet().removeIf(key->!ids.getOrDefault(key.type(),Set.of()).contains(key.value()));
         return Map.copyOf(result);

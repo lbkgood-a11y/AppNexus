@@ -443,6 +443,9 @@ importers:
       '@appnexus/business-object':
         specifier: workspace:*
         version: link:../business-object
+      '@appnexus/master-data':
+        specifier: workspace:*
+        version: link:../master-data
       '@appnexus/ui':
         specifier: workspace:*
         version: link:../../infra/ui

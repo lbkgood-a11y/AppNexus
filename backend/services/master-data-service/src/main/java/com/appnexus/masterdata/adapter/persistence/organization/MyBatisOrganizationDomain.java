@@ -44,6 +44,30 @@ import org.springframework.stereotype.Repository; import org.springframework.tra
      predicate.sql(),predicate.parameters(),access)).stream()
      .map(r->new Unit(id(r,"id"),s(r,"code"),id(r,"typeId"),nullableId(r,"parentId"),s(r,"name"),b(r,"enabled"),
        n(r,"version"),nullableText(r,"localCurrency"))).toList();}
+ /** {@inheritDoc} */
+ @Override public List<Unit> units(Collection<UUID> ids){
+   return units(context(),ids);
+ }
+ /** {@inheritDoc} */
+ @Override public List<Unit> units(VerifiedTenantContext context,Collection<UUID> ids){
+   if(ids==null||ids.isEmpty())return List.of();
+   var target=ids.stream().filter(Objects::nonNull).map(UUID::toString).distinct().toList();
+   if(target.isEmpty())return List.of();
+   var access=plan(context,"read");var predicate=rows.predicate(access,UNIT_MAPPING);
+   var scope=new com.appnexus.platform.authorization.RowAccessControl.Predicate(
+     predicate.sql(),predicate.parameters(),access);
+   var tenantId=context.tenantId();
+   var tenantBytes=ByteBuffer.allocate(16).putLong(tenantId.getMostSignificantBits()).putLong(tenantId.getLeastSignificantBits()).array();
+   var result=new ArrayList<Unit>();
+   for(int i=0;i<target.size();i+=200){
+     var batch=target.subList(i,Math.min(target.size(),i+200));
+     mapper.scopedUnitsByIds(tenantBytes,batch,scope).stream()
+       .map(r->new Unit(id(r,"id"),s(r,"code"),id(r,"typeId"),nullableId(r,"parentId"),s(r,"name"),b(r,"enabled"),
+         n(r,"version"),nullableText(r,"localCurrency")))
+       .forEach(result::add);
+   }
+   return List.copyOf(result);
+ }
  /**
   * @param code 本租户固定组织编码
   * @param typeId 必须启用且与目标上级同类型
@@ -129,7 +153,8 @@ import org.springframework.stereotype.Repository; import org.springframework.tra
    return code;
  }
  /** 每个操作独立解析，不复用read权作为update准入；缺策略及未知范围由公共执行器拒绝。 */
- private com.appnexus.platform.authorization.AccessPlan plan(String action){var c=context();return planning.plan(new com.appnexus.platform.authorization.AccessAuthorization.Subject(c.accountId(),c.tenantId(),c.memberId(),c.personId(),c.organizationId()),"organization.unit:"+action,"organization.unit");}
+ private com.appnexus.platform.authorization.AccessPlan plan(String action){return plan(context(),action);}
+ private com.appnexus.platform.authorization.AccessPlan plan(VerifiedTenantContext c,String action){return planning.plan(new com.appnexus.platform.authorization.AccessAuthorization.Subject(c.accountId(),c.tenantId(),c.memberId(),c.personId(),c.organizationId()),"organization.unit:"+action,"organization.unit");}
  private void requireUnit(String action,UUID id){
    requireOrganization(range(action),id);
  }

@@ -40,9 +40,20 @@ public class MyBatisAgreementApprovalStore implements AgreementApprovalStore {
     public void complete(String tenant, String id, String actor, long basisVersion, String deliveryId,
                          String instanceId, String result, AgreementBusinessClock clock) {
         var row = mapper.approval(tenant, id, true);
-        if (row == null || !java.util.Objects.equals(instanceId, row.get("approvalInstanceId"))
-                || !java.util.Objects.equals(actor, row.get("approvalApplicantId"))
-                || row.get("approvalDeliveryId") != null) {
+        if (row == null) {
+            throw stateConflict();
+        }
+        // 同一轮次终态重复投递保持幂等返回，不重复推进版本与修订；伪造或过期实例在修改任何修订前立即拒绝。
+        if (deliveryId != null && deliveryId.equals(row.get("approvalDeliveryId"))
+                && java.util.Objects.equals(instanceId, row.get("approvalInstanceId"))
+                && java.util.Objects.equals(actor, row.get("approvalApplicantId"))
+                && result.equals(row.get("approvalState"))) {
+            return;
+        }
+        if (!"SUBMITTED".equals(row.get("approvalState"))
+                || row.get("approvalDeliveryId") != null
+                || !java.util.Objects.equals(instanceId, row.get("approvalInstanceId"))
+                || !java.util.Objects.equals(actor, row.get("approvalApplicantId"))) {
             throw stateConflict();
         }
         var head = AgreementRows.state(row);
@@ -101,11 +112,13 @@ public class MyBatisAgreementApprovalStore implements AgreementApprovalStore {
         put(values, "changeReason", row.get("changeReason"));
         put(values, "terminationDate", text(row.get("terminationDate")));
         put(values, "terminationReason", row.get("terminationReason"));
-        // 返回当前审批轮次冻结时的依据版本（approvalBasisVersion），使终态回写推进头版本后，
-        // 同一轮次的可靠交付重放仍能通过公共审批桥接的幂等校验；开启新轮次后依据版本随之变化。
-        Number basis = row.get("approvalBasisVersion") instanceof Number value
-                ? value : (Number) row.get("version");
-        return new ApprovalRecord(basis.longValue(), (String) row.get("departmentId"),
+        // 已完成终态交付的轮次保留该轮冻结依据版本供工作流终态幂等重放核对；提交态使用协议头实时版本。
+        long recordVersion = !"SUBMITTED".equals(row.get("approvalState"))
+                && row.get("approvalDeliveryId") != null
+                && row.get("approvalBasisVersion") instanceof Number basis
+                ? basis.longValue()
+                : ((Number) row.get("version")).longValue();
+        return new ApprovalRecord(recordVersion, (String) row.get("departmentId"),
                 (String) row.get("approvalApplicantId"), (String) row.get("approvalState"),
                 (String) row.get("approvalInstanceId"), (String) row.get("approvalDeliveryId"), values);
     }

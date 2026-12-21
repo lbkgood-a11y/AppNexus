@@ -175,13 +175,13 @@ public interface BusinessObjectManagement extends BusinessObjectBindings, Intera
    * @param type 唯一代码声明的业务对象编码
    * @param object 业务服务授权读取的目标对象 UUID
    * @param basis 对象并发版本，非负，必须与已保存解析一致
-   * @param facts 业务服务授权后重读的声明字段事实；每值最多 200 字，不接受任意客户端事实
+   * @param snapshot 工作流通过授权业务端口重读并校验的审批快照，含用于绑定匹配的对象事实
    * @param purpose 声明的审批目的编码，不能由其他操作推断
    * @param entry 声明的审批入口，须与目的及当前操作一致
    * @return 授权范围内的业务结果；空集合与诊断阻断保持原接口语义，不伪造成功
    * @throws Rejection 主体、权限、版本、对象归属或业务条件不满足时拒绝
    */
-  Resolution verifyApproval(Context c,String id,String type,String object,long basis,Map<String,String> facts,String purpose,String entry);
+  Resolution verifyApproval(Context c,String id,String type,String object,long basis,Map<String,String> snapshot,String purpose,String entry);
 
   /** 租户扩展定义和开关；首次 revision 为 -1，后续为当前修订号。 */
   record Extension(String fieldKey,String fieldType,String label,long revision,Map<String,String> mapping){}

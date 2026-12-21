@@ -1,12 +1,15 @@
 package com.appnexus.supplychain.agreement.bootstrap;
 
 import com.appnexus.contracts.businessobject.BusinessObjectExecution;
+import com.appnexus.contracts.businessobject.BusinessObjects.ScheduledOperations;
 import com.appnexus.masterdata.api.masterdata.MasterDataReferenceNames;
 import com.appnexus.platform.authorization.AccessPlanning;
 import com.appnexus.platform.authorization.RowAccessControl;
 import com.appnexus.platform.authorization.ScopedWriteGate;
 import com.appnexus.platform.configuration.DictionaryManagement;
 import com.appnexus.platform.configuration.TenantParameters;
+import com.appnexus.platform.tenant.TenantAccess;
+import com.appnexus.supplychain.agreement.adapter.integration.agreement.AgreementExpiryScheduler;
 import com.appnexus.supplychain.agreement.adapter.integration.agreement.MasterDataAgreementNames;
 import com.appnexus.supplychain.agreement.adapter.integration.agreement.MasterDataAgreementOrganizationAdapter;
 import com.appnexus.supplychain.agreement.adapter.integration.agreement.MasterDataAgreementReferenceAdapter;
@@ -17,18 +20,21 @@ import com.appnexus.supplychain.agreement.adapter.integration.agreement.TenantPa
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementApprovalMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementDraftDeletionMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementDraftWriteMapper;
+import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementExpiryMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementLifecycleMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementQueryMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.AgreementReferenceMapper;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementApprovalStore;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementDraftDeletion;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementDraftWriter;
+import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementExpiryStore;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementLifecycle;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementQueries;
 import com.appnexus.supplychain.agreement.adapter.persistence.agreement.MyBatisAgreementReferenceQueries;
 import com.appnexus.supplychain.agreement.adapter.web.agreement.SupplyAgreementController;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementManagement;
 import com.appnexus.supplychain.agreement.api.agreement.AgreementReferences;
+import com.appnexus.supplychain.agreement.api.agreement.ExpireAgreementsUseCase;
 import com.appnexus.supplychain.agreement.api.agreement.ReadAgreementsUseCase;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementApprovalRuntime;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementApprovalStore;
@@ -37,17 +43,21 @@ import com.appnexus.supplychain.agreement.application.agreement.AgreementDiction
 import com.appnexus.supplychain.agreement.application.agreement.AgreementDraftDeletion;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementDraftPreparation;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementDraftWriter;
+import com.appnexus.supplychain.agreement.application.agreement.AgreementExpiryStore;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementLifecycle;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementManagementService;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementQueries;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementReferenceQueries;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementReferenceService;
 import com.appnexus.supplychain.agreement.application.agreement.AgreementSubmissionValidator;
+import com.appnexus.supplychain.agreement.application.agreement.ExpireAgreementsService;
 import com.appnexus.supplychain.agreement.application.agreement.ReadAgreementsService;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** 单体部署的供应链协议装配入口，连接查询、对象声明、生命周期命令及适配器。 */
 @Configuration(proxyBeanMethods = false)
@@ -59,8 +69,10 @@ public class SupplyChainAgreementConfiguration {
      * @return 唯一对象声明
      */
     @Bean
-    SupplyAgreementDeclaration supplyAgreementDeclaration(ObjectProvider<AgreementApprovalRuntime> runtime) {
-        return new SupplyAgreementDeclaration(runtime::getObject);
+    SupplyAgreementDeclaration supplyAgreementDeclaration(ObjectProvider<AgreementApprovalRuntime> runtime,
+                                                          ObjectProvider<ReadAgreementsUseCase> agreements,
+                                                          ObjectProvider<TenantAccess> tenants) {
+        return new SupplyAgreementDeclaration(runtime::getObject, agreements::getIfAvailable, tenants::getIfAvailable);
     }
 
     /** @return 同时注册为数据权限真实执行器的持久化查询 */
@@ -126,11 +138,12 @@ public class SupplyChainAgreementConfiguration {
     @Bean
     AgreementManagement agreementManagement(AccessPlanning planning, AgreementDraftWriter writer,
             AgreementDraftDeletion deletion, MasterDataReferenceNames names,
+            ObjectProvider<com.appnexus.masterdata.api.accountinggroup.AccountingGroupReferences> accountingGroups,
             com.appnexus.masterdata.organization.LegalEntityDirectory organizations,
             com.appnexus.masterdata.organization.PersonnelDirectory personnel,
             TenantParameters parameters, AgreementLifecycle lifecycle, AgreementBusinessClock clock,
             AgreementDictionaryChecks dictionaries, ObjectProvider<BusinessObjectExecution> execution) {
-        var references = new MasterDataAgreementReferenceAdapter(names);
+        var references = new MasterDataAgreementReferenceAdapter(names, accountingGroups.getIfAvailable());
         var checks = new MasterDataAgreementOrganizationAdapter(organizations, personnel);
         return new AgreementManagementService(planning, writer, deletion,
                 new AgreementDraftPreparation(references, checks, new TenantParameterCurrencyAdapter(parameters)),
@@ -154,5 +167,31 @@ public class SupplyChainAgreementConfiguration {
     @Bean
     ReadAgreementsUseCase readAgreements(AccessPlanning planning, AgreementQueries queries, MasterDataReferenceNames names) {
         return new ReadAgreementsService(planning, queries, new MasterDataAgreementNames(names));
+    }
+
+    /** @return 每批独立短事务锁定并推进到期协议的存储适配器 */
+    @Bean
+    AgreementExpiryStore agreementExpiryStore(AgreementExpiryMapper mapper, ScopedWriteGate gate,
+                                              PlatformTransactionManager transactionManager) {
+        return new MyBatisAgreementExpiryStore(mapper, gate, transactionManager);
+    }
+
+    /** @return 按各租户业务时区流转已过失效日协议的公开用例 */
+    @Bean
+    ExpireAgreementsUseCase expireAgreements(ScheduledOperations scheduled, AgreementBusinessClock clock,
+                                             AgreementExpiryStore store) {
+        return new ExpireAgreementsService(scheduled, clock, store);
+    }
+
+    /**
+     * @param useCase 协议到期扫描公开用例
+     * @param enabled 是否启用自动定时触发，默认 true
+     * @return 协议到期进程内调度入口
+     */
+    @Bean
+    AgreementExpiryScheduler agreementExpiryScheduler(
+            ExpireAgreementsUseCase useCase,
+            @Value("${appnexus.supply-chain.agreement.expiry-enabled:true}") boolean enabled) {
+        return new AgreementExpiryScheduler(useCase, enabled);
     }
 }

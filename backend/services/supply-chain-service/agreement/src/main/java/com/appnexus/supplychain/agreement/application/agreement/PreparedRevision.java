@@ -22,6 +22,7 @@ public record PreparedRevision(
         String companyId,
         String departmentId,
         String staffId,
+        String accountingGroupId,
         String counterpartyId,
         String supplierId,
         String customerId,

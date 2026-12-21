@@ -6,7 +6,7 @@ import java.util.*;
 import org.apache.ibatis.annotations.*;
 
 /** 组织领域受控 SQL；所有方法都显式绑定已验证租户，执行门禁复核表白名单。 */
-@TenantAggregateScoped(tables={"tenant_organization_type","tenant_organization_unit","tenant_organization_relation","tenant_organization_position","tenant_person_position","tenant_person_leader"},statements={"types","createType","updateType","typeUsage","units","scopedUnits","organization","lockUnits","createUnit","updateUnit","moveUnit","impact","relations","createRelation","deleteRelation","positions","createPosition","updatePosition","positionUsage","assignments","createAssignment","updateAssignment","removeAssignmentLeaders","leaders","addLeader","removeLeader","seedType"})
+@TenantAggregateScoped(tables={"tenant_organization_type","tenant_organization_unit","tenant_organization_relation","tenant_organization_position","tenant_person_position","tenant_person_leader"},statements={"types","createType","updateType","typeUsage","units","scopedUnits","scopedUnitsByIds","organization","lockUnits","createUnit","updateUnit","moveUnit","impact","relations","createRelation","deleteRelation","positions","createPosition","updatePosition","positionUsage","assignments","createAssignment","updateAssignment","removeAssignmentLeaders","leaders","addLeader","removeLeader","seedType"})
 @Mapper
 public interface OrganizationDomainMapper {
  List<Map<String,Object>> types(@Param("__verifiedTenant") byte[] tenant);
@@ -24,6 +24,14 @@ public interface OrganizationDomainMapper {
   */
  @com.appnexus.persistence.mybatis.GuardedScope(tenant="__verifiedTenant",predicate="access",resource="organization.unit",actions="read")
  List<Map<String,Object>> scopedUnits(@Param("__verifiedTenant") byte[] tenant,
+     @Param("access") com.appnexus.platform.authorization.RowAccessControl.Predicate access);
+ /**
+  * 按组织 UUID 批量读取授权范围内的组织单元；沿用同一读取权限和范围谓词。
+  * @param tenant 可信租户 @param ids 目标组织 UUID 文本集合 @param access 组织单元读取计划的范围谓词 @return 授权范围内的组织单元
+  */
+ @com.appnexus.persistence.mybatis.GuardedScope(tenant="__verifiedTenant",predicate="access",resource="organization.unit",actions="read")
+ List<Map<String,Object>> scopedUnitsByIds(@Param("__verifiedTenant") byte[] tenant,
+     @Param("ids") List<String> ids,
      @Param("access") com.appnexus.platform.authorization.RowAccessControl.Predicate access);
  /** @param tenant 可信租户 @param id 目标组织标识 @return 组织类型编码、启停状态与本币快照 */
  @com.appnexus.persistence.mybatis.GuardedScope(tenant="__verifiedTenant",serviceOperation="organization.unit:read-attributes",serviceKeys={"id"},serviceRead=true)

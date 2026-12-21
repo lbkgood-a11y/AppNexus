@@ -18,8 +18,11 @@ const attrs = useAttrs();
   />
 </template>
 <style scoped>
-/* 保留调用方显式布局；窄屏由父区域横向滚动，分页项不收缩，确保页容量和页码完整可操作。 */
+/* 保留调用方显式布局；窄屏允许换行并保留内边距，确保全部页码与跳转控件完整可操作且不贴边溢出。 */
 .app-pagination { justify-content: flex-end; flex: 0 0 auto; min-width: max-content; }
+@media (max-width: 600px) {
+  .app-pagination { flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; min-width: 0; max-width: 100%; }
+}
 </style>
 <style scoped>
 /* 容量文案需要独立宽度，防止 Element Plus 自适应选择器在紧凑分页中仅剩箭头。 */
