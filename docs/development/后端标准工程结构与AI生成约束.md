@@ -37,20 +37,17 @@ backend/
 platform-service/
 ├─ identity/                       身份、账号与认证业务
 ├─ tenant/                         租户业务与可信上下文契约
-├─ organization/                   组织与人员
 ├─ authorization/                  功能权限、数据范围及字段保护
 ├─ configuration/                  菜单、导航、字典等业务配置
-├─ localization/                   本地化相关业务模型
 ├─ business-object/                对象目录、能力配置与编码业务
 ├─ audit/                          审计模型与公开端口
 ├─ adapters/
 │  ├─ app-api/                     第一方应用 HTTP 入口
 │  ├─ platform-api/                平台管理 HTTP 入口
 │  ├─ partner-api/                 合作方 HTTP 入口
-│  ├─ persistence/                 MyBatis/JDBC、Mapper、PO、数据库迁移
+│  ├─ persistence/                 MyBatis、Mapper、PO、数据库迁移
 │  ├─ security/                    安全过滤器、会话、认证与授权技术桥接
-│  ├─ eventing/                    事件投递、Outbox 等技术实现
-│  └─ observability/               日志、指标、链路技术接入
+│  └─ eventing/                    事件投递、Outbox 等技术实现
 └─ pom.xml                         平台业务与适配器聚合
 ```
 
@@ -95,7 +92,7 @@ platform-service/
    └─ test/                        对应生产包的规则、用例、适配器与集成测试
 ```
 
-只创建本次确实使用的目录。既有 `core/adapters` 保持构建边界，持久化 Java 包统一使用 `adapter/persistence`；历史 `adapter/jdbc` 随受影响完整用例迁移，不平行复制同职责实现。简单模型可不创建聚合、工厂或领域服务，但用例与数据库访问边界仍须分离。
+只创建本次确实使用的目录。既有 `core/adapters` 保持构建边界，持久化 Java 包统一使用 `adapter/persistence`。简单模型可不创建聚合、工厂或领域服务，但用例与数据库访问边界仍须分离。
 
 本结构的对外入口只有 `api`、明确公开的模块声明及跨进程 `contracts`；`application` 中输出端口只允许本模块适配器与装配访问，其他业务模块不得导入。仓库架构测试必须验证这种约束，Java 的 `public` 不等于模块公开 API。
 
