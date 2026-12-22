@@ -1,4 +1,4 @@
-# 一期持续集成：每次提交与拉取请求运行后端真实容器、架构、前端类型/测试/构建。
+# 一期持续集成：每次提交与拉取请求运行后端真实容器、架构、前端类型/测试/构建与人机协作防绕过门禁。
 name: verify
 # 触发条件无环境密钥依赖；pull_request 不使用 pull_request_target 的高权限上下文。
 on:
@@ -46,18 +46,41 @@ jobs:
           # 测试报告保留 7 天，超过期限由 GitHub 自动清理。
           retention-days: 7
   frontend:
-    # 前端构建使用与本机已验证一致的 Node 24 主版本。
+    # 前端构建与轻量化仓库静态门禁使用与本机已验证一致的 Node 24 主版本。
     runs-on: ubuntu-latest
-    # 前端最长 15 分钟，安装和类型检查失败立即结束。
+    # 前端与静态门禁最长 15 分钟，任一门禁、安装或类型检查失败立即结束。
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 保留完整提交历史，供 AI 防绕过门禁对比 PR 基准或前一次提交差异，避免浅克隆无法解析基准 SHA。
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
+          # 与本机开发环境一致的 Node 24 主版本；无外部密钥依赖。
           node-version: '24'
-      # 发现后端源码及目录投影不一致时失败，保持目录随代码评审。
+      # 检查本次变更是否触碰 AI 协作红线（篡改历史迁移、扩张例外、跳过测试、手写 CSRF、领域包跨层、缺包说明、新增裸弹框/裸表格/硬编码语言判断）。
+      - name: Verify AI guardrails
+        env:
+          # PR 使用目标分支提交，push 使用前次提交；若为新分支首次推送（全零 SHA）或基准不可达则回退检查 HEAD~1。
+          GUARDRAIL_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$GUARDRAIL_BASE" ] && [ "$GUARDRAIL_BASE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${GUARDRAIL_BASE}^{commit}" 2>/dev/null; then
+            node scripts/check-ai-guardrails.mjs --base "$GUARDRAIL_BASE"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            node scripts/check-ai-guardrails.mjs --base HEAD~1
+          else
+            echo "Initial commit without parent; skipping diff-based AI guardrails."
+          fi
+      # 发现后端源码及全局错误目录投影不一致时失败，保持目录随代码评审同步。
       - name: Verify global error catalog
         run: node scripts/generate-error-catalog.mjs --check
+      # 发现可复用前后端资产索引与源码漂移时失败，确保人机协作资产目录实时准确。
+      - name: Verify reusable asset catalog
+        run: node scripts/generate-asset-catalog.mjs --check
+      # 校验后端业务操作声明与前端页面绑定的一致性，禁止未声明或未绑定操作静默漏网。
+      - name: Verify frontend operation bindings
+        run: node frontend/scripts/check-operation-bindings.mjs
       - name: Install pinned pnpm
         # 与 frontend/package.json 的 packageManager 保持一致，不安装浮动最新版。
         run: npm install --global pnpm@11.25.0
@@ -65,6 +88,9 @@ jobs:
         # 固定锁文件，CI 不允许自动改写依赖解析结果。
         working-directory: frontend
         run: pnpm install --frozen-lockfile
+      # 校验 zh-CN.yaml 与 en.yaml 无重复键且键集完全对称；依赖 frontend 内的 yaml 解析包，须在依赖安装后执行。
+      - name: Verify frontend locales
+        run: node frontend/scripts/check-locales.mjs
       - name: Check types
         working-directory: frontend
         run: pnpm typecheck

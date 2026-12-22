@@ -8,7 +8,8 @@
 
 > **不要从历史代码里随机复制模板**，按以下唯一样板与上手指南开工：
 
-- **第一步**：阅读 [新功能开发快速上手指南（Golden Path）](新功能开发快速上手指南.md)（含 5 步落点、提交前验证命令与高频报错速查表）。
+- **第一步**：查阅自动生成的 [可复用资产索引](可复用资产索引.md)（前端 UI、业务组件、统一 HTTP 与后端公开接口）与 [新功能开发快速上手指南（Golden Path）](新功能开发快速上手指南.md)。
+- **人 + AI 协作模板**：开发前先填写 [新功能需求规格卡与 AI 协作模板](新功能需求规格卡与AI协作模板.md)，并按其中的 5 条防作弊红线与 5 分钟真机验收清单把关。
 - **唯一官方样板**：
   - **全栈事务单据**：`SupplyAgreement`（`backend/services/supply-chain-service/agreement` + `frontend/modules/supply-chain`）
   - **后端树形主档**：`AccountingGroup`（`backend/services/master-data-service/.../accountinggroup`；前端国际化与 `http.mutate()` 以 `SupplyAgreement` 为准）
@@ -47,7 +48,9 @@
 |---|---|
 | [功能交付门禁要求](功能交付门禁要求.md) | 开发前检查、G01–G09 必审清单、C01–C10 触发门禁、`docs/validation/` 留证模板 |
 | [技术版本与许可证基线](技术版本与许可证基线.md) | 仓库权威 Java/Spring Boot/Node/pnpm/MySQL/Valkey 版本来源与许可证边界 |
-| [新功能开发快速上手指南](新功能开发快速上手指南.md) | 新手 5 步落点、官方样板、提交前验证命令与高频门禁报错速查 |
+| [新功能开发快速上手指南](新功能开发快速上手指南.md) | 新手 5 步落点、官方样板、一键脚手架与体检命令、高频门禁报错速查 |
+| [可复用资产索引](可复用资产索引.md) | 由 `scripts/generate-asset-catalog.mjs` 自动生成的全部可复用前端 UI/业务组件、HTTP 底座与后端公开接口清单 |
+| [新功能需求规格卡与 AI 协作模板](新功能需求规格卡与AI协作模板.md) | 1 页业务需求规格卡、两段式 AI 提示词、5 条防绕过红线与分级 Review 规则 |
 
 ---
 
