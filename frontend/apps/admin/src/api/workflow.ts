@@ -1,23 +1,14 @@
 import { http } from "@/utils/http";
-import type { WorkflowApi } from "@appnexus/workflow";
+import { collectOutdatedWorkflowBindings, type WorkflowApi } from "@appnexus/workflow";
+import { businessObjectApi } from "./businessObjects";
 const base = "/api/workflow";
-/** 写操作只获取CSRF，不自动网络重试；租户版本由公共HTTP入口附加。 */
-async function write<T>(
+/** 写操作统一经由 http.mutate 附带会话 CSRF 与一次性幂等键，不自动网络重试；租户版本由公共 HTTP 入口附加。 */
+function write<T>(
   method: "post" | "put",
   path: string,
   data: unknown,
 ): Promise<T> {
-  const csrf = await http.request<{ token: string; headerName: string }>(
-    "get",
-    "/bff/csrf",
-  );
-  return http.request<T>(method, base + path, {
-    data,
-    headers: {
-      [csrf.headerName]: csrf.token,
-      "Idempotency-Key": crypto.randomUUID(),
-    },
-  });
+  return http.mutate<T>(method, base + path, { data }, { idempotencyKey: crypto.randomUUID() });
 }
 const get = <T>(path: string) => http.request<T>("get", base + path);
 const id = encodeURIComponent;
@@ -68,4 +59,13 @@ export const workflowApi: WorkflowApi = {
     write("post", "/tasks/" + id(key) + "/reassign", { actor, reason }),
   retry: (key, reason) =>
     write("post", "/jobs/" + id(key) + "/retry", { reason }),
+  /** 复用既有业务对象配置只读查询，无配置读权限或瞬时异常时安全降级为空列表。 */
+  outdatedBindings: async (objectType, definitionId, latestVersion) => {
+    try {
+      const config = await businessObjectApi(false).configuration(objectType);
+      return collectOutdatedWorkflowBindings(objectType, definitionId, latestVersion, config);
+    } catch {
+      return [];
+    }
+  },
 };

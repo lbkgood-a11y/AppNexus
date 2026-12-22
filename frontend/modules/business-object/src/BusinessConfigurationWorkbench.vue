@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import {
   RecordAuditDetails, type RecordAudit, BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
@@ -44,7 +44,9 @@ const props = defineProps<{
   errorText: (e: unknown) => string;
 }>();
 const { t, te, locale } = useI18n();
+const route = useRoute();
 const router = useRouter();
+const workflowUpgradeNotice = ref<{ definitionId: string; targetVersion: number } | null>(null);
 const guide = (key: string) => t('businessObject.guide.' + key);
 const tr = (key: string) => t('businessObject.journey.' + key);
 const statusText = (key: string) => t('businessObject.configSummary.' + key);
@@ -799,6 +801,7 @@ async function save(publishNow = false) {
     publishedHistory.value = config.publishedHistory ?? [];
     baseline.value = JSON.stringify(config.bindings);
     savedFeedback.value = t(publishNow ? 'businessObject.published' : 'businessObject.saved');
+    if (publishNow) workflowUpgradeNotice.value = null;
     ElMessage.success(savedFeedback.value);
     await readChecks(type);
   });
@@ -847,6 +850,7 @@ async function closeDetail() {
     catch { return; }
   }
   dialog.value = false;
+  workflowUpgradeNotice.value = null;
   void load();
 }
 
@@ -857,8 +861,26 @@ watch([activeTab, isBinding], ([tab, binding]) => {
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (dialog.value && hasUnsavedWork.value) { event.preventDefault(); event.returnValue = ''; }
 }
+async function applyRouteDeepLink() {
+  const objectType = typeof route.query.object === 'string' ? route.query.object.trim() : '';
+  if (!objectType) return;
+  const item = rows.value.find(r => r.descriptor.objectType === objectType);
+  if (!item) return;
+  await open(item.descriptor);
+  if (!dialog.value || selected.value?.objectType !== objectType) return;
+  if (route.query.tab === 'configure') {
+    openMode(onlyWorkflow.value ? 'workflow' : 'binding');
+  }
+  const definitionId = typeof route.query.definitionId === 'string' ? route.query.definitionId.trim() : '';
+  const targetVersion = Number(route.query.targetVersion ?? 0);
+  workflowUpgradeNotice.value =
+    definitionId && Number.isInteger(targetVersion) && targetVersion > 0
+      ? { definitionId, targetVersion }
+      : null;
+}
+
 onMounted(() => {
-  void load();
+  void load().then(() => applyRouteDeepLink());
   window.addEventListener('beforeunload', onBeforeUnload);
 });
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnload); });
@@ -1223,6 +1245,13 @@ onBeforeUnmount(() => { window.removeEventListener('beforeunload', onBeforeUnloa
             <!-- 2. 能力与策略配置 -->
             <el-tab-pane name="configure" :label="t('businessObject.boundary.tabConfigure')">
               <div class="tab-section-stack">
+                <el-alert
+                  v-if="workflowUpgradeNotice"
+                  type="info"
+                  show-icon
+                  :title="t('businessObject.workflowUpgradeNotice', { version: workflowUpgradeNotice.targetVersion })"
+                  @close="workflowUpgradeNotice = null"
+                />
                 <div v-if="configModes.length > 1" class="mode-switch-bar">
                   <el-radio-group :model-value="currentMode" @change="task = String($event)">
                     <el-radio-button v-for="key in configModes" :key="key" :value="key">{{guide(key)}}</el-radio-button>

@@ -103,6 +103,18 @@ export interface WorkbenchPage {
   overview?: WorkbenchOverview | null;
 }
 
+/** 仍锁定在旧流程版本的业务配置绑定摘要，用于流程发布后引导前往业务配置升级。 */
+export interface OutdatedWorkflowBinding {
+  objectType: string;
+  bindingId: string;
+  bindingName: string;
+  operationCode: string;
+  boundVersion: number;
+  latestVersion: number;
+  /** 为 true 表示已发布业务配置仍绑定旧版本；为 false 表示草稿绑定停留在旧版本。 */
+  published: boolean;
+}
+
 export interface WorkflowApi {
   configuration: () => Promise<BusinessConfiguration>;
   capabilities: () => Promise<string[]>;
@@ -136,6 +148,12 @@ export interface WorkflowApi {
   ) => Promise<unknown>;
   reassign: (id: string, actor: string, reason: string) => Promise<unknown>;
   retry: (id: string, reason: string) => Promise<unknown>;
+  /** 可选：查询目标业务对象中仍绑定该流程旧版本的配置，无业务配置读权限时返回空数组。 */
+  outdatedBindings?: (
+    objectType: string,
+    definitionId: string,
+    latestVersion: number,
+  ) => Promise<OutdatedWorkflowBinding[]>;
 }
 /** 初始草稿只有开始与结束，未配置业务能力不可发布，禁止伪造可用默认流程。 */
 export function emptyModel(): WorkflowModel {
@@ -207,6 +225,8 @@ export interface BusinessProfile {
   accountOnlyApproval?: boolean;
 }
 /** 当前租户真实目录，只有名称及稳定 ID，不包含凭据、联系方式或任意对象原文。 */
+export { collectOutdatedWorkflowBindings } from "./approvalSummaryTemplate";
+
 export interface BusinessConfiguration {
   documents: { capability: string; profile: BusinessProfile; summaryFields?: string[]; dataContract?: {code:string;version:number;purpose:string;fields:{path:string;type:string;required:boolean;unit:string}[]} }[];
   options: Record<

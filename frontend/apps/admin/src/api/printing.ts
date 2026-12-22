@@ -1,10 +1,9 @@
 import { http } from "@/utils/http";
 import { createPrintId, type DeviceDraft, type PrintApi, type TemplateDraft } from "@appnexus/print";
 const base="/api/printing",id=encodeURIComponent;
-/** 写操作统一获取 CSRF 并使用一次性幂等 UUID；网络错误不自动重放打印。 */
-async function write<T>(method:"post"|"put",path:string,data:unknown,requestId:string=createPrintId()):Promise<T>{
-  const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");
-  return http.request<T>(method,base+path,{data,headers:{[csrf.headerName]:csrf.token,"Idempotency-Key":requestId}});
+/** 写操作统一通过 http.mutate 附带 CSRF 及一次性幂等 UUID；网络错误不自动重放打印。 */
+function write<T>(method:"post"|"put",path:string,data:unknown,requestId:string=createPrintId()):Promise<T>{
+  return http.mutate<T>(method,base+path,{data},{idempotencyKey:requestId});
 }
 const get=<T>(path:string)=>http.request<T>("get",base+path);
 /** 打印领域应用适配；组件不能传入租户或操作者。 */

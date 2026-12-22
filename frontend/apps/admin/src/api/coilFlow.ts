@@ -4,10 +4,9 @@ import { masterDataApi } from "./masterData";
 import { productV1Api } from "./productV1";
 import { warehouseTitleApi } from "./warehouseTitle";
 
-/** 写入使用宿主安全会话中的 CSRF 凭证。 */
-async function post<T>(path:string,data:object):Promise<T> {
-  const csrf=await http.request<{headerName:string;token:string}>("get","/bff/csrf");
-  return http.request("post",path,{data,headers:{[csrf.headerName]:csrf.token}});
+/** 写入使用宿主统一会话 CSRF 凭证。 */
+function post<T>(path:string,data:object):Promise<T> {
+  return http.mutate<T>("post",path,{data});
 }
 
 /** 固定真实仓储命令；主数据作用域及 CSRF 与既有工作区共用。 */

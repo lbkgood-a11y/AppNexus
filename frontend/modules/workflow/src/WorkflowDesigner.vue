@@ -5,7 +5,7 @@ import { InfoHint } from "@appnexus/ui";
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { onBeforeRouteLeave, useRoute } from "vue-router";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { businessModel, businessContractIssues } from './businessConfiguration';
 import { AppIcon } from "@appnexus/icons";
 import { workflowNodeIcons } from "./nodeIcons";
@@ -13,12 +13,19 @@ import { ManagedDialog, PageHeader } from "@appnexus/ui";
 import { layoutGraph, WORKFLOW_NODE_WIDTH, WORKFLOW_NODE_HEIGHT } from "./layout";
 import { connectionError } from "./graphEditing";
 import { canonicalWorkflowModel, resolveDesignerStatus } from "./publishState";
+import {
+  allowedSummaryVariables,
+  findUnknownSummaryVariables,
+  renderApprovalSummaryPreview,
+} from "./approvalSummaryTemplate";
+import ApprovalSummaryDescription from "./ApprovalSummaryDescription.vue";
 import WorkflowCanvas from "./WorkflowCanvas.vue";
 import BusinessWorkflowConfiguration from "./BusinessWorkflowConfiguration.vue";
 import {
   emptyModel,
   newNode,
   type Definition,
+  type OutdatedWorkflowBinding,
   type WorkflowModel,
   type WorkflowApi,
   type Capability,
@@ -37,6 +44,7 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: []; close: [] }>();
 const { t, locale } = useI18n();
 const route=useRoute();
+const router=useRouter();
 const catalog = ref<BusinessConfiguration>();
 const configurationLoading = ref(false);
 const view = ref(props.definition ? "advanced" : "business");
@@ -45,12 +53,67 @@ const currentDocument = computed(() =>
 );
 const currentProfile = computed(() => currentDocument.value?.profile);
 const summarySettingsOpen = ref(false);
+const summaryFocusField = ref<"title" | "description">("description");
 const summaryVariables = { id: "{{objectId}}", type: "{{objectType}}" };
-const summaryBusinessFields = computed(() =>
-  currentDocument.value?.profile.objectType === model.value.objectType
-    ? currentDocument.value?.summaryFields?.map(field => "{{" + field + "}}").join(", ")
-    : undefined,
+const summaryAllowedVariables = computed(() =>
+  allowedSummaryVariables(
+    currentDocument.value?.profile.objectType === model.value.objectType
+      ? currentDocument.value?.summaryFields
+      : undefined,
+  ),
 );
+const unknownSummaryVariables = computed(() =>
+  findUnknownSummaryVariables(model.value.approvalSummary, summaryAllowedVariables.value),
+);
+const summaryPreview = computed(() =>
+  renderApprovalSummaryPreview(model.value.approvalSummary, {
+    objectType: model.value.objectType,
+  }),
+);
+const outdatedBindings = ref<OutdatedWorkflowBinding[]>([]);
+
+/** 点击可用变量标签后，将占位符插入当前聚焦的审批摘要字段（默认正文）。 */
+function insertSummaryVariable(variable: string) {
+  if (!props.canEdit || busy.value || model.value.mode !== "APPROVAL") return;
+  const token = `{{${variable}}}`;
+  const target = summaryFocusField.value;
+  const current = model.value.approvalSummary?.[target] ?? "";
+  updateApprovalSummary(target, current + token);
+}
+
+/** 核对目标业务对象是否存在仍锁定旧流程版本的配置绑定；无业务配置读取权时静默返回空。 */
+async function refreshOutdatedBindings() {
+  const objectType = model.value.objectType?.trim();
+  if (!props.api.outdatedBindings || !objectType || publishedVersion.value <= 1) {
+    outdatedBindings.value = [];
+    return;
+  }
+  try {
+    outdatedBindings.value = await props.api.outdatedBindings(
+      objectType,
+      id.value,
+      publishedVersion.value,
+    );
+  } catch {
+    outdatedBindings.value = [];
+  }
+}
+
+/** 跳转至业务配置工作台并直达当前业务对象的流程绑定页签，提醒管理员升级并发布新版本。 */
+async function openBusinessConfigurationUpgrade() {
+  const objectType = model.value.objectType?.trim();
+  if (!objectType) return;
+  if (!(await confirmLeave())) return;
+  await router.push({
+    path: "/business-objects/workbench",
+    query: {
+      object: objectType,
+      tab: "configure",
+      definitionId: id.value,
+      targetVersion: String(publishedVersion.value),
+    },
+  });
+}
 
 /** 两种视图共用流程草稿，清空两个字段即恢复工作台默认展示。 */
 function updateApprovalSummary(field: "title" | "description", value: string) {
@@ -88,6 +151,7 @@ async function loadConfiguration() {
 onMounted(() => {
   void loadConfiguration();
   void loadPublishedSnapshot();
+  void refreshOutdatedBindings();
 });
 const model = ref<WorkflowModel>(
   props.definition ? JSON.parse(props.definition.model) : emptyModel(),
@@ -387,6 +451,7 @@ async function publish(): Promise<boolean> {
   });
   if (publishedResult) {
     ElMessage.success(t("workflow.publishedNotice", { version: publishedResult.version }));
+    void refreshOutdatedBindings();
     return true;
   }
   return false;
@@ -705,6 +770,36 @@ watch(
         >
       </template>
     </PageHeader>
+    <el-alert
+      v-if="outdatedBindings.length"
+      type="warning"
+      show-icon
+      :closable="false"
+      class="designer-outdated-alert"
+    >
+      <template #title>
+        <div class="designer-outdated-row">
+          <span>
+            {{
+              t("workflow.outdatedBindingsHint", {
+                count: outdatedBindings.length,
+                version: publishedVersion,
+                bindings: outdatedBindings.map(item => `${item.bindingName} (v${item.boundVersion})`).join("、"),
+              })
+            }}
+          </span>
+          <el-button
+            v-operation="'BusinessObject.configuration'"
+            size="small"
+            type="warning"
+            plain
+            @click="openBusinessConfigurationUpgrade"
+          >
+            {{ t("workflow.upgradeBusinessBinding") }}
+          </el-button>
+        </div>
+      </template>
+    </el-alert>
     <section class="designer" v-loading="busy">
     <Teleport to="body"
       ><div
@@ -1297,6 +1392,7 @@ watch(
         <el-form-item :label="t('workflow.approvalSummaryTitle')">
           <el-input :model-value="model.approvalSummary?.title"
             :disabled="model.mode !== 'APPROVAL'" maxlength="100"
+            @focus="summaryFocusField = 'title'"
             @update:model-value="updateApprovalSummary('title', $event)" />
         </el-form-item>
         <el-form-item>
@@ -1309,20 +1405,53 @@ watch(
         <el-form-item :label="t('workflow.approvalSummaryDescription')">
           <el-input :model-value="model.approvalSummary?.description"
             :disabled="model.mode !== 'APPROVAL'" type="textarea"
-            :autosize="{ minRows: 8, maxRows: 16 }" maxlength="500" show-word-limit
+            :autosize="{ minRows: 6, maxRows: 12 }" maxlength="500" show-word-limit
+            @focus="summaryFocusField = 'description'"
             @update:model-value="updateApprovalSummary('description', $event)" />
+          <div class="approval-summary-variables">
+            <span class="approval-summary-variables__label">{{ t("workflow.approvalSummaryInsertVariable") }}</span>
+            <el-tag
+              v-for="field in summaryAllowedVariables"
+              :key="field"
+              size="small"
+              effect="plain"
+              class="approval-summary-variable-chip"
+              @click="insertSummaryVariable(field)"
+            >
+              {{ `\{\{${field}\}\}` }}
+            </el-tag>
+          </div>
+          <el-alert
+            v-if="unknownSummaryVariables.length"
+            type="warning"
+            show-icon
+            :closable="false"
+            class="approval-summary-warning"
+            :title="t('workflow.approvalSummaryUnknownVariables', { fields: unknownSummaryVariables.map(item => `{{${item}}}`).join(', ') })"
+          />
           <div class="approval-summary-hints">
             <small>{{ t("workflow.approvalSummaryHint", summaryVariables) }}</small>
             <small v-if="model.approvalSummary?.markdown">
               {{ t("workflow.approvalSummaryMarkdownHint") }}
             </small>
-            <small v-if="summaryBusinessFields">
-              {{ t("workflow.approvalSummaryBusinessFields", { fields: summaryBusinessFields }) }}
-            </small>
             <small>{{ t("workflow.approvalSummaryPublishHint") }}</small>
           </div>
         </el-form-item>
       </el-form>
+      <div
+        v-if="summaryPreview.title || summaryPreview.description"
+        class="approval-summary-preview"
+      >
+        <div class="approval-summary-preview__header">
+          <span>{{ t("workflow.approvalSummaryLivePreview") }}</span>
+          <span v-if="summaryPreview.title" class="approval-summary-preview__title">{{ summaryPreview.title }}</span>
+        </div>
+        <ApprovalSummaryDescription
+          v-if="summaryPreview.description"
+          :description="summaryPreview.description"
+          :markdown="model.approvalSummary?.markdown"
+        />
+      </div>
       <el-button v-if="model.approvalSummary && model.mode !== 'APPROVAL'"
         :disabled="!canEdit || busy" @click="model.approvalSummary = null">
         {{ t("workflow.clearApprovalSummary") }}
@@ -1998,5 +2127,58 @@ watch(
 }
 .approval-summary-actions > .el-button {
   margin: 0;
+}
+.designer-outdated-alert {
+  flex: none;
+  margin: 6px var(--app-content-padding, 8px) 0;
+}
+.designer-outdated-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.approval-summary-variables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.approval-summary-variables__label {
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-extra-small);
+}
+.approval-summary-variable-chip {
+  cursor: pointer;
+  user-select: none;
+}
+.approval-summary-warning {
+  margin-top: 8px;
+}
+.approval-summary-preview {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-fill-color-blank);
+}
+.approval-summary-preview__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-extra-small);
+}
+.approval-summary-preview__title {
+  color: var(--el-text-color-primary);
+  font-size: var(--el-font-size-base);
+  font-weight: 600;
 }
 </style>

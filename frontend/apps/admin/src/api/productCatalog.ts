@@ -3,10 +3,9 @@ import type {ProductCatalogApi,CatalogKind,CatalogRow} from "@appnexus/master-da
 /** 固定四资源白名单，租户/操作者由Cookie会话确定，禁止客户端生成任意路径。 */
 const resources:Record<CatalogKind,string>={unit:"product-unit",category:"product-category",attribute:"product-attribute",template:"product-template"};
 const path=(kind:CatalogKind)=>"/api/master-data/"+resources[kind];
-/** 每次写入使用当前CSRF，失败不自动重放；版本由领域页面取自真实记录。 */
-async function write<T>(method:"post"|"put",url:string,data:object):Promise<T>{
- const csrf=await http.request<{headerName:string;token:string}>("get","/bff/csrf");
- return http.request<T>(method,url,{data,headers:{[csrf.headerName]:csrf.token}});
+/** 每次写入经由 http.mutate 附带统一 CSRF，失败不自动重放；版本由领域页面取自真实记录。 */
+function write<T>(method:"post"|"put",url:string,data:object):Promise<T>{
+ return http.mutate<T>(method,url,{data});
 }
 export const productCatalogApi:ProductCatalogApi={
  unitGroups:()=>http.request("get",path("unit")+"/groups"),

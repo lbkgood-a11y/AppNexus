@@ -15,7 +15,14 @@ vi.mock("@/utils/tenantContext", async () => {
 });
 vi.mock("@/utils/sessionLifecycle", () => ({ clearSession: transport.clearSession }));
 import { currentTenant, reloadTenant } from "@/utils/tenantContext";
-import { http, requestErrorMessage } from "@/utils/http";
+import {
+  clearCsrfCache,
+  csrfHeaders,
+  extractRequestFieldErrors,
+  formatErrorWithFieldLabels,
+  http,
+  requestErrorMessage
+} from "@/utils/http";
 
 /** 构造协议错误，验证客户端边界；不代表真实服务端已返回该错误。 */
 function failure(status?: number, code?: string): AxiosError {
@@ -38,7 +45,7 @@ describe("请求异常协议边界", () => {
     await expect(http.request("get", "/api/acceptance")).rejects.toBe(unavailable);
     expect(transport.request).toHaveBeenCalledTimes(1);
   });
-  afterEach(() => { language.value = "zh"; currentTenant.value = undefined; vi.clearAllMocks(); });
+  afterEach(() => { language.value = "zh"; currentTenant.value = undefined; clearCsrfCache(); vi.clearAllMocks(); });
   it.each([[403, "account.forbidden"], [429, "account.rateLimited"], [503, "account.unavailable"]])("HTTP %s 映射受控文案", (status, key) => {
     expect(requestErrorMessage(failure(status as number))).toBe(key);
   });
@@ -176,5 +183,55 @@ describe("请求异常协议边界", () => {
     await expect(http.request("get", "/api/acceptance")).rejects.toBeInstanceOf(AxiosError);
     expect(transport.clearSession).toHaveBeenCalledWith("expired");
     expect(transport.request).toHaveBeenCalledTimes(1);
+  });
+  it("统一 http.mutate 在同租户作用域内复用内存 CSRF 并合并并发读取，403 后立即失效缓存", async () => {
+    currentTenant.value = { tenantId: "a", memberId: "m", name: "A", version: 1 };
+    transport.request
+      .mockResolvedValueOnce({ data: { headerName: "X-CSRF-TOKEN", token: "tok-1" } })
+      .mockResolvedValueOnce({ data: { ok: 1 } })
+      .mockResolvedValueOnce({ data: { ok: 2 } })
+      .mockRejectedValueOnce(failure(403, "HTTP_ACCESS_DENIED"))
+      .mockResolvedValueOnce({ data: { headerName: "X-CSRF-TOKEN", token: "tok-2" } });
+
+    const [h1, h2] = await Promise.all([csrfHeaders(), csrfHeaders()]);
+    expect(h1).toEqual({ "X-CSRF-TOKEN": "tok-1" });
+    expect(h2).toEqual({ "X-CSRF-TOKEN": "tok-1" });
+    expect(transport.request).toHaveBeenCalledTimes(1);
+
+    await http.mutate("post", "/api/items", { data: { name: "x" } }, { idempotencyKey: "k-1" });
+    await http.mutate("delete", "/api/items/1");
+    expect(transport.request).toHaveBeenCalledTimes(3);
+    expect(transport.request.mock.calls[1][0].headers).toMatchObject({
+      "X-CSRF-TOKEN": "tok-1",
+      "Idempotency-Key": "k-1"
+    });
+    expect(transport.request.mock.calls[2][0].headers).toMatchObject({ "X-CSRF-TOKEN": "tok-1" });
+
+    // 403 清空缓存但不自动重放原写请求
+    await expect(http.mutate("post", "/api/items", { data: {} })).rejects.toBeInstanceOf(AxiosError);
+    expect(transport.request).toHaveBeenCalledTimes(4);
+
+    // 下次请求重新获取 CSRF
+    const refreshed = await csrfHeaders();
+    expect(refreshed).toEqual({ "X-CSRF-TOKEN": "tok-2" });
+    expect(transport.request).toHaveBeenCalledTimes(5);
+  });
+  it("extractRequestFieldErrors 与 formatErrorWithFieldLabels 过滤非法路径并补充中文字段名", () => {
+    const batch = failure(400, "HTTP_INVALID_REQUEST");
+    batch.response!.data = {
+      code: "HTTP_INVALID_REQUEST",
+      errors: [
+        { field: "lines[0].quantity", code: "POSITIVE" },
+        { field: "<script>alert(1)</script>", code: "BAD" },
+        { field: "effectiveDate" }
+      ]
+    };
+    expect(extractRequestFieldErrors(batch)).toEqual([
+      { field: "lines[0].quantity", code: "POSITIVE" },
+      { field: "effectiveDate" }
+    ]);
+    expect(formatErrorWithFieldLabels(batch, path => (path === "lines[0].quantity" ? "数量" : undefined))).toBe(
+      "account.invalidRequest (数量 / lines[0].quantity)"
+    );
   });
 });

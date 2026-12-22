@@ -18,9 +18,8 @@ export interface CatalogEntry {
 
 const path = "/bff/platform/scheduled-catalog";
 
-async function write(method: "post" | "put", suffix: string, data: object) {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request<CatalogEntry>(method, path + suffix, { data, headers: { [csrf.headerName]: csrf.token } });
+function write(method: "post" | "put", suffix: string, data: object) {
+  return http.mutate<CatalogEntry>(method, path + suffix, { data });
 }
 
 /** 平台目录维护，写操作使用统一会话 CSRF。 */

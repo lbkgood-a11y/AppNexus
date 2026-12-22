@@ -2,10 +2,9 @@ import {operationGroups} from "./operationGroups";
 import { http } from "@/utils/http";
 import type { OrganizationApi, OrganizationCapability, OrganizationType, OrganizationTreeUnit, OrganizationImpact, OrganizationRelation, OrganizationPosition, OrganizationAssignment, OrganizationLeader, OrganizationDirectoryPerson, BusinessOption } from "@appnexus/master-data/organization";
 
-/** 所有写操作取当前会话 CSRF，不缓存凭据；租户和操作者不进入客户端参数。 */
-async function mutate(method: "post" | "put" | "delete", path: string, data?: object) {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request(method, "/api/organization" + path, { data, headers: { [csrf.headerName]: csrf.token } });
+/** 所有写操作统一经由 http.mutate 附带会话 CSRF；租户和操作者不进入客户端参数。 */
+function mutate(method: "post" | "put" | "delete", path: string, data?: object) {
+  return http.mutate(method, "/api/organization" + path, { data });
 }
 /** 组织页面的真实后端适配；ID 路径编码，服务端仍复核权限和租户边界。 */
 export const organizationApi: OrganizationApi = {

@@ -38,6 +38,7 @@ export function reloadTenant(path?:string): Promise<void>{
  if(recovery)return recovery;
  // 同批冲突共享服务端探测和页面重建，防止并发错误反复清空导航与按钮。
  recovery=(async()=>{
+  (await import("@/utils/http")).clearCsrfCache();
   currentTenant.value=(await(await import("@/api/tenant")).probeCurrentTenant())||undefined;
   await refreshTenantWorkspace(path);
  })().finally(()=>{recovery=undefined;});

@@ -7,14 +7,13 @@ export interface AccountProfile {
 /** 查询当前账号的资料。 */
 export const getProfile = () => http.request<AccountProfile>("get", "/bff/account");
 /**
- * 为状态修改请求获取当前会话 CSRF 凭据，避免复用登录前或已失效的凭据。
+ * 为状态修改请求附带统一会话 CSRF 凭据，避免复用登录前或已失效的凭据。
  * @param method 只允许 PATCH/POST；不得通过 GET 修改账号资料
  * @param path 固定的同源个人中心端点
  * @param data 请求数据，仅在当前请求内使用，不写入浏览器存储
  */
-async function mutate(method: "patch" | "post", path: string, data: object) {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  await http.request(method, path, { data, headers: { [csrf.headerName]: csrf.token } });
+function mutate(method: "patch" | "post", path: string, data: object) {
+  return http.mutate<void>(method, path, { data });
 }
 /** 显示名称允许 1 至 100 个字符；服务端进行最终校验。 */
 export const saveProfile = (displayName: string, email?: string, phoneNumber?: string) =>
@@ -44,15 +43,11 @@ export interface AccountSession {
 /** 仅查询当前认证账号的在线会话，不接受账号 ID。 */
 export const getAccountSessions = () => http.request<AccountSession[]>("get", "/bff/account/sessions");
 /** CSRF 保护的本人其他会话撤销；当前会话使用标准注销入口。 */
-export async function revokeAccountSession(handle: string) {
-  const csrf = await http.request<{token: string; headerName: string}>("get", "/bff/csrf");
-  await http.request("delete", "/bff/account/sessions/" + encodeURIComponent(handle),
-    { headers: { [csrf.headerName]: csrf.token } });
+export function revokeAccountSession(handle: string) {
+  return http.mutate<void>("delete", "/bff/account/sessions/" + encodeURIComponent(handle));
 }
 
 /** 保留当前会话，撤销服务端查询快照中的其他会话；需要当前会话 CSRF。 */
-export async function revokeOtherSessions() {
-  const csrf = await http.request<{token: string; headerName: string}>("get", "/bff/csrf");
-  return http.request<{revoked: number}>("post", "/bff/account/sessions/revoke-others",
-    { headers: { [csrf.headerName]: csrf.token } });
+export function revokeOtherSessions() {
+  return http.mutate<{ revoked: number }>("post", "/bff/account/sessions/revoke-others");
 }

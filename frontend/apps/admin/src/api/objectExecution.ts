@@ -27,9 +27,8 @@ export async function executeObjectOperation(input: ObjectExecutionRequest, requ
  * @param input 命令输入，不包含可信主体或能力快照
  * @param requestId 同一用户命令的UUID，重试保留原值
  */
-export async function executeObjectCommand<T>(path: string, input: unknown, requestId: string = crypto.randomUUID()): Promise<T> {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request("post", path, {data: input,headers: {[csrf.headerName]: csrf.token,"Idempotency-Key": requestId}});
+export function executeObjectCommand<T>(path: string, input: unknown, requestId: string = crypto.randomUUID()): Promise<T> {
+  return http.mutate<T>("post", path, { data: input }, { idempotencyKey: requestId });
 }
 
 /** 当前对象的编码规则候选，仅查询指定字段，不消耗序号。 */

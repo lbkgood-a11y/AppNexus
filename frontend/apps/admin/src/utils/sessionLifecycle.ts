@@ -12,6 +12,7 @@ export function clearSession(reason: SessionEndReason): Promise<void> {
   pending = (async () => {
     clearErrorFeedback();
     removeToken();
+    (await import("@/utils/http")).clearCsrfCache();
     const context=await import("@/utils/tenantContext");context.currentTenant.value=undefined;context.availableTenants.value=[];
     const [{ router, resetRouter }, { useUserStoreHook }, { useMultiTagsStoreHook }, { routerArrays }] =
       await Promise.all([import("@/router"), import("@/store/modules/user"),

@@ -2,9 +2,8 @@ import { http } from "@/utils/http";
 import type { BusinessObjectApi } from "@appnexus/business-object";
 
 /** 写入沿用统一 CSRF/租户上下文，不对配置修改进行自动重试。 */
-async function write(method:"put"|"post",path:string,data:unknown) {
-  const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");
-  return http.request(method,path,{data,headers:{[csrf.headerName]:csrf.token}});
+function write(method:"put"|"post",path:string,data:unknown) {
+  return http.mutate(method,path,{data});
 }
 /** 管理模式由构建入口确定，平台接口仍由服务端验证管理员。 */
 export function businessObjectApi(platform=false):BusinessObjectApi {

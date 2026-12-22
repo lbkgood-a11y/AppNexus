@@ -10,9 +10,6 @@ export const getMfaStatus = () => http.request<MfaStatus>("get", "/bff/account/m
  * @param password 当前密码，服务端按凭据权威源复核
  * @param code TOTP 或恢复码；初次请求绑定时缺省为空
  */
-export async function challengeMfa<T>(action: "enrollment" | "activation" | "step-up" | "disable", password: string, code = "") {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request<T>("post", `/bff/account/mfa/${action}`, {
-    data: { password, code }, headers: { [csrf.headerName]: csrf.token }
-  });
+export function challengeMfa<T>(action: "enrollment" | "activation" | "step-up" | "disable", password: string, code = "") {
+  return http.mutate<T>("post", `/bff/account/mfa/${action}`, { data: { password, code } });
 }

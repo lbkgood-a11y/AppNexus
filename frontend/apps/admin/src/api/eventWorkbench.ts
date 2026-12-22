@@ -69,17 +69,15 @@ export const eventWorkbenchApi = {
     http.request<EventDetail>("get", "/bff/platform/events/" + encodeURIComponent(id), { signal }),
   subscriptions: (signal: AbortSignal) =>
     http.request<EventSubscription[]>("get", "/bff/platform/event-subscriptions", { signal }),
-  async setSubscriptionPaused(subscription: EventSubscription, paused: boolean, reason: string) {
-    const csrf = await http.request<{token: string; headerName: string}>("get", "/bff/csrf");
+  setSubscriptionPaused(subscription: EventSubscription, paused: boolean, reason: string) {
     const path = [subscription.type, subscription.consumer].map(encodeURIComponent).join("/");
-    return http.request<void>("put", "/bff/platform/event-subscriptions/" + path + "/state", {
-      data: {paused, reason}, headers: {[csrf.headerName]: csrf.token}
+    return http.mutate<void>("put", "/bff/platform/event-subscriptions/" + path + "/state", {
+      data: { paused, reason }
     });
   },
-  async retry(deliveryId: string, reason: string) {
-    const csrf = await http.request<{token: string; headerName: string}>("get", "/bff/csrf");
-    return http.request<void>("post", "/bff/platform/event-deliveries/" + encodeURIComponent(deliveryId) + "/retry", {
-      data: {reason}, headers: {[csrf.headerName]: csrf.token}
+  retry(deliveryId: string, reason: string) {
+    return http.mutate<void>("post", "/bff/platform/event-deliveries/" + encodeURIComponent(deliveryId) + "/retry", {
+      data: { reason }
     });
   }
 };

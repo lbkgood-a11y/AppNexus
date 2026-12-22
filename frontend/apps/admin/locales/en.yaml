@@ -1361,6 +1361,11 @@ workflow:
   approvalSummaryDescription: Approval summary description
   approvalSummaryBusinessFields: "Available with document read access and a matching version: {fields}"
   approvalSummaryPublishHint: "Edits save as a draft and apply to new instances only after publishing. If business configuration pins an older version, update and publish the binding too."
+  approvalSummaryInsertVariable: "Click to insert variable:"
+  approvalSummaryUnknownVariables: "Unrecognized variables not declared in the document contract: {fields}. They may render blank at runtime."
+  approvalSummaryLivePreview: "Live preview (sample values)"
+  outdatedBindingsHint: "{count} business configuration binding(s) still pin an older version ({bindings}), while the latest published version is v{version}. Update and publish the binding to apply changes."
+  upgradeBusinessBinding: "Upgrade in business configuration"
   approvalSummaryHint: "Use {id} or {type}. Leave empty for the default display."
   approvalHistory: Approval history
   approvalProgress: Approval progress
@@ -2788,6 +2793,7 @@ businessObject:
   editLeave: Edit and resubmit
   cycleHistory: Approval history
   returnWorkbench: Return to document workbench
+  workflowUpgradeNotice: "Opened from Workflow Designer: switch the matching approval binding to v{version}, then save and publish so new documents use the latest workflow."
   operators:
     EQ: Equals
     NE: Not equal

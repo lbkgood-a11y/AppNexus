@@ -27,18 +27,9 @@ export type {
 const root = "/api/supply-agreements";
 const item = (id: string) => root + "/" + encodeURIComponent(id);
 
-/** 获取当前会话 CSRF 请求头；所有状态变更请求（含 DELETE）均须携带。 */
-async function csrfHeaders(): Promise<Record<string, string>> {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return { [csrf.headerName]: csrf.token };
-}
-
-/** 所有写入取当前会话 CSRF；失败不自动重放，同一用户命令重试时复用原幂等键。 */
-async function write<T>(method: "post" | "put", url: string, data: unknown, requestId: string): Promise<T> {
-  return http.request<T>(method, url, {
-    data,
-    headers: { ...(await csrfHeaders()), "Idempotency-Key": requestId }
-  });
+/** 所有写入经由统一 http.mutate 附带会话 CSRF；失败不自动重放，同一用户命令重试时复用原幂等键。 */
+function write<T>(method: "post" | "put", url: string, data: unknown, requestId: string): Promise<T> {
+  return http.mutate<T>(method, url, { data }, { idempotencyKey: requestId });
 }
 
 /** 三个入口共用真实协议契约。可信租户和会话由统一 HTTP 客户端提供。 */
@@ -60,9 +51,9 @@ export const supplyAgreements: SupplyAgreementApi = {
   revision(id: string, revisionNo: number) {
     return http.request<AgreementRevision>("get", item(id) + "/revisions/" + String(revisionNo));
   },
-  /** 请求删除已确认的草稿；携带 CSRF 凭据并由服务端复核当前记录权限、状态和乐观版本。 */
-  async deleteDraft(id: string, version: number) {
-    return http.request<void>("delete", item(id), { params: { version }, headers: await csrfHeaders() });
+  /** 请求删除已确认的草稿；经由统一 http.mutate 携带 CSRF 凭据，由服务端复核权限、状态和乐观版本。 */
+  deleteDraft(id: string, version: number) {
+    return http.mutate<void>("delete", item(id), { params: { version } });
   },
   /** 读取当前主体获准查看的审批轮次。 */
   approvals(id: string) {

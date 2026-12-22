@@ -4,10 +4,9 @@ import { operationGroups } from "./operationGroups";
 
 const base = "/bff/platform/dictionaries";
 
-/** 平台字典写入使用当次可信 CSRF，授权仍由 BFF 逐操作检查。 */
-async function write<T>(method: "post" | "put", path: string, data: object): Promise<T> {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request<T>(method, base + path, { data, headers: { [csrf.headerName]: csrf.token } });
+/** 平台字典写入经由统一 http.mutate 附带会话 CSRF，授权仍由 BFF 逐操作检查。 */
+function write<T>(method: "post" | "put", path: string, data: object): Promise<T> {
+  return http.mutate<T>(method, base + path, { data });
 }
 
 /** 平台共享字典读写适配器，对应统一平台权限及平台专用接口。 */

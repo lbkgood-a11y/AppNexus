@@ -30,8 +30,8 @@ const recordSearch:DataRecordSearch={
   return {items:result.rows.map(recordName),total:result.total};
  }
 };
-/** 授权全量覆盖写入逐次获取 CSRF；角色版本用于并发控制，不是权限凭据。 */
-function api(base:string,catalog:string,metadata:string,organizations=false):AuthorizationCenterApi{return{recordSearch:organizations?recordSearch:undefined,conditionOptions:organizations?()=>http.request("get",metadata+"?conditionOptions=true"):undefined,declarations:organizations?()=>http.request("get",metadata+"?declarations=true"):undefined,templates:{list:role=>http.request("get",base+"/"+encodeURIComponent(role)+"/policy-templates"),save:async(role,name)=>{const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");return http.request("post",base+"/"+encodeURIComponent(role)+"/policy-templates",{data:{name},headers:{[csrf.headerName]:csrf.token}});},apply:async(role,templateId,version,reason)=>{const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");return http.request("post",base+"/"+encodeURIComponent(role)+"/policy-template-application",{data:{templateId,version,reason},headers:{[csrf.headerName]:csrf.token}});}},menus:()=>http.request("get",organizations?"/api/access/authorization-navigation":"/bff/platform/authorization-navigation"),permissions:()=>http.request<PermissionItem[]>("get",catalog),metadata:()=>http.request<ScopeSupport[]>("get",metadata),fields:()=>http.request<FieldDescriptor[]>("get",metadata.replace("data-policy-metadata","field-policy-metadata")),assignment:role=>http.request<AuthorizationAssignment>("get",base+"/"+encodeURIComponent(role)+"/permissions"),replace:async(role,input)=>{const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");return http.request<AuthorizationAssignment>("put",base+"/"+encodeURIComponent(role)+"/permissions",{data:input,headers:{[csrf.headerName]:csrf.token}});},organizationOptions:organizations?()=>http.request("get",metadata+"?organizations=true"):undefined};}
+/** 授权全量覆盖写入统一走 http.mutate 附带会话 CSRF；角色版本用于并发控制，不是权限凭据。 */
+function api(base:string,catalog:string,metadata:string,organizations=false):AuthorizationCenterApi{return{recordSearch:organizations?recordSearch:undefined,conditionOptions:organizations?()=>http.request("get",metadata+"?conditionOptions=true"):undefined,declarations:organizations?()=>http.request("get",metadata+"?declarations=true"):undefined,templates:{list:role=>http.request("get",base+"/"+encodeURIComponent(role)+"/policy-templates"),save:(role,name)=>http.mutate("post",base+"/"+encodeURIComponent(role)+"/policy-templates",{data:{name}}),apply:(role,templateId,version,reason)=>http.mutate("post",base+"/"+encodeURIComponent(role)+"/policy-template-application",{data:{templateId,version,reason}})},menus:()=>http.request("get",organizations?"/api/access/authorization-navigation":"/bff/platform/authorization-navigation"),permissions:()=>http.request<PermissionItem[]>("get",catalog),metadata:()=>http.request<ScopeSupport[]>("get",metadata),fields:()=>http.request<FieldDescriptor[]>("get",metadata.replace("data-policy-metadata","field-policy-metadata")),assignment:role=>http.request<AuthorizationAssignment>("get",base+"/"+encodeURIComponent(role)+"/permissions"),replace:(role,input)=>http.mutate<AuthorizationAssignment>("put",base+"/"+encodeURIComponent(role)+"/permissions",{data:input}),organizationOptions:organizations?()=>http.request("get",metadata+"?organizations=true"):undefined};}
 export const tenantAuthorizationApi=api("/api/access/roles","/api/access/permissions","/api/access/data-policy-metadata",true);
 export const platformAuthorizationApi=api("/bff/platform/roles","/bff/platform/permissions?scopeType=PLATFORM","/bff/platform/data-policy-metadata?scopeType=PLATFORM");
 
@@ -46,10 +46,7 @@ function subjectApi(base: string, subjects: SubjectAuthorizationApi["subjects"])
     diagnostics:id=>http.request("get",path(id)+"/operation-diagnostics"),
     assignment: id => http.request<SubjectAssignment>("get", path(id) + "/roles"),
     effective: id => http.request<EffectivePermission[]>("get", path(id) + "/effective-permissions"),
-    replace: async (id, input) => {
-      const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-      return http.request<SubjectAssignment>("put", path(id) + "/roles", { data: input, headers: { [csrf.headerName]: csrf.token } });
-    }
+    replace: (id, input) => http.mutate<SubjectAssignment>("put", path(id) + "/roles", { data: input })
   };
 }
 /** 平台目录每页 20 条，显示真实账号状态，不把平台角色分配到租户成员。 */
@@ -64,11 +61,9 @@ export const tenantSubjectAuthorizationApi = subjectApi("/api/access/members", a
   return { total: matched.length, items: matched.slice((page - 1) * 20, page * 20).map(item => ({ id: item.id, name: item.displayName })) };
 });
 
-/** 成员独立范围接口使用可信租户会话，完整快照写入逐次获取 CSRF。 */
+/** 成员独立范围接口使用可信租户会话，完整快照写入通过 http.mutate 附带会话 CSRF。 */
 tenantSubjectAuthorizationApi.grants = {
   get: member => http.request("get", "/api/access/members/" + encodeURIComponent(member) + "/authorizations"),
-  replace: async (member, input) => {
-    const csrf = await http.request<{token:string;headerName:string}>("get", "/bff/csrf");
-    return http.request("put", "/api/access/members/" + encodeURIComponent(member) + "/authorizations", {data:input,headers:{[csrf.headerName]:csrf.token}});
-  }
+  replace: (member, input) =>
+    http.mutate("put", "/api/access/members/" + encodeURIComponent(member) + "/authorizations", { data: input })
 };

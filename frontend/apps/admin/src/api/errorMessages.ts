@@ -19,10 +19,8 @@ export const listErrorMessages = () => http.request<ErrorMessageEntry[]>("get", 
 export const readErrorMessage = (code: string) =>
   http.request<ErrorMessageEntry[]>("get", endpoint, { params: { code } });
 
-async function mutate<T>(method: "put" | "post", code: string, action: string, data?: object, params?: object) {
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  return http.request<T>(method, endpoint + "/" + encodeURIComponent(code) + "/" + action,
-    { data, params, headers: { [csrf.headerName]: csrf.token } });
+function mutate<T>(method: "put" | "post", code: string, action: string, data?: object, params?: object) {
+  return http.mutate<T>(method, endpoint + "/" + encodeURIComponent(code) + "/" + action, { data, params });
 }
 
 /** 保存返回新的并发版本，保持已发布文本。 */

@@ -1,13 +1,12 @@
-import { http } from "@/utils/http";
+import { clearCsrfCache, http } from "@/utils/http";
 import { currentTenant, availableTenants, beginTenantSwitch, endTenantSwitch, notifyTenantChange, refreshTenantWorkspace, type TenantContext } from "@/utils/tenantContext";
 /** 有效成员身份来自服务端，前端不能自行构建租户身份。 */
 export interface TenantMembership { tenantId: string; memberId: string; name: string }
 /** 返回本人有效租户，空列表表示尚无有效成员资格。 */
 export const getMyTenants = () => http.request<TenantMembership[]>("get","/bff/tenants");
 /** 选择或切换租户，expectedVersion 仅用于拒绝过期页面，不是权限凭据。 */
-export async function selectTenant(tenantId: string, expectedVersion?:number) {
- const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");
- return http.request<TenantContext>("post","/bff/tenants/current",{data:{tenantId,expectedVersion},headers:{[csrf.headerName]:csrf.token}});
+export function selectTenant(tenantId: string, expectedVersion?:number) {
+ return http.mutate<TenantContext>("post","/bff/tenants/current",{data:{tenantId,expectedVersion}});
 }
 /** 每次读取均由服务端重验租户和成员；不在 localStorage 保存身份边界。 */
 export const getCurrentTenant=()=>http.request<TenantMembership & {version:number}>("get","/bff/tenants/current");
@@ -31,6 +30,7 @@ export async function enterTenant(id:string,path="/welcome"){
   let previous:TenantContext|undefined;
   previous=(await probeCurrentTenant())||undefined;
   currentTenant.value=await selectTenant(id,previous?.version);
+  clearCsrfCache();
   notifyTenantChange();
   await refreshTenantWorkspace(path);
  }finally{endTenantSwitch();}

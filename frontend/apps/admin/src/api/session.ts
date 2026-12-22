@@ -1,4 +1,4 @@
-import { http } from "@/utils/http";
+import { clearCsrfCache, http } from "@/utils/http";
 import { setSessionProfile } from "@/utils/auth";
 export async function restoreSession() {
   const response = await http.request<import("@/utils/auth").DataInfo>("get", "/bff/session");
@@ -7,6 +7,9 @@ export async function restoreSession() {
 }
 export function beginLogin() { window.location.assign("/oauth2/authorization/appnexus"); }
 export async function endSession() {
-  const csrf = await http.request<{token: string; headerName: string}>("get", "/bff/csrf");
-  await http.request("post", "/bff/logout", { headers: { [csrf.headerName]: csrf.token } });
+  try {
+    await http.mutate("post", "/bff/logout");
+  } finally {
+    clearCsrfCache();
+  }
 }

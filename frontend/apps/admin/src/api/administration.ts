@@ -1,10 +1,9 @@
 import Axios from "axios";
 import {http} from "@/utils/http";
 import type {AdministrationApi,DirectoryUser,DirectoryTenant,DirectoryMember,DirectoryPage,IntegrationClient,IntegrationSecret} from "@appnexus/tenant/administration";
-/** 固定平台端点写入都读取当前 CSRF，不携带客户端操作者或租户业务上下文。 */
-async function write(method:"post"|"put"|"delete",path:string,data:object={},timeout?:number){
- const csrf=await http.request<{token:string;headerName:string}>("get","/bff/csrf");
- return http.request(method,"/bff/platform"+path,{data,...(timeout === undefined ? {} : {timeout}),headers:{[csrf.headerName]:csrf.token}});
+/** 固定平台端点写入统一走 http.mutate 附带会话 CSRF，不携带客户端操作者或租户业务上下文。 */
+function write(method:"post"|"put"|"delete",path:string,data:object={},timeout?:number){
+ return http.mutate(method,"/bff/platform"+path,{data,...(timeout === undefined ? {} : {timeout})});
 }
 /** 每页固定 20 条，后端权威分页；筛选词作为参数绑定。 */
 export const administrationApi:AdministrationApi={

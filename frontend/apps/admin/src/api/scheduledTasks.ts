@@ -1,4 +1,3 @@
-import { currentTenant } from "@/utils/tenantContext";
 import { http } from "@/utils/http";
 import type { RecordAudit } from "@appnexus/ui";
 
@@ -62,15 +61,9 @@ export interface InventorySnapshotDetail {
 
 const path = "/api/configuration/scheduled-tasks";
 
-/** 所有写入沿用会话 CSRF 与可信租户头，在取 CSRF 期间切换租户则丢弃。 */
-async function write<T>(method: "post" | "put", suffix: string, data: object): Promise<T> {
-  const tenant = currentTenant.value;
-  const csrf = await http.request<{ token: string; headerName: string }>("get", "/bff/csrf");
-  if (!tenant || currentTenant.value !== tenant) throw new Error("Tenant context changed");
-  return http.request<T>(method, path + suffix, {
-    data,
-    headers: { [csrf.headerName]: csrf.token }
-  });
+/** 所有写入沿用统一会话 CSRF 与可信租户头，在取 CSRF 期间切换租户则丢弃。 */
+function write<T>(method: "post" | "put", suffix: string, data: object): Promise<T> {
+  return http.mutate<T>(method, path + suffix, { data }, { requireTenantStable: true });
 }
 
 /** 当前租户的任务计划与执行记录。分页大小由服务端固定为 50。 */
