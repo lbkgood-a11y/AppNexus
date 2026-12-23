@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./agreements": "./src/AgreementWorkspace.vue"
+    "./agreements": "./src/AgreementWorkspace.vue",
+    "./project": "./src/project/index.ts",
+    "./projects": "./src/project/ProjectWorkspace.vue"
   },
   "scripts": {
     "build": "vue-tsc --noEmit --skipLibCheck",

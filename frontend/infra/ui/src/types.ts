@@ -12,6 +12,8 @@ export interface ManagementColumn {
   width?: number;
   /** 默认固定方向；缺省不固定，通常将操作列固定到 right。 */
   fixed?: "left" | "right";
+  /** 单元格与表头水平对齐方式；金额和数量列应传 right，缺省 left。 */
+  align?: "left" | "center" | "right";
   /** 是否按单行溢出处理；默认普通列为 true、操作列为 false，多行名称或复合内容列须显式设为 false 以允许自然行高。 */
   showOverflow?: boolean;
 }

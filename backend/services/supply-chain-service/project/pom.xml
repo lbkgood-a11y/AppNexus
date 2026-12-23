@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  供应链业务项目子域：以销定购、以购定销（含统购分销）立项、修订、采销规划明细、审批与到期处理。
+  根包 com.appnexus.supplychain.project，自有表统一使用 prj_ 前缀；对外只经 api.project 包公开，
+  下游合同等子域不得读取 prj_* 表或导入其 application、domain、adapter 包。
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.appnexus</groupId>
+    <artifactId>supply-chain-service</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>supply-chain-project</artifactId>
+  <dependencies>
+    <!-- 项目引用主数据公开批量端口、组织、人员与核算组契约，不读取主数据内部实现或自有表。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>master-data-service</artifactId><version>${project.version}</version></dependency>
+    <!-- 业务时区读取租户参数公开端口；报告币由项目修订手工录入（Q11）。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-configuration</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-tenant</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>platform-authorization</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>business-object-contracts</artifactId><version>${project.version}</version></dependency>
+    <!-- 审批数据契约校验异常由 HTTP 入口映射为稳定错误码。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>data-contracts</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>operation-contracts</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>com.appnexus</groupId><artifactId>mybatis-scope</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.mybatis.spring.boot</groupId><artifactId>mybatis-spring-boot-starter</artifactId><version>${mybatis-spring-boot.version}</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>org.springframework</groupId><artifactId>spring-tx</artifactId></dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

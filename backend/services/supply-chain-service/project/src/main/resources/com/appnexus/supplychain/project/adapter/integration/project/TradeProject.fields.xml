@@ -1,0 +1,962 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="TradeProject">
+  <!-- 供应链业务项目全量物理表列、派生名称与审计字段声明；覆盖 5 张 prj_ 表并驱动端到端入参拦截与响应投影。 -->
+
+  <!-- 1. prj_project（项目头，28 列） -->
+  <field key="project.id" type="UUID" source="prj_project.id，服务端生成的项目 UUID" />
+  <field key="project.tenantId" type="UUID" source="prj_project.tenant_id，归属租户 UUID" />
+  <field key="project.projectNo" type="TEXT" source="prj_project.project_no，租户内唯一的项目编号" />
+  <field key="project.projectKind" type="ENUM" source="prj_project.project_kind，SALE_FOR_BUY/BUY_FOR_SALE" />
+  <field key="project.tradeType" type="TEXT" source="prj_project.trade_type，贸易类型字典值" />
+  <field key="project.status" type="ENUM" source="prj_project.status，DRAFT/EFFECTIVE/COMPLETED/EXPIRED/TERMINATED" />
+  <field key="project.pendingAction" type="ENUM" source="prj_project.pending_action，NONE/CREATE/CHANGE/TERMINATION" />
+  <field key="project.approvalState" type="ENUM" source="prj_project.approval_state，SUBMITTED/APPROVED/REJECTED/WITHDRAWN" />
+  <field key="project.approvalRound" type="INTEGER" source="prj_project.approval_round，审批轮次" />
+  <field key="project.approvalInstanceId" type="TEXT" source="prj_project.approval_instance_id，本轮工作流实例标识" />
+  <field key="project.approvalDeliveryId" type="TEXT" source="prj_project.approval_delivery_id，终态投递幂等标识" />
+  <field key="project.approvalApplicantId" type="UUID" source="prj_project.approval_applicant_id，本轮审批申请人 UUID" />
+  <field key="project.currentRevisionId" type="UUID" source="prj_project.current_revision_id，当前生效修订 UUID" />
+  <field key="project.workingRevisionId" type="UUID" source="prj_project.working_revision_id，当前工作修订 UUID" />
+  <field key="project.revisionNo" type="INTEGER" source="prj_project.revision_no，当前生效版本号" />
+  <field key="project.companyId" type="UUID" source="prj_project.company_id，治理修订法人组织 UUID" />
+  <field key="project.departmentId" type="UUID" source="prj_project.department_id，治理修订业务部门 UUID" />
+  <field key="project.staffId" type="UUID" source="prj_project.staff_id，治理修订业务员 UUID" />
+  <field key="project.firstEffectiveAt" type="TIMESTAMP" source="prj_project.first_effective_at，首次生效 UTC 时间" />
+  <field key="project.currentEffectiveAt" type="TIMESTAMP" source="prj_project.current_effective_at，当前版本生效 UTC 时间" />
+  <field key="project.completedAt" type="TIMESTAMP" source="prj_project.completed_at，完结 UTC 时间" />
+  <field key="project.terminationDate" type="DATE" source="prj_project.termination_date，申请或生效的终止业务日期" />
+  <field key="project.terminationReason" type="TEXT" source="prj_project.termination_reason，终止原因" />
+  <field key="project.version" type="LONG" source="prj_project.version，乐观锁及审批依据版本" />
+  <field key="project.createdBy" type="UUID" source="prj_project.created_by，创建账号 UUID" />
+  <field key="project.createdAt" type="TIMESTAMP" source="prj_project.created_at，UTC 创建时间" />
+  <field key="project.updatedBy" type="UUID" source="prj_project.updated_by，最后修改账号 UUID" />
+  <field key="project.updatedAt" type="TIMESTAMP" source="prj_project.updated_at，UTC 修改时间" />
+
+  <!-- 2. prj_project_revision（项目修订，48 列） -->
+  <field key="rev.id" type="UUID" source="prj_project_revision.id，修订 UUID" />
+  <field key="rev.tenantId" type="UUID" source="prj_project_revision.tenant_id，归属租户 UUID" />
+  <field key="rev.projectId" type="UUID" source="prj_project_revision.project_id，所属项目 UUID" />
+  <field key="rev.revisionKind" type="ENUM" source="prj_project_revision.revision_kind，CREATE/CHANGE" />
+  <field key="rev.revisionStatus" type="ENUM" source="prj_project_revision.revision_status，DRAFT/SUBMITTED/EFFECTIVE/SUPERSEDED/DISCARDED" />
+  <field key="rev.revisionNo" type="INTEGER" source="prj_project_revision.revision_no，生效版本号" />
+  <field key="rev.baseRevisionId" type="UUID" source="prj_project_revision.base_revision_id，来源修订 UUID" />
+  <field key="rev.changeReason" type="TEXT" source="prj_project_revision.change_reason，变更原因" />
+  <field key="rev.discardReason" type="ENUM" source="prj_project_revision.discard_reason，放弃修订原因" />
+  <field key="rev.parentProjectId" type="UUID" source="prj_project_revision.parent_project_id，父项目 UUID" />
+  <field key="rev.projectName" type="TEXT" source="prj_project_revision.project_name，项目名称" />
+  <field key="rev.projectDate" type="DATE" source="prj_project_revision.project_date，立项日期" />
+  <field key="rev.projectMode" type="ENUM" source="prj_project_revision.project_mode，BUY_FOR_SALE/SALE_FOR_BUY/CENTRAL_DIST" />
+  <field key="rev.busiType" type="TEXT" source="prj_project_revision.busi_type，业务类型编码" />
+  <field key="rev.tradeType" type="TEXT" source="prj_project_revision.trade_type，贸易类型字典值" />
+  <field key="rev.businessElements" type="TEXT" source="prj_project_revision.business_elements，结构化业务要素编码集合" />
+  <field key="rev.companyId" type="UUID" source="prj_project_revision.company_id，法人组织 UUID" />
+  <field key="rev.departmentId" type="UUID" source="prj_project_revision.department_id，业务部门 UUID" />
+  <field key="rev.staffId" type="UUID" source="prj_project_revision.staff_id，业务员 UUID" />
+  <field key="rev.accountingGroupId" type="UUID" source="prj_project_revision.accounting_group_id，关联核算组 UUID" />
+  <field key="rev.customerId" type="UUID" source="prj_project_revision.customer_id，主客户 UUID" />
+  <field key="rev.supplierId" type="UUID" source="prj_project_revision.supplier_id，主供应商 UUID" />
+  <field key="rev.trusterId" type="UUID" source="prj_project_revision.truster_id，委托方 UUID" />
+  <field key="rev.effectiveDate" type="DATE" source="prj_project_revision.effective_date，生效日期" />
+  <field key="rev.expiryDate" type="DATE" source="prj_project_revision.expiry_date，失效日期" />
+  <field key="rev.currency" type="TEXT" source="prj_project_revision.currency，项目原币" />
+  <field key="rev.localCurrency" type="TEXT" source="prj_project_revision.local_currency，法人本币快照" />
+  <field key="rev.localRate" type="DECIMAL" source="prj_project_revision.local_rate，折本币汇率" />
+  <field key="rev.rateSource" type="ENUM" source="prj_project_revision.rate_source，MANUAL" />
+  <field key="rev.report1Currency" type="TEXT" source="prj_project_revision.report1_currency，第一报告币" />
+  <field key="rev.report1Rate" type="DECIMAL" source="prj_project_revision.report1_rate，折第一报告币汇率" />
+  <field key="rev.report2Currency" type="TEXT" source="prj_project_revision.report2_currency，第二报告币" />
+  <field key="rev.report2Rate" type="DECIMAL" source="prj_project_revision.report2_rate，折第二报告币汇率" />
+  <field key="rev.purchaseAmount" type="DECIMAL" source="prj_project_revision.purchase_amount，采购原币总额" />
+  <field key="rev.purchaseLocalAmount" type="DECIMAL" source="prj_project_revision.purchase_local_amount，采购本币总额" />
+  <field key="rev.purchaseReport1Amount" type="DECIMAL" source="prj_project_revision.purchase_report1_amount，采购报告币1总额" />
+  <field key="rev.purchaseReport2Amount" type="DECIMAL" source="prj_project_revision.purchase_report2_amount，采购报告币2总额" />
+  <field key="rev.salesAmount" type="DECIMAL" source="prj_project_revision.sales_amount，销售原币总额" />
+  <field key="rev.salesLocalAmount" type="DECIMAL" source="prj_project_revision.sales_local_amount，销售本币总额" />
+  <field key="rev.salesReport1Amount" type="DECIMAL" source="prj_project_revision.sales_report1_amount，销售报告币1总额" />
+  <field key="rev.salesReport2Amount" type="DECIMAL" source="prj_project_revision.sales_report2_amount，销售报告币2总额" />
+  <field key="rev.remark" type="TEXT" source="prj_project_revision.remark，备注" />
+  <field key="rev.submittedAt" type="TIMESTAMP" source="prj_project_revision.submitted_at，提交审批时间" />
+  <field key="rev.approvedAt" type="TIMESTAMP" source="prj_project_revision.approved_at，终审时间" />
+  <field key="rev.effectiveAt" type="TIMESTAMP" source="prj_project_revision.effective_at，生效时间" />
+  <field key="rev.workingKey" type="INTEGER" source="prj_project_revision.working_key，单工作修订唯一生成列" />
+  <field key="rev.effectiveKey" type="INTEGER" source="prj_project_revision.effective_key，单生效修订唯一生成列" />
+  <field key="rev.createdBy" type="UUID" source="prj_project_revision.created_by，创建账号 UUID" />
+  <field key="rev.createdAt" type="TIMESTAMP" source="prj_project_revision.created_at，UTC 创建时间" />
+  <field key="rev.updatedBy" type="UUID" source="prj_project_revision.updated_by，最后修改账号 UUID" />
+  <field key="rev.updatedAt" type="TIMESTAMP" source="prj_project_revision.updated_at，UTC 修改时间" />
+
+  <!-- 3. prj_project_pur_line（采购明细，51 列） -->
+  <field key="pur.id" type="UUID" source="prj_project_pur_line.id" />
+  <field key="pur.tenantId" type="UUID" source="prj_project_pur_line.tenant_id" />
+  <field key="pur.revisionId" type="UUID" source="prj_project_pur_line.revision_id" />
+  <field key="pur.lineKey" type="UUID" source="prj_project_pur_line.line_key" />
+  <field key="pur.sortOrder" type="INTEGER" source="prj_project_pur_line.sort_order" />
+  <field key="pur.detailCategory" type="ENUM" source="prj_project_pur_line.detail_category，PUR110/PUR120/PUR121" />
+  <field key="pur.linkedSaleLineKey" type="UUID" source="prj_project_pur_line.linked_sale_line_key" />
+  <field key="pur.productId" type="UUID" source="prj_project_pur_line.product_id" />
+  <field key="pur.hsCode" type="TEXT" source="prj_project_pur_line.hs_code" />
+  <field key="pur.isSample" type="BOOLEAN" source="prj_project_pur_line.is_sample" />
+  <field key="pur.expectDeliveryDate" type="DATE" source="prj_project_pur_line.expect_delivery_date" />
+  <field key="pur.contractQty" type="DECIMAL" source="prj_project_pur_line.contract_qty" />
+  <field key="pur.contractUnitId" type="UUID" source="prj_project_pur_line.contract_unit_id" />
+  <field key="pur.standardQty" type="DECIMAL" source="prj_project_pur_line.standard_qty" />
+  <field key="pur.standardUnitId" type="UUID" source="prj_project_pur_line.standard_unit_id" />
+  <field key="pur.conversionRate" type="DECIMAL" source="prj_project_pur_line.conversion_rate" />
+  <field key="pur.taxPrice" type="DECIMAL" source="prj_project_pur_line.tax_price" />
+  <field key="pur.taxAmt" type="DECIMAL" source="prj_project_pur_line.tax_amt" />
+  <field key="pur.vatRate" type="DECIMAL" source="prj_project_pur_line.vat_rate" />
+  <field key="pur.vatAmt" type="DECIMAL" source="prj_project_pur_line.vat_amt" />
+  <field key="pur.netPrice" type="DECIMAL" source="prj_project_pur_line.net_price" />
+  <field key="pur.netAmt" type="DECIMAL" source="prj_project_pur_line.net_amt" />
+  <field key="pur.stdAmt" type="DECIMAL" source="prj_project_pur_line.std_amt" />
+  <field key="pur.report1Amt" type="DECIMAL" source="prj_project_pur_line.report1_amt" />
+  <field key="pur.report2Amt" type="DECIMAL" source="prj_project_pur_line.report2_amt" />
+  <field key="pur.brightCmsRate" type="DECIMAL" source="prj_project_pur_line.bright_cms_rate" />
+  <field key="pur.brightCmsPrice" type="DECIMAL" source="prj_project_pur_line.bright_cms_price" />
+  <field key="pur.brightCmsAmt" type="DECIMAL" source="prj_project_pur_line.bright_cms_amt" />
+  <field key="pur.brightCmsLocalAmt" type="DECIMAL" source="prj_project_pur_line.bright_cms_local_amt" />
+  <field key="pur.brightCmsReport1Amt" type="DECIMAL" source="prj_project_pur_line.bright_cms_report1_amt" />
+  <field key="pur.brightCmsReport2Amt" type="DECIMAL" source="prj_project_pur_line.bright_cms_report2_amt" />
+  <field key="pur.darkCmsRate" type="DECIMAL" source="prj_project_pur_line.dark_cms_rate" />
+  <field key="pur.darkCmsPrice" type="DECIMAL" source="prj_project_pur_line.dark_cms_price" />
+  <field key="pur.darkCmsAmt" type="DECIMAL" source="prj_project_pur_line.dark_cms_amt" />
+  <field key="pur.darkCmsLocalAmt" type="DECIMAL" source="prj_project_pur_line.dark_cms_local_amt" />
+  <field key="pur.darkCmsReport1Amt" type="DECIMAL" source="prj_project_pur_line.dark_cms_report1_amt" />
+  <field key="pur.darkCmsReport2Amt" type="DECIMAL" source="prj_project_pur_line.dark_cms_report2_amt" />
+  <field key="pur.fobAmt" type="DECIMAL" source="prj_project_pur_line.fob_amt" />
+  <field key="pur.fobLocalAmt" type="DECIMAL" source="prj_project_pur_line.fob_local_amt" />
+  <field key="pur.fobReport1Amt" type="DECIMAL" source="prj_project_pur_line.fob_report1_amt" />
+  <field key="pur.fobReport2Amt" type="DECIMAL" source="prj_project_pur_line.fob_report2_amt" />
+  <field key="pur.cifAmt" type="DECIMAL" source="prj_project_pur_line.cif_amt" />
+  <field key="pur.cifLocalAmt" type="DECIMAL" source="prj_project_pur_line.cif_local_amt" />
+  <field key="pur.cifReport1Amt" type="DECIMAL" source="prj_project_pur_line.cif_report1_amt" />
+  <field key="pur.cifReport2Amt" type="DECIMAL" source="prj_project_pur_line.cif_report2_amt" />
+  <field key="pur.batchNo" type="TEXT" source="prj_project_pur_line.batch_no" />
+  <field key="pur.produceDate" type="DATE" source="prj_project_pur_line.produce_date" />
+  <field key="pur.invalidDate" type="DATE" source="prj_project_pur_line.invalid_date" />
+  <field key="pur.remark" type="TEXT" source="prj_project_pur_line.remark" />
+  <field key="pur.createdBy" type="UUID" source="prj_project_pur_line.created_by" />
+  <field key="pur.createdAt" type="TIMESTAMP" source="prj_project_pur_line.created_at" />
+  <field key="pur.updatedBy" type="UUID" source="prj_project_pur_line.updated_by" />
+  <field key="pur.updatedAt" type="TIMESTAMP" source="prj_project_pur_line.updated_at" />
+
+  <!-- 4. prj_project_sale_line（销售明细，51 列） -->
+  <field key="sale.id" type="UUID" source="prj_project_sale_line.id" />
+  <field key="sale.tenantId" type="UUID" source="prj_project_sale_line.tenant_id" />
+  <field key="sale.revisionId" type="UUID" source="prj_project_sale_line.revision_id" />
+  <field key="sale.lineKey" type="UUID" source="prj_project_sale_line.line_key" />
+  <field key="sale.sortOrder" type="INTEGER" source="prj_project_sale_line.sort_order" />
+  <field key="sale.detailCategory" type="ENUM" source="prj_project_sale_line.detail_category，SALE110/SALE120" />
+  <field key="sale.linkedPurLineKey" type="UUID" source="prj_project_sale_line.linked_pur_line_key" />
+  <field key="sale.productId" type="UUID" source="prj_project_sale_line.product_id" />
+  <field key="sale.hsCode" type="TEXT" source="prj_project_sale_line.hs_code" />
+  <field key="sale.isSample" type="BOOLEAN" source="prj_project_sale_line.is_sample" />
+  <field key="sale.expectDeliveryDate" type="DATE" source="prj_project_sale_line.expect_delivery_date" />
+  <field key="sale.contractQty" type="DECIMAL" source="prj_project_sale_line.contract_qty" />
+  <field key="sale.contractUnitId" type="UUID" source="prj_project_sale_line.contract_unit_id" />
+  <field key="sale.standardQty" type="DECIMAL" source="prj_project_sale_line.standard_qty" />
+  <field key="sale.standardUnitId" type="UUID" source="prj_project_sale_line.standard_unit_id" />
+  <field key="sale.conversionRate" type="DECIMAL" source="prj_project_sale_line.conversion_rate" />
+  <field key="sale.taxPrice" type="DECIMAL" source="prj_project_sale_line.tax_price" />
+  <field key="sale.taxAmt" type="DECIMAL" source="prj_project_sale_line.tax_amt" />
+  <field key="sale.vatRate" type="DECIMAL" source="prj_project_sale_line.vat_rate" />
+  <field key="sale.vatAmt" type="DECIMAL" source="prj_project_sale_line.vat_amt" />
+  <field key="sale.netPrice" type="DECIMAL" source="prj_project_sale_line.net_price" />
+  <field key="sale.netAmt" type="DECIMAL" source="prj_project_sale_line.net_amt" />
+  <field key="sale.stdAmt" type="DECIMAL" source="prj_project_sale_line.std_amt" />
+  <field key="sale.report1Amt" type="DECIMAL" source="prj_project_sale_line.report1_amt" />
+  <field key="sale.report2Amt" type="DECIMAL" source="prj_project_sale_line.report2_amt" />
+  <field key="sale.brightCmsRate" type="DECIMAL" source="prj_project_sale_line.bright_cms_rate" />
+  <field key="sale.brightCmsPrice" type="DECIMAL" source="prj_project_sale_line.bright_cms_price" />
+  <field key="sale.brightCmsAmt" type="DECIMAL" source="prj_project_sale_line.bright_cms_amt" />
+  <field key="sale.brightCmsLocalAmt" type="DECIMAL" source="prj_project_sale_line.bright_cms_local_amt" />
+  <field key="sale.brightCmsReport1Amt" type="DECIMAL" source="prj_project_sale_line.bright_cms_report1_amt" />
+  <field key="sale.brightCmsReport2Amt" type="DECIMAL" source="prj_project_sale_line.bright_cms_report2_amt" />
+  <field key="sale.darkCmsRate" type="DECIMAL" source="prj_project_sale_line.dark_cms_rate" />
+  <field key="sale.darkCmsPrice" type="DECIMAL" source="prj_project_sale_line.dark_cms_price" />
+  <field key="sale.darkCmsAmt" type="DECIMAL" source="prj_project_sale_line.dark_cms_amt" />
+  <field key="sale.darkCmsLocalAmt" type="DECIMAL" source="prj_project_sale_line.dark_cms_local_amt" />
+  <field key="sale.darkCmsReport1Amt" type="DECIMAL" source="prj_project_sale_line.dark_cms_report1_amt" />
+  <field key="sale.darkCmsReport2Amt" type="DECIMAL" source="prj_project_sale_line.dark_cms_report2_amt" />
+  <field key="sale.fobAmt" type="DECIMAL" source="prj_project_sale_line.fob_amt" />
+  <field key="sale.fobLocalAmt" type="DECIMAL" source="prj_project_sale_line.fob_local_amt" />
+  <field key="sale.fobReport1Amt" type="DECIMAL" source="prj_project_sale_line.fob_report1_amt" />
+  <field key="sale.fobReport2Amt" type="DECIMAL" source="prj_project_sale_line.fob_report2_amt" />
+  <field key="sale.cifAmt" type="DECIMAL" source="prj_project_sale_line.cif_amt" />
+  <field key="sale.cifLocalAmt" type="DECIMAL" source="prj_project_sale_line.cif_local_amt" />
+  <field key="sale.cifReport1Amt" type="DECIMAL" source="prj_project_sale_line.cif_report1_amt" />
+  <field key="sale.cifReport2Amt" type="DECIMAL" source="prj_project_sale_line.cif_report2_amt" />
+  <field key="sale.batchNo" type="TEXT" source="prj_project_sale_line.batch_no" />
+  <field key="sale.produceDate" type="DATE" source="prj_project_sale_line.produce_date" />
+  <field key="sale.invalidDate" type="DATE" source="prj_project_sale_line.invalid_date" />
+  <field key="sale.remark" type="TEXT" source="prj_project_sale_line.remark" />
+  <field key="sale.createdBy" type="UUID" source="prj_project_sale_line.created_by" />
+  <field key="sale.createdAt" type="TIMESTAMP" source="prj_project_sale_line.created_at" />
+  <field key="sale.updatedBy" type="UUID" source="prj_project_sale_line.updated_by" />
+  <field key="sale.updatedAt" type="TIMESTAMP" source="prj_project_sale_line.updated_at" />
+
+  <!-- 5. prj_project_approval（审批轮次，16 列） -->
+  <field key="approval.id" type="UUID" source="prj_project_approval.id" />
+  <field key="approval.tenantId" type="UUID" source="prj_project_approval.tenant_id" />
+  <field key="approval.projectId" type="UUID" source="prj_project_approval.project_id" />
+  <field key="approval.roundNo" type="INTEGER" source="prj_project_approval.round_no" />
+  <field key="approval.purpose" type="ENUM" source="prj_project_approval.purpose，CREATE/CHANGE/TERMINATION" />
+  <field key="approval.revisionId" type="UUID" source="prj_project_approval.revision_id" />
+  <field key="approval.basisVersion" type="LONG" source="prj_project_approval.basis_version" />
+  <field key="approval.instanceId" type="TEXT" source="prj_project_approval.instance_id" />
+  <field key="approval.applicantId" type="UUID" source="prj_project_approval.applicant_id" />
+  <field key="approval.result" type="ENUM" source="prj_project_approval.result，APPROVED/REJECTED/WITHDRAWN" />
+  <field key="approval.deliveryId" type="TEXT" source="prj_project_approval.delivery_id" />
+  <field key="approval.submittedAt" type="TIMESTAMP" source="prj_project_approval.submitted_at" />
+  <field key="approval.completedAt" type="TIMESTAMP" source="prj_project_approval.completed_at" />
+  <field key="approval.createdBy" type="UUID" source="prj_project_approval.created_by" />
+  <field key="approval.createdAt" type="TIMESTAMP" source="prj_project_approval.created_at" />
+  <field key="approval.updatedBy" type="UUID" source="prj_project_approval.updated_by" />
+  <field key="approval.updatedAt" type="TIMESTAMP" source="prj_project_approval.updated_at" />
+
+  <!-- 6. 派生展示名称与统计字段 -->
+  <field key="derived.pageTotal" type="LONG" source="COUNT(*)，当前筛选条件下的记录总数" />
+  <field key="derived.copiedCount" type="INTEGER" source="采购明细复制到销售明细的条数" />
+  <field key="derived.companyName" type="TEXT" source="法人组织名称" />
+  <field key="derived.departmentName" type="TEXT" source="业务部门名称" />
+  <field key="derived.staffName" type="TEXT" source="业务员姓名" />
+  <field key="derived.accountingGroupName" type="TEXT" source="核算组名称" />
+  <field key="derived.customerName" type="TEXT" source="主客户名称" />
+  <field key="derived.supplierName" type="TEXT" source="主供应商名称" />
+  <field key="derived.trusterName" type="TEXT" source="委托方名称" />
+  <field key="derived.productName" type="TEXT" source="商品名称" />
+  <field key="derived.contractUnitName" type="TEXT" source="交易计量单位名称" />
+  <field key="derived.standardUnitName" type="TEXT" source="标准计量单位名称" />
+  <field key="derived.tradeTypeName" type="TEXT" source="贸易类型名称" />
+  <field key="derived.createdByName" type="TEXT" source="创建账号名称" />
+  <field key="derived.updatedByName" type="TEXT" source="最后修改账号名称" />
+  <field key="derived.copySaleCategory" type="ENUM" source="复制目标销售类别 SALE110/SALE120" />
+  <field key="derived.copyReplaceExisting" type="BOOLEAN" source="复制前是否替换现有销售明细" />
+
+  <!-- ===================== 请求入参视图 ===================== -->
+  <view name="inDraft">
+    <bind path="projectNo" field="project.projectNo" />
+    <bind path="projectKind" field="project.projectKind" />
+    <bind path="parentProjectId" field="rev.parentProjectId" />
+    <bind path="projectName" field="rev.projectName" />
+    <bind path="projectDate" field="rev.projectDate" />
+    <bind path="projectMode" field="rev.projectMode" />
+    <bind path="busiType" field="rev.busiType" />
+    <bind path="tradeType" field="rev.tradeType" />
+    <bind path="businessElements" field="rev.businessElements" />
+    <bind path="companyId" field="rev.companyId" />
+    <bind path="departmentId" field="rev.departmentId" />
+    <bind path="staffId" field="rev.staffId" />
+    <bind path="accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="customerId" field="rev.customerId" />
+    <bind path="supplierId" field="rev.supplierId" />
+    <bind path="trusterId" field="rev.trusterId" />
+    <bind path="effectiveDate" field="rev.effectiveDate" />
+    <bind path="expiryDate" field="rev.expiryDate" />
+    <bind path="currency" field="rev.currency" />
+    <bind path="localRate" field="rev.localRate" />
+    <bind path="report1Currency" field="rev.report1Currency" />
+    <bind path="report1Rate" field="rev.report1Rate" />
+    <bind path="report2Currency" field="rev.report2Currency" />
+    <bind path="report2Rate" field="rev.report2Rate" />
+    <bind path="remark" field="rev.remark" />
+    <bind path="changeReason" field="rev.changeReason" />
+    <bind path="purLines.lineKey" field="pur.lineKey" />
+    <bind path="purLines.detailCategory" field="pur.detailCategory" />
+    <bind path="purLines.linkedSaleLineKey" field="pur.linkedSaleLineKey" />
+    <bind path="purLines.productId" field="pur.productId" />
+    <bind path="purLines.hsCode" field="pur.hsCode" />
+    <bind path="purLines.isSample" field="pur.isSample" />
+    <bind path="purLines.expectDeliveryDate" field="pur.expectDeliveryDate" />
+    <bind path="purLines.contractQty" field="pur.contractQty" />
+    <bind path="purLines.contractUnitId" field="pur.contractUnitId" />
+    <bind path="purLines.standardUnitId" field="pur.standardUnitId" />
+    <bind path="purLines.conversionRate" field="pur.conversionRate" />
+    <bind path="purLines.taxPrice" field="pur.taxPrice" />
+    <bind path="purLines.vatRate" field="pur.vatRate" />
+    <bind path="purLines.brightCmsRate" field="pur.brightCmsRate" />
+    <bind path="purLines.darkCmsRate" field="pur.darkCmsRate" />
+    <bind path="purLines.fobAmt" field="pur.fobAmt" />
+    <bind path="purLines.cifAmt" field="pur.cifAmt" />
+    <bind path="purLines.batchNo" field="pur.batchNo" />
+    <bind path="purLines.produceDate" field="pur.produceDate" />
+    <bind path="purLines.invalidDate" field="pur.invalidDate" />
+    <bind path="purLines.remark" field="pur.remark" />
+    <bind path="saleLines.lineKey" field="sale.lineKey" />
+    <bind path="saleLines.detailCategory" field="sale.detailCategory" />
+    <bind path="saleLines.linkedPurLineKey" field="sale.linkedPurLineKey" />
+    <bind path="saleLines.productId" field="sale.productId" />
+    <bind path="saleLines.hsCode" field="sale.hsCode" />
+    <bind path="saleLines.isSample" field="sale.isSample" />
+    <bind path="saleLines.expectDeliveryDate" field="sale.expectDeliveryDate" />
+    <bind path="saleLines.contractQty" field="sale.contractQty" />
+    <bind path="saleLines.contractUnitId" field="sale.contractUnitId" />
+    <bind path="saleLines.standardUnitId" field="sale.standardUnitId" />
+    <bind path="saleLines.conversionRate" field="sale.conversionRate" />
+    <bind path="saleLines.taxPrice" field="sale.taxPrice" />
+    <bind path="saleLines.vatRate" field="sale.vatRate" />
+    <bind path="saleLines.brightCmsRate" field="sale.brightCmsRate" />
+    <bind path="saleLines.darkCmsRate" field="sale.darkCmsRate" />
+    <bind path="saleLines.fobAmt" field="sale.fobAmt" />
+    <bind path="saleLines.cifAmt" field="sale.cifAmt" />
+    <bind path="saleLines.batchNo" field="sale.batchNo" />
+    <bind path="saleLines.produceDate" field="sale.produceDate" />
+    <bind path="saleLines.invalidDate" field="sale.invalidDate" />
+    <bind path="saleLines.remark" field="sale.remark" />
+  </view>
+
+  <view name="inVersion">
+    <bind path="version" field="project.version" />
+  </view>
+
+  <view name="inCopyPurLines">
+    <bind path="version" field="project.version" />
+    <bind path="saleCategory" field="derived.copySaleCategory" />
+    <bind path="replaceExisting" field="derived.copyReplaceExisting" />
+  </view>
+
+  <view name="inTerminate">
+    <bind path="version" field="project.version" />
+    <bind path="terminationDate" field="project.terminationDate" />
+    <bind path="reason" field="project.terminationReason" />
+  </view>
+
+  <!-- ===================== 响应出参视图 ===================== -->
+  <view name="outId">
+    <bind path="id" field="project.id" />
+  </view>
+
+  <view name="outChangeId">
+    <bind path="workingRevisionId" field="project.workingRevisionId" />
+  </view>
+
+  <view name="outCopyCount">
+    <bind path="copiedCount" field="derived.copiedCount" />
+  </view>
+
+  <view name="outList">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="rows.id" field="project.id" />
+    <bind path="rows.projectNo" field="project.projectNo" />
+    <bind path="rows.projectKind" field="project.projectKind" />
+    <bind path="rows.projectName" field="rev.projectName" />
+    <bind path="rows.projectMode" field="rev.projectMode" />
+    <bind path="rows.projectDate" field="rev.projectDate" />
+    <bind path="rows.tradeType" field="project.tradeType" />
+    <bind path="rows.status" field="project.status" />
+    <bind path="rows.pendingAction" field="project.pendingAction" />
+    <bind path="rows.approvalState" field="project.approvalState" />
+    <bind path="rows.approvalRound" field="project.approvalRound" />
+    <bind path="rows.approvalInstanceId" field="project.approvalInstanceId" />
+    <bind path="rows.revisionNo" field="project.revisionNo" />
+    <bind path="rows.version" field="project.version" />
+    <bind path="rows.effectiveDate" field="rev.effectiveDate" />
+    <bind path="rows.expiryDate" field="rev.expiryDate" />
+    <bind path="rows.currency" field="rev.currency" />
+    <bind path="rows.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="rows.salesAmount" field="rev.salesAmount" />
+    <bind path="rows.parentProjectId" field="rev.parentProjectId" />
+    <bind path="rows.customerId" field="rev.customerId" />
+    <bind path="rows.supplierId" field="rev.supplierId" />
+    <bind path="rows.companyId" field="project.companyId" />
+    <bind path="rows.companyName" field="derived.companyName" />
+    <bind path="rows.departmentId" field="project.departmentId" />
+    <bind path="rows.departmentName" field="derived.departmentName" />
+    <bind path="rows.staffId" field="project.staffId" />
+    <bind path="rows.staffName" field="derived.staffName" />
+    <bind path="rows.firstEffectiveAt" field="project.firstEffectiveAt" />
+    <bind path="rows.currentEffectiveAt" field="project.currentEffectiveAt" />
+    <bind path="rows.completedAt" field="project.completedAt" />
+    <bind path="rows.terminationDate" field="project.terminationDate" />
+    <bind path="rows.terminationReason" field="project.terminationReason" />
+    <bind path="rows.currentRevisionId" field="project.currentRevisionId" />
+    <bind path="rows.workingRevisionId" field="project.workingRevisionId" />
+    <bind path="rows.createdBy" field="project.createdBy" />
+    <bind path="rows.createdByName" field="derived.createdByName" />
+    <bind path="rows.createdAt" field="project.createdAt" />
+    <bind path="rows.updatedBy" field="project.updatedBy" />
+    <bind path="rows.updatedByName" field="derived.updatedByName" />
+    <bind path="rows.updatedAt" field="project.updatedAt" />
+  </view>
+
+  <view name="outReferencePage">
+    <bind path="total" field="derived.pageTotal" />
+    <bind path="rows.id" field="project.id" />
+    <bind path="rows.projectNo" field="project.projectNo" />
+    <bind path="rows.projectKind" field="project.projectKind" />
+    <bind path="rows.projectName" field="rev.projectName" />
+    <bind path="rows.projectMode" field="rev.projectMode" />
+    <bind path="rows.revisionNo" field="project.revisionNo" />
+    <bind path="rows.revisionId" field="project.currentRevisionId" />
+    <bind path="rows.currency" field="rev.currency" />
+    <bind path="rows.effectiveDate" field="rev.effectiveDate" />
+    <bind path="rows.expiryDate" field="rev.expiryDate" />
+    <bind path="rows.tradeType" field="project.tradeType" />
+    <bind path="rows.companyId" field="project.companyId" />
+    <bind path="rows.departmentId" field="project.departmentId" />
+  </view>
+
+  <view name="outRevisions">
+    <bind path="id" field="rev.id" />
+    <bind path="revisionNo" field="rev.revisionNo" />
+    <bind path="revisionKind" field="rev.revisionKind" />
+    <bind path="revisionStatus" field="rev.revisionStatus" />
+    <bind path="changeReason" field="rev.changeReason" />
+    <bind path="effectiveAt" field="rev.effectiveAt" />
+    <bind path="currency" field="rev.currency" />
+    <bind path="purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="salesAmount" field="rev.salesAmount" />
+  </view>
+
+  <view name="outApprovals">
+    <bind path="id" field="approval.id" />
+    <bind path="roundNo" field="approval.roundNo" />
+    <bind path="purpose" field="approval.purpose" />
+    <bind path="revisionId" field="approval.revisionId" />
+    <bind path="basisVersion" field="approval.basisVersion" />
+    <bind path="instanceId" field="approval.instanceId" />
+    <bind path="applicantId" field="approval.applicantId" />
+    <bind path="result" field="approval.result" />
+    <bind path="submittedAt" field="approval.submittedAt" />
+    <bind path="completedAt" field="approval.completedAt" />
+  </view>
+
+  <view name="outRevision">
+    <bind path="header.id" field="rev.id" />
+    <bind path="header.revisionNo" field="rev.revisionNo" />
+    <bind path="header.revisionKind" field="rev.revisionKind" />
+    <bind path="header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="header.baseRevisionId" field="rev.baseRevisionId" />
+    <bind path="header.changeReason" field="rev.changeReason" />
+    <bind path="header.discardReason" field="rev.discardReason" />
+    <bind path="header.parentProjectId" field="rev.parentProjectId" />
+    <bind path="header.projectName" field="rev.projectName" />
+    <bind path="header.projectDate" field="rev.projectDate" />
+    <bind path="header.projectMode" field="rev.projectMode" />
+    <bind path="header.busiType" field="rev.busiType" />
+    <bind path="header.tradeType" field="rev.tradeType" />
+    <bind path="header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="header.businessElements" field="rev.businessElements" />
+    <bind path="header.companyId" field="rev.companyId" />
+    <bind path="header.companyName" field="derived.companyName" />
+    <bind path="header.departmentId" field="rev.departmentId" />
+    <bind path="header.departmentName" field="derived.departmentName" />
+    <bind path="header.staffId" field="rev.staffId" />
+    <bind path="header.staffName" field="derived.staffName" />
+    <bind path="header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="header.customerId" field="rev.customerId" />
+    <bind path="header.customerName" field="derived.customerName" />
+    <bind path="header.supplierId" field="rev.supplierId" />
+    <bind path="header.supplierName" field="derived.supplierName" />
+    <bind path="header.trusterId" field="rev.trusterId" />
+    <bind path="header.trusterName" field="derived.trusterName" />
+    <bind path="header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="header.expiryDate" field="rev.expiryDate" />
+    <bind path="header.currency" field="rev.currency" />
+    <bind path="header.localCurrency" field="rev.localCurrency" />
+    <bind path="header.localRate" field="rev.localRate" />
+    <bind path="header.rateSource" field="rev.rateSource" />
+    <bind path="header.report1Currency" field="rev.report1Currency" />
+    <bind path="header.report1Rate" field="rev.report1Rate" />
+    <bind path="header.report2Currency" field="rev.report2Currency" />
+    <bind path="header.report2Rate" field="rev.report2Rate" />
+    <bind path="header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="header.salesAmount" field="rev.salesAmount" />
+    <bind path="header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="header.remark" field="rev.remark" />
+    <bind path="header.submittedAt" field="rev.submittedAt" />
+    <bind path="header.approvedAt" field="rev.approvedAt" />
+    <bind path="header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="header.createdBy" field="rev.createdBy" />
+    <bind path="header.createdByName" field="derived.createdByName" />
+    <bind path="header.createdAt" field="rev.createdAt" />
+    <bind path="header.updatedBy" field="rev.updatedBy" />
+    <bind path="header.updatedByName" field="derived.updatedByName" />
+    <bind path="header.updatedAt" field="rev.updatedAt" />
+
+    <bind path="purLines.id" field="pur.id" />
+    <bind path="purLines.lineKey" field="pur.lineKey" />
+    <bind path="purLines.sortOrder" field="pur.sortOrder" />
+    <bind path="purLines.detailCategory" field="pur.detailCategory" />
+    <bind path="purLines.linkedSaleLineKey" field="pur.linkedSaleLineKey" />
+    <bind path="purLines.productId" field="pur.productId" />
+    <bind path="purLines.productName" field="derived.productName" />
+    <bind path="purLines.hsCode" field="pur.hsCode" />
+    <bind path="purLines.isSample" field="pur.isSample" />
+    <bind path="purLines.expectDeliveryDate" field="pur.expectDeliveryDate" />
+    <bind path="purLines.contractQty" field="pur.contractQty" />
+    <bind path="purLines.contractUnitId" field="pur.contractUnitId" />
+    <bind path="purLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="purLines.standardQty" field="pur.standardQty" />
+    <bind path="purLines.standardUnitId" field="pur.standardUnitId" />
+    <bind path="purLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="purLines.conversionRate" field="pur.conversionRate" />
+    <bind path="purLines.taxPrice" field="pur.taxPrice" />
+    <bind path="purLines.taxAmt" field="pur.taxAmt" />
+    <bind path="purLines.vatRate" field="pur.vatRate" />
+    <bind path="purLines.vatAmt" field="pur.vatAmt" />
+    <bind path="purLines.netPrice" field="pur.netPrice" />
+    <bind path="purLines.netAmt" field="pur.netAmt" />
+    <bind path="purLines.stdAmt" field="pur.stdAmt" />
+    <bind path="purLines.report1Amt" field="pur.report1Amt" />
+    <bind path="purLines.report2Amt" field="pur.report2Amt" />
+    <bind path="purLines.brightCmsRate" field="pur.brightCmsRate" />
+    <bind path="purLines.brightCmsPrice" field="pur.brightCmsPrice" />
+    <bind path="purLines.brightCmsAmt" field="pur.brightCmsAmt" />
+    <bind path="purLines.brightCmsLocalAmt" field="pur.brightCmsLocalAmt" />
+    <bind path="purLines.brightCmsReport1Amt" field="pur.brightCmsReport1Amt" />
+    <bind path="purLines.brightCmsReport2Amt" field="pur.brightCmsReport2Amt" />
+    <bind path="purLines.darkCmsRate" field="pur.darkCmsRate" />
+    <bind path="purLines.darkCmsPrice" field="pur.darkCmsPrice" />
+    <bind path="purLines.darkCmsAmt" field="pur.darkCmsAmt" />
+    <bind path="purLines.darkCmsLocalAmt" field="pur.darkCmsLocalAmt" />
+    <bind path="purLines.darkCmsReport1Amt" field="pur.darkCmsReport1Amt" />
+    <bind path="purLines.darkCmsReport2Amt" field="pur.darkCmsReport2Amt" />
+    <bind path="purLines.fobAmt" field="pur.fobAmt" />
+    <bind path="purLines.fobLocalAmt" field="pur.fobLocalAmt" />
+    <bind path="purLines.fobReport1Amt" field="pur.fobReport1Amt" />
+    <bind path="purLines.fobReport2Amt" field="pur.fobReport2Amt" />
+    <bind path="purLines.cifAmt" field="pur.cifAmt" />
+    <bind path="purLines.cifLocalAmt" field="pur.cifLocalAmt" />
+    <bind path="purLines.cifReport1Amt" field="pur.cifReport1Amt" />
+    <bind path="purLines.cifReport2Amt" field="pur.cifReport2Amt" />
+    <bind path="purLines.batchNo" field="pur.batchNo" />
+    <bind path="purLines.produceDate" field="pur.produceDate" />
+    <bind path="purLines.invalidDate" field="pur.invalidDate" />
+    <bind path="purLines.remark" field="pur.remark" />
+    <bind path="purLines.createdBy" field="pur.createdBy" />
+    <bind path="purLines.createdAt" field="pur.createdAt" />
+    <bind path="purLines.updatedBy" field="pur.updatedBy" />
+    <bind path="purLines.updatedAt" field="pur.updatedAt" />
+
+    <bind path="saleLines.id" field="sale.id" />
+    <bind path="saleLines.lineKey" field="sale.lineKey" />
+    <bind path="saleLines.sortOrder" field="sale.sortOrder" />
+    <bind path="saleLines.detailCategory" field="sale.detailCategory" />
+    <bind path="saleLines.linkedPurLineKey" field="sale.linkedPurLineKey" />
+    <bind path="saleLines.productId" field="sale.productId" />
+    <bind path="saleLines.productName" field="derived.productName" />
+    <bind path="saleLines.hsCode" field="sale.hsCode" />
+    <bind path="saleLines.isSample" field="sale.isSample" />
+    <bind path="saleLines.expectDeliveryDate" field="sale.expectDeliveryDate" />
+    <bind path="saleLines.contractQty" field="sale.contractQty" />
+    <bind path="saleLines.contractUnitId" field="sale.contractUnitId" />
+    <bind path="saleLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="saleLines.standardQty" field="sale.standardQty" />
+    <bind path="saleLines.standardUnitId" field="sale.standardUnitId" />
+    <bind path="saleLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="saleLines.conversionRate" field="sale.conversionRate" />
+    <bind path="saleLines.taxPrice" field="sale.taxPrice" />
+    <bind path="saleLines.taxAmt" field="sale.taxAmt" />
+    <bind path="saleLines.vatRate" field="sale.vatRate" />
+    <bind path="saleLines.vatAmt" field="sale.vatAmt" />
+    <bind path="saleLines.netPrice" field="sale.netPrice" />
+    <bind path="saleLines.netAmt" field="sale.netAmt" />
+    <bind path="saleLines.stdAmt" field="sale.stdAmt" />
+    <bind path="saleLines.report1Amt" field="sale.report1Amt" />
+    <bind path="saleLines.report2Amt" field="sale.report2Amt" />
+    <bind path="saleLines.brightCmsRate" field="sale.brightCmsRate" />
+    <bind path="saleLines.brightCmsPrice" field="sale.brightCmsPrice" />
+    <bind path="saleLines.brightCmsAmt" field="sale.brightCmsAmt" />
+    <bind path="saleLines.brightCmsLocalAmt" field="sale.brightCmsLocalAmt" />
+    <bind path="saleLines.brightCmsReport1Amt" field="sale.brightCmsReport1Amt" />
+    <bind path="saleLines.brightCmsReport2Amt" field="sale.brightCmsReport2Amt" />
+    <bind path="saleLines.darkCmsRate" field="sale.darkCmsRate" />
+    <bind path="saleLines.darkCmsPrice" field="sale.darkCmsPrice" />
+    <bind path="saleLines.darkCmsAmt" field="sale.darkCmsAmt" />
+    <bind path="saleLines.darkCmsLocalAmt" field="sale.darkCmsLocalAmt" />
+    <bind path="saleLines.darkCmsReport1Amt" field="sale.darkCmsReport1Amt" />
+    <bind path="saleLines.darkCmsReport2Amt" field="sale.darkCmsReport2Amt" />
+    <bind path="saleLines.fobAmt" field="sale.fobAmt" />
+    <bind path="saleLines.fobLocalAmt" field="sale.fobLocalAmt" />
+    <bind path="saleLines.fobReport1Amt" field="sale.fobReport1Amt" />
+    <bind path="saleLines.fobReport2Amt" field="sale.fobReport2Amt" />
+    <bind path="saleLines.cifAmt" field="sale.cifAmt" />
+    <bind path="saleLines.cifLocalAmt" field="sale.cifLocalAmt" />
+    <bind path="saleLines.cifReport1Amt" field="sale.cifReport1Amt" />
+    <bind path="saleLines.cifReport2Amt" field="sale.cifReport2Amt" />
+    <bind path="saleLines.batchNo" field="sale.batchNo" />
+    <bind path="saleLines.produceDate" field="sale.produceDate" />
+    <bind path="saleLines.invalidDate" field="sale.invalidDate" />
+    <bind path="saleLines.remark" field="sale.remark" />
+    <bind path="saleLines.createdBy" field="sale.createdBy" />
+    <bind path="saleLines.createdAt" field="sale.createdAt" />
+    <bind path="saleLines.updatedBy" field="sale.updatedBy" />
+    <bind path="saleLines.updatedAt" field="sale.updatedAt" />
+  </view>
+
+  <view name="outDetail">
+    <bind path="header.id" field="project.id" />
+    <bind path="header.projectNo" field="project.projectNo" />
+    <bind path="header.projectKind" field="project.projectKind" />
+    <bind path="header.tradeType" field="project.tradeType" />
+    <bind path="header.status" field="project.status" />
+    <bind path="header.pendingAction" field="project.pendingAction" />
+    <bind path="header.approvalState" field="project.approvalState" />
+    <bind path="header.approvalRound" field="project.approvalRound" />
+    <bind path="header.approvalInstanceId" field="project.approvalInstanceId" />
+    <bind path="header.revisionNo" field="project.revisionNo" />
+    <bind path="header.version" field="project.version" />
+    <bind path="header.firstEffectiveAt" field="project.firstEffectiveAt" />
+    <bind path="header.currentEffectiveAt" field="project.currentEffectiveAt" />
+    <bind path="header.completedAt" field="project.completedAt" />
+    <bind path="header.terminationDate" field="project.terminationDate" />
+    <bind path="header.terminationReason" field="project.terminationReason" />
+    <bind path="header.companyId" field="project.companyId" />
+    <bind path="header.companyName" field="derived.companyName" />
+    <bind path="header.departmentId" field="project.departmentId" />
+    <bind path="header.departmentName" field="derived.departmentName" />
+    <bind path="header.staffId" field="project.staffId" />
+    <bind path="header.staffName" field="derived.staffName" />
+    <bind path="header.currentRevisionId" field="project.currentRevisionId" />
+    <bind path="header.workingRevisionId" field="project.workingRevisionId" />
+    <bind path="header.createdBy" field="project.createdBy" />
+    <bind path="header.createdByName" field="derived.createdByName" />
+    <bind path="header.createdAt" field="project.createdAt" />
+    <bind path="header.updatedBy" field="project.updatedBy" />
+    <bind path="header.updatedByName" field="derived.updatedByName" />
+    <bind path="header.updatedAt" field="project.updatedAt" />
+
+    <bind path="current.header.id" field="rev.id" />
+    <bind path="current.header.revisionNo" field="rev.revisionNo" />
+    <bind path="current.header.revisionKind" field="rev.revisionKind" />
+    <bind path="current.header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="current.header.baseRevisionId" field="rev.baseRevisionId" />
+    <bind path="current.header.changeReason" field="rev.changeReason" />
+    <bind path="current.header.discardReason" field="rev.discardReason" />
+    <bind path="current.header.parentProjectId" field="rev.parentProjectId" />
+    <bind path="current.header.projectName" field="rev.projectName" />
+    <bind path="current.header.projectDate" field="rev.projectDate" />
+    <bind path="current.header.projectMode" field="rev.projectMode" />
+    <bind path="current.header.busiType" field="rev.busiType" />
+    <bind path="current.header.tradeType" field="rev.tradeType" />
+    <bind path="current.header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="current.header.businessElements" field="rev.businessElements" />
+    <bind path="current.header.companyId" field="rev.companyId" />
+    <bind path="current.header.companyName" field="derived.companyName" />
+    <bind path="current.header.departmentId" field="rev.departmentId" />
+    <bind path="current.header.departmentName" field="derived.departmentName" />
+    <bind path="current.header.staffId" field="rev.staffId" />
+    <bind path="current.header.staffName" field="derived.staffName" />
+    <bind path="current.header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="current.header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="current.header.customerId" field="rev.customerId" />
+    <bind path="current.header.customerName" field="derived.customerName" />
+    <bind path="current.header.supplierId" field="rev.supplierId" />
+    <bind path="current.header.supplierName" field="derived.supplierName" />
+    <bind path="current.header.trusterId" field="rev.trusterId" />
+    <bind path="current.header.trusterName" field="derived.trusterName" />
+    <bind path="current.header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="current.header.expiryDate" field="rev.expiryDate" />
+    <bind path="current.header.currency" field="rev.currency" />
+    <bind path="current.header.localCurrency" field="rev.localCurrency" />
+    <bind path="current.header.localRate" field="rev.localRate" />
+    <bind path="current.header.rateSource" field="rev.rateSource" />
+    <bind path="current.header.report1Currency" field="rev.report1Currency" />
+    <bind path="current.header.report1Rate" field="rev.report1Rate" />
+    <bind path="current.header.report2Currency" field="rev.report2Currency" />
+    <bind path="current.header.report2Rate" field="rev.report2Rate" />
+    <bind path="current.header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="current.header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="current.header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="current.header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="current.header.salesAmount" field="rev.salesAmount" />
+    <bind path="current.header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="current.header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="current.header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="current.header.remark" field="rev.remark" />
+    <bind path="current.header.submittedAt" field="rev.submittedAt" />
+    <bind path="current.header.approvedAt" field="rev.approvedAt" />
+    <bind path="current.header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="current.header.createdBy" field="rev.createdBy" />
+    <bind path="current.header.createdByName" field="derived.createdByName" />
+    <bind path="current.header.createdAt" field="rev.createdAt" />
+    <bind path="current.header.updatedBy" field="rev.updatedBy" />
+    <bind path="current.header.updatedByName" field="derived.updatedByName" />
+    <bind path="current.header.updatedAt" field="rev.updatedAt" />
+    <bind path="current.purLines.id" field="pur.id" />
+    <bind path="current.purLines.lineKey" field="pur.lineKey" />
+    <bind path="current.purLines.sortOrder" field="pur.sortOrder" />
+    <bind path="current.purLines.detailCategory" field="pur.detailCategory" />
+    <bind path="current.purLines.linkedSaleLineKey" field="pur.linkedSaleLineKey" />
+    <bind path="current.purLines.productId" field="pur.productId" />
+    <bind path="current.purLines.productName" field="derived.productName" />
+    <bind path="current.purLines.hsCode" field="pur.hsCode" />
+    <bind path="current.purLines.isSample" field="pur.isSample" />
+    <bind path="current.purLines.expectDeliveryDate" field="pur.expectDeliveryDate" />
+    <bind path="current.purLines.contractQty" field="pur.contractQty" />
+    <bind path="current.purLines.contractUnitId" field="pur.contractUnitId" />
+    <bind path="current.purLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="current.purLines.standardQty" field="pur.standardQty" />
+    <bind path="current.purLines.standardUnitId" field="pur.standardUnitId" />
+    <bind path="current.purLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="current.purLines.conversionRate" field="pur.conversionRate" />
+    <bind path="current.purLines.taxPrice" field="pur.taxPrice" />
+    <bind path="current.purLines.taxAmt" field="pur.taxAmt" />
+    <bind path="current.purLines.vatRate" field="pur.vatRate" />
+    <bind path="current.purLines.vatAmt" field="pur.vatAmt" />
+    <bind path="current.purLines.netPrice" field="pur.netPrice" />
+    <bind path="current.purLines.netAmt" field="pur.netAmt" />
+    <bind path="current.purLines.stdAmt" field="pur.stdAmt" />
+    <bind path="current.purLines.report1Amt" field="pur.report1Amt" />
+    <bind path="current.purLines.report2Amt" field="pur.report2Amt" />
+    <bind path="current.purLines.brightCmsRate" field="pur.brightCmsRate" />
+    <bind path="current.purLines.brightCmsPrice" field="pur.brightCmsPrice" />
+    <bind path="current.purLines.brightCmsAmt" field="pur.brightCmsAmt" />
+    <bind path="current.purLines.brightCmsLocalAmt" field="pur.brightCmsLocalAmt" />
+    <bind path="current.purLines.brightCmsReport1Amt" field="pur.brightCmsReport1Amt" />
+    <bind path="current.purLines.brightCmsReport2Amt" field="pur.brightCmsReport2Amt" />
+    <bind path="current.purLines.darkCmsRate" field="pur.darkCmsRate" />
+    <bind path="current.purLines.darkCmsPrice" field="pur.darkCmsPrice" />
+    <bind path="current.purLines.darkCmsAmt" field="pur.darkCmsAmt" />
+    <bind path="current.purLines.darkCmsLocalAmt" field="pur.darkCmsLocalAmt" />
+    <bind path="current.purLines.darkCmsReport1Amt" field="pur.darkCmsReport1Amt" />
+    <bind path="current.purLines.darkCmsReport2Amt" field="pur.darkCmsReport2Amt" />
+    <bind path="current.purLines.fobAmt" field="pur.fobAmt" />
+    <bind path="current.purLines.fobLocalAmt" field="pur.fobLocalAmt" />
+    <bind path="current.purLines.fobReport1Amt" field="pur.fobReport1Amt" />
+    <bind path="current.purLines.fobReport2Amt" field="pur.fobReport2Amt" />
+    <bind path="current.purLines.cifAmt" field="pur.cifAmt" />
+    <bind path="current.purLines.cifLocalAmt" field="pur.cifLocalAmt" />
+    <bind path="current.purLines.cifReport1Amt" field="pur.cifReport1Amt" />
+    <bind path="current.purLines.cifReport2Amt" field="pur.cifReport2Amt" />
+    <bind path="current.purLines.batchNo" field="pur.batchNo" />
+    <bind path="current.purLines.produceDate" field="pur.produceDate" />
+    <bind path="current.purLines.invalidDate" field="pur.invalidDate" />
+    <bind path="current.purLines.remark" field="pur.remark" />
+    <bind path="current.saleLines.id" field="sale.id" />
+    <bind path="current.saleLines.lineKey" field="sale.lineKey" />
+    <bind path="current.saleLines.sortOrder" field="sale.sortOrder" />
+    <bind path="current.saleLines.detailCategory" field="sale.detailCategory" />
+    <bind path="current.saleLines.linkedPurLineKey" field="sale.linkedPurLineKey" />
+    <bind path="current.saleLines.productId" field="sale.productId" />
+    <bind path="current.saleLines.productName" field="derived.productName" />
+    <bind path="current.saleLines.hsCode" field="sale.hsCode" />
+    <bind path="current.saleLines.isSample" field="sale.isSample" />
+    <bind path="current.saleLines.expectDeliveryDate" field="sale.expectDeliveryDate" />
+    <bind path="current.saleLines.contractQty" field="sale.contractQty" />
+    <bind path="current.saleLines.contractUnitId" field="sale.contractUnitId" />
+    <bind path="current.saleLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="current.saleLines.standardQty" field="sale.standardQty" />
+    <bind path="current.saleLines.standardUnitId" field="sale.standardUnitId" />
+    <bind path="current.saleLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="current.saleLines.conversionRate" field="sale.conversionRate" />
+    <bind path="current.saleLines.taxPrice" field="sale.taxPrice" />
+    <bind path="current.saleLines.taxAmt" field="sale.taxAmt" />
+    <bind path="current.saleLines.vatRate" field="sale.vatRate" />
+    <bind path="current.saleLines.vatAmt" field="sale.vatAmt" />
+    <bind path="current.saleLines.netPrice" field="sale.netPrice" />
+    <bind path="current.saleLines.netAmt" field="sale.netAmt" />
+    <bind path="current.saleLines.stdAmt" field="sale.stdAmt" />
+    <bind path="current.saleLines.report1Amt" field="sale.report1Amt" />
+    <bind path="current.saleLines.report2Amt" field="sale.report2Amt" />
+    <bind path="current.saleLines.brightCmsRate" field="sale.brightCmsRate" />
+    <bind path="current.saleLines.brightCmsPrice" field="sale.brightCmsPrice" />
+    <bind path="current.saleLines.brightCmsAmt" field="sale.brightCmsAmt" />
+    <bind path="current.saleLines.brightCmsLocalAmt" field="sale.brightCmsLocalAmt" />
+    <bind path="current.saleLines.brightCmsReport1Amt" field="sale.brightCmsReport1Amt" />
+    <bind path="current.saleLines.brightCmsReport2Amt" field="sale.brightCmsReport2Amt" />
+    <bind path="current.saleLines.darkCmsRate" field="sale.darkCmsRate" />
+    <bind path="current.saleLines.darkCmsPrice" field="sale.darkCmsPrice" />
+    <bind path="current.saleLines.darkCmsAmt" field="sale.darkCmsAmt" />
+    <bind path="current.saleLines.darkCmsLocalAmt" field="sale.darkCmsLocalAmt" />
+    <bind path="current.saleLines.darkCmsReport1Amt" field="sale.darkCmsReport1Amt" />
+    <bind path="current.saleLines.darkCmsReport2Amt" field="sale.darkCmsReport2Amt" />
+    <bind path="current.saleLines.fobAmt" field="sale.fobAmt" />
+    <bind path="current.saleLines.fobLocalAmt" field="sale.fobLocalAmt" />
+    <bind path="current.saleLines.fobReport1Amt" field="sale.fobReport1Amt" />
+    <bind path="current.saleLines.fobReport2Amt" field="sale.fobReport2Amt" />
+    <bind path="current.saleLines.cifAmt" field="sale.cifAmt" />
+    <bind path="current.saleLines.cifLocalAmt" field="sale.cifLocalAmt" />
+    <bind path="current.saleLines.cifReport1Amt" field="sale.cifReport1Amt" />
+    <bind path="current.saleLines.cifReport2Amt" field="sale.cifReport2Amt" />
+    <bind path="current.saleLines.batchNo" field="sale.batchNo" />
+    <bind path="current.saleLines.produceDate" field="sale.produceDate" />
+    <bind path="current.saleLines.invalidDate" field="sale.invalidDate" />
+    <bind path="current.saleLines.remark" field="sale.remark" />
+
+    <bind path="working.header.id" field="rev.id" />
+    <bind path="working.header.revisionNo" field="rev.revisionNo" />
+    <bind path="working.header.revisionKind" field="rev.revisionKind" />
+    <bind path="working.header.revisionStatus" field="rev.revisionStatus" />
+    <bind path="working.header.baseRevisionId" field="rev.baseRevisionId" />
+    <bind path="working.header.changeReason" field="rev.changeReason" />
+    <bind path="working.header.discardReason" field="rev.discardReason" />
+    <bind path="working.header.parentProjectId" field="rev.parentProjectId" />
+    <bind path="working.header.projectName" field="rev.projectName" />
+    <bind path="working.header.projectDate" field="rev.projectDate" />
+    <bind path="working.header.projectMode" field="rev.projectMode" />
+    <bind path="working.header.busiType" field="rev.busiType" />
+    <bind path="working.header.tradeType" field="rev.tradeType" />
+    <bind path="working.header.tradeTypeName" field="derived.tradeTypeName" />
+    <bind path="working.header.businessElements" field="rev.businessElements" />
+    <bind path="working.header.companyId" field="rev.companyId" />
+    <bind path="working.header.companyName" field="derived.companyName" />
+    <bind path="working.header.departmentId" field="rev.departmentId" />
+    <bind path="working.header.departmentName" field="derived.departmentName" />
+    <bind path="working.header.staffId" field="rev.staffId" />
+    <bind path="working.header.staffName" field="derived.staffName" />
+    <bind path="working.header.accountingGroupId" field="rev.accountingGroupId" />
+    <bind path="working.header.accountingGroupName" field="derived.accountingGroupName" />
+    <bind path="working.header.customerId" field="rev.customerId" />
+    <bind path="working.header.customerName" field="derived.customerName" />
+    <bind path="working.header.supplierId" field="rev.supplierId" />
+    <bind path="working.header.supplierName" field="derived.supplierName" />
+    <bind path="working.header.trusterId" field="rev.trusterId" />
+    <bind path="working.header.trusterName" field="derived.trusterName" />
+    <bind path="working.header.effectiveDate" field="rev.effectiveDate" />
+    <bind path="working.header.expiryDate" field="rev.expiryDate" />
+    <bind path="working.header.currency" field="rev.currency" />
+    <bind path="working.header.localCurrency" field="rev.localCurrency" />
+    <bind path="working.header.localRate" field="rev.localRate" />
+    <bind path="working.header.rateSource" field="rev.rateSource" />
+    <bind path="working.header.report1Currency" field="rev.report1Currency" />
+    <bind path="working.header.report1Rate" field="rev.report1Rate" />
+    <bind path="working.header.report2Currency" field="rev.report2Currency" />
+    <bind path="working.header.report2Rate" field="rev.report2Rate" />
+    <bind path="working.header.purchaseAmount" field="rev.purchaseAmount" />
+    <bind path="working.header.purchaseLocalAmount" field="rev.purchaseLocalAmount" />
+    <bind path="working.header.purchaseReport1Amount" field="rev.purchaseReport1Amount" />
+    <bind path="working.header.purchaseReport2Amount" field="rev.purchaseReport2Amount" />
+    <bind path="working.header.salesAmount" field="rev.salesAmount" />
+    <bind path="working.header.salesLocalAmount" field="rev.salesLocalAmount" />
+    <bind path="working.header.salesReport1Amount" field="rev.salesReport1Amount" />
+    <bind path="working.header.salesReport2Amount" field="rev.salesReport2Amount" />
+    <bind path="working.header.remark" field="rev.remark" />
+    <bind path="working.header.submittedAt" field="rev.submittedAt" />
+    <bind path="working.header.approvedAt" field="rev.approvedAt" />
+    <bind path="working.header.effectiveAt" field="rev.effectiveAt" />
+    <bind path="working.header.createdBy" field="rev.createdBy" />
+    <bind path="working.header.createdByName" field="derived.createdByName" />
+    <bind path="working.header.createdAt" field="rev.createdAt" />
+    <bind path="working.header.updatedBy" field="rev.updatedBy" />
+    <bind path="working.header.updatedByName" field="derived.updatedByName" />
+    <bind path="working.header.updatedAt" field="rev.updatedAt" />
+    <bind path="working.purLines.id" field="pur.id" />
+    <bind path="working.purLines.lineKey" field="pur.lineKey" />
+    <bind path="working.purLines.sortOrder" field="pur.sortOrder" />
+    <bind path="working.purLines.detailCategory" field="pur.detailCategory" />
+    <bind path="working.purLines.linkedSaleLineKey" field="pur.linkedSaleLineKey" />
+    <bind path="working.purLines.productId" field="pur.productId" />
+    <bind path="working.purLines.productName" field="derived.productName" />
+    <bind path="working.purLines.hsCode" field="pur.hsCode" />
+    <bind path="working.purLines.isSample" field="pur.isSample" />
+    <bind path="working.purLines.expectDeliveryDate" field="pur.expectDeliveryDate" />
+    <bind path="working.purLines.contractQty" field="pur.contractQty" />
+    <bind path="working.purLines.contractUnitId" field="pur.contractUnitId" />
+    <bind path="working.purLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="working.purLines.standardQty" field="pur.standardQty" />
+    <bind path="working.purLines.standardUnitId" field="pur.standardUnitId" />
+    <bind path="working.purLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="working.purLines.conversionRate" field="pur.conversionRate" />
+    <bind path="working.purLines.taxPrice" field="pur.taxPrice" />
+    <bind path="working.purLines.taxAmt" field="pur.taxAmt" />
+    <bind path="working.purLines.vatRate" field="pur.vatRate" />
+    <bind path="working.purLines.vatAmt" field="pur.vatAmt" />
+    <bind path="working.purLines.netPrice" field="pur.netPrice" />
+    <bind path="working.purLines.netAmt" field="pur.netAmt" />
+    <bind path="working.purLines.stdAmt" field="pur.stdAmt" />
+    <bind path="working.purLines.report1Amt" field="pur.report1Amt" />
+    <bind path="working.purLines.report2Amt" field="pur.report2Amt" />
+    <bind path="working.purLines.brightCmsRate" field="pur.brightCmsRate" />
+    <bind path="working.purLines.brightCmsPrice" field="pur.brightCmsPrice" />
+    <bind path="working.purLines.brightCmsAmt" field="pur.brightCmsAmt" />
+    <bind path="working.purLines.brightCmsLocalAmt" field="pur.brightCmsLocalAmt" />
+    <bind path="working.purLines.brightCmsReport1Amt" field="pur.brightCmsReport1Amt" />
+    <bind path="working.purLines.brightCmsReport2Amt" field="pur.brightCmsReport2Amt" />
+    <bind path="working.purLines.darkCmsRate" field="pur.darkCmsRate" />
+    <bind path="working.purLines.darkCmsPrice" field="pur.darkCmsPrice" />
+    <bind path="working.purLines.darkCmsAmt" field="pur.darkCmsAmt" />
+    <bind path="working.purLines.darkCmsLocalAmt" field="pur.darkCmsLocalAmt" />
+    <bind path="working.purLines.darkCmsReport1Amt" field="pur.darkCmsReport1Amt" />
+    <bind path="working.purLines.darkCmsReport2Amt" field="pur.darkCmsReport2Amt" />
+    <bind path="working.purLines.fobAmt" field="pur.fobAmt" />
+    <bind path="working.purLines.fobLocalAmt" field="pur.fobLocalAmt" />
+    <bind path="working.purLines.fobReport1Amt" field="pur.fobReport1Amt" />
+    <bind path="working.purLines.fobReport2Amt" field="pur.fobReport2Amt" />
+    <bind path="working.purLines.cifAmt" field="pur.cifAmt" />
+    <bind path="working.purLines.cifLocalAmt" field="pur.cifLocalAmt" />
+    <bind path="working.purLines.cifReport1Amt" field="pur.cifReport1Amt" />
+    <bind path="working.purLines.cifReport2Amt" field="pur.cifReport2Amt" />
+    <bind path="working.purLines.batchNo" field="pur.batchNo" />
+    <bind path="working.purLines.produceDate" field="pur.produceDate" />
+    <bind path="working.purLines.invalidDate" field="pur.invalidDate" />
+    <bind path="working.purLines.remark" field="pur.remark" />
+    <bind path="working.saleLines.id" field="sale.id" />
+    <bind path="working.saleLines.lineKey" field="sale.lineKey" />
+    <bind path="working.saleLines.sortOrder" field="sale.sortOrder" />
+    <bind path="working.saleLines.detailCategory" field="sale.detailCategory" />
+    <bind path="working.saleLines.linkedPurLineKey" field="sale.linkedPurLineKey" />
+    <bind path="working.saleLines.productId" field="sale.productId" />
+    <bind path="working.saleLines.productName" field="derived.productName" />
+    <bind path="working.saleLines.hsCode" field="sale.hsCode" />
+    <bind path="working.saleLines.isSample" field="sale.isSample" />
+    <bind path="working.saleLines.expectDeliveryDate" field="sale.expectDeliveryDate" />
+    <bind path="working.saleLines.contractQty" field="sale.contractQty" />
+    <bind path="working.saleLines.contractUnitId" field="sale.contractUnitId" />
+    <bind path="working.saleLines.contractUnitName" field="derived.contractUnitName" />
+    <bind path="working.saleLines.standardQty" field="sale.standardQty" />
+    <bind path="working.saleLines.standardUnitId" field="sale.standardUnitId" />
+    <bind path="working.saleLines.standardUnitName" field="derived.standardUnitName" />
+    <bind path="working.saleLines.conversionRate" field="sale.conversionRate" />
+    <bind path="working.saleLines.taxPrice" field="sale.taxPrice" />
+    <bind path="working.saleLines.taxAmt" field="sale.taxAmt" />
+    <bind path="working.saleLines.vatRate" field="sale.vatRate" />
+    <bind path="working.saleLines.vatAmt" field="sale.vatAmt" />
+    <bind path="working.saleLines.netPrice" field="sale.netPrice" />
+    <bind path="working.saleLines.netAmt" field="sale.netAmt" />
+    <bind path="working.saleLines.stdAmt" field="sale.stdAmt" />
+    <bind path="working.saleLines.report1Amt" field="sale.report1Amt" />
+    <bind path="working.saleLines.report2Amt" field="sale.report2Amt" />
+    <bind path="working.saleLines.brightCmsRate" field="sale.brightCmsRate" />
+    <bind path="working.saleLines.brightCmsPrice" field="sale.brightCmsPrice" />
+    <bind path="working.saleLines.brightCmsAmt" field="sale.brightCmsAmt" />
+    <bind path="working.saleLines.brightCmsLocalAmt" field="sale.brightCmsLocalAmt" />
+    <bind path="working.saleLines.brightCmsReport1Amt" field="sale.brightCmsReport1Amt" />
+    <bind path="working.saleLines.brightCmsReport2Amt" field="sale.brightCmsReport2Amt" />
+    <bind path="working.saleLines.darkCmsRate" field="sale.darkCmsRate" />
+    <bind path="working.saleLines.darkCmsPrice" field="sale.darkCmsPrice" />
+    <bind path="working.saleLines.darkCmsAmt" field="sale.darkCmsAmt" />
+    <bind path="working.saleLines.darkCmsLocalAmt" field="sale.darkCmsLocalAmt" />
+    <bind path="working.saleLines.darkCmsReport1Amt" field="sale.darkCmsReport1Amt" />
+    <bind path="working.saleLines.darkCmsReport2Amt" field="sale.darkCmsReport2Amt" />
+    <bind path="working.saleLines.fobAmt" field="sale.fobAmt" />
+    <bind path="working.saleLines.fobLocalAmt" field="sale.fobLocalAmt" />
+    <bind path="working.saleLines.fobReport1Amt" field="sale.fobReport1Amt" />
+    <bind path="working.saleLines.fobReport2Amt" field="sale.fobReport2Amt" />
+    <bind path="working.saleLines.cifAmt" field="sale.cifAmt" />
+    <bind path="working.saleLines.cifLocalAmt" field="sale.cifLocalAmt" />
+    <bind path="working.saleLines.cifReport1Amt" field="sale.cifReport1Amt" />
+    <bind path="working.saleLines.cifReport2Amt" field="sale.cifReport2Amt" />
+    <bind path="working.saleLines.batchNo" field="sale.batchNo" />
+    <bind path="working.saleLines.produceDate" field="sale.produceDate" />
+    <bind path="working.saleLines.invalidDate" field="sale.invalidDate" />
+    <bind path="working.saleLines.remark" field="sale.remark" />
+  </view>
+
+  <!-- ===================== 端点路由（17 HTTP + 1 定时任务） ===================== -->
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#references" operation="reference" output="outReferencePage" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#list" operation="list" output="outList" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#detail" operation="list" output="outDetail" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#revisions" operation="list" output="outRevisions" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#revision" operation="list" output="outRevision" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#approvals" operation="list" output="outApprovals" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#create" operation="create" input="inDraft" output="outId" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#update" operation="update" input="inDraft" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#delete" operation="delete" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#copyPurLines" operation="copyPurLines" input="inCopyPurLines" output="outCopyCount" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#submit" operation="submit" input="inVersion" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#change" operation="change" input="inVersion" output="outChangeId" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#discardChange" operation="discardChange" input="inVersion" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#submitChange" operation="submitChange" input="inVersion" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#terminate" operation="terminate" input="inTerminate" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#complete" operation="complete" input="inVersion" />
+  <route handler="com.appnexus.supplychain.project.adapter.web.project.TradeProjectController#reopen" operation="reopen" input="inVersion" />
+  <route handler="scheduled:expire" operation="expire" />
+</object>

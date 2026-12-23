@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
             </template>
           </vxe-column>
           <vxe-column v-if="$slots.expandContent" type="expand" width="48"><template #content="{ row }"><slot name="expandContent" :row="row" /></template></vxe-column>
-          <vxe-column v-for="column in visible" :key="column.key" :field="column.prop" :title="column.label" :width="column.width" :min-width="column.minWidth || 140" :fixed="isNarrowViewport ? undefined : fixed[column.key]" :tree-node="!!rowKey && column.key === visible[0]?.key" :show-overflow="column.showOverflow ?? (column.key !== 'operations')">
+          <vxe-column v-for="column in visible" :key="column.key" :field="column.prop" :title="column.label" :width="column.width" :min-width="column.minWidth || 140" :align="column.align" :header-align="column.align" :fixed="isNarrowViewport ? undefined : fixed[column.key]" :tree-node="!!rowKey && column.key === visible[0]?.key" :show-overflow="column.showOverflow ?? (column.key !== 'operations')">
             <template #default="{ row }"><slot :name="column.key" :row="row">{{ column.prop ? (row[column.prop] ?? '—') : '—' }}</slot></template>
           </vxe-column>
           <vxe-column v-if="hasAudit" :title="t('recordAudit.title')" :width="130" :fixed="isNarrowViewport ? undefined : 'right'">

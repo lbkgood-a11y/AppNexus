@@ -41,8 +41,29 @@ class ServiceLayerBoundaryTest {
   }
   /** 业务对象不能重新增加工作流专用处理器，审批接入只能由公共对象桥接生成。 */
   @Test void businessObjectsDoNotImplementWorkflowHandlers() {
-    noClasses().that().resideInAnyPackage("com.appnexus.masterdata..", "com.appnexus.supplychain.agreement..")
+    noClasses().that().resideInAnyPackage("com.appnexus.masterdata..",
+            "com.appnexus.supplychain.agreement..", "com.appnexus.supplychain.project..")
         .should().implement(com.appnexus.contracts.workflow.WorkflowBusiness.class).check(classes);
+  }
+
+  /** 项目领域实际进入扫描，只依赖 JDK 与本领域类型；不得访问协议、主数据内部或仓储服务。 */
+  @Test void projectDomainAndMasterDataBoundaryAreEnforced() {
+    String project = "com.appnexus.supplychain.project";
+    for (String type : java.util.List.of("TradeProject", "TradeProjectAmountRules", "ProjectElement",
+        "ProjectDetailCategory")) {
+      assertTrue(classes.contain(project + ".domain.project." + type));
+    }
+    noClasses().that().resideInAPackage(project + ".domain..")
+        .should().dependOnClassesThat().resideOutsideOfPackages("java..", project + ".domain..")
+        .check(classes);
+    noClasses().that().resideInAPackage(project + "..")
+        .should().dependOnClassesThat().resideInAnyPackage("com.appnexus.masterdata.application..",
+            "com.appnexus.masterdata.domain..", "com.appnexus.masterdata.adapter..",
+            "com.appnexus.masterdata.bootstrap..", "com.appnexus.bulkwarehousing..",
+            "com.appnexus.supplychain.agreement.application..",
+            "com.appnexus.supplychain.agreement.domain..",
+            "com.appnexus.supplychain.agreement.adapter..")
+        .check(classes);
   }
 
   /** 协议领域实际进入扫描，只依赖 JDK 与本领域类型；跨上下文访问不得进入主数据内部。 */

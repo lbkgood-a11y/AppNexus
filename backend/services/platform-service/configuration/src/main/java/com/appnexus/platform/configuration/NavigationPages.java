@@ -32,6 +32,8 @@ public final class NavigationPages {
             supplyAgreement("purchase-agreements","采购协议","Purchase agreements"),
             supplyAgreement("sales-agreements","销售协议","Sales agreements"),
             supplyAgreement("tripartite-agreements","三方协议","Tripartite agreements"),
+            tradeProject("projects-sale-for-buy","以销定购项目","Sale-for-buy projects"),
+            tradeProject("projects-buy-for-sale","以购定销项目","Buy-for-sale projects"),
             warehouseDocument("inbound-notices","入仓通知单","Inbound notices","warehousing.coil.stockbalance:read"),
             warehouseDocument("inbound-workbench","入库工作台","Inbound workbench","warehousing.inboundtask:read_workbench_queue"),
             warehouseDocument("inbound-tasks","入库作业单","Inbound tasks","warehousing.inboundtask:read_task_list"),
@@ -107,6 +109,12 @@ public final class NavigationPages {
         String component = "supply-chain/" + key;
         return new Page(component,"/" + component,zh,en,MenuManagement.Scope.TENANT,
             "supplychain.agreement:list",Gate.PERMISSION);
+    }
+    /** 两个业务形态固定的项目管理入口共用查询权限。 */
+    private static Page tradeProject(String key,String zh,String en) {
+        String component = "supply-chain/" + key;
+        return new Page(component,"/" + component,zh,en,MenuManagement.Scope.TENANT,
+            "supplychain.project:list",Gate.PERMISSION);
     }
     private static Page platform(String key,String path,String zh,String en,String permission) {
         return new Page(key,path,zh,en,MenuManagement.Scope.PLATFORM,permission,Gate.PLATFORM_ADMIN);

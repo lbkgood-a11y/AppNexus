@@ -22,6 +22,8 @@
     <dependency><groupId>com.appnexus</groupId><artifactId>bulk-warehousing-service</artifactId><version>${project.version}</version></dependency>
     <!-- 供应链协议仅在组合层装配，提交、审批与生效由协议模块自身用例承担。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>supply-chain-agreement</artifactId><version>${project.version}</version></dependency>
+    <!-- 供应链业务项目仅在组合层装配，项目立项、修订、审批与到期扫描由项目模块自身用例承担。 -->
+    <dependency><groupId>com.appnexus</groupId><artifactId>supply-chain-project</artifactId><version>${project.version}</version></dependency>
     <!-- 页面操作元数据经公开契约登记，不改变真实授权执行。 -->
     <dependency><groupId>com.appnexus</groupId><artifactId>operation-contracts</artifactId><version>${project.version}</version></dependency>
     <!-- 单据服务仅通过公开契约集成，业务执行仍归业务模块。 -->

@@ -6,7 +6,8 @@
 
 | 子域 | 目录 / artifactId | 根包 | 职责边界 | 状态 |
 |---|---|---|---|---|
-| 协议 | `agreement` / `supply-chain-agreement` | `com.appnexus.supplychain.agreement` | 采购、销售合同及框架协议的订立、条款、生效、变更、终止与履约额度；其他子域经其 `api` 引用协议 | 工程已建，无业务代码 |
+| 协议 | `agreement` / `supply-chain-agreement` | `com.appnexus.supplychain.agreement` | 采购、销售合同及框架协议的订立、条款、生效、变更、终止与履约额度；其他子域经其 `api` 引用协议 | 已建并接入 |
+| 项目 | `project` / `supply-chain-project` | `com.appnexus.supplychain.project` | 业务立项、以销定购/以购定销（含统购分销）双侧规划明细、修订与审批（`prj_` 表前缀）；下游合同经其 `api` 引用项目 | 阶段 1 建设中 |
 | 采购 | `procurement` / `supply-chain-procurement` | `com.appnexus.supplychain.procurement` | 请购、采购订单、供应商协同 | 未建 |
 | 销售 | `sales` / `supply-chain-sales` | `com.appnexus.supplychain.sales` | 销售订单及合同执行 | 未建 |
 | 发货 | `shipping` / `supply-chain-shipping` | `com.appnexus.supplychain.shipping` | 发货计划与发货指令；实物出库执行经仓储子域公开契约完成 | 未建 |

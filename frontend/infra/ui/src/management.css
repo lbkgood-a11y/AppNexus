@@ -218,7 +218,8 @@
 .business-border-label-form .el-form-item:has(.el-input,.el-select,.el-textarea,.el-date-editor) > .el-form-item__content {margin-left:0!important;min-height:36px;}
 .business-border-label-form :is(.el-input__wrapper,.el-select__wrapper) {min-height:36px;box-sizing:border-box;}
 .business-border-label-form .el-form-item:focus-within > .el-form-item__label {color:var(--el-color-primary);}
-.business-border-label-form .el-form-item.is-error {margin-bottom:24px;}
+.business-border-label-form:not([data-form-style="special"]) .el-form-item.is-error:has(.el-input,.el-select,.el-textarea,.el-date-editor):not([data-form-style="special"]),
+.business-border-label-form .el-form-item.is-error {margin-bottom:26px;}
 .business-border-label-form .el-form-item.is-error > .el-form-item__label {color:var(--el-color-danger);}
 .business-border-label-form .el-form-item__error {line-height:16px;white-space:normal;}
 @media(max-width:600px){.business-border-label-form :is(.el-input__wrapper,.el-select__wrapper){min-height:40px;}}

@@ -18,5 +18,7 @@
   <modules>
     <!-- 供应链协议子域；后续子域按 docs/development/模块归属与命名规范.md 登记后追加。 -->
     <module>agreement</module>
+    <!-- 供应链业务项目子域：以销定购、以购定销（含统购分销）立项、修订与采销规划明细。 -->
+    <module>project</module>
   </modules>
 </project>
