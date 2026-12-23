@@ -1,0 +1,359 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" width="1600" height="980">
+  <defs>
+    <style>
+      .title { font: 700 28px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 14px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #475569; }
+      .legend-title { font: 700 13px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #1e293b; }
+      .legend-text { font: 400 12px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #334155; }
+      .layer-title { font: 700 15px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #ffffff; }
+      .layer-title-dark { font: 700 15px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #334155; }
+      .layer-sub { font: 400 12px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: rgba(255,255,255,0.92); }
+      .layer-sub-dark { font: 400 12px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #64748b; }
+      .card-title { font: 700 14px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #0f172a; }
+      .card-meta { font: 400 11px "Consolas", "Microsoft YaHei", monospace; fill: #475569; }
+      .card-desc { font: 400 12px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #334155; }
+      .badge-text { font: 600 10.5px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+      .note-text { font: 400 11.5px "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #64748b; }
+    </style>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <filter id="shadow" x="-2%" y="-4%" width="104%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- 背景 -->
+  <rect x="0" y="0" width="1600" height="980" fill="#f8fafc"/>
+
+  <!-- 顶部标题区 -->
+  <text x="48" y="54" class="title">供应链域 DDD 限界上下文划分全景图（模块化单体：monolith-app）</text>
+  <rect x="48" y="68" width="286" height="26" rx="13" fill="#e2e8f0"/>
+  <text x="64" y="85" class="subtitle" style="font-size:12.5px;fill:#334155;">DDD 战略设计 · 分层上下文映射与模块归属全景</text>
+
+  <!-- 右上角图例 -->
+  <g transform="translate(1070, 22)" filter="url(#shadow)">
+    <rect x="0" y="0" width="482" height="84" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+    <text x="16" y="21" class="legend-title">图例 Legend</text>
+
+    <rect x="16" y="34" width="22" height="14" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="45" y="45" class="legend-text">核心域 Core Domain</text>
+
+    <rect x="176" y="34" width="22" height="14" rx="4" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+    <text x="205" y="45" class="legend-text">支撑子域 Supporting</text>
+
+    <rect x="342" y="34" width="22" height="14" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+    <text x="371" y="45" class="legend-text">通用子域 Generic</text>
+
+    <rect x="16" y="58" width="22" height="14" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,2"/>
+    <text x="45" y="69" class="legend-text">只读层 / 隔离上下文</text>
+
+    <line x1="176" y1="65" x2="210" y2="65" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow-solid)"/>
+    <text x="218" y="69" class="legend-text">API 依赖（U → D）</text>
+
+    <line x1="342" y1="65" x2="376" y2="65" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5,3" marker-end="url(#arrow-dashed)"/>
+    <text x="384" y="69" class="legend-text">只读投影 / 事件</text>
+  </g>
+
+  <!-- ==================== L5 只读分析层 ==================== -->
+  <g transform="translate(48, 126)">
+    <rect x="0" y="0" width="1504" height="82" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6,4"/>
+    <rect x="10" y="10" width="212" height="62" rx="8" fill="#e2e8f0"/>
+    <text x="26" y="37" class="layer-title-dark">L5 只读分析层</text>
+    <text x="26" y="56" class="layer-sub-dark">CQRS 读投影 · 无写入表</text>
+
+    <g transform="translate(238, 10)" filter="url(#shadow)">
+      <rect x="0" y="0" width="1254" height="62" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+      <text x="20" y="27" class="card-title">reporting · 报表与经营看板（跨上下文穿透读模型）</text>
+      <text x="20" y="48" class="card-desc">多维经营看板 · 综合业务报表 · 跨上下文单据穿透视图（项目 → 合同 → 发运/仓储 → 结算 → 往来）· 只读消费各域授权接口</text>
+      <rect x="1136" y="16" width="98" height="22" rx="11" fill="#e2e8f0"/>
+      <text x="1156" y="31" class="badge-text" fill="#475569">只读 · 规划</text>
+    </g>
+  </g>
+
+  <!-- L5 -> L4 虚线箭头 -->
+  <g stroke="#64748b" stroke-width="1.6" stroke-dasharray="5,4" fill="none">
+    <line x1="395" y1="208" x2="395" y2="246" marker-end="url(#arrow-dashed)"/>
+    <line x1="705" y1="208" x2="705" y2="246" marker-end="url(#arrow-dashed)"/>
+    <line x1="1015" y1="208" x2="1015" y2="246" marker-end="url(#arrow-dashed)"/>
+    <line x1="1335" y1="208" x2="1335" y2="246" marker-end="url(#arrow-dashed)"/>
+  </g>
+
+  <!-- ==================== L4 业财结算与资金域 ==================== -->
+  <g transform="translate(48, 248)">
+    <rect x="0" y="0" width="1504" height="122" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.4"/>
+    <rect x="10" y="10" width="212" height="102" rx="8" fill="#059669"/>
+    <text x="24" y="45" class="layer-title">L4 业财结算与资金域</text>
+    <text x="24" y="68" class="layer-sub">supply-chain/settlement</text>
+    <text x="24" y="86" class="layer-sub">+ finance-service（建议平级）</text>
+
+    <!-- settlement -->
+    <g transform="translate(238, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="202" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+      <text x="12" y="24" class="card-title">settlement · 合同结算</text>
+      <text x="12" y="40" class="card-meta">supply-chain / settlement_</text>
+      <text x="12" y="59" class="card-desc">结算单 · 总览复核 · 费用税差</text>
+      <text x="12" y="76" class="card-desc">计息违约 · 贴息 · 出仓与收付</text>
+      <rect x="116" y="78" width="76" height="16" rx="8" fill="#d1fae5"/>
+      <text x="125" y="90" class="badge-text" fill="#065f46">支撑 · 已确认</text>
+    </g>
+
+    <!-- fee -->
+    <g transform="translate(450, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="198" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">fee · 费用管理</text>
+      <text x="12" y="40" class="card-meta">finance-service / fee_</text>
+      <text x="12" y="59" class="card-desc">费用类型配置 · 费用单明细</text>
+      <text x="12" y="76" class="card-desc">费用分摊策略与分摊结果</text>
+      <rect x="124" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="133" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+
+    <!-- invoice -->
+    <g transform="translate(658, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="202" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">invoice · 发票税务</text>
+      <text x="12" y="40" class="card-meta">finance-service / inv_</text>
+      <text x="12" y="59" class="card-desc">进销项与物理发票 · 税控开票</text>
+      <text x="12" y="76" class="card-desc">货票对应 · 收入成本使用明细</text>
+      <rect x="128" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="137" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+
+    <!-- ledger -->
+    <g transform="translate(870, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="202" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">ledger · 往来台账</text>
+      <text x="12" y="40" class="card-meta">finance-service / ledger_</text>
+      <text x="12" y="59" class="card-desc">应收应付 / 实收付 · 核销冲抵</text>
+      <text x="12" y="76" class="card-desc">往来余额 · 日结任务 · 逾期风控</text>
+      <rect x="128" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="137" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+
+    <!-- payment -->
+    <g transform="translate(1082, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="202" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">payment · 支付与融资</text>
+      <text x="12" y="40" class="card-meta">finance-service / pay_</text>
+      <text x="12" y="59" class="card-desc">付款申请 · 实付记录 · 登记</text>
+      <text x="12" y="76" class="card-desc">承兑票据 · 票据占用 · 信用证</text>
+      <rect x="128" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="137" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+
+    <!-- costing -->
+    <g transform="translate(1294, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="198" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">costing · 成本与收入</text>
+      <text x="12" y="40" class="card-meta">finance-service / cost_</text>
+      <text x="12" y="59" class="card-desc">成本定义/单据/调整/聚合</text>
+      <text x="12" y="76" class="card-desc">收入确认/调整 · 凭证标识</text>
+      <rect x="124" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="133" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+  </g>
+
+  <!-- L4 -> L3 实线依赖箭头 -->
+  <g stroke="#475569" stroke-width="1.8" fill="none">
+    <line x1="415" y1="370" x2="415" y2="404" marker-end="url(#arrow-solid)"/>
+    <line x1="680" y1="370" x2="680" y2="404" marker-end="url(#arrow-solid)"/>
+    <line x1="940" y1="370" x2="940" y2="404" marker-end="url(#arrow-solid)"/>
+    <line x1="1200" y1="370" x2="1200" y2="404" marker-end="url(#arrow-solid)"/>
+  </g>
+
+  <!-- ==================== L3 履约执行与实物域 ==================== -->
+  <g transform="translate(48, 406)">
+    <rect x="0" y="0" width="1504" height="122" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <rect x="10" y="10" width="212" height="102" rx="8" fill="#1d4ed8"/>
+    <text x="24" y="48" class="layer-title">L3 履约执行与实物域</text>
+    <text x="24" y="72" class="layer-sub">supply-chain-service</text>
+
+    <!-- shipping -->
+    <g transform="translate(238, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="246" height="98" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="12" y="24" class="card-title">shipping · 货运与发运</text>
+      <text x="12" y="40" class="card-meta">supply-chain / shipping_</text>
+      <text x="12" y="59" class="card-desc">到/发货通知 · 第三方发货 · 到单进程</text>
+      <text x="12" y="76" class="card-desc">订舱与柜型 · 装柜 · 提单 · 在途物流</text>
+      <rect x="172" y="78" width="64" height="16" rx="8" fill="#dbeafe"/>
+      <text x="181" y="90" class="badge-text" fill="#1e40af">核心 · 规划</text>
+    </g>
+
+    <!-- warehousing -->
+    <g transform="translate(494, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="244" height="98" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="12" y="24" class="card-title">warehousing · 仓储与签收</text>
+      <text x="12" y="40" class="card-meta">supply-chain / warehousing_</text>
+      <text x="12" y="59" class="card-desc">入/出仓通知（含退货）· 仓库回单</text>
+      <text x="12" y="76" class="card-desc">回单调整 · 出仓子表 · 客户签收单</text>
+      <rect x="170" y="78" width="64" height="16" rx="8" fill="#dbeafe"/>
+      <text x="179" y="90" class="badge-text" fill="#1e40af">核心 · 规划</text>
+    </g>
+
+    <!-- inventory -->
+    <g transform="translate(748, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="246" height="98" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="12" y="24" class="card-title">inventory · 库存核算与规则</text>
+      <text x="12" y="40" class="card-meta">supply-chain / inventory_</text>
+      <text x="12" y="59" class="card-desc">库存余额 · 时点库存 · 调拨/盘点/分拆</text>
+      <text x="12" y="76" class="card-desc">预拣配与规则 · 可售清单与分配结果</text>
+      <rect x="172" y="78" width="64" height="16" rx="8" fill="#dbeafe"/>
+      <text x="181" y="90" class="badge-text" fill="#1e40af">核心 · 规划</text>
+    </g>
+
+    <!-- customs -->
+    <g transform="translate(1004, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="238" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">customs · 口岸关务</text>
+      <text x="12" y="40" class="card-meta">supply-chain / customs_</text>
+      <text x="12" y="59" class="card-desc">出口报关单 · 报关明细</text>
+      <text x="12" y="76" class="card-desc">报关商品明细与口岸单证</text>
+      <rect x="164" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="173" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+
+    <!-- machining -->
+    <g transform="translate(1252, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="240" height="98" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="12" y="24" class="card-title">machining · 流通/委外加工</text>
+      <text x="12" y="40" class="card-meta">supply-chain / machining_</text>
+      <text x="12" y="59" class="card-desc">加工计划 · 加工通知 · 领料计划</text>
+      <text x="12" y="76" class="card-desc">加工工序 · 工序完工单与汇总</text>
+      <rect x="166" y="78" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="175" y="90" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+  </g>
+
+  <!-- L3 -> L2 实线依赖箭头 -->
+  <g stroke="#475569" stroke-width="1.8" fill="none">
+    <line x1="480" y1="528" x2="480" y2="562" marker-end="url(#arrow-solid)"/>
+    <line x1="900" y1="528" x2="900" y2="562" marker-end="url(#arrow-solid)"/>
+    <line x1="1300" y1="528" x2="1300" y2="562" marker-end="url(#arrow-solid)"/>
+  </g>
+
+  <!-- ==================== L2 交易签约域 ==================== -->
+  <g transform="translate(48, 564)">
+    <rect x="0" y="0" width="1504" height="118" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <rect x="10" y="10" width="212" height="98" rx="8" fill="#1e40af"/>
+    <text x="24" y="46" class="layer-title">L2 交易签约域</text>
+    <text x="24" y="70" class="layer-sub">supply-chain-service</text>
+
+    <!-- order -->
+    <g transform="translate(238, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="368" height="94" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="14" y="25" class="card-title">order · 交易订单与询报价</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/order · order_</text>
+      <text x="14" y="63" class="card-desc">报价组成与确认 · 交易订单 · 配送 / 保险 / 开票 / 付款 / 费用</text>
+      <rect x="294" y="72" width="64" height="16" rx="8" fill="#dbeafe"/>
+      <text x="303" y="84" class="badge-text" fill="#1e40af">核心 · 规划</text>
+    </g>
+
+    <!-- contract -->
+    <g transform="translate(618, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="510" height="94" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="14" y="25" class="card-title">contract · 合同域（20 表 · 三聚合）</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/contract · con_（con_pur_ / con_sale_ / con_logistics_）</text>
+      <text x="14" y="63" class="card-desc">采购合同（关税消费税/代理费）· 销售合同（收货人）· 物流运输合同（路线/船舶/计费/投保）· 交付计划</text>
+      <rect x="410" y="72" width="88" height="16" rx="8" fill="#bfdbfe"/>
+      <text x="419" y="84" class="badge-text" fill="#1e3a8a">核心 · 已确认</text>
+    </g>
+
+    <!-- trace -->
+    <g transform="translate(1140, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="352" height="94" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="14" y="25" class="card-title">trace · 供应链关系</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/trace · trace_</text>
+      <text x="14" y="63" class="card-desc">供应链上下游关系图谱与明细追溯</text>
+      <rect x="278" y="72" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="287" y="84" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+  </g>
+
+  <!-- L2 -> L1 实线依赖箭头 -->
+  <g stroke="#475569" stroke-width="1.8" fill="none">
+    <line x1="480" y1="682" x2="480" y2="714" marker-end="url(#arrow-solid)"/>
+    <line x1="900" y1="682" x2="900" y2="714" marker-end="url(#arrow-solid)"/>
+    <line x1="1300" y1="682" x2="1300" y2="714" marker-end="url(#arrow-solid)"/>
+  </g>
+
+  <!-- ==================== L1 事前规划与风控域 ==================== -->
+  <g transform="translate(48, 716)">
+    <rect x="0" y="0" width="1504" height="110" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+    <rect x="10" y="10" width="212" height="90" rx="8" fill="#2563eb"/>
+    <text x="24" y="44" class="layer-title">L1 事前规划与风控域</text>
+    <text x="24" y="68" class="layer-sub">supply-chain-service</text>
+
+    <!-- agreement -->
+    <g transform="translate(238, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="406" height="86" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.2"/>
+      <text x="14" y="25" class="card-title">agreement · 协议域（官方样板）</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/agreement · agr_</text>
+      <text x="14" y="62" class="card-desc">采购 / 销售 / 三方框架协议 · 结算方式 · 条款模板</text>
+      <rect x="316" y="64" width="78" height="16" rx="8" fill="#bfdbfe"/>
+      <text x="326" y="76" class="badge-text" fill="#1e3a8a">核心 · 已建</text>
+    </g>
+
+    <!-- project -->
+    <g transform="translate(656, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="414" height="86" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+      <text x="14" y="25" class="card-title">project · 项目域（5 表）</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/project · prj_</text>
+      <text x="14" y="62" class="card-desc">以销定购 / 以购定销 / 统购分销 · 父子项目 · 采销规划明细</text>
+      <rect x="320" y="64" width="82" height="16" rx="8" fill="#dbeafe"/>
+      <text x="329" y="76" class="badge-text" fill="#1e40af">核心 · 已设计</text>
+    </g>
+
+    <!-- quota -->
+    <g transform="translate(1082, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="410" height="86" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+      <text x="14" y="25" class="card-title">quota · 统一额度中心</text>
+      <text x="14" y="42" class="card-meta">supply-chain-service/quota · quota_</text>
+      <text x="14" y="62" class="card-desc">额度定义 · 余额 · 预占用 / 正式占用 · 客户信用申请</text>
+      <rect x="334" y="64" width="64" height="16" rx="8" fill="#ecfdf5"/>
+      <text x="343" y="76" class="badge-text" fill="#047857">支撑 · 规划</text>
+    </g>
+  </g>
+
+  <!-- L1 -> L0 实线依赖箭头 -->
+  <g stroke="#475569" stroke-width="1.8" fill="none">
+    <line x1="480" y1="826" x2="480" y2="854" marker-end="url(#arrow-solid)"/>
+    <line x1="895" y1="826" x2="895" y2="854" marker-end="url(#arrow-solid)"/>
+  </g>
+
+  <!-- ==================== L0 平台支撑与主数据底座 ==================== -->
+  <g transform="translate(48, 856)">
+    <!-- 平台与主数据主框 -->
+    <rect x="0" y="0" width="1106" height="96" rx="12" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.4"/>
+    <rect x="10" y="10" width="212" height="76" rx="8" fill="#6d28d9"/>
+    <text x="22" y="42" class="layer-title">L0 平台与主数据底座</text>
+    <text x="22" y="64" class="layer-sub">通用子域 · OHS / PL</text>
+
+    <g transform="translate(238, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="424" height="72" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+      <text x="14" y="26" class="card-title">platform-service · 平台通用服务</text>
+      <text x="14" y="48" class="card-desc">身份认证 · 租户 · 统一权限 · 编码 · 工作流 · 打印 · 导入导出 · 在线监控</text>
+    </g>
+
+    <g transform="translate(674, 12)" filter="url(#shadow)">
+      <rect x="0" y="0" width="420" height="72" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+      <text x="14" y="26" class="card-title">master-data-service · 主数据服务</text>
+      <text x="14" y="48" class="card-desc">客商 · 商品 · 计量单位 · 仓库 · 组织树 · 岗位人员 · 核算组</text>
+    </g>
+
+    <!-- 右侧独立隔离域 -->
+    <g transform="translate(1134, 0)">
+      <rect x="0" y="0" width="370" height="96" rx="12" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4" stroke-dasharray="6,4"/>
+      <text x="18" y="22" class="note-text" style="font-weight:700;fill:#475569;">隔离域 / 独立限界上下文</text>
+      <rect x="14" y="32" width="342" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>
+      <text x="28" y="54" class="card-title" style="font-size:13px;">bulk-warehousing-service · 大宗仓储</text>
+      <text x="28" y="72" class="note-text">与 supply-chain 互不依赖，仅共同引用主数据</text>
+    </g>
+  </g>
+
+  <!-- 页脚 -->
+  <text x="48" y="969" class="note-text">说明：所有跨上下文协作均经公开 API 或可靠领域事件完成，严禁跨模块直读物理表与循环依赖；所有子域均装配于 monolith-app 模块化单体，不代表拆分为独立微服务进程。</text>
+</svg>
