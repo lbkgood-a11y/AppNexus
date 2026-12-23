@@ -8,20 +8,19 @@ import type { InboundWorkbenchApi, SiteCommandAction, SiteCommandStatus } from "
 /** 触发及刷新车次设备回执。每次重试使用原 UUID，不作为已执行确认。 */
 const props=defineProps<{taskId:string;status:string;can:(permission:string)=>boolean;
   api:Pick<InboundWorkbenchApi,"siteCommand"|"siteCommandStatus">;errorText:(cause:unknown)=>string}>();
-const {locale}=useI18n();
-const text=(zh:string,en:string)=>locale.value.startsWith("zh")?zh:en;
+const { t } = useI18n();
 const actions=[
-  {key:"gate",operation:"BulkInboundTask.raise_site_gate",zh:"抬杆",en:"Raise gate"},
-  {key:"call",operation:"BulkInboundTask.call_site_number",zh:"叫号",en:"Call number"},
-  {key:"print",operation:"BulkInboundTask.print_site_ticket",zh:"打印作业票",en:"Print task slip"}
+  {key:"gate",operation:"BulkInboundTask.raise_site_gate",labelKey:"inboundExecution.site.raiseGate"},
+  {key:"call",operation:"BulkInboundTask.call_site_number",labelKey:"inboundExecution.site.callNumber"},
+  {key:"print",operation:"BulkInboundTask.print_site_ticket",labelKey:"inboundExecution.site.printTicket"}
 ] as const;
 const visible=computed(()=>actions.filter(action=>props.can(action.operation)));
 const active=computed(()=>["ARRIVED","WORKING","READY_TO_RECEIVE"].includes(props.status));
 type Attempt={id:string;status?:SiteCommandStatus;busy:boolean;error:string};
 const attempts=ref<Partial<Record<SiteCommandAction,Attempt>>>({});
 const labels=computed<Record<SiteCommandStatus["state"],string>>(()=>({
-  PENDING:text("等待回执","Awaiting acknowledgement"),SUCCEEDED:text("设备执行成功","Device reported success"),
-  FAILED:text("设备执行失败","Device reported failure"),TIMED_OUT:text("等待回执超时","Acknowledgement timed out")
+  PENDING:t("inboundExecution.site.statePending"),SUCCEEDED:t("inboundExecution.site.stateSucceeded"),
+  FAILED:t("inboundExecution.site.stateFailed"),TIMED_OUT:t("inboundExecution.site.stateTimedOut")
 }));
 let revision=0;
 const timers=new Map<SiteCommandAction,ReturnType<typeof setTimeout>>();
@@ -68,8 +67,8 @@ async function send(action:typeof actions[number]){
   const retry=previous?.status?.state==="TIMED_OUT";
   const unresolved=previous&&!previous.status;
   if(action.key==="gate"&&!retry&&!unresolved) {
-    const confirmed=await ElMessageBox.confirm(text("确认向当前车次发出抬杆指令？","Send a raise-gate command for the selected task?"),
-      text("抬杆确认","Confirm gate command"),{type:"warning"}).then(()=>true,()=>false);
+    const confirmed=await ElMessageBox.confirm(t("inboundExecution.site.confirmGatePrompt"),
+      t("inboundExecution.site.confirmGateTitle"),{type:"warning"}).then(()=>true,()=>false);
     if(!confirmed||revision!==generation||!active.value)return;
   }
   if(attempts.value[action.key]?.busy||attempts.value[action.key]?.status?.state==="PENDING")return;
@@ -91,18 +90,18 @@ async function send(action:typeof actions[number]){
 </script>
 
 <template>
-  <section v-if="visible.length" :aria-label="text('现场操作与回执','Site commands and acknowledgements')" class="flex min-w-0 flex-col gap-2">
-    <h2>{{ text("现场操作与回执","Site commands and acknowledgements") }}</h2>
+  <section v-if="visible.length" :aria-label="t('inboundExecution.site.commandsTitle')" class="flex min-w-0 flex-col gap-2">
+    <h2>{{ t("inboundExecution.site.commandsTitle") }}</h2>
     <div v-for="action in visible" :key="action.key" class="flex flex-col gap-2">
       <el-button v-operation="action.operation" :loading="attempts[action.key]?.busy" :disabled="!active || attempts[action.key]?.status?.state==='PENDING'"
         @click="send(action)">
-        {{ (action.zh && text(action.zh,action.en)) + (attempts[action.key]?.status?.state==='TIMED_OUT' ? text(' · 重试',' · Retry') : '') }}
+        {{ t(action.labelKey) + (attempts[action.key]?.status?.state==='TIMED_OUT' ? t('inboundExecution.site.retrySuffix') : '') }}
       </el-button>
       <div v-if="attempts[action.key]?.status" class="flex flex-wrap gap-2" role="status">
         <el-tag :type="attempts[action.key]?.status?.state==='SUCCEEDED'?'success':'info'">
           {{ labels[attempts[action.key]!.status!.state] }}
         </el-tag>
-        <el-tag v-if="attempts[action.key]?.status?.simulated" type="warning">{{ text("模拟回执","Simulated acknowledgement") }}</el-tag>
+        <el-tag v-if="attempts[action.key]?.status?.simulated" type="warning">{{ t("inboundExecution.site.simulatedAck") }}</el-tag>
       </div>
       <FloatingError :title="attempts[action.key]?.error" />
     </div>

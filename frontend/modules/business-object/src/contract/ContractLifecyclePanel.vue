@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { VxeTable, VxeColumn, InfoHint } from '@appnexus/ui';
+import { VxeTable, VxeColumn, InfoHint, localizedText } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
 import { declaredOutcomes } from '../declaredOutcomes';
 import type { Descriptor } from '../index';
@@ -20,7 +20,7 @@ const lifecycleRows = computed(() => {
   const query = lifecycleQuery.value.trim().toLowerCase();
   return transitions.value.map(row => {
     const operation = operations.get(row.operation);
-    const label = locale.value.startsWith('zh') ? operation?.nameZh : operation?.nameEn;
+    const label = localizedText(locale.value, operation?.nameZh, operation?.nameEn);
     return { ...row, label };
   }).filter(row => !query || [row.label, row.operation, row.reference, row.result,
     row.state === '—' ? guide('stateMissing') : row.state

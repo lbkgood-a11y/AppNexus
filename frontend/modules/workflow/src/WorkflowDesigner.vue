@@ -9,7 +9,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { businessModel, businessContractIssues } from './businessConfiguration';
 import { AppIcon } from "@appnexus/icons";
 import { workflowNodeIcons } from "./nodeIcons";
-import { ManagedDialog, PageHeader } from "@appnexus/ui";
+import { localizedText, ManagedDialog, PageHeader } from "@appnexus/ui";
 import { layoutGraph, WORKFLOW_NODE_WIDTH, WORKFLOW_NODE_HEIGHT } from "./layout";
 import { connectionError } from "./graphEditing";
 import { canonicalWorkflowModel, resolveDesignerStatus } from "./publishState";
@@ -129,7 +129,7 @@ async function loadConfiguration() {
     catalog.value = await props.api.configuration();
     if(!props.definition&&typeof route.query.objectType==='string'&&typeof route.query.entryCapability==='string'){
       const entry=catalog.value.documents.find(d=>d.profile.objectType===route.query.objectType&&d.capability===route.query.entryCapability);
-      if(entry)model.value=businessModel(entry.capability,entry.profile,{title:locale.value.startsWith('zh')?entry.profile.nameZh:entry.profile.nameEn,start:t('workflow.kinds.START'),review:t('workflow.kinds.REVIEW'),end:t('workflow.kinds.END')});
+      if(entry)model.value=businessModel(entry.capability,entry.profile,{title:localizedText(locale.value,entry.profile.nameZh,entry.profile.nameEn),start:t('workflow.kinds.START'),review:t('workflow.kinds.REVIEW'),end:t('workflow.kinds.END')});
     }
     if (
       (model.value.entryCapability &&

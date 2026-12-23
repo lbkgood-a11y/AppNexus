@@ -2,7 +2,7 @@
 import {conditionDimensions,type DataConditionOptions} from "./index";
 /** 多根节点包含独立弹框，应用壳的 class 等属性仅传给主工作区，确保全局页面边距及高度链生效。 */
 defineOptions({ inheritAttrs: false });
-import { reportError, setErrorFeedback } from "@appnexus/ui";
+import { isZhLocale, localizedText, reportError, setErrorFeedback } from "@appnexus/ui";
 import { InfoHint } from "@appnexus/ui";
 import {h,computed,onMounted,onBeforeUnmount,ref,watch} from "vue";
 import {ElButton,ElMessage,ElMessageBox} from "element-plus";
@@ -64,7 +64,7 @@ async function canLeave(){return !saving.value&&(await roleUsersEditor.value?.ca
 defineExpose({canLeave});
 const {t,locale,te}=useI18n();
 /** 已知资源显示业务名称，未知资源保留稳定标识，不猜测领域含义。 */
-function resourceLabel(resource:string){const declared=declarations.value.flatMap(d=>d.resources).find(r=>r.resource===resource);if(declared)return locale.value.startsWith('zh')?declared.nameZh:declared.nameEn;const key='authorizationCenter.resourceNames.'+resource.replaceAll('.','_');return te(key)?t(key):resource;}const roles=ref<RoleItem[]>([]),permissions=ref<PermissionItem[]>([]),metadata=ref<ScopeSupport[]>([]),organizations=ref<AuthorizationOption[]>([]);const roleId=ref(""),selected=ref<string[]>([]),policies=ref<Record<string,DataPolicy>>({}),version=ref(0),reason=ref(""),loading=ref(false),saving=ref(false),error=ref("");
+function resourceLabel(resource:string){const declared=declarations.value.flatMap(d=>d.resources).find(r=>r.resource===resource);if(declared)return localizedText(locale.value,declared.nameZh,declared.nameEn);const key='authorizationCenter.resourceNames.'+resource.replaceAll('.','_');return te(key)?t(key):resource;}const roles=ref<RoleItem[]>([]),permissions=ref<PermissionItem[]>([]),metadata=ref<ScopeSupport[]>([]),organizations=ref<AuthorizationOption[]>([]);const roleId=ref(""),selected=ref<string[]>([]),policies=ref<Record<string,DataPolicy>>({}),version=ref(0),reason=ref(""),loading=ref(false),saving=ref(false),error=ref("");
 const objectScopes = ref<Record<string, ObjectScope>>({});
 function canSetObjectScope(resource: string) {
   return declarations.value.some(object => object.scope === "TENANT" && object.resources[0]?.resource === resource);
@@ -121,7 +121,7 @@ async function removeInvalidPermissions(){
 }
 const grouped=computed(()=>Object.entries(permissions.value.filter(item=>(editorTab.value!=="data"||(selected.value.includes(item.id)&&supports(item.id).length>0))&&(!onlySelected.value||selected.value.includes(item.id))&&(!query.value.trim()||[label(item),item.code,item.resource].some(value=>value.toLowerCase().includes(query.value.trim().toLowerCase())))).reduce<Record<string,PermissionItem[]>>((all,item)=>{(all[item.resource]??=[]).push(item);return all;},{})));
 /** 菜单与资源视图编辑同一权限草稿，搜索与仅已选过滤作用于两种视图。 */
-const menuTree=computed(()=>menuPermissionTree(menus.value,grouped.value.flatMap(([,items])=>items),locale.value.startsWith('zh'),t('authorizationCenter.unlinkedPermissions')));
+const menuTree=computed(()=>menuPermissionTree(menus.value,grouped.value.flatMap(([,items])=>items),isZhLocale(locale.value),t('authorizationCenter.unlinkedPermissions')));
 function toggleMenu(ids:string[],enabled:boolean){ids.forEach(id=>toggle(id,enabled));}
 /** 稳定比较完整草稿；字段顺序和组织选择顺序不构成授权变化。 */
 function snapshot(){return JSON.stringify({ids:[...selected.value].sort(),objectScopes:Object.entries(objectScopes.value).sort(([left],[right])=>left.localeCompare(right)),fields:[...fieldPolicies.value].sort((a,b)=>(a.resource+a.field).localeCompare(b.resource+b.field)),policies:Object.values(policies.value).map(item=>({...item,organizationIds:[...item.organizationIds].sort()})).sort((a,b)=>a.permissionId.localeCompare(b.permissionId))});}
@@ -140,7 +140,7 @@ const incompleteCount = computed(() => selected.value.filter(id => {
 function toggleGroup(items:PermissionItem[],enabled:boolean){items.filter(item=>item.enabled).forEach(item=>toggle(item.id,enabled));}
 async function confirmDiscard(){if(!changed.value&&!reason.value.trim())return true;try{await ElMessageBox.confirm(t("authorizationCenter.discard"),t("authorizationCenter.title"),{confirmButtonText:t("authorizationCenter.discardAction"),cancelButtonText:t("organization.cancel"),type:"warning"});return true;}catch{return false;}}
 async function selectRole(id:string){if(saving.value||id===roleId.value||!(await memberEditor.value?.canLeave()??true)||!(await roleUsersEditor.value?.canLeave()??true)||!(await confirmDiscard()))return;roleId.value=id;if(!props.memberDataOnly)await loadAssignment();}
-function supports(id:string){return metadata.value.filter(item=>item.permissionId===id)}function label(item:PermissionItem){return locale.value.startsWith("zh")?item.nameZh:item.nameEn}
+function supports(id:string){return metadata.value.filter(item=>item.permissionId===id)}function label(item:PermissionItem){return localizedText(locale.value,item.nameZh,item.nameEn)}
 function toggle(id:string,enabled:boolean){if(enabled){if(!selected.value.includes(id))selected.value.push(id);}else{selected.value=selected.value.filter(value=>value!==id);delete policies.value[id];}}
 function scopeChanged(permissionId:string,choice:ScopeChoice){
  const type=persistedScope(choice),support=supports(permissionId).find(item=>item.scopeType===type);if(!support)return;

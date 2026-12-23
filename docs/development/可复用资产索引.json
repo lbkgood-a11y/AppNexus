@@ -194,6 +194,22 @@
       "summary": ""
     },
     {
+      "name": "isZhLocale",
+      "package": "@appnexus/ui",
+      "importPath": "@appnexus/ui",
+      "kind": "ui-helper",
+      "source": "frontend/infra/ui/src/locale",
+      "summary": ""
+    },
+    {
+      "name": "localizedText",
+      "package": "@appnexus/ui",
+      "importPath": "@appnexus/ui",
+      "kind": "ui-helper",
+      "source": "frontend/infra/ui/src/locale",
+      "summary": ""
+    },
+    {
       "name": "presentLoadError",
       "package": "@appnexus/ui",
       "importPath": "@appnexus/ui",
@@ -365,6 +381,13 @@
     },
     {
       "package": "@appnexus/configuration",
+      "importPath": "@appnexus/configuration/error-messages",
+      "kind": "business-component",
+      "source": "frontend/modules/configuration/src/ErrorMessageManagement.vue",
+      "summary": "同一版本的简体中文与英文纯文本。"
+    },
+    {
+      "package": "@appnexus/configuration",
       "importPath": "@appnexus/configuration/feature-catalog",
       "kind": "business-component",
       "source": "frontend/modules/configuration/src/FeatureCatalog.vue",
@@ -376,6 +399,20 @@
       "kind": "business-component",
       "source": "frontend/modules/configuration/src/MenuManagement.vue",
       "summary": "菜单页只组合公共树表模板和 Element Plus；树编辑不需要新增自定义交互组件。"
+    },
+    {
+      "package": "@appnexus/configuration",
+      "importPath": "@appnexus/configuration/scheduled-catalog",
+      "kind": "business-component",
+      "source": "frontend/modules/configuration/src/ScheduledCatalogManagement.vue",
+      "summary": "目录的新建配置，目标编码须实际接通执行器。"
+    },
+    {
+      "package": "@appnexus/configuration",
+      "importPath": "@appnexus/configuration/scheduled-tasks",
+      "kind": "business-component",
+      "source": "frontend/modules/configuration/src/ScheduledTaskManagement.vue",
+      "summary": "UTC 分钟锚点及固定间隔。间隔为 0 时只自动执行一次。"
     },
     {
       "package": "@appnexus/identity",
@@ -579,6 +616,13 @@
       "kind": "business-component",
       "source": "frontend/modules/warehousing/src/InboundTaskWorkspace.vue",
       "summary": "台账仅消费服务端已授权的作业字段。关联单号通过详情权限获取。"
+    },
+    {
+      "package": "@appnexus/warehousing",
+      "importPath": "@appnexus/warehousing/inbound-templates",
+      "kind": "business-component",
+      "source": "frontend/modules/warehousing/src/InboundTemplateManagement.vue",
+      "summary": "入库品类模板配置策略。"
     },
     {
       "package": "@appnexus/warehousing",

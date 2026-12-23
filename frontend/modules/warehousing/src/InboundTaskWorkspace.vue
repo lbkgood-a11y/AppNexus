@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { BusinessWorkspace, FloatingError, ManagementTable, PageHeader, RecordAuditDetails, TabbedDetailTemplate,
+import { BusinessWorkspace, FloatingError, isZhLocale, ManagementTable, PageHeader, RecordAuditDetails, TabbedDetailTemplate,
   type ManagementColumn, type RecordAudit } from "@appnexus/ui";
 import type { InboundWorkbenchDetail, WorkbenchStage } from "./inboundWorkbench";
 import { workbenchMessages } from "./inboundWorkbenchMessages";
@@ -36,15 +36,13 @@ type TaskStatus = (typeof taskStatuses)[number];
 
 const props = defineProps<{ api: InboundTaskWorkspaceApi; errorText: (error: unknown) => string }>();
 
-const { locale } = useI18n();
-const zh = computed(() => locale.value.startsWith("zh"));
-const text = (cn: string, en: string) => zh.value ? cn : en;
-const title = computed(() => text("入库作业单", "Inbound tasks"));
+const { locale, t } = useI18n();
+const title = computed(() => t("inboundExecution.tasks.title"));
 const columns = computed<ManagementColumn[]>(() => [
-  { key: "status", prop: "status", label: text("作业状态", "Status"), minWidth: 108 },
-  { key: "number", prop: "number", label: text("作业单号", "Task number"), minWidth: 180 },
-  { key: "stage", prop: "stage", label: text("执行阶段", "Stage"), minWidth: 108 },
-  { key: "arrivedAt", prop: "arrivedAt", label: text("到场时间", "Arrival time"), minWidth: 176 }
+  { key: "status", prop: "status", label: t("inboundExecution.tasks.status"), minWidth: 108 },
+  { key: "number", prop: "number", label: t("inboundExecution.tasks.number"), minWidth: 180 },
+  { key: "stage", prop: "stage", label: t("inboundExecution.tasks.stage"), minWidth: 108 },
+  { key: "arrivedAt", prop: "arrivedAt", label: t("inboundExecution.tasks.arrivedAt"), minWidth: 176 }
 ]);
 const keyword = ref("");
 const statusFilter = ref<TaskStatus>();
@@ -63,7 +61,7 @@ let request = 0;
 /** 作业阶段和状态沿用工作台双语文案。 */
 function state(value?: string | null) {
   if (!value) return "—";
-  const labels: Record<string, string> = workbenchMessages[zh.value ? "zh" : "en"];
+  const labels: Record<string, string> = workbenchMessages[isZhLocale(locale.value) ? "zh" : "en"];
   return labels[value] ?? value;
 }
 
@@ -96,7 +94,7 @@ async function load(filters = applied.value, stack = cursors.value) {
     page.value = { rows: [], nextAfterId: null };
     cursors.value = [];
     applied.value = filters;
-    issue.value = props.errorText(cause) || text("作业单加载失败", "Unable to load inbound tasks");
+    issue.value = props.errorText(cause) || t("inboundExecution.tasks.loadFailed");
   } finally {
     if (generation === request) loading.value = false;
   }
@@ -114,7 +112,7 @@ watch(selection, async (row, _, onCleanup) => {
     const result = await props.api.detail(row.id);
     if (current) detail.value = result;
   } catch (cause) {
-    if (current) detailIssue.value = props.errorText(cause) || text("作业详情加载失败", "Unable to load task details");
+    if (current) detailIssue.value = props.errorText(cause) || t("inboundExecution.tasks.detailLoadFailed");
   } finally {
     if (current) detailLoading.value = false;
   }
@@ -133,23 +131,23 @@ onMounted(() => {
     <BusinessWorkspace v-if="!selection" :title="title">
       <template #search>
         <el-form inline @submit.prevent="load({ number: keyword.trim() || undefined, status: statusFilter || undefined }, [])">
-          <el-form-item :label="text('作业单号', 'Task number')">
+          <el-form-item :label="t('inboundExecution.tasks.number')">
             <el-input v-model="keyword" clearable maxlength="64"
-              :placeholder="text('输入完整作业单号', 'Enter the full task number')" />
+              :placeholder="t('inboundExecution.tasks.numberPlaceholder')" />
           </el-form-item>
-          <el-form-item :label="text('作业状态', 'Status')">
-            <el-select v-model="statusFilter" clearable :placeholder="text('全部状态', 'All statuses')" style="width: 10rem">
+          <el-form-item :label="t('inboundExecution.tasks.status')">
+            <el-select v-model="statusFilter" clearable :placeholder="t('inboundExecution.tasks.allStatuses')" style="width: 10rem">
               <el-option v-for="status in taskStatuses" :key="status" :label="state(status)" :value="status" />
             </el-select>
           </el-form-item>
           <el-button native-type="submit" type="primary" :loading="loading"
-            v-operation="'BulkInboundTask.read_task_list'">{{ text("查询", "Search") }}</el-button>
+            v-operation="'BulkInboundTask.read_task_list'">{{ t("inboundExecution.tasks.search") }}</el-button>
         </el-form>
       </template>
       <template #data>
         <FloatingError :title="issue" />
         <ManagementTable embedded :title="title" :columns="columns" :rows="page.rows" :loading="loading"
-          :empty-text="issue || text('暂无入库作业单', 'No inbound tasks')" @refresh="load()">
+          :empty-text="issue || t('inboundExecution.tasks.empty')" @refresh="load()">
           <template #number="{ row }">
             <el-button v-if="mayReadDetail" link type="primary" v-operation="'BulkInboundTask.read_workbench_detail'"
               @click="selection = row">{{ row.number }}</el-button>
@@ -165,9 +163,9 @@ onMounted(() => {
           <template #pagination>
             <div class="flex gap-2">
               <el-button v-if="cursors.length" :disabled="loading" v-operation="'BulkInboundTask.read_task_list'"
-                @click="load(applied, cursors.slice(0, -1))">{{ text("上一页", "Previous") }}</el-button>
+                @click="load(applied, cursors.slice(0, -1))">{{ t("inboundExecution.tasks.previous") }}</el-button>
               <el-button v-if="page.nextAfterId" :disabled="loading" v-operation="'BulkInboundTask.read_task_list'"
-                @click="load(applied, [...cursors, page.nextAfterId])">{{ text("下一页", "Next") }}</el-button>
+                @click="load(applied, [...cursors, page.nextAfterId])">{{ t("inboundExecution.tasks.next") }}</el-button>
             </div>
           </template>
         </ManagementTable>
@@ -175,7 +173,7 @@ onMounted(() => {
     </BusinessWorkspace>
     <TabbedDetailTemplate v-else master-data system-last>
       <template #header>
-        <PageHeader :back-label='text("返回列表", "Back to list")' @back="selection = undefined" :title="title">
+        <PageHeader :back-label="t('inboundExecution.tasks.backToList')" @back="selection = undefined" :title="title">
           <template #meta>
             <el-tag effect="plain">{{ selection.number }}</el-tag>
             <el-tag v-if="detail" class="app-status-tag" :type="statusType(detail.status)">{{ state(detail.status) }}</el-tag>
@@ -185,44 +183,44 @@ onMounted(() => {
       <template #content>
         <el-card v-loading="detailLoading" shadow="never" class="detail-section">
           <template #header>
-            <div class="detail-section-heading"><h2>{{ text("作业信息", "Task information") }}</h2></div>
+            <div class="detail-section-heading"><h2>{{ t("inboundExecution.tasks.infoTitle") }}</h2></div>
           </template>
           <FloatingError :title="detailIssue" />
-          <p v-if="detailLoading" role="status">{{ text("正在加载作业详情", "Loading task details") }}</p>
+          <p v-if="detailLoading" role="status">{{ t("inboundExecution.tasks.loadingDetail") }}</p>
           <div v-if="detail" class="detail-field-grid">
             <div class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('作业单号', 'Task number') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.number') }}</span>
               <span class="detail-field-value">{{ selection.number }}</span>
             </div>
             <div class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('作业状态', 'Status') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.status') }}</span>
               <span class="detail-field-value"><el-tag class="app-status-tag" :type="statusType(detail.status)">{{ state(detail.status) }}</el-tag></span>
             </div>
             <div class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('到场时间', 'Arrival time') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.arrivedAt') }}</span>
               <span class="detail-field-value">{{ selection.arrivedAt ? new Date(selection.arrivedAt).toLocaleString(locale) : "—" }}</span>
             </div>
             <div class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('执行阶段', 'Stage') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.stage') }}</span>
               <span class="detail-field-value">{{ state(detail.stage) }}</span>
             </div>
             <div v-if="detail.quality.qualityNo" class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('质检单号', 'Quality order') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.qualityOrder') }}</span>
               <span class="detail-field-value">{{ detail.quality.qualityNo }}</span>
             </div>
             <div v-if="detail.metering.meteringNo" class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('计量单号', 'Metering order') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.meteringOrder') }}</span>
               <span class="detail-field-value">{{ detail.metering.meteringNo }}</span>
             </div>
             <div v-if="detail.receipt.receiptNo" class="detail-readonly-field">
-              <span class="detail-field-label">{{ text('入库单号', 'Receipt order') }}</span>
+              <span class="detail-field-label">{{ t('inboundExecution.tasks.receiptOrder') }}</span>
               <span class="detail-field-value">{{ detail.receipt.receiptNo }}</span>
             </div>
           </div>
         </el-card>
       </template>
       <template v-if="detail && selection.audit" #system>
-        <h2 class="detail-section-title">{{ text("系统信息", "System information") }}</h2>
+        <h2 class="detail-section-title">{{ t("inboundExecution.tasks.systemInfo") }}</h2>
         <RecordAuditDetails :audit="selection.audit" inline />
       </template>
     </TabbedDetailTemplate>

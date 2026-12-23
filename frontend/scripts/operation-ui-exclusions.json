@@ -204,15 +204,15 @@
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/error/403.vue\",\"el-button\",\"router.push('/')\",null,null,\"返回首页\"]",
+    "key": "[\"frontend/apps/admin/src/views/error/403.vue\",\"el-button\",\"router.push('/')\",null,null,\"{{ t(\\\"errorPage.backHome\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/error/404.vue\",\"el-button\",\"router.push('/')\",null,null,\"返回首页\"]",
+    "key": "[\"frontend/apps/admin/src/views/error/404.vue\",\"el-button\",\"router.push('/')\",null,null,\"{{ t(\\\"errorPage.backHome\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/error/500.vue\",\"el-button\",\"router.push('/')\",null,null,\"返回首页\"]",
+    "key": "[\"frontend/apps/admin/src/views/error/500.vue\",\"el-button\",\"router.push('/')\",null,null,\"{{ t(\\\"errorPage.backHome\\\") }}\"]",
     "reason": "界面导航、关闭、复制、草稿编辑或公共组件事件委托；无独立业务授权写入"
   },
   {
@@ -1112,15 +1112,11 @@
     "reason": "仅关闭作业任务草稿弹窗，不创建任务。"
   },
   {
-    "key": "[\"frontend/apps/admin/src/views/warehousing/inbound-templates.vue\",\"el-button\",\"dialog=false\",null,null,\"{{ text(\\\"关闭\\\",\\\"Close\\\") }}\"]",
-    "reason": "仅关闭入库模板弹窗，不保存或发布模板。"
-  },
-  {
     "key": "[\"frontend/modules/warehousing/src/InboundDocumentWorkspace.vue\",\"el-button\",\"action = undefined\",null,null,\"{{ label(\\\"取消\\\", \\\"Cancel\\\") }}\"]",
     "reason": "仅清理未提交的单据动作对话框状态。"
   },
   {
-    "key": "[\"frontend/modules/warehousing/src/InboundReceiptLineEditor.vue\",\"el-button\",\"lines.splice(index,1)\",null,null,\"{{ label(\\\"移除\\\", \\\"Remove\\\") }}\"]",
+    "key": "[\"frontend/modules/warehousing/src/InboundReceiptLineEditor.vue\",\"el-button\",\"lines.splice(index,1)\",null,null,\"{{ t(\\\"inboundExecution.receiptLines.remove\\\") }}\"]",
     "reason": "仅移除浏览器中的未提交收货明细输入行，不删除持久记录。"
   },
   {

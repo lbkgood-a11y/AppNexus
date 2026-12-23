@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { VxeTable, VxeColumn, AppPagination, InfoHint } from '@appnexus/ui';
+import { VxeTable, VxeColumn, AppPagination, InfoHint, localizedText } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
 import type { Descriptor, ObjectFieldModel } from '../index';
 
@@ -41,7 +41,7 @@ const pagedRegisteredFields = computed(() =>
 const operationNameMap = computed(() => {
   const map = new Map<string, string>();
   for (const op of props.descriptor.operations) {
-    map.set(op.operationCode, locale.value.startsWith('zh') ? op.nameZh : op.nameEn);
+    map.set(op.operationCode, localizedText(locale.value, op.nameZh, op.nameEn));
   }
   return map;
 });

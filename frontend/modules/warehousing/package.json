@@ -10,6 +10,7 @@
     "./inbound-documents-types": "./src/inboundDocuments.ts",
     "./inbound-workbench-types": "./src/inboundWorkbench.ts",
     "./inbound-tasks": "./src/InboundTaskWorkspace.vue",
+    "./inbound-templates": "./src/InboundTemplateManagement.vue",
     "./flow-types": "./src/flow.ts"
   },
   "dependencies": {

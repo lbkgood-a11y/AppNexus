@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import type { AccountingGroupApi, AccountingGroupSelectableOption } from "./accountingGroup";
 
 /**
@@ -19,10 +20,13 @@ const props = withDefaults(
     modelValue: "",
     departmentId: "",
     disabled: false,
-    placeholder: "请选择核算组",
+    placeholder: "",
     fallbackLabel: ""
   }
 );
+
+const { t } = useI18n();
+const resolvedPlaceholder = computed(() => props.placeholder || t("accountingGroup.select.placeholder"));
 
 const emit = defineEmits<{
   "update:modelValue": [value: string];
@@ -102,7 +106,7 @@ defineExpose({
   <el-select
     v-model="selectedValue"
     :disabled="disabled"
-    :placeholder="placeholder"
+    :placeholder="resolvedPlaceholder"
     :loading="loading"
     filterable
     remote
@@ -119,7 +123,7 @@ defineExpose({
     >
       <span class="ag-opt-row">
         <span>{{ item.code ? `${item.code} ` : "" }}{{ item.path || item.name }}</span>
-        <el-tag v-if="item.departmentDefault" size="small" type="success">默认</el-tag>
+        <el-tag v-if="item.departmentDefault" size="small" type="success">{{ t("accountingGroup.select.defaultTag") }}</el-tag>
       </span>
     </el-option>
   </el-select>

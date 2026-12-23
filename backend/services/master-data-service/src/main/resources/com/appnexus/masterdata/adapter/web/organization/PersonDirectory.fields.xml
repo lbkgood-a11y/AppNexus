@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="PersonDirectory">
+  <!-- 任职人员目录只引用人员主数据的任职候选投影，主表及履历由 Person 所有 -->
+  <field key="id" type="UUID" source="Person.id，PersonnelIdentityMapper.active 读取 md_person.id" />
+  <field key="displayName" type="TEXT" source="Person.name，PersonnelIdentityMapper.active 读取 md_person.name" />
+
+  <view name="outDirectory">
+    <bind path="id" field="id" />
+    <bind path="displayName" field="displayName" />
+  </view>
+
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#persons" operation="list" output="outDirectory" />
+</object>

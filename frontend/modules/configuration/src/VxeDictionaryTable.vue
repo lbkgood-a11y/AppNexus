@@ -13,6 +13,7 @@ import type { DictionaryItem } from "./index";
 import "vxe-table/lib/style.css";
 
 /** 字典页局部试用虚拟表格；保留真实行数据及权限插槽，不承担请求、授权或写入职责。 */
+defineOptions({ inheritAttrs: false });
 const props = defineProps<{
   /** 是否嵌入工作区；默认 false。启用时去除重复边框和留白，全屏仍保留独立表面。 */
   embedded?: boolean;
@@ -88,9 +89,9 @@ watch(locale, value => {
 }, { immediate: true });
 </script>
 <template>
-  <el-dialog v-model="fullscreen" :title="title" fullscreen append-to-body :show-close="false" class="dictionary-fullscreen-dialog"><div ref="fullscreenHost" class="dictionary-fullscreen-host" /></el-dialog>
+  <ManagedDialog v-model="fullscreen" :title="title" default-maximized :maximizable="false" :draggable="false" :resizable="false" :destroy-on-close="false" class="dictionary-fullscreen-dialog"><div ref="fullscreenHost" class="dictionary-fullscreen-host" /></ManagedDialog>
   <Teleport :to="fullscreenHost || 'body'" :disabled="!fullscreen || !fullscreenHost">
-  <section :class="{ 'dictionary-grid-fullscreen': fullscreen, 'is-embedded': embedded && !fullscreen }" class="dictionary-grid" :aria-label="title">
+  <section v-bind="$attrs" :class="{ 'dictionary-grid-fullscreen': fullscreen, 'is-embedded': embedded && !fullscreen }" class="dictionary-grid" :aria-label="title">
     <header class="dictionary-grid-toolbar">
       <div class="dictionary-grid-heading"><h2>{{ title }}</h2><span class="dictionary-grid-count">{{ t('management.totalRecords', { total: rows.length }) }}</span></div>
       <div class="dictionary-grid-actions"><slot name="actions" /><div class="management-table-tools">
@@ -134,8 +135,8 @@ watch(locale, value => {
 </template>
 <style>
 /* 全屏弹窗仅承载同一表格，不产生额外实例或重复请求。 */
-.dictionary-fullscreen-dialog .el-dialog__header{display:none}
-.dictionary-fullscreen-dialog .el-dialog__body{height:100%;padding:0}
+.app-managed-dialog.dictionary-fullscreen-dialog .el-dialog__header{display:none}
+.app-managed-dialog.dictionary-fullscreen-dialog .el-dialog__body{height:100%;padding:0;overflow:hidden}
 .dictionary-fullscreen-host{height:100%;min-height:0}
 </style>
 <style scoped>

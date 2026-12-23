@@ -12,7 +12,7 @@
 - **人 + AI 协作模板与团队 Skill**：开发前先填写 [新功能需求规格卡与 AI 协作模板](新功能需求规格卡与AI协作模板.md)，并按其中的 5 条防作弊红线与 5 分钟真机验收清单把关；支持工作区 Skill 的 AI 助手会自动加载团队共享 Skill [.agents/skills/appnexus-new-feature/SKILL.md](../../.agents/skills/appnexus-new-feature/SKILL.md) 按三阶段流程推进。
 - **唯一官方样板**：
   - **全栈事务单据**：`SupplyAgreement`（`backend/services/supply-chain-service/agreement` + `frontend/modules/supply-chain`）
-  - **后端树形主档**：`AccountingGroup`（`backend/services/master-data-service/.../accountinggroup`；前端国际化与 `http.mutate()` 以 `SupplyAgreement` 为准）
+  - **全栈树形主档**：`AccountingGroup`（`backend/services/master-data-service/.../accountinggroup` + `frontend/modules/master-data/src/accounting-group`）
 
 ---
 

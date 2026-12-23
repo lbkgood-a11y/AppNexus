@@ -6,7 +6,10 @@
     ".": "./src/index.ts",
     "./feature-catalog": "./src/FeatureCatalog.vue",
     "./menu-management": "./src/MenuManagement.vue",
-    "./dictionary-management": "./src/DictionaryManagement.vue"
+    "./dictionary-management": "./src/DictionaryManagement.vue",
+    "./scheduled-tasks": "./src/ScheduledTaskManagement.vue",
+    "./scheduled-catalog": "./src/ScheduledCatalogManagement.vue",
+    "./error-messages": "./src/ErrorMessageManagement.vue"
   },
   "scripts": {
     "build": "vue-tsc --noEmit --skipLibCheck",

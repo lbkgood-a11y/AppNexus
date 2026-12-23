@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';
 import {
   RecordAuditDetails, type RecordAudit, BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
-  VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, setErrorFeedback,
+  VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, isZhLocale, localizedText, setErrorFeedback,
   type ManagementColumn
 } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
@@ -50,7 +50,7 @@ const workflowUpgradeNotice = ref<{ definitionId: string; targetVersion: number 
 const guide = (key: string) => t('businessObject.guide.' + key);
 const tr = (key: string) => t('businessObject.journey.' + key);
 const statusText = (key: string) => t('businessObject.configSummary.' + key);
-const name = (d: Descriptor) => (locale.value.startsWith('zh') ? d.nameZh : d.nameEn);
+const name = (d: Descriptor) => localizedText(locale.value, d.nameZh, d.nameEn);
 const moduleName = (code: string) => formatModuleLabel(code, t, te);
 
 const rows = ref<CatalogRow[]>([]);
@@ -272,7 +272,7 @@ const hasUnsavedWork = computed(() =>
 const directory = computed(() => capabilityDirectory(rows.value.map(r => r.descriptor)));
 const capabilityOperations = computed(() => new Map(
   selected.value?.operations.map(op => [op.operationCode, {
-    id: op.operationId, label: locale.value.startsWith('zh') ? op.nameZh : op.nameEn
+    id: op.operationId, label: localizedText(locale.value, op.nameZh, op.nameEn)
   }])
 ));
 const capabilityRows = computed(() => directory.value
@@ -327,7 +327,7 @@ const readinessRows = computed(() => [...new Set(checks.value.map(check => check
   const state = (code: string) => groupStatus(items.filter(item => item.code === code));
   return {
     operationCode,
-    name: operation ? (locale.value.startsWith('zh') ? operation.nameZh : operation.nameEn) : operationCode,
+    name: operation ? localizedText(locale.value, operation.nameZh, operation.nameEn) : operationCode,
     enabled: state('TYPE_ENABLED'),
     connected: state('PAGE_RELATION'),
     published: state('PUBLISHED_BINDING'),
@@ -543,7 +543,7 @@ function configureOperationBinding(operationCode: string) {
     focusedCapability.value = {
       operation: op.operationId,
       service: (op.interaction.capabilities[0]?.service as 'WORKFLOW' | 'PRINT') ?? 'WORKFLOW',
-      label: locale.value.startsWith('zh') ? op.nameZh : op.nameEn,
+      label: localizedText(locale.value, op.nameZh, op.nameEn),
       bindingIds: new Set(bindings.value.filter(b => b.operationCode === operationCode).map(b => b.id))
     };
   }
@@ -630,7 +630,7 @@ const journey = computed<Journey | undefined>(() => {
   const first = bindings.value[0];
   const flow = first && workflows.value[first.operationCode]?.find(w => w.id === first.definitionId && w.version === first.definitionVersion);
   return {
-    descriptor: d, name: name(d), zh: locale.value.startsWith('zh'), modes: orchestrationModes.value, bindings: bindings.value,
+    descriptor: d, name: name(d), zh: isZhLocale(locale.value), modes: orchestrationModes.value, bindings: bindings.value,
     flowLabel: bindings.value.length > 1 ? t('businessObject.journey.bindings', { count: bindings.value.length })
       : flow ? workflowLabel(first.operationCode, flow) : first?.name ?? '',
     arrival: runtimeEditor.value?.mode ?? 'OFF', arrivalField: runtimeEditor.value?.trigger ?? '', target: runtimeTarget.value,

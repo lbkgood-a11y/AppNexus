@@ -6,8 +6,7 @@ import type { InboundDocumentsApi, ReceiptConversionOption, ReceiptReferences, R
 
 /** 入库明细字段组，复用授权来源和主数据读取并组装原单据命令。 */
 const props = defineProps<{ noticeId?: string; steel: boolean; api: InboundDocumentsApi; errorText: (error: unknown) => string }>();
-const { locale } = useI18n();
-const label = (zh: string, en: string) => locale.value.startsWith("zh") ? zh : en;
+const { t } = useI18n();
 interface Line {
   key: string;
   noticeLineId: string;
@@ -38,17 +37,17 @@ const references = ref<ReceiptReferences>();
 const loading = ref(false);
 const error = ref("");
 const steelFields = [
-  ["lpn", "卷包号", "LPN"], ["heatNo", "炉批号", "Heat number"],
-  ["specification", "规格", "Specification"], ["material", "材质", "Material"],
-  ["theoreticalKg", "理重（kg）", "Theoretical weight (kg)"]
+  ["lpn", "inboundExecution.receiptLines.lpn"], ["heatNo", "inboundExecution.receiptLines.heatNo"],
+  ["specification", "inboundExecution.receiptLines.specification"], ["material", "inboundExecution.receiptLines.material"],
+  ["theoreticalKg", "inboundExecution.receiptLines.theoreticalKg"]
 ] as const;
 let revision = 0;
 
 function failure(cause: unknown) {
   if (cause instanceof Error && cause.message === "INBOUND_RECEIPT_REFERENCES_UNAVAILABLE") {
-    return label("未找到启用的来源仓库或千克单位", "The source warehouse or kilogram unit is unavailable");
+    return t("inboundExecution.receiptLines.referencesUnavailable");
   }
-  return props.errorText(cause) || label("引用资料加载失败", "Unable to load references");
+  return props.errorText(cause) || t("inboundExecution.receiptLines.referencesLoadFailed");
 }
 
 watch(() => props.noticeId, async notice => {
@@ -126,7 +125,7 @@ function changeArea(line: Line) {
 /** 只提交选中的引用及其服务端版本，后端仍复核权限、数量和归属。 */
 function payload(): Record<string, unknown> {
   const current = references.value;
-  const missing = () => new Error(label("请补齐通知行、库位和批次，核对计量单位", "Complete notice line, location, batch and unit"));
+  const missing = () => new Error(t("inboundExecution.receiptLines.incompleteLineError"));
   if (!current || !lines.value.length) throw missing();
   const lpns = new Set<string>();
   const items = lines.value.map(line => {
@@ -144,10 +143,10 @@ function payload(): Record<string, unknown> {
     const { lpn, heatNo, material, specification, theoreticalKg } = line;
     if (![lpn, heatNo, material, specification].every(value => value.trim())
       || !/^\d{1,14}(\.\d{1,4})?$/.test(theoreticalKg) || !/[1-9]/.test(theoreticalKg)) {
-      throw new Error(label("请补齐卷包字段，理重须为正数且最多四位小数", "Complete LPN fields and enter a positive theoretical weight"));
+      throw new Error(t("inboundExecution.receiptLines.incompleteLpnError"));
     }
     const key = lpn.trim().toUpperCase();
-    if (lpns.has(key)) throw new Error(label("卷包号不能重复", "LPN must be unique"));
+    if (lpns.has(key)) throw new Error(t("inboundExecution.receiptLines.duplicateLpnError"));
     lpns.add(key);
     return { ...shared, lpn: lpn.trim(), heatNo: heatNo.trim(), material: material.trim(), specification: specification.trim(), theoreticalKg };
   });
@@ -160,59 +159,59 @@ defineExpose({ payload });
 <template>
   <section v-loading="loading" class="flex min-h-12 flex-col gap-3">
     <FloatingError :title="error" />
-    <el-text v-if="!noticeId" type="info">{{ label("选择作业后加载可用的入库明细资料", "Select a task to load receipt references") }}</el-text>
+    <el-text v-if="!noticeId" type="info">{{ t("inboundExecution.receiptLines.selectTaskHint") }}</el-text>
     <template v-if="references">
-      <el-form-item :label="label('来源仓库', 'Source warehouse')">
+      <el-form-item :label="t('inboundExecution.receiptLines.sourceWarehouse')">
         <el-input :model-value="references.warehouse.label" readonly />
       </el-form-item>
       <el-card v-for="(line, index) in lines" :key="line.key" shadow="never">
         <template v-if="steel" #header>
           <div class="flex items-center justify-between">
-            <span>{{ label("卷包明细", "LPN line") }} {{ index + 1 }}</span>
+            <span>{{ t("inboundExecution.receiptLines.lpnLineTitle") }} {{ index + 1 }}</span>
             <el-button link type="danger" :disabled="lines.length === 1" @click="lines.splice(index,1)">
-              {{ label("移除", "Remove") }}
+              {{ t("inboundExecution.receiptLines.remove") }}
             </el-button>
           </div>
         </template>
         <FloatingError :title="line.error" />
-        <el-form-item :label="label('通知单行', 'Notice line')" required>
+        <el-form-item :label="t('inboundExecution.receiptLines.noticeLine')" required>
           <el-select v-model="line.noticeLineId" filterable @change="changeNoticeLine(line)">
             <el-option v-for="item in references.lines" :key="item.id" :label="item.label" :value="item.id" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="label('库区', 'Area')" required>
+        <el-form-item :label="t('inboundExecution.receiptLines.area')" required>
           <el-select v-model="line.area" value-key="id" filterable remote clearable :remote-method="query => searchStorage(line,'area',query)"
             @visible-change="open => { if (open) void searchStorage(line,'area',''); }" @change="changeArea(line)">
             <el-option v-for="item in line.areas" :key="item.id" :label="item.label" :value="item" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="label('库位', 'Location')" required>
+        <el-form-item :label="t('inboundExecution.receiptLines.location')" required>
           <el-select v-model="line.location" value-key="id" filterable remote clearable :disabled="!line.area"
             :remote-method="query => searchStorage(line,'location',query)"
             @visible-change="open => { if (open) void searchStorage(line,'location',''); }">
             <el-option v-for="item in line.locations" :key="item.id" :label="item.label" :value="item" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="label('库存单位', 'Inventory unit')">
+        <el-form-item :label="t('inboundExecution.receiptLines.inventoryUnit')">
           <el-input :model-value="sourceLine(line)?.unitName" readonly />
         </el-form-item>
-        <el-form-item v-if="needsConversion(line)" :label="label('千克换算规则', 'Kilogram conversion')" required>
+        <el-form-item v-if="needsConversion(line)" :label="t('inboundExecution.receiptLines.kgConversion')" required>
           <el-select v-model="line.conversion" value-key="id"
-            :no-data-text="label('没有可用的千克到库存单位换算规则', 'No conversion from kilograms to the inventory unit')">
+            :no-data-text="t('inboundExecution.receiptLines.noKgConversion')">
             <el-option v-for="item in line.conversions" :key="item.id" :label="item.label" :value="item" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="label('批次号', 'Batch number')" required>
+        <el-form-item :label="t('inboundExecution.receiptLines.batchNo')" required>
           <el-input v-model.trim="line.batchNo" maxlength="64" />
         </el-form-item>
         <template v-if="steel">
-          <el-form-item v-for="[key, zh, en] in steelFields" :key="key" :label="label(zh, en)" required>
+          <el-form-item v-for="[key, labelKey] in steelFields" :key="key" :label="t(labelKey)" required>
             <el-input v-model.trim="line[key]" :maxlength="key === 'theoreticalKg' ? 19 : 64"
               :inputmode="key === 'theoreticalKg' ? 'decimal' : 'text'" />
           </el-form-item>
         </template>
       </el-card>
-      <el-button v-if="steel" v-operation="'BulkWarehouseReceiptOrder.create_steel_draft'" type="primary" plain @click="addLine">{{ label("增加卷包", "Add LPN") }}</el-button>
+      <el-button v-if="steel" v-operation="'BulkWarehouseReceiptOrder.create_steel_draft'" type="primary" plain @click="addLine">{{ t("inboundExecution.receiptLines.addLpn") }}</el-button>
     </template>
   </section>
 </template>

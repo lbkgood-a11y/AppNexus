@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {conditionDimensions,type DataConditionOptions} from "./index";
-import { AppPagination, ManagementTable, type ManagementColumn } from "@appnexus/ui";
+import { AppPagination, localizedText, ManagementTable, type ManagementColumn } from "@appnexus/ui";
 import { setErrorFeedback } from "@appnexus/ui";
 import { FloatingError } from "@appnexus/ui";
 import { InfoHint } from "@appnexus/ui";
@@ -37,7 +37,7 @@ const changed=computed(()=>JSON.stringify(draft.value)!==baseline.value);
 const rolePermissionIds=ref<string[]>([]);
 const availablePermissions=computed(()=>permissions.value.filter(item=>rolePermissionIds.value.includes(item.id)));
 /** 角色当前功能只读展示，成员不能独立增减角色功能。 */
-const permissionExplanation=computed(()=>availablePermissions.value.map(p=>({code:p.code,name:locale.value.startsWith('zh')?p.nameZh:p.nameEn,
+const permissionExplanation=computed(()=>availablePermissions.value.map(p=>({code:p.code,name:localizedText(locale.value,p.nameZh,p.nameEn),
   status:draft.value?.permissionIds.includes(p.id)?t('authorizationCenter.memberGranted'):t('authorizationCenter.memberNotGranted')})));
 const scoped=computed(()=>permissions.value.filter(item=>draft.value?.permissionIds.includes(item.id)&&metadata.value.some(value=>value.permissionId===item.id)));
 const invalid=computed(()=>!ready.value||!draft.value||!changed.value||!reason.value.trim()||(!draft.value.inheritDataScope&&scoped.value.some(item=>{const value=policy(item.id);return incompleteDataPolicy(value,conditionDimensions(declarations.value,value?.resourceType,item.code));})));

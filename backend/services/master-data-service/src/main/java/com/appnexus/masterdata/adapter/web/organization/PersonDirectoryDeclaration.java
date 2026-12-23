@@ -6,16 +6,18 @@ import com.appnexus.platform.configuration.NavigationPages;
 import java.util.*;
 import org.springframework.stereotype.Component;
 
-/** 任职人员目录唯一声明；保留真实权限和接口，字段目录及响应投影共用本对象的数据权限定义。 */
+/** 任职人员目录唯一声明；保留真实权限和接口，字段路由与响应投影统一由 PersonDirectory.fields.xml 声明。 */
 @Component
-public final class PersonDirectoryDeclaration implements BusinessObjects.Provider {
-    /** 目录只引用人员主数据的任职候选投影，主表及履历由 Person 所有。 */
-    private static final ObjectFieldModel MODEL = new ObjectFieldModel(Map.of(
-            "id", new ObjectFieldModel.Field("UUID", "Person.id，PersonnelIdentityMapper.active 读取 md_person.id"),
-            "displayName", new ObjectFieldModel.Field("TEXT", "Person.name，PersonnelIdentityMapper.active 读取 md_person.name")),
-            Map.of("list", new ObjectFieldModel.Access(Set.of("id", "displayName"), Set.of())));
+public final class PersonDirectoryDeclaration implements BusinessObjects.Provider, ObjectFieldRoutes.Provider {
+    private static final ObjectFieldRoutes ROUTES =
+            ObjectFieldRoutes.load(PersonDirectoryDeclaration.class, "PersonDirectory");
+    private static final ObjectFieldModel MODEL = ROUTES.model();
 
+    /** {@inheritDoc} */
     @Override public Optional<ObjectFieldModel> fieldModel() { return Optional.of(MODEL); }
+
+    /** {@inheritDoc} */
+    @Override public ObjectFieldRoutes fieldRoutes() { return ROUTES; }
 
     /** 两个真实入口共用同一读写声明；姓名在输出前按可信主体的字段策略处理。 */
     static List<Map<String,Object>> list(com.appnexus.masterdata.organization.OrganizationStructure domain,
@@ -58,6 +60,6 @@ public final class PersonDirectoryDeclaration implements BusinessObjects.Provide
         var interaction=new InteractionContract(id,1,"PersonDirectory",code,zh,en,InteractionContract.Trigger.USER_ACTION,List.of());
         var views=pages.stream().map(key->{var page=Objects.requireNonNull(NavigationPages.find(key));return new PageOperation(key,page.path(),page.titleZh(),page.titleEn(),method,path);}).toList();
         // 同一业务操作的页面别名使用页面键区分，避免与主操作标识重复。
-  return new Operation(code,zh,en,permission,id,views.getFirst(),views.stream().skip(1).map(view->new OperationAlias(id+"@"+view.pageKey(),view)).toList(),interaction);
+        return new Operation(code,zh,en,permission,id,views.getFirst(),views.stream().skip(1).map(view->new OperationAlias(id+"@"+view.pageKey(),view)).toList(),interaction);
     }
 }

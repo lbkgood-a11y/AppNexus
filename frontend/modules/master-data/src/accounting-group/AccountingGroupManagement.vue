@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import { AppIcon } from "@appnexus/icons";
 import {
@@ -32,6 +33,8 @@ const props = defineProps<{
   api: AccountingGroupApi;
   errorText: (error: unknown) => string;
 }>();
+
+const { t, locale } = useI18n();
 
 const activeTab = ref<"tree" | "departments">("tree");
 const loading = ref(false);
@@ -75,14 +78,14 @@ const assignOpen = ref(false);
 const allDepartments = ref<AccountingGroupOrganizationOption[]>([]);
 const draftAssignments = ref<AccountingGroupDepartmentAssignment[]>([]);
 
-const editorRules: FormRules = {
+const editorRules = computed<FormRules>(() => ({
   code: [
-    { required: true, message: "请输入核算组编码", trigger: "blur" },
-    { pattern: /^[A-Za-z0-9._-]{1,64}$/, message: "编码仅允许 1-64 位字母、数字、点、下划线或短横线", trigger: "blur" }
+    { required: true, message: t("accountingGroup.editor.codeRequired"), trigger: "blur" },
+    { pattern: /^[A-Za-z0-9._-]{1,64}$/, message: t("accountingGroup.editor.codePattern"), trigger: "blur" }
   ],
-  name: [{ required: true, whitespace: true, message: "请输入核算组名称", trigger: "blur" }],
-  organizationId: [{ required: true, message: "请选择所属组织", trigger: "change" }]
-};
+  name: [{ required: true, whitespace: true, message: t("accountingGroup.editor.nameRequired"), trigger: "blur" }],
+  organizationId: [{ required: true, message: t("accountingGroup.editor.organizationRequired"), trigger: "change" }]
+}));
 
 const isCompactViewport = ref(false);
 let mediaQuery: MediaQueryList | undefined;
@@ -91,24 +94,24 @@ const syncViewport = () => {
 };
 
 const groupColumns = computed<ManagementColumn[]>(() => [
-  { key: "code", prop: "code", label: "编码 / 名称", minWidth: 220 },
-  { key: "path", prop: "path", label: "全路径", minWidth: 200 },
-  { key: "organizationName", prop: "organizationName", label: "所属组织", minWidth: 150 },
-  { key: "enabled", prop: "enabled", label: "状态", width: 96 },
-  { key: "updatedAt", prop: "updatedAt", label: "最后修改时间", minWidth: 185 },
+  { key: "code", prop: "code", label: t("accountingGroup.table.codeName"), minWidth: 220 },
+  { key: "path", prop: "path", label: t("accountingGroup.table.path"), minWidth: 200 },
+  { key: "organizationName", prop: "organizationName", label: t("accountingGroup.table.organization"), minWidth: 150 },
+  { key: "enabled", prop: "enabled", label: t("accountingGroup.table.status"), width: 96 },
+  { key: "updatedAt", prop: "updatedAt", label: t("accountingGroup.table.updatedAt"), minWidth: 185 },
   {
     key: "operations",
-    label: "操作",
+    label: t("accountingGroup.table.actions"),
     ...(isCompactViewport.value ? { minWidth: 180 } : { width: 320, fixed: "right" as const })
   }
 ]);
 
-const departmentColumns: ManagementColumn[] = [
-  { key: "departmentCode", prop: "departmentCode", label: "部门编码", minWidth: 140 },
-  { key: "departmentName", prop: "departmentName", label: "部门名称", minWidth: 200 },
-  { key: "departmentEnabled", prop: "departmentEnabled", label: "部门状态", width: 110 },
-  { key: "isDefault", prop: "isDefault", label: "部门默认", width: 120 }
-];
+const departmentColumns = computed<ManagementColumn[]>(() => [
+  { key: "departmentCode", prop: "departmentCode", label: t("accountingGroup.departmentTab.departmentCode"), minWidth: 140 },
+  { key: "departmentName", prop: "departmentName", label: t("accountingGroup.departmentTab.departmentName"), minWidth: 200 },
+  { key: "departmentEnabled", prop: "departmentEnabled", label: t("accountingGroup.departmentTab.departmentStatus"), width: 110 },
+  { key: "isDefault", prop: "isDefault", label: t("accountingGroup.departmentTab.departmentDefault"), width: 120 }
+]);
 
 const isSearchMode = computed(() => keyword.value.trim().length > 0 || enabledFilter.value !== "ALL");
 const expandedRowKeys = computed(() => (isSearchMode.value ? flatRecords.value.map(item => item.id) : undefined));
@@ -130,9 +133,10 @@ function buildHierarchy(flat: AccountingGroupRecord[]): TreeNodeRow[] {
 function formatUpdatedAt(value?: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
+  const tag = locale.value === "zh" ? "zh-CN" : locale.value || undefined;
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "medium" }).format(date);
+    : new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "medium" }).format(date);
 }
 
 async function loadTreeRoots() {
@@ -238,7 +242,7 @@ async function submitEditor() {
         organizationId: editorForm.organizationId,
         remarks: editorForm.remarks.trim()
       });
-      ElMessage.success("核算组已创建");
+      ElMessage.success(t("accountingGroup.messages.created"));
     } else {
       await props.api.update(editingId.value, {
         parentId: editorForm.parentId || null,
@@ -247,7 +251,7 @@ async function submitEditor() {
         remarks: editorForm.remarks.trim(),
         version: editingVersion.value
       });
-      ElMessage.success("核算组已保存");
+      ElMessage.success(t("accountingGroup.messages.saved"));
     }
     editorOpen.value = false;
     await refreshCurrentView();
@@ -301,7 +305,7 @@ async function confirmMove() {
       parentId: moveTargetParentId.value || null,
       version: movingGroup.value.version
     });
-    ElMessage.success("核算组上级已更新");
+    ElMessage.success(t("accountingGroup.messages.moved"));
     moveOpen.value = false;
     await refreshCurrentView();
   } catch (err) {
@@ -314,15 +318,21 @@ async function confirmMove() {
 async function toggleStatus(row: AccountingGroupRecord) {
   const targetEnabled = !row.enabled;
   const confirmed = await ElMessageBox.confirm(
-    targetEnabled ? `确认启用核算组“${row.name}”吗？` : `确认停用核算组“${row.name}”吗？`,
-    "确认操作",
-    { type: "warning" }
+    t(targetEnabled ? "accountingGroup.messages.confirmEnable" : "accountingGroup.messages.confirmDisable", {
+      name: row.name
+    }),
+    t("accountingGroup.messages.confirmTitle"),
+    {
+      type: "warning",
+      confirmButtonText: t(targetEnabled ? "accountingGroup.actions.enable" : "accountingGroup.actions.disable"),
+      cancelButtonText: t("accountingGroup.actions.cancel")
+    }
   ).then(() => true, () => false);
   if (!confirmed) return;
   error.value = "";
   try {
     await props.api.setStatus(row.id, { enabled: targetEnabled, version: row.version });
-    ElMessage.success(targetEnabled ? "核算组已启用" : "核算组已停用");
+    ElMessage.success(t(targetEnabled ? "accountingGroup.messages.enabledSuccess" : "accountingGroup.messages.disabledSuccess"));
     await refreshCurrentView();
   } catch (err) {
     await setErrorFeedback(error, props.errorText(err));
@@ -385,7 +395,7 @@ async function saveDepartments() {
     selectedGroup.value = updated;
     deptRows.value = updated.departments;
     assignOpen.value = false;
-    ElMessage.success("适用部门已保存");
+    ElMessage.success(t("accountingGroup.messages.departmentsSaved"));
     await loadAllForSideTree();
   } catch (err) {
     await setErrorFeedback(dialogError, props.errorText(err));
@@ -432,34 +442,34 @@ onBeforeUnmount(() => {
 <template>
   <BusinessWorkspace
     v-bind="$attrs"
-    title="核算组管理"
-    description="维护核算组树形结构及各核算组适用部门与默认带出规则"
+    :title="t('accountingGroup.title')"
+    :description="t('accountingGroup.description')"
   >
     <template #navigation>
       <el-tabs v-model="activeTab" class="management-tabs">
-        <el-tab-pane label="核算组维护" name="tree" />
-        <el-tab-pane label="适用部门" name="departments" />
+        <el-tab-pane :label="t('accountingGroup.tabs.tree')" name="tree" />
+        <el-tab-pane :label="t('accountingGroup.tabs.departments')" name="departments" />
       </el-tabs>
     </template>
 
     <template v-if="activeTab === 'tree'" #search>
       <el-form inline @submit.prevent="loadTreeRoots">
-        <el-form-item label="关键词">
-          <el-input v-model="keyword" placeholder="编码或名称搜索" clearable />
+        <el-form-item :label="t('accountingGroup.search.keyword')">
+          <el-input v-model="keyword" :placeholder="t('accountingGroup.search.keywordPlaceholder')" clearable />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('accountingGroup.search.status')">
           <el-select v-model="enabledFilter" style="width: 140px">
-            <el-option label="全部状态" value="ALL" />
-            <el-option label="启用" value="ENABLED" />
-            <el-option label="停用" value="DISABLED" />
+            <el-option :label="t('accountingGroup.search.allStatus')" value="ALL" />
+            <el-option :label="t('accountingGroup.search.enabled')" value="ENABLED" />
+            <el-option :label="t('accountingGroup.search.disabled')" value="DISABLED" />
           </el-select>
         </el-form-item>
         <el-form-item class="management-filter-actions">
           <el-button v-operation="'AccountingGroup.list'" type="primary" native-type="submit" :loading="loading">
-            查询
+            {{ t("accountingGroup.search.query") }}
           </el-button>
           <el-button v-operation="'AccountingGroup.list'" :disabled="loading" @click="resetSearch">
-            重置
+            {{ t("accountingGroup.search.reset") }}
           </el-button>
         </el-form-item>
       </el-form>
@@ -474,7 +484,7 @@ onBeforeUnmount(() => {
         v-if="activeTab === 'tree'"
         embedded
         heading-level="h2"
-        title="核算组列表"
+        :title="t('accountingGroup.table.title')"
         :rows="rows"
         :columns="groupColumns"
         :loading="loading"
@@ -483,19 +493,19 @@ onBeforeUnmount(() => {
         :paginate-locally="false"
         row-key="id"
         :expanded-row-keys="expandedRowKeys"
-        empty-text="暂无核算组"
+        :empty-text="t('accountingGroup.table.empty')"
         @refresh="loadTreeRoots"
       >
         <template #actions>
           <el-button v-operation="'AccountingGroup.create'" type="primary" @click="openCreate()">
-            <AppIcon name="add" /> 新增核算组
+            <AppIcon name="add" /> {{ t("accountingGroup.actions.create") }}
           </el-button>
         </template>
         <template #code="{ row }">
           <span class="ag-code">{{ row.code }}</span>
           <span class="ag-name">{{ row.name }}</span>
           <el-tag v-if="row.parentId && !row.parentVisible" size="small" type="warning" class="ml-1">
-            上级不可见
+            {{ t("accountingGroup.table.parentInvisible") }}
           </el-tag>
         </template>
         <template #organizationName="{ row }">
@@ -503,7 +513,7 @@ onBeforeUnmount(() => {
         </template>
         <template #enabled="{ row }">
           <el-tag class="app-status-tag" :type="row.enabled ? 'success' : 'info'">
-            {{ row.enabled ? "启用" : "停用" }}
+            {{ t(row.enabled ? "accountingGroup.search.enabled" : "accountingGroup.search.disabled") }}
           </el-tag>
         </template>
         <template #updatedAt="{ row }">
@@ -517,7 +527,7 @@ onBeforeUnmount(() => {
             :disabled="!row.enabled || row.depth >= 6"
             @click="openCreate(row as AccountingGroupRecord)"
           >
-            新增下级
+            {{ t("accountingGroup.actions.createChild") }}
           </el-button>
           <el-button
             v-operation="'AccountingGroup.update'"
@@ -525,7 +535,7 @@ onBeforeUnmount(() => {
             type="primary"
             @click="openEdit(row as AccountingGroupRecord)"
           >
-            编辑
+            {{ t("accountingGroup.actions.edit") }}
           </el-button>
           <el-button
             v-operation="'AccountingGroup.move'"
@@ -533,7 +543,7 @@ onBeforeUnmount(() => {
             type="primary"
             @click="openMove(row as AccountingGroupRecord)"
           >
-            移动
+            {{ t("accountingGroup.actions.move") }}
           </el-button>
           <el-button
             v-operation="'AccountingGroup.setStatus'"
@@ -541,7 +551,7 @@ onBeforeUnmount(() => {
             :type="row.enabled ? 'danger' : 'primary'"
             @click="toggleStatus(row as AccountingGroupRecord)"
           >
-            {{ row.enabled ? "停用" : "启用" }}
+            {{ t(row.enabled ? "accountingGroup.actions.disable" : "accountingGroup.actions.enable") }}
           </el-button>
           <StatusHistoryButton
             operation="AccountingGroup.readStatusHistory"
@@ -554,10 +564,10 @@ onBeforeUnmount(() => {
       <TreeListTemplate
         v-else
         embedded
-        tree-label="核算组树"
+        :tree-label="t('accountingGroup.departmentTab.treeTitle')"
         v-model:collapsed="treeCollapsed"
       >
-        <template #treeHeader><strong>核算组树</strong></template>
+        <template #treeHeader><strong>{{ t("accountingGroup.departmentTab.treeTitle") }}</strong></template>
         <template #tree>
           <el-tree
             :data="deptTreeNodes"
@@ -578,16 +588,16 @@ onBeforeUnmount(() => {
         <template #header>
           <div class="ag-dept-toolbar">
             <span v-if="selectedGroup">
-              当前核算组：<strong>{{ selectedGroup.code }} {{ selectedGroup.name }}</strong>
+              {{ t("accountingGroup.departmentTab.currentGroup") }}<strong>{{ selectedGroup.code }} {{ selectedGroup.name }}</strong>
             </span>
-            <span v-else>请在左侧选择一个核算组</span>
+            <span v-else>{{ t("accountingGroup.departmentTab.selectGroupHint") }}</span>
             <el-button
               v-operation="'AccountingGroup.assignDepartments'"
               type="primary"
               :disabled="!selectedGroup"
               @click="openAssignDepartments"
             >
-              维护部门
+              {{ t("accountingGroup.actions.maintainDepartments") }}
             </el-button>
           </div>
         </template>
@@ -596,21 +606,21 @@ onBeforeUnmount(() => {
           <ManagementTable
             embedded
             heading-level="h2"
-            title="适用部门"
+            :title="t('accountingGroup.departmentTab.tableTitle')"
             :rows="deptRows"
             :columns="departmentColumns"
             :loading="deptLoading"
             :excel-export="false"
-            empty-text="尚未配置适用部门"
+            :empty-text="t('accountingGroup.departmentTab.empty')"
           >
             <template #departmentEnabled="{ row }">
               <el-tag class="app-status-tag" :type="row.departmentEnabled ? 'success' : 'info'">
-                {{ row.departmentEnabled ? "启用" : "停用" }}
+                {{ t(row.departmentEnabled ? "accountingGroup.search.enabled" : "accountingGroup.search.disabled") }}
               </el-tag>
             </template>
             <template #isDefault="{ row }">
-              <el-tag v-if="row.isDefault" class="app-status-tag" type="success">默认</el-tag>
-              <span v-else>否</span>
+              <el-tag v-if="row.isDefault" class="app-status-tag" type="success">{{ t("accountingGroup.departmentTab.defaultTag") }}</el-tag>
+              <span v-else>{{ t("accountingGroup.departmentTab.notDefault") }}</span>
             </template>
           </ManagementTable>
         </template>
@@ -618,7 +628,7 @@ onBeforeUnmount(() => {
 
       <ManagedDialog
         v-model="editorOpen"
-        :title="editingId ? '编辑核算组' : '新增核算组'"
+        :title="t(editingId ? 'accountingGroup.editor.editTitle' : 'accountingGroup.editor.createTitle')"
         :busy="saving"
         width="min(560px, calc(100vw - 32px))"
       >
@@ -631,14 +641,14 @@ onBeforeUnmount(() => {
           label-position="top"
           @submit.prevent="submitEditor"
         >
-          <el-form-item label="编码" prop="code">
+          <el-form-item :label="t('accountingGroup.editor.code')" prop="code">
             <el-input v-model="editorForm.code" :disabled="Boolean(editingId)" maxlength="64" />
           </el-form-item>
-          <el-form-item label="名称" prop="name">
+          <el-form-item :label="t('accountingGroup.editor.name')" prop="name">
             <el-input v-model="editorForm.name" maxlength="200" />
           </el-form-item>
-          <el-form-item label="所属组织" prop="organizationId">
-            <el-select v-model="editorForm.organizationId" filterable placeholder="请选择所属启用组织" class="w-full">
+          <el-form-item :label="t('accountingGroup.editor.organization')" prop="organizationId">
+            <el-select v-model="editorForm.organizationId" filterable :placeholder="t('accountingGroup.editor.organizationPlaceholder')" class="w-full">
               <el-option
                 v-for="org in orgOptions"
                 :key="org.id"
@@ -647,7 +657,7 @@ onBeforeUnmount(() => {
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="备注">
+          <el-form-item :label="t('accountingGroup.editor.remarks')">
             <el-input v-model="editorForm.remarks" type="textarea" :rows="3" maxlength="500" />
           </el-form-item>
         </el-form>
@@ -658,7 +668,7 @@ onBeforeUnmount(() => {
             :disabled="saving"
             @click="editorOpen = false"
           >
-            取消
+            {{ t("accountingGroup.actions.cancel") }}
           </el-button>
           <el-button
             v-else
@@ -666,7 +676,7 @@ onBeforeUnmount(() => {
             :disabled="saving"
             @click="editorOpen = false"
           >
-            取消
+            {{ t("accountingGroup.actions.cancel") }}
           </el-button>
           <el-button
             v-if="!editingId"
@@ -675,7 +685,7 @@ onBeforeUnmount(() => {
             :loading="saving"
             @click="submitEditor"
           >
-            保存
+            {{ t("accountingGroup.actions.save") }}
           </el-button>
           <el-button
             v-else
@@ -684,21 +694,21 @@ onBeforeUnmount(() => {
             :loading="saving"
             @click="submitEditor"
           >
-            保存
+            {{ t("accountingGroup.actions.save") }}
           </el-button>
         </template>
       </ManagedDialog>
 
       <ManagedDialog
         v-model="moveOpen"
-        title="移动核算组"
+        :title="t('accountingGroup.moveDialog.title')"
         :busy="saving"
         width="min(480px, calc(100vw - 32px))"
       >
         <FloatingError :title="dialogError" scope="accountingGroupMoveError" />
         <el-form class="business-border-label-form" label-position="top">
-          <el-form-item label="目标上级">
-            <el-select v-model="moveTargetParentId" clearable filterable placeholder="留空表示移至根节点" class="w-full">
+          <el-form-item :label="t('accountingGroup.moveDialog.targetParent')">
+            <el-select v-model="moveTargetParentId" clearable filterable :placeholder="t('accountingGroup.moveDialog.targetParentPlaceholder')" class="w-full">
               <el-option
                 v-for="cand in moveCandidateNodes"
                 :key="cand.id"
@@ -709,22 +719,22 @@ onBeforeUnmount(() => {
           </el-form-item>
         </el-form>
         <template #footer>
-          <el-button v-operation="'AccountingGroup.move'" :disabled="saving" @click="moveOpen = false">取消</el-button>
+          <el-button v-operation="'AccountingGroup.move'" :disabled="saving" @click="moveOpen = false">{{ t("accountingGroup.actions.cancel") }}</el-button>
           <el-button v-operation="'AccountingGroup.move'" type="primary" :loading="saving" @click="confirmMove">
-            确认移动
+            {{ t("accountingGroup.actions.confirmMove") }}
           </el-button>
         </template>
       </ManagedDialog>
 
       <ManagedDialog
         v-model="assignOpen"
-        title="维护适用部门"
+        :title="t('accountingGroup.assignDialog.title')"
         :busy="saving"
         width="min(640px, calc(100vw - 32px))"
       >
         <FloatingError :title="dialogError" scope="accountingGroupAssignError" />
         <VxeTable :data="allDepartments" border="inner" size="small" max-height="380">
-          <VxeColumn title="适用" width="76" align="center">
+          <VxeColumn :title="t('accountingGroup.assignDialog.applicable')" width="76" align="center">
             <template #default="{ row }">
               <el-checkbox
                 v-operation="'AccountingGroup.assignDepartments'"
@@ -733,9 +743,9 @@ onBeforeUnmount(() => {
               />
             </template>
           </VxeColumn>
-          <VxeColumn field="code" title="部门编码" min-width="140" />
-          <VxeColumn field="name" title="部门名称" min-width="200" />
-          <VxeColumn title="设为默认" width="110" align="center">
+          <VxeColumn field="code" :title="t('accountingGroup.departmentTab.departmentCode')" min-width="140" />
+          <VxeColumn field="name" :title="t('accountingGroup.departmentTab.departmentName')" min-width="200" />
+          <VxeColumn :title="t('accountingGroup.assignDialog.setDefault')" width="110" align="center">
             <template #default="{ row }">
               <el-checkbox
                 v-operation="'AccountingGroup.assignDepartments'"
@@ -744,14 +754,14 @@ onBeforeUnmount(() => {
                 @click.stop
                 @change="(val: boolean) => toggleDefault(row.id, Boolean(val))"
               >
-                默认
+                {{ t("accountingGroup.assignDialog.defaultCheckbox") }}
               </el-checkbox>
             </template>
           </VxeColumn>
         </VxeTable>
         <template #footer>
           <el-button v-operation="'AccountingGroup.assignDepartments'" :disabled="saving" @click="assignOpen = false">
-            取消
+            {{ t("accountingGroup.actions.cancel") }}
           </el-button>
           <el-button
             v-operation="'AccountingGroup.assignDepartments'"
@@ -759,7 +769,7 @@ onBeforeUnmount(() => {
             :loading="saving"
             @click="saveDepartments"
           >
-            保存部门关系
+            {{ t("accountingGroup.actions.saveDepartments") }}
           </el-button>
         </template>
       </ManagedDialog>

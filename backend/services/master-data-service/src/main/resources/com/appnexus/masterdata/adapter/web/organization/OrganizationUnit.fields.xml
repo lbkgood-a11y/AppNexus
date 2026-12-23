@@ -1,0 +1,143 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="OrganizationUnit">
+  <!-- 1. tenant_organization_unit 全部物理列 -->
+  <field key="id" type="UUID" source="tenant_organization_unit.id，业务端口持久化记录" />
+  <field key="tenantId" type="UUID" source="tenant_organization_unit.tenant_id，可信租户归属" />
+  <field key="code" type="TEXT" source="tenant_organization_unit.code，业务端口持久化记录" />
+  <field key="typeId" type="UUID" source="tenant_organization_unit.type_id，业务端口持久化记录" />
+  <field key="parentId" type="UUID" source="tenant_organization_unit.parent_id，业务端口持久化记录" />
+  <field key="name" type="TEXT" source="tenant_organization_unit.name，业务端口持久化记录" />
+  <field key="enabled" type="BOOLEAN" source="tenant_organization_unit.enabled，业务端口持久化记录" />
+  <field key="localCurrency" type="TEXT" source="tenant_organization_unit.local_currency，法人组织必填的 ISO 4217 本币代码，其他类型为空" />
+  <field key="version" type="LONG" source="tenant_organization_unit.version，业务端口持久化记录" />
+  <field key="audit.createdBy" type="UUID" source="tenant_organization_unit.created_by，可信创建账号，历史未知保留空值" />
+  <field key="audit.createdAt" type="TIMESTAMP" source="tenant_organization_unit.created_at，数据库 UTC 创建时间" />
+  <field key="audit.updatedBy" type="UUID" source="tenant_organization_unit.updated_by，可信修改账号，历史未知保留空值" />
+  <field key="audit.updatedAt" type="TIMESTAMP" source="tenant_organization_unit.updated_at，数据库 UTC 修改时间" />
+
+  <!-- 2. tenant_person_leader 全部物理列 -->
+  <field key="leader.id" type="LONG" source="tenant_person_leader.id，数据库生成的记录主键" />
+  <field key="leader.tenantId" type="UUID" source="tenant_person_leader.tenant_id，可信租户归属" />
+  <field key="leader.organizationId" type="UUID" source="tenant_person_leader.organization_id，业务端口持久化记录" />
+  <field key="leader.assignmentId" type="UUID" source="tenant_person_leader.assignment_id，业务端口持久化记录" />
+  <field key="leader.audit.createdBy" type="UUID" source="tenant_person_leader.created_by，可信创建账号，历史未知保留空值" />
+  <field key="leader.audit.createdAt" type="TIMESTAMP" source="tenant_person_leader.created_at，数据库 UTC 创建时间" />
+  <field key="leader.audit.updatedBy" type="UUID" source="tenant_person_leader.updated_by，可信修改账号，历史未知保留空值" />
+  <field key="leader.audit.updatedAt" type="TIMESTAMP" source="tenant_person_leader.updated_at，数据库 UTC 修改时间" />
+
+  <!-- 3. 展示派生、影响统计与摘要字段 -->
+  <field key="audit.createdByName" type="TEXT" source="tenant_organization_unit.created_by，统一审计名称解析" />
+  <field key="audit.updatedByName" type="TEXT" source="tenant_organization_unit.updated_by，统一审计名称解析" />
+  <field key="parentName" type="TEXT" source="tenant_organization_unit.parent_id，按授权批量读取父组织名称" />
+  <field key="leader.organizationName" type="TEXT" source="tenant_person_leader.organization_id，按授权读取组织名称" />
+  <field key="leader.selected" type="BOOLEAN" source="设置负责人请求，指示增加或撤销指定任职的负责人关系" />
+  <field key="impact.children" type="INTEGER" source="OrganizationStructure.impact 在授权范围内对对应组织从属记录计数：children" />
+  <field key="impact.relations" type="INTEGER" source="OrganizationStructure.impact 在授权范围内对对应组织从属记录计数：relations" />
+  <field key="impact.positions" type="INTEGER" source="OrganizationStructure.impact 在授权范围内对对应组织从属记录计数：positions" />
+  <field key="impact.activeAssignments" type="INTEGER" source="OrganizationStructure.impact 在授权范围内对对应组织从属记录计数：activeAssignments" />
+  <field key="impact.leaders" type="INTEGER" source="OrganizationStructure.impact 在授权范围内对对应组织从属记录计数：leaders" />
+  <field key="summary.objectType" type="TEXT" source="ScopedOrganizationSummary.summarize 按授权与类型分组：objectType" />
+  <field key="summary.typeName" type="TEXT" source="ScopedOrganizationSummary.summarize 按授权与类型分组：typeName" />
+  <field key="summary.enabled" type="BOOLEAN" source="ScopedOrganizationSummary.summarize 按授权与类型分组：enabled" />
+  <field key="summary.count" type="LONG" source="ScopedOrganizationSummary.summarize 按授权与类型分组：count" />
+
+  <!-- ===================== 请求与响应视图 ===================== -->
+  <view name="inFlatName">
+    <bind path="name" field="name" />
+  </view>
+
+  <view name="inCreate">
+    <bind path="code" field="code" />
+    <bind path="typeId" field="typeId" />
+    <bind path="parentId" field="parentId" />
+    <bind path="name" field="name" />
+    <bind path="localCurrency" field="localCurrency" />
+  </view>
+
+  <view name="inUpdate">
+    <bind path="name" field="name" />
+    <bind path="enabled" field="enabled" />
+    <bind path="version" field="version" />
+    <bind path="localCurrency" field="localCurrency" />
+  </view>
+
+  <view name="inMove">
+    <bind path="parentId" field="parentId" />
+    <bind path="version" field="version" />
+  </view>
+
+  <view name="inSetLeader">
+    <bind path="organizationId" field="leader.organizationId" />
+    <bind path="assignmentId" field="leader.assignmentId" />
+    <bind path="selected" field="leader.selected" />
+  </view>
+
+  <view name="outFlat">
+    <bind path="id" field="id" />
+    <bind path="name" field="name" />
+  </view>
+
+  <view name="outRow">
+    <bind path="id" field="id" />
+    <bind path="code" field="code" />
+    <bind path="typeId" field="typeId" />
+    <bind path="parentId" field="parentId" />
+    <bind path="name" field="name" />
+    <bind path="enabled" field="enabled" />
+    <bind path="version" field="version" />
+    <bind path="localCurrency" field="localCurrency" />
+  </view>
+
+  <view name="outList">
+    <bind path="id" field="id" />
+    <bind path="code" field="code" />
+    <bind path="typeId" field="typeId" />
+    <bind path="parentId" field="parentId" />
+    <bind path="parentName" field="parentName" />
+    <bind path="name" field="name" />
+    <bind path="enabled" field="enabled" />
+    <bind path="version" field="version" />
+    <bind path="localCurrency" field="localCurrency" />
+    <bind path="audit.createdBy" field="audit.createdBy" />
+    <bind path="audit.createdByName" field="audit.createdByName" />
+    <bind path="audit.createdAt" field="audit.createdAt" />
+    <bind path="audit.updatedBy" field="audit.updatedBy" />
+    <bind path="audit.updatedByName" field="audit.updatedByName" />
+    <bind path="audit.updatedAt" field="audit.updatedAt" />
+  </view>
+
+  <view name="outImpact">
+    <bind path="children" field="impact.children" />
+    <bind path="relations" field="impact.relations" />
+    <bind path="positions" field="impact.positions" />
+    <bind path="activeAssignments" field="impact.activeAssignments" />
+    <bind path="leaders" field="impact.leaders" />
+  </view>
+
+  <view name="outSummary">
+    <bind path="objectType" field="summary.objectType" />
+    <bind path="typeName" field="summary.typeName" />
+    <bind path="enabled" field="summary.enabled" />
+    <bind path="count" field="summary.count" />
+  </view>
+
+  <view name="outLeaders">
+    <bind path="organizationId" field="leader.organizationId" />
+    <bind path="assignmentId" field="leader.assignmentId" />
+    <bind path="organizationName" field="leader.organizationName" />
+  </view>
+
+  <!-- ===================== 端点绑定 ===================== -->
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationController#list" operation="listFlat" output="outFlat" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationController#create" operation="createFlat" input="inFlatName" output="outFlat" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationController#rename" operation="rename" input="inFlatName" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationController#delete" operation="delete" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#units" operation="list" output="outList" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#createUnit" operation="create" input="inCreate" output="outRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#updateUnit" operation="update" input="inUpdate" output="outRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#move" operation="move" input="inMove" output="outRow" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#impact" operation="inspectImpact" output="outImpact" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationSummaryController#get" operation="summary" output="outSummary" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#leaders" operation="listLeaders" output="outLeaders" />
+  <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#leader" operation="setLeader" input="inSetLeader" />
+</object>

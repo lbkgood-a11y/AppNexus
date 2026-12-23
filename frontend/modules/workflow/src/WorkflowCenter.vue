@@ -11,6 +11,7 @@ import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   BusinessWorkspace,
+  localizedText,
   ManagedDialog,
   ManagementTable,
   RecordAuditDetails,
@@ -340,7 +341,7 @@ async function loadView(refreshOverview: boolean) {
       const configuration = await props.api.configuration();
       if (sequence !== loadSequence) return;
       contracts.value = configuration.documents;
-      rows.value=contracts.value.map((entry,index)=>({id:String(index),name:locale.value.startsWith('zh')?entry.profile.nameZh:entry.profile.nameEn,code:entry.dataContract?.code||entry.capability,version:entry.dataContract?.version||1,objectType:entry.profile.objectType}));
+      rows.value=contracts.value.map((entry,index)=>({id:String(index),name:localizedText(locale.value,entry.profile.nameZh,entry.profile.nameEn),code:entry.dataContract?.code||entry.capability,version:entry.dataContract?.version||1,objectType:entry.profile.objectType}));
     } else if (tab.value === "definitions") {
       const loadedDefinitions = await props.api.definitions();
       if (sequence !== loadSequence) return;

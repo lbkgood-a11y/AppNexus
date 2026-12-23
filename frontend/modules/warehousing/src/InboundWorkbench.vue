@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { FloatingError, ManagedDialog, RecordAuditDetails } from "@appnexus/ui";
+import { FloatingError, isZhLocale, ManagedDialog, RecordAuditDetails } from "@appnexus/ui";
 import { newWeighTicket, normalizedWeighTicket, workbenchStages, type InboundQueueItem, type InboundWorkbenchApi, type InboundWorkbenchDetail,
   type UnloadingOutcome, type WeighTicket, type WorkbenchNumberOperation, type WorkbenchStage } from "./inboundWorkbench";
 import { workbenchMessages } from "./inboundWorkbenchMessages";
@@ -23,7 +23,7 @@ defineSlots<{
   "inspection-upload"(props: {taskId:string;refresh:()=>void}): unknown;
 }>();
 const { locale } = useI18n();
-const vocabulary = computed(() => locale.value.toLowerCase().startsWith("zh") ? workbenchMessages.zh : workbenchMessages.en);
+const vocabulary = computed(() => (isZhLocale(locale.value) ? workbenchMessages.zh : workbenchMessages.en));
 const label = (key: string) => vocabulary.value[key as keyof typeof workbenchMessages.en] ?? key;
 
 const activeStage = ref<WorkbenchStage>();
@@ -60,7 +60,7 @@ let hasExtendedQueue = false;
 
 const can = (id: string) => allowed.value.has(id);
 const steel = computed(() => props.stockGranularity === "LPN");
-const language = computed(() => locale.value.startsWith("zh") ? 0 : 1);
+const language = computed(() => (isZhLocale(locale.value) ? 0 : 1));
 const actionDialog = ref<{ kind: "quality" | "metering"; command: DocumentAction }>();
 /** 对话框确认按钮绑定实际单据提交操作，空对话框不开放操作。 */
 const documentOperation = computed(() => {

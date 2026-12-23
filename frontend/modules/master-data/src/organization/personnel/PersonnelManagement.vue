@@ -8,6 +8,7 @@ import {personnelAccess,type PersonnelMode} from "./access";
 import type {PersonnelRow} from "./types";
 import type {PersonnelApi} from "./personnel";
 /** 人员列表仅展示摘要，编辑时从真实详情接口读取；不在列表预加载证件或履历正文。 */
+defineOptions({ inheritAttrs: false });
 const loadIssue = ref<LoadIssue>();
 const props=defineProps<{api:PersonnelApi;errorText:(e:unknown)=>string}>();
 const {t}=useI18n();
@@ -45,8 +46,8 @@ async function toggle(row:PersonnelRow){if(busy.value||loading.value||!allowed.v
 onMounted(load);
 </script>
 <template>
- <PersonnelEditor v-if="editor" :id="selected" :mode="mode" :api="api" :error-text="errorText" @close="close" />
- <BusinessWorkspace v-else :title="t('masterData.person')" :description="t('masterData.description')">
+ <PersonnelEditor v-if="editor" v-bind="$attrs" :id="selected" :mode="mode" :api="api" :error-text="errorText" @close="close" />
+ <BusinessWorkspace v-else v-bind="$attrs" :title="t('masterData.person')" :description="t('masterData.description')">
   <template #search><el-form inline @submit.prevent="search">
    <el-form-item :label="t('masterData.keyword')"><el-input v-model="keyword" maxlength="200" clearable /></el-form-item>
    <el-form-item :label="t('masterData.status')"><el-select v-model="status" style="width:140px"><el-option v-for="value in ['all','enabled','disabled']" :key="value" :value="value" :label="t('masterData.'+value)" /></el-select></el-form-item>

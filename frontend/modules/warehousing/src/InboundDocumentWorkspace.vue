@@ -7,7 +7,7 @@ import InboundLabFields from "./InboundLabFields.vue";
 import InboundInspectionAttachments from "./InboundInspectionAttachments.vue";
 import InboundReceiptLineEditor from "./InboundReceiptLineEditor.vue";
 import { newWeighTicket, normalizedWeighTicket, type WeighTicket } from "./inboundWorkbench";
-import { AppPagination, BusinessWorkspace, FloatingError, ManagedDialog, ManagementTable, PageHeader, RecordAuditDetails, TabbedDetailTemplate, type ManagementColumn, type RecordAudit } from "@appnexus/ui";
+import { AppPagination, BusinessWorkspace, FloatingError, isZhLocale, ManagedDialog, ManagementTable, PageHeader, RecordAuditDetails, TabbedDetailTemplate, type ManagementColumn, type RecordAudit } from "@appnexus/ui";
 import { documentActions, inboundDocuments, type DocumentAction, type InboundDocument,
   type InboundDocumentKind, type InboundDocumentsApi, type InboundTaskOption } from "./inboundDocuments";
 
@@ -20,7 +20,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [id?: string] }>();
 const { locale, t } = useI18n();
-const language = computed(() => locale.value.startsWith("zh") ? 0 : 1);
+const language = computed(() => (isZhLocale(locale.value) ? 0 : 1));
 const label = (zh: string, en: string) => [zh, en][language.value];
 const title = computed(() => inboundDocuments[props.kind].title[language.value]);
 const operation = (name: string) => name.includes(".") ? name : `${inboundDocuments[props.kind].object}.${name}`;

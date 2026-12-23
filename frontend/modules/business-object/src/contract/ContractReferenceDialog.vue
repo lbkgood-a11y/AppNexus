@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ManagedDialog, VxeTable, VxeColumn } from '@appnexus/ui';
+import { ManagedDialog, VxeTable, VxeColumn, localizedText } from '@appnexus/ui';
 import ContractModelPanel from './ContractModelPanel.vue';
 import ContractAccessPanel from './ContractAccessPanel.vue';
 import ContractOperationsPanel from './ContractOperationsPanel.vue';
@@ -37,7 +37,7 @@ const entries = computed(() => props.descriptor.operations.flatMap(op => [
   ...(op.aliases ?? []).map(a => ({ operationId: a.operationId, ...a.pageOperation }))
 ]));
 
-const objectTitle = computed(() => (locale.value.startsWith('zh') ? props.descriptor.nameZh : props.descriptor.nameEn));
+const objectTitle = computed(() => localizedText(locale.value, props.descriptor.nameZh, props.descriptor.nameEn));
 </script>
 <template>
   <ManagedDialog :model-value="modelValue" :title="t('businessObject.boundary.contractReference') + ' · ' + objectTitle"

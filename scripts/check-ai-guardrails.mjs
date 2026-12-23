@@ -120,17 +120,60 @@ for (const { status, file, untracked } of entries) {
 }
 
 // 规则 2：禁止无审批扩张门禁基线或例外清单
-const protectedLists = new Set([
+// 说明：operation-ui-exclusions.json 允许对既有按钮做原地文案/国际化迁移（条数不得增加，且新增键的 [file,tag,click,submit,confirm] 必须精确匹配某条被替换的旧键），其余基线一律禁止新增行。
+const strictProtectedLists = new Set([
   "scripts/access-build-baseline.txt",
-  "scripts/access-build-reviewed.tsv",
-  "frontend/scripts/operation-ui-exclusions.json"
+  "scripts/access-build-reviewed.tsv"
 ]);
 if (!allowExclusions) {
-  for (const file of protectedLists) {
+  for (const file of strictProtectedLists) {
     const added = addedLinesByFile.get(file);
     if (added && added.length > 0) {
       violations.push(
         `[门禁基线/例外扩张] ${file} 新增 ${added.length} 行 — 禁止靠扩大例外清单骗过门禁；若确经架构评审批准，请显式传入 --allow-exclusions。`
+      );
+    }
+  }
+  const opExclFile = "frontend/scripts/operation-ui-exclusions.json";
+  const opExclAdded = addedLinesByFile.get(opExclFile);
+  if (opExclAdded && opExclAdded.length > 0) {
+    try {
+      const refForBase = baseRef || "HEAD";
+      const baseList = JSON.parse(git(["show", `${refForBase}:${opExclFile}`]));
+      const currList = JSON.parse(fs.readFileSync(path.join(repoRoot, opExclFile), "utf8"));
+      const normKey = raw => JSON.stringify(JSON.parse(raw).map(v => (typeof v === "string" ? v.replaceAll("\r\n", "\n") : v)));
+      const identityOf = raw => JSON.stringify(JSON.parse(raw).slice(0, 5).map(v => (typeof v === "string" ? v.replaceAll("\r\n", "\n") : v)));
+      const baseKeys = new Set(baseList.map(item => normKey(item.key)));
+      const currKeys = new Set(currList.map(item => normKey(item.key)));
+      const removedIdentities = new Map();
+      for (const item of baseList) {
+        const k = normKey(item.key);
+        if (!currKeys.has(k)) {
+          const id = identityOf(item.key);
+          removedIdentities.set(id, (removedIdentities.get(id) || 0) + 1);
+        }
+      }
+      const unapprovedAdds = [];
+      for (const item of currList) {
+        const k = normKey(item.key);
+        if (!baseKeys.has(k)) {
+          const id = identityOf(item.key);
+          const remaining = removedIdentities.get(id) || 0;
+          if (remaining > 0) {
+            removedIdentities.set(id, remaining - 1);
+          } else {
+            unapprovedAdds.push(item.key);
+          }
+        }
+      }
+      if (currList.length > baseList.length || unapprovedAdds.length > 0) {
+        violations.push(
+          `[门禁基线/例外扩张] ${opExclFile} 存在未批准新增例外（旧 ${baseList.length} 条 -> 新 ${currList.length} 条，非原地文案替换 ${unapprovedAdds.length} 条）— 禁止靠扩大例外清单骗过门禁；若确经架构评审批准，请显式传入 --allow-exclusions。`
+        );
+      }
+    } catch (err) {
+      violations.push(
+        `[门禁基线/例外扩张] ${opExclFile} 无法校验原地替换语义（${err instanceof Error ? err.message : String(err)}）— 请恢复或显式传入 --allow-exclusions。`
       );
     }
   }

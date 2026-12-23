@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     AppNexus 本地一键体检脚本（人 + AI 协作提交前自检入口）。
 .DESCRIPTION

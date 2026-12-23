@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   RecordAuditDetails, type RecordAudit, BusinessWorkspace, ManagedDialog, ManagementTable, TabbedDetailTemplate, PageHeader,
-  VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, setErrorFeedback,
+  VxeTable, VxeColumn, AppPagination, FloatingError, InfoHint, localizedText, setErrorFeedback,
   type ManagementColumn
 } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
@@ -39,7 +39,7 @@ import type {
 const props = defineProps<{ api: BusinessObjectApi; errorText: (e: unknown) => string }>();
 const { t, te, locale } = useI18n();
 const guide = (key: string) => t('businessObject.guide.' + key);
-const name = (d: Descriptor) => (locale.value.startsWith('zh') ? d.nameZh : d.nameEn);
+const name = (d: Descriptor) => localizedText(locale.value, d.nameZh, d.nameEn);
 const moduleName = (code: string) => formatModuleLabel(code, t, te);
 
 const rows = ref<CatalogRow[]>([]);
@@ -213,7 +213,7 @@ const capabilityOperations = computed(() => {
   const entries = new Map<string, { label: string; id: string }>();
   for (const op of selected.value?.operations ?? []) {
     entries.set(op.operationCode, {
-      label: locale.value.startsWith('zh') ? op.nameZh : op.nameEn,
+      label: localizedText(locale.value, op.nameZh, op.nameEn),
       id: op.operationId
     });
   }
@@ -222,7 +222,7 @@ const capabilityOperations = computed(() => {
 const codingFieldLabels = computed(() => {
   const labels = new Map<string, string>();
   for (const field of selected.value?.fields ?? []) {
-    labels.set(field.key, locale.value.startsWith('zh') ? field.nameZh : field.nameEn);
+    labels.set(field.key, localizedText(locale.value, field.nameZh, field.nameEn));
   }
   return labels;
 });

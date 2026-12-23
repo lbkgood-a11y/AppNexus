@@ -4,7 +4,7 @@ import {operationImpact} from './operationImpact';
 import { computed, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { FloatingError, InfoHint, RecordAuditDetails, VxeTable, VxeColumn, setErrorFeedback } from '@appnexus/ui';
+import { FloatingError, InfoHint, localizedText, RecordAuditDetails, VxeTable, VxeColumn, setErrorFeedback } from '@appnexus/ui';
 import type { ActionBranch, BusinessObjectApi, Descriptor, OperationPlans, OperationTrace } from './index';
 const props=defineProps<{object:Descriptor;api:BusinessObjectApi;tab:string;errorText:(error:unknown)=>string}>();
 const emit=defineEmits<{dirty:[value:boolean];available:[supported:boolean,targets:number]}>();
@@ -37,7 +37,7 @@ const visible=computed(()=>['configuration','governance'].includes(props.tab));
 /** 优先展示提供方声明的名称，旧服务端仍使用原国际化操作标签。 */
 function operationLabel(code:string){
   const node=target.value?.nodes?.find(item=>item.action===code);
-  return node?(locale.value.startsWith('zh')?node.nameZh:node.nameEn):tr(code);
+  return node?localizedText(locale.value,node.nameZh,node.nameEn):tr(code);
 }
 const dirty=computed(()=>triggers.value.some(k=>JSON.stringify(drafts.value[k]??[])!==JSON.stringify(
   data.value?.plans?.find(row=>row.snapshot.trigger===k)?.snapshot.branches??[])));
@@ -181,7 +181,7 @@ const pending=computed(()=>triggers.value.filter(k=>JSON.stringify(drafts.value[
 /** 画布使用完整目标目录，已选择的目标不能因候选过滤而丢失名称。 */
 const nodeNames=computed(()=>Object.fromEntries((data.value?.targets??[]).map(item=>[item.type,
   preparation.value&&te('businessObject.journey.'+item.type)?t('businessObject.journey.'+item.type):
-  locale.value.startsWith('zh')?item.nameZh:item.nameEn])));
+  localizedText(locale.value,item.nameZh,item.nameEn)])));
 const impact=computed(()=>operationImpact(props.object.version,data.value));
 /** 仅投影服务端方案摘要，未发布分支由 pending 单独展示。 */
 const overview=computed(()=>data.value?.plans?.map(({snapshot})=>({trigger:snapshot.trigger,enabled:snapshot.enabled,count:snapshot.branches.length})));

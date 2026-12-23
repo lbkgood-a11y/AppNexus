@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { isZhLocale } from "@appnexus/ui";
 import type { WeighTicket } from "./inboundWorkbench";
 import { workbenchMessages } from "./inboundWorkbenchMessages";
 
@@ -8,7 +9,7 @@ const props = defineProps<{ modelValue: WeighTicket }>();
 const emit = defineEmits<{ "update:modelValue": [ticket: WeighTicket] }>();
 const { locale } = useI18n();
 const label = (key: keyof typeof workbenchMessages.en) =>
-  workbenchMessages[locale.value.startsWith("zh") ? "zh" : "en"][key];
+  workbenchMessages[isZhLocale(locale.value) ? "zh" : "en"][key];
 const fields = [{ key: "station", limit: 64 }, { key: "ticketNo", limit: 96 }, { key: "kg", limit: 19 }] as const;
 
 function update(key: keyof WeighTicket, value: string | null) {

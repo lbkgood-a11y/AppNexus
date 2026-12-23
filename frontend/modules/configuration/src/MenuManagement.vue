@@ -6,7 +6,7 @@ import {computed,onMounted,ref,nextTick,watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {ElMessage} from "element-plus";
 import {AppIcon} from "@appnexus/icons";
-import {ManagedDialog,ManagementTable,TreeListTemplate,type ManagementColumn} from "@appnexus/ui";
+import {localizedText,ManagedDialog,ManagementTable,TreeListTemplate,type ManagementColumn} from "@appnexus/ui";
 import type {MenuInput,MenuManagementApi,MenuNode,MenuType,NavigationPage,MenuScope} from "./index";
 
 /** 菜单页只组合公共树表模板和 Element Plus；树编辑不需要新增自定义交互组件。 */
@@ -25,7 +25,7 @@ const form=ref<MenuInput>({parentId:null,type:"MENU",code:"",titleZh:"",titleEn:
 /** 当前树节点用于查询区上下文展示，不改变服务端授权范围。 */
 const selectedNode=computed(()=>items.value.find(item=>item.id===selected.value));
 const editing=computed(()=>items.value.find(item=>item.id===editingId.value));
-const title=(item:MenuNode)=>locale.value.startsWith("zh")?item.titleZh:item.titleEn;
+const title=(item:MenuNode)=>localizedText(locale.value,item.titleZh,item.titleEn);
 const children=(parent:string|null)=>items.value.filter(item=>(item.parentId??null)===parent).sort((a,b)=>a.sortOrder-b.sortOrder||(a.code<b.code?-1:a.code>b.code?1:a.id<b.id?-1:a.id>b.id?1:0));
 const filtered=computed(()=>{
  const word=submittedQuery.value.trim().toLocaleLowerCase();

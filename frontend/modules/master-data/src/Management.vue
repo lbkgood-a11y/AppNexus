@@ -10,6 +10,7 @@ import { BusinessWorkspace, TreeListTemplate, ManagementTable, ManagedDialog, Re
 import { masterDataFields, masterDataOperations, type MasterDataApi, type MasterDataKind, type MasterDataRow, type MasterDataInput } from "./index";
 
 /** 主数据档案复用现有工作区、表格和弹窗；表单差异来自固定字段契约，不构建平行 UI 体系。 */
+defineOptions({ inheritAttrs: false });
 const loadIssue = ref<LoadIssue>();
 const props=defineProps<{kind:MasterDataKind;api:MasterDataApi;errorText:(error:unknown)=>string;
   /** 嵌入库区主从工作区时隐藏重复横幅，默认 false。 */
@@ -285,9 +286,9 @@ onMounted(load);
 </script>
 
 <template>
-  <PartnerEditor v-if="kind==='partner'&&partnerEditor" :id="partnerId" :mode="partnerEditorMode" :api="api" :error-text="errorText" @close="partnerEditor=false;load()" />
-  <WarehouseEditor v-else-if="kind==='warehouse'&&warehouseEditor" :id="partnerId" :mode="warehouseEditorMode" :api="api" :error-text="errorText" @close="warehouseEditor=false;load()" />
-  <component :is="isGeography?TreeListTemplate:BusinessWorkspace" v-else :title="title" :description="t('masterData.description')" :embedded="embedded" v-bind="isGeography ? { treeReady: geographyTreeReady && canRead } : {}" :collapsed="treeCollapsed" :tree-label="t('geographyHierarchy.title')" @update:collapsed="treeCollapsed=$event">
+  <PartnerEditor v-if="kind==='partner'&&partnerEditor" v-bind="$attrs" :id="partnerId" :mode="partnerEditorMode" :api="api" :error-text="errorText" @close="partnerEditor=false;load()" />
+  <WarehouseEditor v-else-if="kind==='warehouse'&&warehouseEditor" v-bind="$attrs" :id="partnerId" :mode="warehouseEditorMode" :api="api" :error-text="errorText" @close="warehouseEditor=false;load()" />
+  <component :is="isGeography?TreeListTemplate:BusinessWorkspace" v-else :title="title" :description="t('masterData.description')" :embedded="embedded" v-bind="isGeography ? { ...$attrs, treeReady: geographyTreeReady && canRead } : $attrs" :collapsed="treeCollapsed" :tree-label="t('geographyHierarchy.title')" @update:collapsed="treeCollapsed=$event">
     <template v-if="isGeography" #treeHeader><strong>{{t('geographyHierarchy.title')}}</strong></template>
     <template v-if="isGeography" #tree>
       <el-button v-operation="operation.list" text :disabled="loading||busy" @click="clearTreeScope">{{t('geographyHierarchy.all')}}</el-button>

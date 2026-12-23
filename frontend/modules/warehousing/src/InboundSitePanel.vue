@@ -5,8 +5,7 @@ import type { InboundSiteReading } from "./inboundWorkbench";
 
 /** 独立轮询现场数据，避免刷新或覆盖正在填写的业务磅票。 */
 const props=defineProps<{taskId:string;read:(id:string)=>Promise<InboundSiteReading>}>();
-const {locale}=useI18n();
-const text=(zh:string,en:string)=>locale.value.startsWith("zh")?zh:en;
+const { locale, t } = useI18n();
 const reading=ref<InboundSiteReading>();
 let revision=0;
 let timer:ReturnType<typeof setTimeout>|undefined;
@@ -37,20 +36,20 @@ onUnmounted(()=>{
 </script>
 
 <template>
-  <section :aria-label="text('现场设备','Site devices')" class="flex min-w-0 flex-col gap-2">
-    <el-tag v-if="reading?.simulated" type="warning">{{ text("模拟设备","Simulated device") }}</el-tag>
+  <section :aria-label="t('inboundExecution.site.devicesLabel')" class="flex min-w-0 flex-col gap-2">
+    <el-tag v-if="reading?.simulated" type="warning">{{ t("inboundExecution.site.simulatedDevice") }}</el-tag>
     <template v-if="reading?.state==='LIVE'">
       <div class="flex flex-wrap items-center gap-2" role="status">
         <strong>{{ reading.kg }} kg</strong>
         <el-tag :type="reading.stable?'success':'warning'">
-          {{ reading.stable ? text('稳定','Stable') : text('未稳定','Unstable') }}
+          {{ t(reading.stable ? 'inboundExecution.site.stable' : 'inboundExecution.site.unstable') }}
         </el-tag>
       </div>
       <span>{{ reading.station }}</span>
       <time v-if="reading.observedAt" :datetime="reading.observedAt">{{ new Date(reading.observedAt).toLocaleString(locale) }}</time>
-      <el-image v-if="reading.capture" :src="reading.capture" fit="contain" :alt="text('当前车次抓拍','Current task capture')" />
+      <el-image v-if="reading.capture" :src="reading.capture" fit="contain" :alt="t('inboundExecution.site.currentCaptureAlt')" />
     </template>
-    <el-empty v-else :image-size="56" :description="reading?.state==='STALE'
-      ? text('现场读数已过期','Site reading expired') : text('当前无可用设备数据','No site data available')" />
+    <el-empty v-else :image-size="56" :description="t(reading?.state==='STALE'
+      ? 'inboundExecution.site.readingExpired' : 'inboundExecution.site.noData')" />
   </section>
 </template>

@@ -6,7 +6,7 @@ import { InfoHint } from "@appnexus/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppIcon } from "@appnexus/icons";
-import { BusinessWorkspace, ManagementTable } from "@appnexus/ui";
+import { BusinessWorkspace, isZhLocale, localizedText, ManagementTable } from "@appnexus/ui";
 import type { FeatureRegistration, MenuScope, OperationDefinition, ObjectDefinition } from "./index";
 import { buildFeatureTree } from "./featureTree";
 const props = defineProps<{
@@ -28,13 +28,13 @@ const keyword = ref(""), scope = ref<MenuScope | "">("");
 const query = ref(""), selectedScope = ref<MenuScope | "">("");
 const expandedKeys = ref<string[]>([]);
 const rows = computed(() => {
- if(view.value==='pages')return buildFeatureTree(registrations.value,query.value,selectedScope.value,locale.value.startsWith('zh'),operations.value);
+ if(view.value==='pages')return buildFeatureTree(registrations.value,query.value,selectedScope.value,isZhLocale(locale.value),operations.value);
  const needle=query.value.trim().toLowerCase();
  const allowedPages=new Set(registrations.value.filter(page=>!selectedScope.value||page.page.scope===selectedScope.value).map(page=>page.page.key));
  return objects.value.flatMap(object=>{
   const match=[object.code,object.nameZh,object.nameEn,object.module].some(value=>value.toLowerCase().includes(needle));
-  const children=object.operations.filter(operation=>operation.pages.some(page=>allowedPages.has(page))&&(match||[operation.id,operation.nameZh,operation.nameEn,...operation.permissions].some(value=>value.toLowerCase().includes(needle)))).map(operation=>({id:operation.id,type:'operation' as const,title:locale.value.startsWith('zh')?operation.nameZh:operation.nameEn,objectType:object.code,operationCode:operation.operationCode,operationId:operation.id,permission:operation.permissions.join(' OR '),endpoints:operation.endpoints.join('；'),policy:operation.policy}));
-  return children.length?[{id:object.code,type:'object' as const,title:locale.value.startsWith('zh')?object.nameZh:object.nameEn,objectType:object.code,category:object.category,module:object.module,children}]:[];
+  const children=object.operations.filter(operation=>operation.pages.some(page=>allowedPages.has(page))&&(match||[operation.id,operation.nameZh,operation.nameEn,...operation.permissions].some(value=>value.toLowerCase().includes(needle)))).map(operation=>({id:operation.id,type:'operation' as const,title:localizedText(locale.value,operation.nameZh,operation.nameEn),objectType:object.code,operationCode:operation.operationCode,operationId:operation.id,permission:operation.permissions.join(' OR '),endpoints:operation.endpoints.join('；'),policy:operation.policy}));
+  return children.length?[{id:object.code,type:'object' as const,title:localizedText(locale.value,object.nameZh,object.nameEn),objectType:object.code,category:object.category,module:object.module,children}]:[];
  });
 });
 /** 每次操作生成新的展开快照，用户手动折叠后仍可再次使用全部展开。 */

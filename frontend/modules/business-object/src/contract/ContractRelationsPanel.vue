@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { VxeTable, VxeColumn } from '@appnexus/ui';
+import { VxeTable, VxeColumn, localizedText } from '@appnexus/ui';
 import { AppIcon } from '@appnexus/icons';
 import type { CatalogRow, Descriptor, ObjectRelation } from '../index';
 
@@ -9,7 +9,7 @@ import type { CatalogRow, Descriptor, ObjectRelation } from '../index';
 const props = defineProps<{ descriptor: Descriptor; relations: ObjectRelation[]; catalogRows: CatalogRow[] }>();
 const { t, locale } = useI18n();
 const relationText = (key: string) => t('businessObject.relation.' + key);
-const name = (d: Descriptor) => (locale.value.startsWith('zh') ? d.nameZh : d.nameEn);
+const name = (d: Descriptor) => localizedText(locale.value, d.nameZh, d.nameEn);
 
 const relationQuery = ref('');
 const resourceQuery = ref('');
