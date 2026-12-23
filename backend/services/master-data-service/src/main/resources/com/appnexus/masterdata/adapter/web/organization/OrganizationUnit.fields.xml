@@ -140,4 +140,15 @@
   <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationSummaryController#get" operation="summary" output="outSummary" />
   <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#leaders" operation="listLeaders" output="outLeaders" />
   <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#leader" operation="setLeader" input="inSetLeader" />
+  <!-- ===================== 类型化公共命令绑定 ===================== -->
+  <route handler="command:listFlat" operation="listFlat" output="outFlat" />
+  <route handler="command:createFlat" operation="createFlat" input="inFlatName" output="outFlat" />
+  <route handler="command:rename" operation="rename" input="inFlatName" />
+  <route handler="command:delete" operation="delete" />
+  <route handler="command:list" operation="list" output="outList" />
+  <route handler="command:create" operation="create" input="inCreate" output="outRow" />
+  <route handler="command:update" operation="update" input="inUpdate" output="outRow" />
+  <route handler="command:move" operation="move" input="inMove" output="outRow" />
+  <route handler="command:inspectImpact" operation="inspectImpact" output="outImpact" />
+  <route handler="command:summary" operation="summary" output="outSummary" />
 </object>

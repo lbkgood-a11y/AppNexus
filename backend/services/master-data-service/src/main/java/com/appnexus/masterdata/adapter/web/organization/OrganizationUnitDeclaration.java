@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /** 组织单元唯一声明；平面、领域及摘要入口引用同一对象，字段路由与数据范围从同一契约派生。 */
 @Component
-public final class OrganizationUnitDeclaration implements BusinessObjects.Provider, ObjectFieldRoutes.Provider {
+public final class OrganizationUnitDeclaration implements ObjectFieldRoutes.Provider, ObjectCommandProvider {
     private static final ObjectFieldRoutes ROUTES =
             ObjectFieldRoutes.load(OrganizationUnitDeclaration.class, "OrganizationUnit");
     private static final ObjectFieldModel MODEL = ROUTES.model();

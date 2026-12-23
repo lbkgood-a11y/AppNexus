@@ -10,7 +10,8 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /**
- * 业务对象管理协调入口；按职责委托至平台目录治理、租户策略绑定、就绪诊断与编排计划四个用例服务。
+ * 业务对象管理协调入口；按职责委托至平台目录治理、租户策略绑定、就绪诊断、扩展属性、
+ * 跨对象协作、同步创建编排与并行操作编排七个高内聚用例服务。
  * <p>不直接读取业务表或执行业务动作，所有租户语句显式限定可信租户；同对象原子发布在此统一协调事务边界。
  */
 public final class BusinessObjectService implements BusinessObjectManagement {
@@ -18,7 +19,10 @@ public final class BusinessObjectService implements BusinessObjectManagement {
   private final CatalogGovernanceService governance;
   private final TenantBindingService bindings;
   private final ReadinessDiagnosticsService diagnostics;
-  private final OrchestrationPlanService orchestration;
+  private final ExtensionStudioService studio;
+  private final RecordLinkService links;
+  private final CreationPlanService creations;
+  private final ParallelOperationPlanService parallelPlans;
   private final ConfigurationTransaction transaction;
   private final BusinessObjectPlatform platform;
 
@@ -38,9 +42,14 @@ public final class BusinessObjectService implements BusinessObjectManagement {
     this.platform = platform;
     this.catalog = new DeclaredObjectCatalog(store, platform, providers);
     this.governance = new CatalogGovernanceService(catalog, store, transaction, codec, platform);
-    this.bindings = new TenantBindingService(catalog, governance, store, transaction, codec, platform, workflows);
-    this.diagnostics = new ReadinessDiagnosticsService(catalog, governance, bindings, store, codec);
-    this.orchestration = new OrchestrationPlanService(catalog, governance, bindings, store, transaction, codec, platform);
+    this.bindings = new TenantBindingService(catalog, governance, store, store, transaction, codec, platform, workflows);
+    this.diagnostics = new ReadinessDiagnosticsService(catalog, governance, bindings, store, store, codec);
+    this.links = new RecordLinkService(catalog, governance, store, transaction, platform);
+    this.studio = new ExtensionStudioService(catalog, governance, links, store, transaction, platform);
+    this.creations = new CreationPlanService(catalog, governance, studio, links, store, store, transaction, codec, platform);
+    this.parallelPlans = new ParallelOperationPlanService(catalog, governance, bindings, studio, links, creations,
+        store, store, transaction, codec, platform);
+    this.links.onPreparation((c, event) -> this.parallelPlans.dispatchPreparation(c, event.type(), event.recordId()));
   }
 
   /** 延迟装配公开打印目录，关闭打印不应影响纯直接行为。 */
@@ -119,7 +128,7 @@ public final class BusinessObjectService implements BusinessObjectManagement {
     transaction.run(() -> {
       catalog.manage(c, type);
       var plans = input.operations() == null ? List.<OperationPlan>of() : input.operations();
-      if (plans.size() > orchestration.sourceTriggers(type).size()
+      if (plans.size() > parallelPlans.sourceTriggers(type).size()
           || plans.stream().anyMatch(p -> p == null || p.trigger() == null || !p.enabled())
           || plans.stream().map(OperationPlan::trigger).distinct().count() != plans.size()
           || (plans.isEmpty() && input.creation() == null && input.bindings() == null && input.link() == null))
@@ -132,15 +141,15 @@ public final class BusinessObjectService implements BusinessObjectManagement {
       }
       if (input.creation() != null) {
         releasePermission(c, "publishCreation");
-        orchestration.publishCreation(c, type, input.creation());
+        creations.publishCreation(c, type, input.creation());
       }
       if (!plans.isEmpty()) releasePermission(c, "publishOperations");
       for (var plan : plans.stream().sorted(Comparator.comparing(OperationPlan::trigger)).toList())
-        orchestration.publishOperations(c, type, plan);
+        parallelPlans.publishOperations(c, type, plan);
       if (input.link() != null) {
         if (!"_link".equals(input.link().fieldKey())) fail(400, "BUSINESS_OBJECT_INPUT_INVALID");
         releasePermission(c, "configureStudio");
-        orchestration.configureStudio(c, type, input.link());
+        studio.configureStudio(c, type, input.link());
       }
     });
   }
@@ -176,59 +185,59 @@ public final class BusinessObjectService implements BusinessObjectManagement {
   }
 
   /** {@inheritDoc} */
-  @Override public Map<String, Object> studio(Context c, String type) { return orchestration.studio(c, type); }
+  @Override public Map<String, Object> studio(Context c, String type) { return studio.studio(c, type); }
 
   /** {@inheritDoc} */
-  @Override public void configureStudio(Context c, String type, Extension input) { orchestration.configureStudio(c, type, input); }
+  @Override public void configureStudio(Context c, String type, Extension input) { studio.configureStudio(c, type, input); }
 
   /** {@inheritDoc} */
   @Override public Map<String, Object> recordOptions(Context c, String type, UUID record, boolean supplementalOnly) {
-    return orchestration.recordOptions(c, type, record, supplementalOnly);
+    return studio.recordOptions(c, type, record, supplementalOnly);
   }
 
   /** {@inheritDoc} */
   @Override public UUID saveAttribute(Context c, String type, UUID record, Attribute input, boolean supplementalOnly) {
-    return orchestration.saveAttribute(c, type, record, input, supplementalOnly);
+    return studio.saveAttribute(c, type, record, input, supplementalOnly);
   }
 
   /** {@inheritDoc} */
   @Override public UUID runLink(Context c, String type, UUID record, long revision, LinkInput input) {
-    return orchestration.runLink(c, type, record, revision, input);
+    return links.runLink(c, type, record, revision, input);
   }
 
   /** {@inheritDoc} */
-  @Override public Map<String, Object> creationPlan(Context c, String type) { return orchestration.creationPlan(c, type); }
+  @Override public Map<String, Object> creationPlan(Context c, String type) { return creations.creationPlan(c, type); }
 
   /** {@inheritDoc} */
-  @Override public void publishCreation(Context c, String type, CreationRule input) { orchestration.publishCreation(c, type, input); }
+  @Override public void publishCreation(Context c, String type, CreationRule input) { creations.publishCreation(c, type, input); }
 
   /** {@inheritDoc} */
   @Override public void afterCreate(Context c, String type, String id, Supplier<Map<String, String>> facts) {
-    orchestration.afterCreate(c, type, id, facts);
+    creations.afterCreate(c, type, id, facts);
   }
 
   /** {@inheritDoc} */
-  @Override public void dispatchPreparation(Context c, String type, UUID task) { orchestration.dispatchPreparation(c, type, task); }
+  @Override public void dispatchPreparation(Context c, String type, UUID task) { parallelPlans.dispatchPreparation(c, type, task); }
 
   /** {@inheritDoc} */
-  @Override public Map<String, Object> operationPlans(Context c, String type) { return orchestration.operationPlans(c, type); }
+  @Override public Map<String, Object> operationPlans(Context c, String type) { return parallelPlans.operationPlans(c, type); }
 
   /** {@inheritDoc} */
-  @Override public void publishOperations(Context c, String type, OperationPlan input) { orchestration.publishOperations(c, type, input); }
+  @Override public void publishOperations(Context c, String type, OperationPlan input) { parallelPlans.publishOperations(c, type, input); }
 
   /** {@inheritDoc} */
   @Override public void afterOperation(Context c, String type, String operation, String id, long version) {
-    orchestration.afterOperation(c, type, operation, id, version);
+    parallelPlans.afterOperation(c, type, operation, id, version);
   }
 
   /** {@inheritDoc} */
   @Override public List<Map<String, Object>> traceOperations(Context c, String type, UUID trace) {
-    return orchestration.traceOperations(c, type, trace);
+    return parallelPlans.traceOperations(c, type, trace);
   }
 
   /** {@inheritDoc} */
-  @Override public void abandonOperation(UUID tenant, UUID job, UUID event) { orchestration.abandonOperation(tenant, job, event); }
+  @Override public void abandonOperation(UUID tenant, UUID job, UUID event) { parallelPlans.abandonOperation(tenant, job, event); }
 
   /** {@inheritDoc} */
-  @Override public void deliverOperation(UUID tenant, UUID job, UUID event) { orchestration.deliverOperation(tenant, job, event); }
+  @Override public void deliverOperation(UUID tenant, UUID job, UUID event) { parallelPlans.deliverOperation(tenant, job, event); }
 }

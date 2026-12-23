@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /** 打印数据契约专用及公共入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
-public final class PrintDataContractDeclaration implements Provider {
+public final class PrintDataContractDeclaration implements com.appnexus.contracts.businessobject.ObjectCommandProvider {
     private static final ObjectFieldModel MODEL=model();
 
     /** 契约有租户定义、内置样例和业务能力三种来源；原始定义 JSON 不作为返回字段。 */

@@ -1,5 +1,6 @@
 package com.appnexus.platform.businessobject.internal.domain.configuration;
 
+import com.appnexus.contracts.businessobject.BusinessObjectCapabilities;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.InteractionContract;
 import java.util.LinkedHashSet;
@@ -70,7 +71,7 @@ public final class ObjectGovernanceRules {
   public static boolean isSystemResource(Descriptor descriptor) {
     if (descriptor.category() == Category.SYSTEM) return true;
     var access = descriptor.dataAccess();
-    if (access != null && access.domains().stream().noneMatch(domain -> "TENANT".equals(domain.scope()))) {
+    if (access != null && access.domains().stream().noneMatch(domain -> domain.accessDomain() == AccessDomain.TENANT)) {
       return true;
     }
     String module = descriptor.module();
@@ -89,17 +90,17 @@ public final class ObjectGovernanceRules {
   public static List<String> configurableCapabilities(Provider provider) {
     var descriptor = provider.descriptor();
     var capabilities = new LinkedHashSet<String>();
-    var commands = provider.commandOperations();
+    var commands = BusinessObjectCapabilities.commandOperations(provider);
     for (var op : descriptor.operations()) {
       if (!requiresBinding(op, commands)) continue;
-      var services = op.supportedServices();
-      if (services.contains("WORKFLOW")) capabilities.add("WORKFLOW");
-      if (services.contains("PRINT")) capabilities.add("PRINT");
-      if (services.contains("BUSINESS")) capabilities.add("BUSINESS");
+      var services = op.supportedServiceTypes();
+      if (services.contains(InteractionContract.Service.WORKFLOW)) capabilities.add("WORKFLOW");
+      if (services.contains(InteractionContract.Service.PRINT)) capabilities.add("PRINT");
+      if (services.contains(InteractionContract.Service.BUSINESS)) capabilities.add("BUSINESS");
     }
     if (!descriptor.codingFields().isEmpty()) capabilities.add("CODING");
-    if (provider.creationPort() != null) capabilities.add("CREATION");
-    if (provider.recordLink() != null) capabilities.add("LINK");
+    if (BusinessObjectCapabilities.creationPort(provider).isPresent()) capabilities.add("CREATION");
+    if (BusinessObjectCapabilities.recordLink(provider).isPresent()) capabilities.add("LINK");
     return List.copyOf(capabilities);
   }
 

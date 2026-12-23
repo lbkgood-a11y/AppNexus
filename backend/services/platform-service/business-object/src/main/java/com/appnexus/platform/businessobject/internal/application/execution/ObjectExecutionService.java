@@ -75,9 +75,9 @@ public final class ObjectExecutionService implements BusinessObjectExecution {
     if (request.basisVersion() < 0)
       throw new Rejection(400, "BUSINESS_OBJECT_VERSION_INVALID");
     var provider = objects.get(request.objectType());
-    boolean commandDeclared = provider != null && provider.commandOperations().contains(request.operationCode());
+    boolean commandDeclared = provider != null && BusinessObjectCapabilities.commandOperations(provider).contains(request.operationCode());
     if (platformEntry || request.command() != null || commandDeclared) {
-      var runtime = commandDeclared ? provider.commandRuntime() : null;
+      var runtime = commandDeclared ? BusinessObjectCapabilities.commandRuntime(provider) : null;
       if (runtime == null || runtime.platformOperation(request.operationCode()) != platformEntry
           || !runtime.inputTypes().containsKey(request.operationCode()))
         throw new Rejection(403, "BUSINESS_OBJECT_COMMAND_UNAVAILABLE");
@@ -91,7 +91,7 @@ public final class ObjectExecutionService implements BusinessObjectExecution {
         bindings.verifyPlatformCommandEntry(context, descriptor.objectType(), operation.operationCode(),
             request.operationId());
       } else
-        verifyEntry(context, request, descriptor, operation, provider.commandPermissions(operation));
+        verifyEntry(context, request, descriptor, operation, BusinessObjectCapabilities.commandPermissions(provider, operation));
       // 原用例拥有业务事务和附加授权；查询与新建不伪造记录、审批事实或流程关联。
       Class<?> inputType = runtime.inputTypes().get(request.operationCode());
       var fieldRoute=provider instanceof ObjectFieldRoutes.Provider owner

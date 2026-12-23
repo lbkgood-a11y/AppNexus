@@ -12,12 +12,15 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.DedicatedOperations;
+import com.appnexus.contracts.businessobject.ObjectApprovalSummaryProvider;
+import com.appnexus.contracts.businessobject.ObjectRecordLinkProvider;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
 /** 入仓通知签发的唯一对象声明。专用进程内命令使用同一权限编码，提交复用通用审批，终态由仓储统一签发。 */
-public final class InboundReceivingDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+public final class InboundReceivingDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider,
+    ObjectApprovalSummaryProvider, ObjectRecordLinkProvider {
     private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELDS=
             com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(InboundReceivingDeclaration.class,"BulkInboundReceipt");
     /** @return 此对象内置的字段来源和真实入口逐操作约束 */

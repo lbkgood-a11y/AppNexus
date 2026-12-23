@@ -2,13 +2,15 @@ package com.appnexus.masterdata.adapter.web.masterdata;
 
 import com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.businessobject.InteractionContract;
+import com.appnexus.contracts.businessobject.ObjectCreationProvider;
+import com.appnexus.contracts.businessobject.ObjectFieldRoutes;
 import com.appnexus.masterdata.api.masterdata.MasterData.Kind;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** 绑定固定主数据专用 API 到唯一对象声明；标准和层级查询沿用各对象读取权限。 */
+/** 绑定固定主数据专用 API 到唯一对象声明；标准和层级查询沿用各对象读取权限，字段路由统一接入 ObjectFieldRoutes。 */
 @Configuration(proxyBeanMethods = false)
 public class TenantMasterDataDeclarations {
     @org.springframework.beans.factory.annotation.Autowired
@@ -16,15 +18,22 @@ public class TenantMasterDataDeclarations {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<com.appnexus.platform.tenant.TenantAccess> tenants;
 
-    /** 保留每个对象的唯一 Provider，仅增加同一声明的创建契约。 */
-    private Provider provider(Kind kind,String zh,String en,String page){
-        return new Provider(){
-            @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel() {
-                return kind == Kind.STORAGE_AREA || kind == Kind.STORAGE_LOCATION || kind == Kind.COUNTRY_REGION || kind == Kind.SUBDIVISION
-                        ? java.util.Optional.of(MasterRecordFieldModel.of(kind)) : java.util.Optional.empty();
+    /** 组合字段路由与受控创建两个独立扩展 SPI，保持主数据对象声明边界清晰。 */
+    private interface MasterObjectProvider extends ObjectFieldRoutes.Provider, ObjectCreationProvider {}
+
+    /** 保留每个对象的唯一 Provider，接入 ObjectFieldRoutes 字段路由与同一声明的创建契约。 */
+    private Provider provider(Kind kind, String zh, String en, String page) {
+        return new MasterObjectProvider() {
+            @Override public ObjectFieldRoutes fieldRoutes() {
+                return MasterRecordFieldModel.routes(kind);
             }
-            public Descriptor descriptor(){return TenantMasterDataDeclarations.this.descriptor(kind,zh,en,page);}
-            public CreationPort creationPort(){return new com.appnexus.masterdata.adapter.integration.MasterCreationPort(kind,records::getObject,tenants::getObject);}
+            @Override public Descriptor descriptor() {
+                return TenantMasterDataDeclarations.this.descriptor(kind, zh, en, page);
+            }
+            @Override public CreationPort creationPort() {
+                return new com.appnexus.masterdata.adapter.integration.MasterCreationPort(
+                        kind, records::getObject, tenants::getObject);
+            }
         };
     }
 
@@ -53,9 +62,10 @@ public class TenantMasterDataDeclarations {
     }
 
     private Descriptor descriptor(Kind kind, String nameZh, String nameEn, String page) {
-        var access = new DataAccess("TENANT", List.of(
+        var access = new DataAccess(AccessDomain.TENANT, List.of(
                 new DataResource(kind.resource(), "", nameZh, nameEn, List.of())), Map.of());
-        return new Descriptor(kind.objectType, nameZh, nameEn, "master-data", kind==Kind.STORAGE_AREA||kind==Kind.STORAGE_LOCATION?2:1, Category.MASTER_DATA,
+        return new Descriptor(kind.objectType, nameZh, nameEn, "master-data",
+                kind == Kind.STORAGE_AREA || kind == Kind.STORAGE_LOCATION ? 2 : 1, Category.MASTER_DATA,
                 List.of(), List.of(
                         operation(kind, page, "list", "查询" + nameZh, "Read " + nameEn, "read", "GET", ""),
                         operation(kind, page, "create", "新增" + nameZh, "Create " + nameEn, "create", "POST", ""),

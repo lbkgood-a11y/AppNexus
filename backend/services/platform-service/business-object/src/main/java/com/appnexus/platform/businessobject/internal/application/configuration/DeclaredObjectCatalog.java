@@ -5,7 +5,7 @@ import static com.appnexus.contracts.businessobject.BusinessObjects.*;
 import com.appnexus.contracts.workflow.WorkflowContext;
 import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules;
 import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules.GovernanceTier;
-import com.appnexus.platform.businessobject.port.ConfigurationStore;
+import com.appnexus.platform.businessobject.port.CatalogGovernancePort;
 import java.util.*;
 
 /**
@@ -22,17 +22,17 @@ final class DeclaredObjectCatalog {
   /** 仅登记提供真实后台执行器的来源；普通关联命令不自动成为事件节点。 */
   final Map<String, PreparationLink> preparations = new HashMap<>();
 
-  private final ConfigurationStore store;
+  private final CatalogGovernancePort store;
   private final BusinessObjectPlatform platform;
 
   /**
    * 校验并冻结全部对象声明，发现重复声明、非法契约或循环关系时阻止启动。
    *
-   * @param store     固定对象配置存储端口
+   * @param store     固定目录治理存储子端口
    * @param platform  可信平台授权端口
    * @param providers 全仓唯一业务对象提供者列表
    */
-  DeclaredObjectCatalog(ConfigurationStore store, BusinessObjectPlatform platform, List<Provider> providers) {
+  DeclaredObjectCatalog(CatalogGovernancePort store, BusinessObjectPlatform platform, List<Provider> providers) {
     this.store = store;
     this.platform = platform;
     var map = new TreeMap<String, Descriptor>();
@@ -47,16 +47,20 @@ final class DeclaredObjectCatalog {
       owners.put(d.objectType(), p);
       var keys = new HashSet<String>();
       for (var f : d.fields())
-        if (!keys.add(f.key()) || !Set.of("TEXT", "NUMBER", "BOOLEAN").contains(f.type()))
+        if (!keys.add(f.key()) || !FieldType.isValid(f.type()))
           throw new IllegalArgumentException("BUSINESS_OBJECT_FIELD_INVALID");
       // 专用 API 操作允许空公共能力；保存绑定和执行仍必须命中实际声明的服务，不能默认补 BUSINESS。
       var actions = new HashSet<String>();
+      var supportedCatalogServices = EnumSet.of(
+          InteractionContract.Service.BUSINESS,
+          InteractionContract.Service.WORKFLOW,
+          InteractionContract.Service.PRINT);
       for (var a : d.operations())
         if (a.operationCode() == null || !a.operationCode().matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}")
             || !actions.add(a.operationCode()) || a.permissionCode() == null
-            || (a.permissionCode().isBlank() && !a.supportedServices().isEmpty())
+            || (a.permissionCode().isBlank() && !a.supportedServiceTypes().isEmpty())
             || !a.operationId().equals(d.objectType() + "." + a.operationCode())
-            || !Set.of("BUSINESS", "WORKFLOW", "PRINT").containsAll(a.supportedServices()))
+            || !supportedCatalogServices.containsAll(a.supportedServiceTypes()))
           throw new IllegalArgumentException("BUSINESS_OBJECT_ACTION_INVALID");
       // 已迁移的对象必须完整覆盖自身操作；存量未迁移状态由空 Optional 单独表示。
       p.fieldModel().ifPresent(model -> {
@@ -81,12 +85,12 @@ final class DeclaredObjectCatalog {
           if (alias.operationId() == null || alias.operationId().isBlank() || alias.pageOperation() == null
               || !operations.add(alias.operationId()))
             throw new IllegalArgumentException("BUSINESS_OBJECT_PAGE_OPERATION_INVALID");
-        if (a.supportedServices().contains("PRINT")
+        if (a.supportedServiceTypes().contains(InteractionContract.Service.PRINT)
             && (a.printing() == null || a.printing().dataContract() == null || a.printing().dataContract().isBlank()))
           throw new IllegalArgumentException("BUSINESS_OBJECT_PRINT_CONTRACT_REQUIRED");
       }
       for (var a : d.operations())
-        if (a.supportedServices().contains("WORKFLOW")) {
+        if (a.supportedServiceTypes().contains(InteractionContract.Service.WORKFLOW)) {
           var contract = approval(d, a);
           if (contract.purpose() == null || !contract.purpose().matches("[A-Za-z][A-Za-z0-9_]{0,63}")
               || contract.entry() == null || contract.entry().isBlank() || contract.outcomes().isEmpty())
@@ -98,7 +102,7 @@ final class DeclaredObjectCatalog {
     for (var p : providers) {
       var owner = p.descriptor().objectType();
       var declared = new ArrayList<>(p.relations());
-      var creation = p.creationPort();
+      var creation = BusinessObjectCapabilities.creationPort(p).orElse(null);
       // 主档父级键已经在创建契约中声明，目录仅派生引用，避免二次维护。
       if (creation != null && !creation.schema().parent().isEmpty()) {
         var parent = creation.schema().parent();
@@ -108,7 +112,7 @@ final class DeclaredObjectCatalog {
       }
       if (!declared.isEmpty()) relations.put(owner, List.copyOf(declared));
       if (creation != null) creations.put(owner, creation);
-      var link = p.recordLink();
+      var link = BusinessObjectCapabilities.recordLink(p).orElse(null);
       if (link != null) {
         var source = p.descriptor();
         for (var rule : link.prerequisiteOutcomes().entrySet()) {

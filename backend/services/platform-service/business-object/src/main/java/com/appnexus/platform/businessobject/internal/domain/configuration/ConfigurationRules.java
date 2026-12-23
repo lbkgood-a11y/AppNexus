@@ -1,8 +1,10 @@
 package com.appnexus.platform.businessobject.internal.domain.configuration;
 
 import com.appnexus.contracts.businessobject.BusinessObjects.Condition;
+import com.appnexus.contracts.businessobject.BusinessObjects.ConditionOperator;
 import com.appnexus.contracts.businessobject.BusinessObjects.Descriptor;
 import com.appnexus.contracts.businessobject.BusinessObjects.Field;
+import com.appnexus.contracts.businessobject.BusinessObjects.FieldType;
 import com.appnexus.contracts.businessobject.BusinessObjects.Rejection;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -39,11 +41,12 @@ public final class ConfigurationRules {
    * @throws Rejection 数字或布尔格式不合法时拒绝
    */
   public static void scalar(Field field, String value) {
-    if (field.type().equals("NUMBER")) {
+    var type = FieldType.fromCode(field.type());
+    if (type == FieldType.NUMBER) {
       try { new BigDecimal(value); }
       catch (NumberFormatException error) { fail("BUSINESS_OBJECT_NUMBER_INVALID"); }
     }
-    if (field.type().equals("BOOLEAN") && !Set.of("true", "false").contains(value))
+    if (type == FieldType.BOOLEAN && !Set.of("true", "false").contains(value))
       fail("BUSINESS_OBJECT_BOOLEAN_INVALID");
   }
 
@@ -59,18 +62,17 @@ public final class ConfigurationRules {
     if (value == null) return false;
     var field = descriptor.fields().stream().filter(item -> item.key().equals(condition.field()))
         .findFirst().orElseThrow();
-    int compare = field.type().equals("NUMBER")
+    int compare = FieldType.fromCode(field.type()) == FieldType.NUMBER
         ? new BigDecimal(value).compareTo(new BigDecimal(condition.value()))
         : value.compareTo(condition.value());
-    return switch (condition.operator()) {
-      case "EQ" -> compare == 0;
-      case "NE" -> compare != 0;
-      case "GT" -> compare > 0;
-      case "GE" -> compare >= 0;
-      case "LT" -> compare < 0;
-      case "LE" -> compare <= 0;
-      default -> false;
-    };
+    return ConditionOperator.find(condition.operator()).map(op -> switch (op) {
+      case EQ -> compare == 0;
+      case NE -> compare != 0;
+      case GT -> compare > 0;
+      case GE -> compare >= 0;
+      case LT -> compare < 0;
+      case LE -> compare <= 0;
+    }).orElse(false);
   }
 
   private static void fail(String code) { throw new Rejection(400, code); }

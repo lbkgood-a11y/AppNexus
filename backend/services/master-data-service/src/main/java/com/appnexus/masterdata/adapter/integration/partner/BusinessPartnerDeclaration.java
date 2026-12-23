@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 /** 客商唯一业务对象声明：身份、操作、页面、交互和数据权限集中在同一Descriptor；Controller只引用操作。 */
 @Component
 @org.springframework.beans.factory.annotation.Qualifier("masterRecordHistory")
-public final class BusinessPartnerDeclaration implements BusinessObjects.Provider {
+public final class BusinessPartnerDeclaration implements ObjectCommandProvider, ObjectCreationProvider {
     /** @return 主档、明细与来源，受保护字段提示以同一对象的数据权限声明为准 */
     @Override public java.util.Optional<com.appnexus.contracts.businessobject.ObjectFieldModel> fieldModel(){
         return java.util.Optional.of(com.appnexus.masterdata.api.masterdata.MasterProfileFields.build(com.appnexus.masterdata.api.masterdata.MasterData.Kind.PARTNER,descriptor().dataAccess()));

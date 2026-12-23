@@ -1,5 +1,6 @@
 package com.appnexus.platform.businessobject.internal.application.configuration;
 
+import com.appnexus.contracts.businessobject.BusinessObjectCapabilities;
 import static com.appnexus.contracts.businessobject.BusinessObjects.*;
 import static com.appnexus.platform.businessobject.internal.domain.configuration.ConfigurationRules.checkFacts;
 import com.appnexus.platform.businessobject.internal.domain.configuration.ObjectGovernanceRules;
@@ -14,15 +15,18 @@ final class ReadinessDiagnosticsService {
   private final DeclaredObjectCatalog catalog;
   private final CatalogGovernanceService governance;
   private final TenantBindingService bindings;
-  private final ConfigurationStore store;
+  private final CatalogGovernancePort governanceStore;
+  private final TenantBindingPort bindingStore;
   private final ConfigurationCodec codec;
 
   ReadinessDiagnosticsService(DeclaredObjectCatalog catalog, CatalogGovernanceService governance,
-      TenantBindingService bindings, ConfigurationStore store, ConfigurationCodec codec) {
+      TenantBindingService bindings, CatalogGovernancePort governanceStore, TenantBindingPort bindingStore,
+      ConfigurationCodec codec) {
     this.catalog = catalog;
     this.governance = governance;
     this.bindings = bindings;
-    this.store = store;
+    this.governanceStore = governanceStore;
+    this.bindingStore = bindingStore;
     this.codec = codec;
   }
 
@@ -31,17 +35,19 @@ final class ReadinessDiagnosticsService {
     catalog.manage(c, type);
     var d = catalog.descriptor(type);
     var result = new ArrayList<Check>();
-    boolean enabled = Boolean.TRUE.equals(store.typeEnabled(type));
+    boolean enabled = Boolean.TRUE.equals(governanceStore.typeEnabled(type));
     var owner = catalog.executionProviders.get(type);
-    var commands = owner.commandOperations();
+    var commands = BusinessObjectCapabilities.commandOperations(owner);
     var entries = governance.relationships(type);
     // 专用 API 和类型化命令均不走绑定解析。只在存在通用用户操作时查询当前租户的发布快照。
     boolean needsBindings = d.operations().stream().anyMatch(a -> ObjectGovernanceRules.requiresBinding(a, commands));
-    var rows = needsBindings ? store.publishedConfigurationState(c.tenantId(), type) : List.<Map<String, Object>>of();
-    boolean stale = !rows.isEmpty() && !Objects.equals(d.version(),
-        store.descriptorVersion(c.tenantId(), type, rows.getFirst().get("published_version")));
-    var liveBindings = rows.isEmpty() || stale ? List.<Binding>of()
-        : bindings.connected(type, codec.bindings(rows.getFirst().get("published")));
+    var publishedOpt = needsBindings
+        ? TenantBindingPort.PublishedSnapshot.firstOf(bindingStore.publishedConfigurationState(c.tenantId(), type))
+        : Optional.<TenantBindingPort.PublishedSnapshot>empty();
+    boolean stale = publishedOpt.isPresent() && !Objects.equals(d.version(),
+        bindingStore.descriptorVersion(c.tenantId(), type, publishedOpt.get().publishedVersion()));
+    var liveBindings = publishedOpt.isEmpty() || stale ? List.<Binding>of()
+        : bindings.connected(type, codec.bindings(publishedOpt.get().published()));
     for (var a : d.operations()) {
       String code = a.operationCode();
       result.add(new Check(code, "STATIC", "TYPE_ENABLED", enabled, type));
@@ -51,7 +57,7 @@ final class ReadinessDiagnosticsService {
       result.add(new Check(code, "STATIC", "PAGE_RELATION", !declared ? CheckStatus.NOT_APPLICABLE
           : connected ? CheckStatus.PASSED : CheckStatus.FAILED, a.operationId()));
       if (commands.contains(code)) {
-        var runtime = owner.commandRuntime();
+        var runtime = BusinessObjectCapabilities.commandRuntime(owner);
         if (runtime == null || runtime.inputTypes().get(code) == null)
           result.add(new Check(code, "STATIC", "COMMAND_UNAVAILABLE", false, a.operationId()));
       }
@@ -95,14 +101,14 @@ final class ReadinessDiagnosticsService {
     catalog.requireActive(c);
     catalog.action(type, code);
     checkFacts(catalog.descriptor(type), facts);
-    if (!Boolean.TRUE.equals(store.typeEnabled(type))) return "TYPE_DISABLED";
+    if (!Boolean.TRUE.equals(governanceStore.typeEnabled(type))) return "TYPE_DISABLED";
     if (!catalog.granted(c.tenantId(), type)) return "TENANT_NOT_GRANTED";
-    var rows = store.publishedConfigurationState(c.tenantId(), type);
-    if (rows.isEmpty()) return "CONFIGURATION_NOT_PUBLISHED";
-    var row = rows.getFirst();
-    var version = store.descriptorVersion(c.tenantId(), type, row.get("published_version"));
+    var publishedOpt = TenantBindingPort.PublishedSnapshot.firstOf(bindingStore.publishedConfigurationState(c.tenantId(), type));
+    if (publishedOpt.isEmpty()) return "CONFIGURATION_NOT_PUBLISHED";
+    var published = publishedOpt.get();
+    var version = bindingStore.descriptorVersion(c.tenantId(), type, published.publishedVersion());
     if (version == null || version != catalog.descriptor(type).version()) return "CONTRACT_CHANGED";
-    var matches = bindings.matchingBindings(type, code, row.get("published"), facts);
+    var matches = bindings.matchingBindings(type, code, published.published(), facts);
     if (matches.size() != 1)
       return matches.isEmpty() ? "CONFIGURATION_NOT_MATCHED" : "CONFIGURATION_AMBIGUOUS";
     var binding = matches.getFirst();

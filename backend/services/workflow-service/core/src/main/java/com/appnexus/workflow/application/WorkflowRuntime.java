@@ -23,22 +23,26 @@ import com.appnexus.workflow.application.WorkflowTransaction;
 public final class WorkflowRuntime implements WorkflowResults, WorkflowTaskAccess, WorkflowStarter, WorkflowDefinitionCatalog, com.appnexus.workflow.api.WorkflowManagement {
   private java.util.function.Supplier<com.appnexus.contracts.businessobject.BusinessObjectBindings> documentBindings;
   private Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Operation> approvalDocuments=Map.of();
-  private Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Provider> approvalSummaryProviders=Map.of();
+  private Map<String, com.appnexus.contracts.businessobject.ObjectApprovalSummaryProvider> approvalSummaryProviders=Map.of();
 
-  /** @param providers 每个对象的唯一声明，须同时已有批准使用的原单读取操作 */
-  public void approvalSummaryProviders(Map<String, com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers) {
+  /** @param providers 每个对象的唯一审批摘要声明，须同时已有批准使用的原单读取操作 */
+  public void approvalSummaryProviders(Map<String, ? extends com.appnexus.contracts.businessobject.BusinessObjects.Provider> providers) {
     if (!approvalDocuments.keySet().containsAll(providers.keySet()))
       throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_READ_REQUIRED");
-    for (var provider : providers.values()) {
-      if (!provider.approvalSummaryFields().containsAll(provider.approvalSummaryMarkdownFields()))
+    var resolved = new HashMap<String, com.appnexus.contracts.businessobject.ObjectApprovalSummaryProvider>();
+    for (var entry : providers.entrySet()) {
+      var summary = com.appnexus.contracts.businessobject.BusinessObjectCapabilities.approvalSummary(entry.getValue())
+          .orElseThrow(() -> new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_FIELD_INVALID"));
+      if (!summary.approvalSummaryFields().containsAll(summary.approvalSummaryMarkdownFields()))
         throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_FIELD_INVALID");
-      for (String field : provider.approvalSummaryFields()) {
+      for (String field : summary.approvalSummaryFields()) {
         if (WorkflowModelValidation.SUMMARY_METADATA.contains(field)
             || !WorkflowModelValidation.SUMMARY_TOKEN.matcher("{{" + field + "}}").matches())
           throw new IllegalArgumentException("WORKFLOW_APPROVAL_SUMMARY_FIELD_INVALID");
       }
+      resolved.put(entry.getKey(), summary);
     }
-    this.approvalSummaryProviders = Map.copyOf(providers);
+    this.approvalSummaryProviders = Map.copyOf(resolved);
   }
 
   private Set<String> approvalSummaryFields(String objectType) {

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /** 账号唯一声明；保留真实权限和接口，字段目录及响应投影共用本对象的数据权限定义。 */
 @Component
-public final class AccountDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider {
+public final class AccountDeclaration implements com.appnexus.contracts.businessobject.ObjectFieldRoutes.Provider, com.appnexus.contracts.businessobject.ObjectCommandProvider {
     private static final com.appnexus.contracts.businessobject.ObjectFieldRoutes FIELD_ROUTES=
             com.appnexus.contracts.businessobject.ObjectFieldRoutes.load(AccountDeclaration.class,"Account");
     /** @return 当前业务对象内置的字段来源及固定操作投影 */

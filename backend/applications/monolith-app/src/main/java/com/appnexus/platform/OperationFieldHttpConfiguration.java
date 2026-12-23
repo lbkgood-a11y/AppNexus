@@ -1,5 +1,6 @@
 package com.appnexus.platform;
 
+import com.appnexus.contracts.businessobject.BusinessObjectCapabilities;
 import com.appnexus.contracts.businessobject.BusinessObjects;
 import com.appnexus.contracts.businessobject.ObjectFieldRoutes;
 import com.appnexus.contracts.operation.OperationBinding;
@@ -43,6 +44,12 @@ public class OperationFieldHttpConfiguration implements WebMvcConfigurer, SmartI
                 if(method.contains("#"))expected.add(key);
                 if(all.putIfAbsent(key,route)!=null)throw new IllegalStateException("字段端点重复："+key);
             });
+            // 已接入 ObjectFieldRoutes 的命令提供者必须在启动期登记全部 command:<op> 字段约束，防止运行期空指针。
+            for(String commandOp : BusinessObjectCapabilities.commandOperations(source)){
+                if(!data.routes().containsKey("command:"+commandOp)){
+                    throw new IllegalStateException("缺少公共命令字段声明："+data.objectType()+".command:"+commandOp);
+                }
+            }
         });
         Set<String> found=new HashSet<>();
         mappings.getObject().getHandlerMethods().values().forEach(handler->{
@@ -72,8 +79,9 @@ public class OperationFieldHttpConfiguration implements WebMvcConfigurer, SmartI
             return route(handler.getMethod());
         return null;
     }
-    @Override public void extendMessageConverters(List<HttpMessageConverter<?>> converters){
-        converters.add(0,new Input());
+    /** 通过 Spring 7 标准构建器在默认 JSON 转换器前注册字段校验输入转换器，避免已弃用的 extendMessageConverters。 */
+    @Override public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder){
+        builder.configureMessageConvertersList(converters -> converters.add(0,new Input()));
     }
 
     /** 入参精确浮点解析只作用于登记的 JSON 入参；转换失败拒绝请求，不读写业务数据或记录原文。 */

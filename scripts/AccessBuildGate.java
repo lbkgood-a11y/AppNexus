@@ -34,6 +34,8 @@ class AccessBuildGate {
     /** 主档工厂在原 descriptor 外增加创建端口，仍需同时匹配固定枚举与真实操作声明。 */
     private static final Pattern CREATION_PROVIDER=Pattern.compile("return\\s+provider\\(\\s*Kind\\.([A-Z_]+)\\s*,");
     private static final Pattern KIND_OPERATION=Pattern.compile("\\boperation\\s*\\(\\s*kind\\s*,\\s*page\\s*,\\s*\"([^\"]+)\"");
+    /** 仅识别业务对象核心 Provider 及其公开拆分的可选能力 SPI 接口，防止任意命名类绕过门禁。 */
+    private static final Pattern PROVIDER_INTERFACE=Pattern.compile("(?:.*\\.)?(?:Provider|ObjectApprovalSummaryProvider|ObjectCommandProvider|ObjectCreationProvider|ObjectRecordLinkProvider)");
     private static final Pattern OPERATION_CODE=Pattern.compile("\\bOperation\\s*\\(\\s*\"([^\"]+)\"");
     private record MapperMethod(String owner,MethodTree method,String source) {}
 
@@ -276,7 +278,7 @@ class AccessBuildGate {
             for(var entry:unit.getTypeDecls()){
                 if(!(entry instanceof ClassTree type))continue;
                 var source=type.toString();
-                boolean provider=type.getImplementsClause().stream().anyMatch(t->t.toString().matches(".*\\bProvider"));
+                boolean provider=type.getImplementsClause().stream().anyMatch(t->PROVIDER_INTERFACE.matcher(t.toString()).matches());
                 if(!provider){
                     var factories=type.getMembers().stream().filter(member->member instanceof MethodTree method
                         &&method.getReturnType()!=null&&method.getReturnType().toString().endsWith("Provider")

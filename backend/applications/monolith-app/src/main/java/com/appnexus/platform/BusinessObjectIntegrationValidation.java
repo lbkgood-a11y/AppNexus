@@ -1,5 +1,6 @@
 package com.appnexus.platform;
 
+import com.appnexus.contracts.businessobject.BusinessObjectCapabilities;
 import com.appnexus.contracts.businessobject.BusinessObjects;
 import com.appnexus.platform.configuration.NavigationPages;
 import java.util.*;
@@ -16,8 +17,8 @@ public class BusinessObjectIntegrationValidation {
       @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings){
     return ()->{for(var provider:providers){
       var descriptor=provider.descriptor();
-      var runtime=provider.commandRuntime();
-      var commands=provider.commandOperations();
+      var runtime=BusinessObjectCapabilities.commandRuntime(provider);
+      var commands=BusinessObjectCapabilities.commandOperations(provider);
       var implemented=runtime==null?Set.<String>of():runtime.inputTypes().keySet();
       if(!commands.equals(implemented)||!descriptor.operations().stream().map(BusinessObjects.Operation::operationCode)
           .collect(java.util.stream.Collectors.toSet()).containsAll(commands))
@@ -28,7 +29,7 @@ public class BusinessObjectIntegrationValidation {
         if(action.pageOperation()!=null)commandPages.add(action.pageOperation());
         action.aliases().forEach(alias->commandPages.add(alias.pageOperation()));
         boolean platformCommand=runtime.platformOperation(action.operationCode());
-        var commandPermissions=provider.commandPermissions(action);
+        var commandPermissions=BusinessObjectCapabilities.commandPermissions(provider,action);
         if(commandPermissions==null||!commandPermissions.contains(action.permissionCode())
             ||commandPermissions.stream().anyMatch(code->code==null||!code.matches("[a-z][a-z0-9.]*:[a-z][a-z0-9_]*"))
             ||platformCommand&&commandPermissions.size()!=1)

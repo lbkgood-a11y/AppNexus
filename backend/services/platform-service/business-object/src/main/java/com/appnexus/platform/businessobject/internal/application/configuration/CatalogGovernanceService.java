@@ -14,12 +14,12 @@ import java.util.*;
  */
 final class CatalogGovernanceService {
   private final DeclaredObjectCatalog catalog;
-  private final ConfigurationStore store;
+  private final CatalogGovernancePort store;
   private final ConfigurationTransaction transaction;
   private final ConfigurationCodec codec;
   private final BusinessObjectPlatform platform;
 
-  CatalogGovernanceService(DeclaredObjectCatalog catalog, ConfigurationStore store,
+  CatalogGovernanceService(DeclaredObjectCatalog catalog, CatalogGovernancePort store,
       ConfigurationTransaction transaction, ConfigurationCodec codec, BusinessObjectPlatform platform) {
     this.catalog = catalog;
     this.store = store;
@@ -49,7 +49,7 @@ final class CatalogGovernanceService {
         .map(d -> {
           var type = d.objectType();
           var provider = catalog.executionProviders.get(type);
-          var state = store.typeState(type);
+          var state = CatalogGovernancePort.TypeStateSnapshot.firstOf(store.typeState(type));
           var objectTier = catalog.tier(type);
           var candidates = pageCandidates(type);
           var disabledRaw = disabledByType.get(type);
@@ -59,8 +59,8 @@ final class CatalogGovernanceService {
           var entry = new LinkedHashMap<String, Object>(Map.of(
               "descriptor", d,
               "relations", visibleRelations(type, visible),
-              "enabled", !state.isEmpty() && Boolean.TRUE.equals(state.getFirst().get("enabled")),
-              "revision", state.isEmpty() ? 0L : state.getFirst().get("revision"),
+              "enabled", state.map(CatalogGovernancePort.TypeStateSnapshot::enabled).orElse(false),
+              "revision", state.map(CatalogGovernancePort.TypeStateSnapshot::revision).orElse(0L),
               "governanceTier", objectTier.name(),
               "tenantConfigurable", objectTier == GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT,
               "capabilities", ObjectGovernanceRules.configurableCapabilities(provider),
@@ -110,13 +110,13 @@ final class CatalogGovernanceService {
         .map(d -> {
           var type = d.objectType();
           var provider = catalog.executionProviders.get(type);
-          var state = store.typeState(type);
+          var state = CatalogGovernancePort.TypeStateSnapshot.firstOf(store.typeState(type));
           var objectTier = catalog.tier(type);
           var entry = new LinkedHashMap<String, Object>(Map.of(
               "descriptor", effectiveDescriptor(d),
               "relations", visibleRelations(type, visible),
-              "enabled", !state.isEmpty() && Boolean.TRUE.equals(state.getFirst().get("enabled")),
-              "revision", state.isEmpty() ? 0L : state.getFirst().get("revision"),
+              "enabled", state.map(CatalogGovernancePort.TypeStateSnapshot::enabled).orElse(false),
+              "revision", state.map(CatalogGovernancePort.TypeStateSnapshot::revision).orElse(0L),
               "governanceTier", objectTier.name(),
               "tenantConfigurable", objectTier == GovernanceTier.CONFIGURABLE_BUSINESS_OBJECT,
               "capabilities", ObjectGovernanceRules.configurableCapabilities(provider),
@@ -219,9 +219,9 @@ final class CatalogGovernanceService {
   Map<String, Object> pageRelationships(Context c, String type) {
     catalog.requirePlatform(c);
     catalog.descriptor(type);
-    var rows = store.pageRelationshipState(type);
+    var revision = CatalogGovernancePort.TypeStateSnapshot.revisionOf(store.pageRelationshipState(type));
     return Map.of(
-        "revision", rows.isEmpty() ? -1L : rows.getFirst().get("revision"),
+        "revision", revision.orElse(-1L),
         "relationships", relationships(type),
         "candidates", pageCandidates(type));
   }

@@ -2,8 +2,10 @@ package com.appnexus.workflow.adapter.flowable;
 import com.appnexus.workflow.application.WorkflowRuntime;
 import com.appnexus.workflow.adapter.web.WorkflowController;
 import com.appnexus.workflow.adapter.persistence.WorkflowRecordMapper;
+import com.appnexus.contracts.businessobject.BusinessObjectCapabilities;
 import com.appnexus.contracts.businessobject.BusinessObjects.Operation;
 import com.appnexus.contracts.businessobject.BusinessObjects.Provider;
+import com.appnexus.contracts.businessobject.ObjectApprovalSummaryProvider;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,8 +57,13 @@ public class WorkflowEngineConfiguration {
     var runtime=workflowRuntime(engine,source,manager,platform,registered,bridge,statements);
     runtime.documentBindings(documents::getObject);
     runtime.approvalDocuments(approvalDocuments(providers));
-    runtime.approvalSummaryProviders(providers.stream().filter(provider -> !provider.approvalSummaryFields().isEmpty())
-        .collect(java.util.stream.Collectors.toUnmodifiableMap(provider -> provider.descriptor().objectType(), provider -> provider)));
+    var summaryProviders = new HashMap<String, ObjectApprovalSummaryProvider>();
+    for (var provider : providers) {
+      BusinessObjectCapabilities.approvalSummary(provider)
+          .filter(summary -> !summary.approvalSummaryFields().isEmpty())
+          .ifPresent(summary -> summaryProviders.put(provider.descriptor().objectType(), summary));
+    }
+    runtime.approvalSummaryProviders(summaryProviders);
     return runtime;
   }
 
@@ -68,7 +75,7 @@ public class WorkflowEngineConfiguration {
       for(var operation:provider.descriptor().operations()) operations.put(operation.operationId(),operation);
     }
     for(var provider:providers){
-      var operationId=provider.approvalDocumentOperation();
+      var operationId=BusinessObjectCapabilities.approvalDocumentOperation(provider);
       if(operationId==null) continue;
       var operation=operations.get(operationId);
       var page=operation==null?null:operation.pageOperation();

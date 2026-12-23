@@ -1,5 +1,6 @@
 package com.appnexus.platform;
 
+import com.appnexus.contracts.businessobject.ObjectFieldRoutes;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -30,7 +31,10 @@ public final class OperationFieldResponseAdvice implements ResponseBodyAdvice<Ob
         if(body==null || body instanceof byte[] || body instanceof org.springframework.core.io.Resource
                 || body instanceof org.springframework.http.ProblemDetail
                 || response instanceof ServletServerHttpResponse servlet && servlet.getServletResponse().getStatus()>=400)return body;
-        var projected=configuration.route(method.getMethod()).project(json.convertValue(body,Object.class));
+        String variant = request instanceof ServletServerHttpRequest servlet
+                && servlet.getServletRequest().getAttribute(ObjectFieldRoutes.RESPONSE_VARIANT_ATTRIBUTE) instanceof String name
+                ? name : null;
+        var projected=configuration.route(method.getMethod()).projectVariant(variant,json.convertValue(body,Object.class));
         // 已选择的泛型 DTO 序列化器不能再把字段映射强制当作原记录；JSON 树按已投影的实际结构输出。
         return body instanceof String && converter==org.springframework.http.converter.StringHttpMessageConverter.class
                 ? projected : json.valueToTree(projected);

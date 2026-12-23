@@ -17,7 +17,8 @@ import java.util.function.Supplier;
 final class TenantBindingService {
   private final DeclaredObjectCatalog catalog;
   private final CatalogGovernanceService governance;
-  private final ConfigurationStore store;
+  private final TenantBindingPort store;
+  private final ExtensionStudioPort studioStore;
   private final ConfigurationTransaction transaction;
   private final ConfigurationCodec codec;
   private final BusinessObjectPlatform platform;
@@ -25,11 +26,12 @@ final class TenantBindingService {
   private Supplier<com.appnexus.contracts.printing.BusinessPrinting> printing = () -> null;
 
   TenantBindingService(DeclaredObjectCatalog catalog, CatalogGovernanceService governance,
-      ConfigurationStore store, ConfigurationTransaction transaction, ConfigurationCodec codec,
-      BusinessObjectPlatform platform, Supplier<WorkflowDefinitionCatalog> workflows) {
+      TenantBindingPort store, ExtensionStudioPort studioStore, ConfigurationTransaction transaction,
+      ConfigurationCodec codec, BusinessObjectPlatform platform, Supplier<WorkflowDefinitionCatalog> workflows) {
     this.catalog = catalog;
     this.governance = governance;
     this.store = store;
+    this.studioStore = studioStore;
     this.transaction = transaction;
     this.codec = codec;
     this.platform = platform;
@@ -65,7 +67,7 @@ final class TenantBindingService {
     catalog.manage(c, type);
     var d = catalog.descriptor(type);
     var action = catalog.action(type, operationCode);
-    if (!action.supportedServices().contains("WORKFLOW")) return List.of();
+    if (!action.supportedServiceTypes().contains(InteractionContract.Service.WORKFLOW)) return List.of();
     var contract = catalog.approval(d, action);
     var port = workflows.get();
     if (port == null) return List.of();
@@ -77,26 +79,26 @@ final class TenantBindingService {
     return transaction.call(() -> {
       catalog.manage(c, type);
       // 草稿与不可变历史共用同一事务、租户和对象键的只读许可。
-      store.authorizeStudio(c.tenantId(), type, null, false,
+      studioStore.authorizeStudio(c.tenantId(), type, null, false,
           () -> platform.tenantAdministrator(c) && catalog.granted(c.tenantId(), type));
-      var rows = store.configuration(c.tenantId(), type);
-      if (rows.isEmpty())
+      var draftOpt = TenantBindingPort.DraftSnapshot.firstOf(store.configuration(c.tenantId(), type));
+      if (draftOpt.isEmpty())
         return Map.of("revision", -1, "publishedVersion", 0, "bindings", List.of(),
             "publishedBindings", List.of(), "publishedHistory", List.of());
-      var draft = rows.getFirst();
-      int version = ((Number) draft.get("published_version")).intValue();
+      var draft = draftOpt.get();
+      int version = draft.publishedVersion();
       var result = new LinkedHashMap<String, Object>();
-      if (draft.containsKey("audit")) result.put("audit", draft.get("audit"));
-      result.put("revision", draft.get("revision"));
+      if (draft.audit() != null) result.put("audit", draft.audit());
+      result.put("revision", draft.revision());
       result.put("publishedVersion", version);
-      result.put("bindings", connected(type, codec.bindings(draft.get("draft"))));
+      result.put("bindings", connected(type, codec.bindings(draft.draft())));
       if (version == 0) {
         result.put("publishedBindings", List.of());
       } else {
-        var released = store.publishedConfigurationState(c.tenantId(), type);
+        var released = TenantBindingPort.PublishedSnapshot.firstOf(store.publishedConfigurationState(c.tenantId(), type));
         // 版本不一致时省略快照，避免将并发发布后的绑定标记为旧版本生效。
-        if (!released.isEmpty() && ((Number) released.getFirst().get("published_version")).intValue() == version)
-          result.put("publishedBindings", connected(type, codec.bindings(released.getFirst().get("published"))));
+        if (released.isPresent() && released.get().publishedVersion() == version)
+          result.put("publishedBindings", connected(type, codec.bindings(released.get().published())));
       }
       result.put("publishedHistory", publishedHistory(c, type));
       return result;
@@ -107,14 +109,14 @@ final class TenantBindingService {
   private List<Map<String, Object>> publishedHistory(Context c, String type) {
     int currentContract = catalog.descriptor(type).version();
     var history = new ArrayList<Map<String, Object>>();
-    for (var row : store.configurationVersions(c.tenantId(), type)) {
-      int snapshotVersion = ((Number) row.get("version")).intValue();
-      int contractVersion = ((Number) row.get("descriptorVersion")).intValue();
+    for (var row : TenantBindingPort.VersionSnapshot.listOf(store.configurationVersions(c.tenantId(), type))) {
+      int snapshotVersion = row.version();
+      int contractVersion = row.descriptorVersion();
       boolean compatible = contractVersion == currentContract;
       List<Binding> snapshotBindings = List.of();
       if (compatible) {
         try {
-          snapshotBindings = connected(type, codec.bindings(row.get("bindings")));
+          snapshotBindings = connected(type, codec.bindings(row.bindings()));
         } catch (RuntimeException incompatible) {
           compatible = false;
         }
@@ -123,9 +125,8 @@ final class TenantBindingService {
       item.put("version", snapshotVersion);
       item.put("descriptorVersion", contractVersion);
       item.put("compatible", compatible);
-      var audit = row.get("audit") instanceof Map<?, ?> block ? block : Map.of();
-      item.put("audit", audit);
-      item.put("createdAt", Objects.toString(audit.get("createdAt"), Objects.toString(row.get("createdAt"), "")));
+      item.put("audit", row.audit());
+      item.put("createdAt", row.createdAt());
       item.put("bindings", snapshotBindings);
       history.add(Map.copyOf(item));
     }
@@ -151,11 +152,11 @@ final class TenantBindingService {
   void publish(Context c, String type, long revision) {
     transaction.run(() -> {
       catalog.manage(c, type);
-      var rows = store.lockConfiguration(c.tenantId(), type);
-      if (rows.isEmpty() || ((Number) rows.getFirst().get("revision")).longValue() != revision)
+      var locked = TenantBindingPort.DraftSnapshot.firstOf(store.lockConfiguration(c.tenantId(), type));
+      if (locked.isEmpty() || locked.get().revision() != revision)
         fail(409, "BUSINESS_OBJECT_VERSION_CONFLICT");
-      var r = rows.getFirst();
-      var list = connected(type, codec.bindings(r.get("draft")));
+      var r = locked.get();
+      var list = connected(type, codec.bindings(r.draft()));
       // 只校验锁定的候选草稿，旧发布版缺失或已过期不能阻止首次发布和修复。
       catalog.enabled(type);
       validate(c, type, list);
@@ -164,7 +165,7 @@ final class TenantBindingService {
         if (port == null || !port.rendererOnline(new com.appnexus.contracts.printing.PrintContext(
             c.tenantId(), c.actorId(), c.requestId()))) fail(503, "PRINT_UNAVAILABLE");
       }
-      int version = ((Number) r.get("published_version")).intValue() + 1;
+      int version = r.publishedVersion() + 1;
       String encoded = codec.encode(list);
       store.appendConfigurationVersion(c.tenantId(), type, version, catalog.descriptor(type).version(), encoded,
           c.actorId());
@@ -186,29 +187,30 @@ final class TenantBindingService {
       // 已解析请求也不能绕过紧急停用；完成业务的重放由业务对象状态直接返回。
       catalog.enabled(type);
       // 配置行共享锁固定发布版本；唯一键处理不同进程同请求的并发，冲突后重读原结果。
-      var prior = store.resolutionByRequest(c.tenantId(), c.actorId(), c.requestId());
-      if (!prior.isEmpty()) {
-        var saved = check(c, prior.getFirst(), type, object, basis, facts);
+      var prior = TenantBindingPort.ResolutionSnapshot.firstOf(store.resolutionByRequest(c.tenantId(), c.actorId(), c.requestId()));
+      if (prior.isPresent()) {
+        var saved = check(c, prior.get(), type, object, basis, facts);
         if (!saved.operationCode().equals(operationCode))
           fail(409, "BUSINESS_OBJECT_IDEMPOTENCY_CONFLICT");
         return saved;
       }
-      var rows = store.sharePublishedConfiguration(c.tenantId(), type);
-      if (rows.isEmpty()) fail(409, "BUSINESS_OBJECT_FLOW_NOT_BOUND");
-      var r = rows.getFirst();
-      Integer descriptorVersion = store.descriptorVersion(c.tenantId(), type, r.get("published_version"));
+      var publishedOpt = TenantBindingPort.PublishedSnapshot.firstOf(store.sharePublishedConfiguration(c.tenantId(), type));
+      if (publishedOpt.isEmpty()) fail(409, "BUSINESS_OBJECT_FLOW_NOT_BOUND");
+      var r = publishedOpt.get();
+      Integer descriptorVersion = store.descriptorVersion(c.tenantId(), type, r.publishedVersion());
       if (descriptorVersion == null || descriptorVersion != catalog.descriptor(type).version())
         fail(409, "BUSINESS_OBJECT_CONTRACT_CHANGED");
-      var matches = matchingBindings(type, operationCode, r.get("published"), facts);
+      var matches = matchingBindings(type, operationCode, r.published(), facts);
       if (matches.size() != 1)
         fail(409, matches.isEmpty() ? "BUSINESS_OBJECT_FLOW_NOT_MATCHED" : "BUSINESS_OBJECT_FLOW_MATCH_CONFLICT");
       var b = matches.getFirst();
       store.createResolution(UUID.randomUUID().toString(), c.tenantId(), c.actorId(), c.requestId(), type, object,
-          basis, r.get("published_version"), b.definitionId(),
+          basis, r.publishedVersion(), b.definitionId(),
           b.service().equals("WORKFLOW") ? b.definitionVersion() : null, codec.encode(new TreeMap<>(facts)),
           b.operationCode(), b.service(), b.sceneCode(),
           b.service().equals("PRINT") ? catalog.action(type, operationCode).printing().dataContract() : null);
-      return check(c, store.requiredResolutionByRequest(c.tenantId(), c.actorId(), c.requestId()), type, object, basis,
+      return check(c, TenantBindingPort.ResolutionSnapshot.fromRow(
+          store.requiredResolutionByRequest(c.tenantId(), c.actorId(), c.requestId())), type, object, basis,
           facts);
     });
   }
@@ -229,9 +231,9 @@ final class TenantBindingService {
   Resolution verify(Context c, String id, String type, String object, long basis, Map<String, String> facts) {
     catalog.requireActive(c);
     catalog.enabled(type);
-    var rows = store.resolutionById(c.tenantId(), c.actorId(), id);
-    if (rows.isEmpty()) fail(403, "BUSINESS_OBJECT_RESOLUTION_DENIED");
-    var result = check(c, rows.getFirst(), type, object, basis, facts);
+    var saved = TenantBindingPort.ResolutionSnapshot.firstOf(store.resolutionById(c.tenantId(), c.actorId(), id));
+    if (saved.isEmpty()) fail(403, "BUSINESS_OBJECT_RESOLUTION_DENIED");
+    var result = check(c, saved.get(), type, object, basis, facts);
     if (!result.service().equals("WORKFLOW")) fail(409, "BUSINESS_OBJECT_APPROVAL_REQUIRED");
     return result;
   }
@@ -251,17 +253,15 @@ final class TenantBindingService {
     return result;
   }
 
-  private Resolution check(Context c, Map<String, Object> r, String type, String object, long basis,
+  private Resolution check(Context c, TenantBindingPort.ResolutionSnapshot r, String type, String object, long basis,
       Map<String, String> facts) {
-    Map<String, String> saved = codec.facts(r.get("facts"));
-    if (!type.equals(r.get("object_type")) || !object.equals(r.get("object_id"))
-        || basis != ((Number) r.get("basis_version")).longValue() || !saved.equals(facts))
+    Map<String, String> saved = codec.facts(r.facts());
+    if (!type.equals(r.objectType()) || !object.equals(r.objectId())
+        || basis != r.basisVersion() || !saved.equals(facts))
       fail(409, "BUSINESS_OBJECT_IDEMPOTENCY_CONFLICT");
-    return new Resolution(r.get("id").toString(), c.tenantId(), type, object, basis,
-        ((Number) r.get("configuration_version")).intValue(), Objects.toString(r.get("definition_id"), null),
-        r.get("definition_version") == null ? 0 : ((Number) r.get("definition_version")).intValue(), saved,
-        r.get("operation_code").toString(), r.get("service").toString(), Objects.toString(r.get("scene_code"), null),
-        Objects.toString(r.get("data_contract"), null));
+    return new Resolution(r.id(), c.tenantId(), type, object, basis,
+        r.configurationVersion(), r.definitionId(), r.definitionVersion(), saved,
+        r.operationCode(), r.service(), r.sceneCode(), r.dataContract());
   }
 
   private void validate(Context c, String type, List<Binding> list) {
@@ -285,7 +285,7 @@ final class TenantBindingService {
       if (action.interaction().trigger() != InteractionContract.Trigger.USER_ACTION)
         fail(400, "INTERACTION_TRIGGER_UNSUPPORTED");
       // 直达命令与专用操作不能借同一对象上的其他可配置能力获得绑定资格。
-      if (!ObjectGovernanceRules.requiresBinding(action, catalog.executionProviders.get(type).commandOperations())
+      if (!ObjectGovernanceRules.requiresBinding(action, BusinessObjectCapabilities.commandOperations(catalog.executionProviders.get(type)))
           || !action.supportedServices().contains(b.service()))
         fail(400, "BUSINESS_OBJECT_ACTION_INVALID");
       if (b.service().equals("PRINT")) {
@@ -305,9 +305,10 @@ final class TenantBindingService {
       for (var condition : b.conditions()) {
         var field = catalog.descriptor(type).fields().stream().filter(f -> f.key().equals(condition.field()))
             .findFirst().orElseThrow(() -> new Rejection(400, "BUSINESS_OBJECT_FIELD_INVALID"));
+        var operator = ConditionOperator.find(condition.operator()).orElse(null);
         if (condition.value() == null || condition.value().length() > 200
-            || !Set.of("EQ", "NE", "GT", "GE", "LT", "LE").contains(condition.operator())
-            || (!field.type().equals("NUMBER") && !Set.of("EQ", "NE").contains(condition.operator())))
+            || operator == null
+            || (FieldType.fromCode(field.type()) != FieldType.NUMBER && operator.numericOnly()))
           fail(400, "BUSINESS_OBJECT_CONDITION_INVALID");
         scalar(field, condition.value());
       }

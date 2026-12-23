@@ -11,6 +11,14 @@ import org.w3c.dom.Element;
  * 内置 XML 随所属对象发布，加载时验证全部引用，不接受外部文件、请求路径或网络实体。
  */
 public final class ObjectFieldRoutes {
+    /**
+     * 多态端点返回变体在请求上下文中的标准属性键。
+     * <p>同一处理方法按查询参数返回多种固定响应结构时，仅需将已声明的变体名写入本请求属性，
+     * 由平台响应投影切面按 {@link Route#projectVariant(String, Object)} 自动执行字段过滤，
+     * 避免控制器手写字段投影或干扰审计/名称增强切面。
+     */
+    public static final String RESPONSE_VARIANT_ATTRIBUTE = ObjectFieldRoutes.class.getName() + ".responseVariant";
+
     /** 提供方只加载本业务模块持有的一份字段声明。 */
     public interface Provider extends BusinessObjects.Provider {
         /** @return 对象的唯一字段模型和实际端点视图 */
@@ -21,21 +29,48 @@ public final class ObjectFieldRoutes {
     /**
      * @param operation 对象内操作编码
      * @param input 原始请求 JSON 允许的路径；只在已声明的业务体上绑定
-     * @param output 在行范围、字段保护和名称解析后的最终可读路径
+     * @param output 默认返回视图在行范围、字段保护和名称解析后的最终可读路径
+     * @param variants 多态端点的命名返回视图映射，缺省为空映射
      */
-    public record Route(String operation,ObjectFieldModel.Access input,ObjectFieldModel.Access output) {
+    public record Route(String operation,ObjectFieldModel.Access input,ObjectFieldModel.Access output,
+                        Map<String,ObjectFieldModel.Access> variants) {
+        /** 单一返回形状端点的标准构造入口。 */
+        public Route(String operation,ObjectFieldModel.Access input,ObjectFieldModel.Access output){
+            this(operation,input,output,Map.of());
+        }
+        public Route {
+            Objects.requireNonNull(operation);
+            Objects.requireNonNull(input);
+            Objects.requireNonNull(output);
+            variants=Map.copyOf(variants);
+        }
         /** @param raw 原始 JSON @return 根对象及全部明细是否被本入口允许 */
         public boolean accepts(Object raw){
             if(raw instanceof Map<?,?> row)return input.accepts(row,"");
             if(raw instanceof List<?> rows)return rows.stream().allMatch(entry->entry instanceof Map<?,?> row && input.accepts(row,""));
             return raw==null || input.writable().contains("$");
         }
-        /** @param raw 已授权的 JSON 兼容返回值 @return 本端点的最终投影 */
+        /** @param raw 已授权的 JSON 兼容返回值 @return 默认返回视图的最终投影 */
         public Object project(Object raw){
+            return projectAccess(output,raw);
+        }
+        /**
+         * 按已声明的多态返回变体执行最终字段投影；变体为空时退回默认视图，未声明变体拒绝输出。
+         * @param variant 多态返回变体名，可为空
+         * @param raw 已授权的 JSON 兼容返回值
+         * @return 对应变体的最终投影结果
+         */
+        public Object projectVariant(String variant,Object raw){
+            if(variant==null||variant.isBlank())return project(raw);
+            var selected=variants.get(variant);
+            if(selected==null)throw new IllegalStateException("未声明端点返回变体："+variant);
+            return projectAccess(selected,raw);
+        }
+        private static Object projectAccess(ObjectFieldModel.Access access,Object raw){
             if(raw==null)return null;
-            if(raw instanceof Map<?,?> row)return output.project(row,"");
-            if(raw instanceof List<?> rows)return rows.stream().map(this::project).toList();
-            if(output.readable().contains("$"))return raw;
+            if(raw instanceof Map<?,?> row)return access.project(row,"");
+            if(raw instanceof List<?> rows)return rows.stream().map(item->projectAccess(access,item)).toList();
+            if(access.readable().contains("$"))return raw;
             throw new IllegalStateException("标量结果未在端点字段中声明");
         }
     }
@@ -66,6 +101,20 @@ public final class ObjectFieldRoutes {
         var keptRoutes=new LinkedHashMap<String,Route>();
         routes.forEach((handler,route)->{if(!excluded.contains(route.operation()))keptRoutes.put(handler,route);});
         return new ObjectFieldRoutes(objectType,new ObjectFieldModel(model.fields(),keptOperations),keptRoutes);
+    }
+
+    /**
+     * 为由代码元数据共享驱动的对象构建不可变字段路由；对象编码、模型及路由均须有效且非空。
+     * @param objectType 已发布对象标识
+     * @param model 对象的唯一字段来源与操作上下界模型
+     * @param routes 真实端点处理器到输入/输出及多态变体视图的映射
+     * @return 不可变的字段路由契约实例
+     */
+    public static ObjectFieldRoutes of(String objectType,ObjectFieldModel model,Map<String,Route> routes){
+        if(objectType==null||!objectType.matches("[A-Za-z][A-Za-z0-9_]*"))throw new IllegalArgumentException("对象编码无效");
+        Objects.requireNonNull(model,"字段模型必填");
+        Objects.requireNonNull(routes,"字段路由必填");
+        return new ObjectFieldRoutes(objectType,model,routes);
     }
 
     /**
@@ -109,8 +158,16 @@ public final class ObjectFieldRoutes {
                         var out=Objects.requireNonNull(views.get(entry.getAttribute("output")),"返回视图缺失");
                         reads.computeIfAbsent(operation,k->new LinkedHashSet<>()).addAll(out.values());
                         writes.computeIfAbsent(operation,k->new LinkedHashSet<>()).addAll(in.values());
+                        Map<String,ObjectFieldModel.Access> variants=new LinkedHashMap<>();
+                        for(Element child:children(entry)){
+                            if(!"variant".equals(child.getTagName()))throw new IllegalArgumentException("非法路由子项："+child.getTagName());
+                            String variantName=attr(child,"name");
+                            var variantOut=Objects.requireNonNull(views.get(attr(child,"output")),"变体返回视图缺失");
+                            reads.computeIfAbsent(operation,k->new LinkedHashSet<>()).addAll(variantOut.values());
+                            unique(variants,variantName,new ObjectFieldModel.Access(variantOut.keySet(),Set.of()));
+                        }
                         unique(routes,attr(entry,"handler"),new Route(operation,new ObjectFieldModel.Access(Set.of(),in.keySet()),
-                                new ObjectFieldModel.Access(out.keySet(),Set.of())));
+                                new ObjectFieldModel.Access(out.keySet(),Set.of()),variants));
                     }
                     default -> throw new IllegalArgumentException("非法字段声明项："+entry.getTagName());
                 }

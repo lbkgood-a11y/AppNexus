@@ -10,4 +10,5 @@
   </view>
 
   <route handler="com.appnexus.masterdata.adapter.web.organization.OrganizationDomainController#persons" operation="list" output="outDirectory" />
+  <route handler="command:list" operation="list" output="outDirectory" />
 </object>

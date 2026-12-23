@@ -7,6 +7,119 @@ public final class BusinessObjects {
   private BusinessObjects() {}
   /** 对象业务性质；审批或打印能力不决定对象分类。 */
   public enum Category { MASTER_DATA, TRANSACTION, CONFIGURATION, LEDGER, SYSTEM }
+  /** 数据权限管理域；仅允许租户域或平台域，禁止自由字符串。 */
+  public enum AccessDomain {
+    TENANT, PLATFORM;
+    /** 按标准编码解析管理域，非法值抛出异常。 */
+    public static AccessDomain fromCode(String code) {
+      if (code == null) throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_ACCESS_INVALID");
+      return switch (code) {
+        case "TENANT" -> TENANT;
+        case "PLATFORM" -> PLATFORM;
+        default -> throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_ACCESS_INVALID");
+      };
+    }
+  }
+  /** 业务事实字段标量类型；仅支持文本、精确十进制数或布尔值。 */
+  public enum FieldType {
+    TEXT, NUMBER, BOOLEAN;
+    /** @return 编码是否属于受控标量类型 */
+    public static boolean isValid(String code) {
+      return "TEXT".equals(code) || "NUMBER".equals(code) || "BOOLEAN".equals(code);
+    }
+    /** 按编码解析字段标量类型。 */
+    public static FieldType fromCode(String code) {
+      if (code == null) throw new IllegalArgumentException("BUSINESS_OBJECT_FIELD_INVALID");
+      return switch (code) {
+        case "TEXT" -> TEXT;
+        case "NUMBER" -> NUMBER;
+        case "BOOLEAN" -> BOOLEAN;
+        default -> throw new IllegalArgumentException("BUSINESS_OBJECT_FIELD_INVALID");
+      };
+    }
+  }
+  /** 字段安全保护模式；禁止未受控的字符串模式。 */
+  public enum FieldSecurityMode {
+    READ_ONLY, MASKED, HIDDEN;
+    /** 按编码解析字段保护模式。 */
+    public static FieldSecurityMode fromCode(String code) {
+      if (code == null) throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_FIELD_MODE_INVALID");
+      return switch (code) {
+        case "READ_ONLY" -> READ_ONLY;
+        case "MASKED" -> MASKED;
+        case "HIDDEN" -> HIDDEN;
+        default -> throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_FIELD_MODE_INVALID");
+      };
+    }
+    /** 批量解析并校验字段保护模式集合。 */
+    public static Set<FieldSecurityMode> parse(Set<String> codes) {
+      if (codes == null) throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_FIELD_MODE_INVALID");
+      var parsed = EnumSet.noneOf(FieldSecurityMode.class);
+      for (String code : codes) parsed.add(fromCode(code));
+      return Set.copyOf(parsed);
+    }
+  }
+  /** 数据权限条件维度支持的匹配算子。 */
+  public enum MatchOperator {
+    EQ, IN;
+    /** 按编码解析维度匹配算子。 */
+    public static MatchOperator fromCode(String code) {
+      if (code == null) throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_DIMENSION_OPERATOR_INVALID");
+      return switch (code) {
+        case "EQ" -> EQ;
+        case "IN" -> IN;
+        default -> throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_DIMENSION_OPERATOR_INVALID");
+      };
+    }
+    /** 批量解析并校验维度匹配算子集合。 */
+    public static Set<MatchOperator> parse(Set<String> codes) {
+      if (codes == null) throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_DIMENSION_OPERATOR_INVALID");
+      var parsed = EnumSet.noneOf(MatchOperator.class);
+      for (String code : codes) parsed.add(fromCode(code));
+      return Set.copyOf(parsed);
+    }
+  }
+  /** 绑定规则条件支持的标量比较算子。 */
+  public enum ConditionOperator {
+    EQ(false), NE(false), GT(true), GE(true), LT(true), LE(true);
+    private final boolean numericOnly;
+    ConditionOperator(boolean numericOnly) { this.numericOnly = numericOnly; }
+    /** @return 是否仅允许用于 NUMBER 类型字段 */
+    public boolean numericOnly() { return numericOnly; }
+    /** 按编码解析条件比较算子，未知编码返回空。 */
+    public static Optional<ConditionOperator> find(String code) {
+      if (code == null) return Optional.empty();
+      return switch (code) {
+        case "EQ" -> Optional.of(EQ);
+        case "NE" -> Optional.of(NE);
+        case "GT" -> Optional.of(GT);
+        case "GE" -> Optional.of(GE);
+        case "LT" -> Optional.of(LT);
+        case "LE" -> Optional.of(LE);
+        default -> Optional.empty();
+      };
+    }
+  }
+  /** 并行操作编排通用执行器支持的目标动作枚举，替代散落各处的动作名魔法字符串。 */
+  public enum TargetAction {
+    CREATE("create"), UPDATE("update"), SET_STATUS("setStatus");
+    private final String code;
+    TargetAction(String code) { this.code = code; }
+    /** @return 稳定操作编码 */
+    public String code() { return code; }
+    /** @return 编码是否受通用目标执行器支持 */
+    public static boolean isSupported(String code) { return find(code).isPresent(); }
+    /** 按操作编码查找枚举值。 */
+    public static Optional<TargetAction> find(String code) {
+      if (code == null) return Optional.empty();
+      return switch (code) {
+        case "create" -> Optional.of(CREATE);
+        case "update" -> Optional.of(UPDATE);
+        case "setStatus" -> Optional.of(SET_STATUS);
+        default -> Optional.empty();
+      };
+    }
+  }
 
   /**
    * 可信身份，由服务端认证链建立，不能从浏览器自由构造。
@@ -77,7 +190,9 @@ public final class BusinessObjects {
       String operationId,PageOperation pageOperation,List<OperationAlias> aliases,InteractionContract interaction) {
     public Operation {if(!operationId.endsWith("."+operationCode))throw new IllegalArgumentException("BUSINESS_OBJECT_OPERATION_ID_INVALID");Objects.requireNonNull(interaction);aliases=List.copyOf(aliases);if(!interaction.operationCode().equals(operationCode))throw new IllegalArgumentException("INTERACTION_ACTION_MISMATCH");}
     /** 驱动能力由唯一交互声明投影，不保存可漂移的第二份模式集合。 */
-    public Set<String> supportedServices(){return interaction.capabilities().stream().map(c->switch(c.service()){case BUSINESS->"BUSINESS";case WORKFLOW->"WORKFLOW";case PRINT->"PRINT";case MESSAGE->"MESSAGE";}).collect(java.util.stream.Collectors.toUnmodifiableSet());}
+    public Set<String> supportedServices(){return supportedServiceTypes().stream().map(Enum::name).collect(java.util.stream.Collectors.toUnmodifiableSet());}
+    /** 驱动能力强类型枚举视图，避免调用方依赖魔法字符串判断服务类别。 */
+    public Set<InteractionContract.Service> supportedServiceTypes(){return interaction.capabilities().stream().map(InteractionContract.Capability::service).collect(java.util.stream.Collectors.toUnmodifiableSet());}
     /** 审批专属读取视图，不接受缺省契约或从其他服务猜测用途。 */
     public ApprovalContract approval(){return interaction.capabilities().stream().filter(c->c.service()==InteractionContract.Service.WORKFLOW).findFirst().map(c->new ApprovalContract(c.purpose(),c.reference(),c.outcomes(),c.accountOnlyApproval())).orElse(null);}
     /** 打印专属读取视图，同一声明为场景兼容校验提供权威契约编码。 */
@@ -93,6 +208,18 @@ public final class BusinessObjects {
    * @param standardCrud 标准主档的实际受控路径，缺省未登记该接入方式
    */
   public record DataAccess(String scope,List<DataResource> resources,Map<String,Set<String>> operationScopes,List<DataDimension> dimensions,DataAccess otherDomain,StandardCrudAccess standardCrud) {
+    /** 强类型管理域构造入口，编译期约束管理域合法性。 */
+    public DataAccess(AccessDomain scope,List<DataResource> resources,Map<String,Set<String>> operationScopes,List<DataDimension> dimensions,DataAccess otherDomain,StandardCrudAccess standardCrud){
+      this(Objects.requireNonNull(scope).name(),resources,operationScopes,dimensions,otherDomain,standardCrud);
+    }
+    /** 强类型单一管理域构造入口。 */
+    public DataAccess(AccessDomain scope,List<DataResource> resources,Map<String,Set<String>> operationScopes,List<DataDimension> dimensions){
+      this(Objects.requireNonNull(scope).name(),resources,operationScopes,dimensions,null,null);
+    }
+    /** 强类型无条件维度单一管理域构造入口。 */
+    public DataAccess(AccessDomain scope,List<DataResource> resources,Map<String,Set<String>> operationScopes){
+      this(Objects.requireNonNull(scope).name(),resources,operationScopes,List.of(),null,null);
+    }
     /** 保留既有域声明构造入口，缺省未登记标准路径。 */
     public DataAccess(String scope,List<DataResource> resources,Map<String,Set<String>> operationScopes,List<DataDimension> dimensions,DataAccess otherDomain){
       this(scope,resources,operationScopes,dimensions,otherDomain,null);
@@ -105,13 +232,15 @@ public final class BusinessObjects {
       dimensions=List.copyOf(dimensions);
       Objects.requireNonNull(scope);resources=List.copyOf(resources);
       var copy=new TreeMap<String,Set<String>>();operationScopes.forEach((key,value)->copy.put(key,Set.copyOf(value)));operationScopes=Map.copyOf(copy);
-      if(standardCrud!=null&&(!"TENANT".equals(scope)||!operationScopes.keySet().containsAll(standardCrud.operations())
+      if(standardCrud!=null&&(AccessDomain.TENANT!=AccessDomain.fromCode(scope)||!operationScopes.keySet().containsAll(standardCrud.operations())
           ||dimensions.stream().noneMatch(dimension->dimension.field().equals(standardCrud.ownershipField()))))
         throw new IllegalArgumentException("BUSINESS_OBJECT_STANDARD_SCOPE_INVALID");
       if(otherDomain!=null&&(scope.equals(otherDomain.scope())||otherDomain.otherDomain()!=null
           ||!operationScopes.isEmpty()||!otherDomain.operationScopes().isEmpty()))
         throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_DOMAIN_INVALID");
     }
+    /** @return 解析后的强类型管理域枚举 */
+    public AccessDomain accessDomain(){return AccessDomain.fromCode(scope);}
     /**
      * @param field 标准范围实际使用的业务归属字段
      * @param operations 当前对象已接入门禁的原操作码
@@ -171,7 +300,14 @@ public final class BusinessObjects {
     public DataDimension(String field,String nameZh,String nameEn,String valueType,Set<String> operators){
       this(field,nameZh,nameEn,valueType,operators,"TEXT","",Set.of());
     }
-    public DataDimension {operators=Set.copyOf(operators);operationCodes=Set.copyOf(operationCodes);parameters=Set.copyOf(parameters);}
+    public DataDimension {
+      operators=Set.copyOf(operators);
+      MatchOperator.parse(operators);
+      operationCodes=Set.copyOf(operationCodes);
+      parameters=Set.copyOf(parameters);
+    }
+    /** @return 已校验的强类型匹配算子集合 */
+    public Set<MatchOperator> matchOperators(){return MatchOperator.parse(operators);}
   }
   /**
    * 主从数据资源声明；不得携带数据库表名、列名或SQL。
@@ -196,7 +332,16 @@ public final class BusinessObjects {
    * @param modes 已实现的READ_ONLY/MASKED/HIDDEN集合，不支持的模式不得声明
    */
   public record DataField(String field,String nameZh,String nameEn,String kind,Set<String> modes) {
-    public DataField {modes=Set.copyOf(modes);}
+    /** 强类型保护模式构造入口，编译期校验模式集合。 */
+    public DataField(String field,String nameZh,String nameEn,String kind,Set<FieldSecurityMode> modes,boolean typed){
+      this(field,nameZh,nameEn,kind,modes.stream().map(Enum::name).collect(java.util.stream.Collectors.toUnmodifiableSet()));
+    }
+    public DataField {
+      modes=Set.copyOf(modes);
+      FieldSecurityMode.parse(modes);
+    }
+    /** @return 已校验的强类型字段保护模式集合 */
+    public Set<FieldSecurityMode> securityModes(){return FieldSecurityMode.parse(modes);}
   }
   /**
    * 业务对象唯一代码声明；目录、操作、服务能力和数据权限均由此投影，业务仍在原执行器处理。
@@ -223,7 +368,8 @@ public final class BusinessObjects {
       var operationCodes=operations.stream().map(Operation::operationCode).collect(java.util.stream.Collectors.toSet());
       if(codingFields.stream().map(CodingField::field).distinct().count()!=codingFields.size()||codingFields.stream().anyMatch(f->!operationCodes.contains(f.operationCode())))throw new IllegalArgumentException("CODING_FIELD_OPERATION_INVALID");
       if(dataAccess!=null)for(var domain:dataAccess.domains()){
-        if(!Set.of("TENANT","PLATFORM").contains(domain.scope())||domain.resources().isEmpty())throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_ACCESS_INVALID");
+        AccessDomain.fromCode(domain.scope());
+        if(domain.resources().isEmpty())throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_ACCESS_INVALID");
         if(!operationCodes.containsAll(domain.operationScopes().keySet()))throw new IllegalArgumentException("BUSINESS_OBJECT_DATA_OPERATION_UNDECLARED");
       }
     }
@@ -265,31 +411,50 @@ public final class BusinessObjects {
     }
   }
 
-  /** 业务代码提供声明；平台激活和租户授权独立维护。 */
+  /**
+   * 业务代码提供声明；平台激活和租户授权独立维护。
+   * <p>可选扩展能力优先通过独立 SPI 接口（{@link ObjectFieldRoutes.Provider}、
+   * {@link ObjectApprovalSummaryProvider}、{@link ObjectCommandProvider}、
+   * {@link ObjectCreationProvider}、{@link ObjectRecordLinkProvider}）声明，
+   * 下方默认方法仅作为既有实现与测试替身的向后兼容桥接。
+   */
   public interface Provider {
     /** @return 本对象字段来源和操作读写上限；存量缺失声明以空值显式标识。 */
     default java.util.Optional<ObjectFieldModel> fieldModel(){return java.util.Optional.empty();}
     /** @return 真实跨对象关系；缺省不推断关系或授权。 */
     default List<ObjectRelation> relations(){return List.of();}
-    /** @return 显式允许的手工跨对象协作；缺省无可执行目标 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectRecordLinkProvider}。
+     * @return 显式允许的手工跨对象协作；缺省无可执行目标
+     */
     default RecordLink recordLink(){return null;}
-    /** @return 可视化创建编排的明确开放端口，默认不允许接入 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectCreationProvider}。
+     * @return 可视化创建编排的明确开放端口，默认不允许接入
+     */
     default CreationPort creationPort(){return null;}
 
     Descriptor descriptor();
     /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectApprovalSummaryProvider}。
      * @return 审批工作台可复用的已登记只读详情操作标识，缺省沿用节点能力原入口。
-     * 该操作接收实例绑定的对象主键，仍由详情接口执行自身的统一授权。
      */
     default String approvalDocumentOperation(){return null;}
 
-    /** @return 原单读取授权通过后可展示的摘要字段键，缺省只支持工作流元数据。 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectApprovalSummaryProvider}。
+     * @return 原单读取授权通过后可展示的摘要字段键，缺省只支持工作流元数据。
+     */
     default Set<String> approvalSummaryFields(){return Set.of();}
 
-    /** @return 摘要字段中由服务端生成的 Markdown 块，默认没有；块中数据必须编码以保留文本语义。 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectApprovalSummaryProvider}。
+     * @return 摘要字段中由服务端生成的 Markdown 块，默认没有；块中数据必须编码以保留文本语义。
+     */
     default Set<String> approvalSummaryMarkdownFields(){return Set.of();}
 
     /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectApprovalSummaryProvider}。
      * 按已登记原单读取操作投影摘要事实，拒绝访问其他记录版本。
      * @param context 已完成工作流准入的可信账号及租户，仍需执行完整原单读取授权
      * @param recordId 当前实例绑定的记录 UUID
@@ -300,14 +465,21 @@ public final class BusinessObjects {
     default Map<String,String> readApprovalSummary(Context context,String recordId,long version,Set<String> fields){
       return Map.of();
     }
-    /** @return 对象明确开放的类型化命令操作编码；专用入口无需声明 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectCommandProvider}。
+     * @return 对象明确开放的类型化命令操作编码；专用入口无需声明
+     */
     default Set<String> commandOperations(){return Set.of();}
     /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectCommandProvider}。
      * @param operation 同一 Provider 声明且已接通的命令操作
      * @return 租户命令的既有功能准入权限，多个值取任一；专用入口继续使用原声明和用例
      */
     default Set<String> commandPermissions(Operation operation){return Set.of(operation.permissionCode());}
-    /** @return 对象唯一命令运行端口；装配必须覆盖全部明确声明的编码 */
+    /**
+     * 兼容桥接入口；新增实现请实现 {@link ObjectCommandProvider}。
+     * @return 对象唯一命令运行端口；装配必须覆盖全部明确声明的编码
+     */
     default BusinessObjectCommandRuntime commandRuntime(){return null;}
     /** 对象只接入一次运行端口，所有通用能力复用；纯目录声明不伪造执行实现。 */
     default BusinessObjectRuntime runtime() { return this instanceof BusinessObjectRuntime runtime ? runtime : null; }
@@ -333,13 +505,39 @@ public final class BusinessObjects {
     public Rejection(int status, String code) { super(code, status); }
   }
 
-  /** 手动协作需要来自原业务的真实输入，严禁把回执当作到场事实。 */
+  /**
+   * 受控跨对象协作命令输入；要求来自原业务的真实上下文，严禁在日志中回显业务敏感标识。
+   * @param requestId 稳定幂等请求 UUID
+   * @param templateId 可选业务模板或方案标识
+   * @param identity 可选协作主体或类别编码，由具体目标适配器解释与校验
+   * @param identifier 可选外部或现场业务标识，由具体目标适配器校验
+   */
   public record LinkInput(java.util.UUID requestId,java.util.UUID templateId,String identity,String identifier) {
-    /** 避免日志包含车辆身份。 */
+    /** 脱敏摘要，避免日志包含敏感业务标识。 */
     @Override public String toString(){return "LinkInput[redacted]";}
   }
   /** 由原 Provider 提供的固定目标适配，原始数据访问与写入仍逐次通过原业务授权。 */
   public interface RecordLink {
+    /**
+     * 校验自动触发协作时写入的业务日期值；缺省要求合法日期且不得晚于本业务时区的当日日期。
+     * 具体业务域可按自身时区或日期规则覆写，避免将特定行业时区规则硬编码在平台服务层。
+     *
+     * @param fieldType 扩展字段声明类型
+     * @param value     已通过基础格式校验的字段值
+     * @throws Rejection 当字段类型不匹配或业务日期超出允许范围时拒绝
+     */
+    default void validateAutoTriggerValue(String fieldType, String value) {
+      if (!"DATE".equals(fieldType)) throw new Rejection(400, "BUSINESS_OBJECT_INPUT_INVALID");
+      try {
+        if (java.time.LocalDate.parse(value).isAfter(java.time.LocalDate.now(autoTriggerZone()))) {
+          throw new Rejection(400, "BUSINESS_OBJECT_INPUT_INVALID");
+        }
+      } catch (java.time.DateTimeException error) {
+        throw new Rejection(400, "BUSINESS_OBJECT_INPUT_INVALID");
+      }
+    }
+    /** @return 自动触发业务日期校验使用的业务时区，缺省为 Asia/Shanghai */
+    default java.time.ZoneId autoTriggerZone() { return java.time.ZoneId.of("Asia/Shanghai"); }
     /**
      * 在来源对象详情中操作补充字段前，使用原单用例复核记录准入。
      * @param context 已验证的当前租户和账号

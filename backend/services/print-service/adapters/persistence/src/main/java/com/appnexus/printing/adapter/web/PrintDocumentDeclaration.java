@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 /** 打印单据专用及公共入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
-public final class PrintDocumentDeclaration implements Provider {
+public final class PrintDocumentDeclaration implements com.appnexus.contracts.businessobject.ObjectCommandProvider {
     /** 原 Provider 持有本对象的字段及打印契约值；输出上限与专用、公共入口共用。 */
     static final PrintFieldProjection FIELDS=fields();
     private static PrintFieldProjection fields(){

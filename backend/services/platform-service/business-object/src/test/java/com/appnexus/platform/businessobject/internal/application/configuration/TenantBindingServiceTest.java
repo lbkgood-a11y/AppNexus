@@ -32,7 +32,7 @@ class TenantBindingServiceTest {
     var codec = mock(ConfigurationCodec.class);
     var descriptor = mock(Descriptor.class);
     var operation = mock(Operation.class);
-    var service = new TenantBindingService(catalog, null, store, null, codec, null, null);
+    var service = new TenantBindingService(catalog, null, store, store, null, codec, null, null);
 
     when(catalog.descriptor(type)).thenReturn(descriptor);
     when(descriptor.fields()).thenReturn(List.of(new Field("type", "类型", "Type", "TEXT", "", true)));

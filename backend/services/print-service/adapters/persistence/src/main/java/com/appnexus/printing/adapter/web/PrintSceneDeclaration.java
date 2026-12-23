@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /** 打印场景专用及公共入口的唯一对象声明；业务校验与权限执行沿用原用例。 */
 @Component
-public final class PrintSceneDeclaration implements Provider {
+public final class PrintSceneDeclaration implements com.appnexus.contracts.businessobject.ObjectCommandProvider {
     private static final ObjectFieldModel MODEL=model();
     private static ObjectFieldModel model(){
         var write=Set.of("code","name","contract","templateId","copies","enabled","revision");
