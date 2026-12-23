@@ -33,6 +33,13 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
         "printerId", "jobId", "warehouseId", "productId", "categoryId"
     );
 
+    /** 平台管理控制器沿用的既有 403 业务码映射，保持调用方既有错误处理契约。 */
+    private static final Map<String, String> PLATFORM_DENIED_CODES = Map.of(
+        "AuthorizationManagementController", "AUTHORIZATION_MANAGEMENT_DENIED",
+        "PolicyTemplateController", "AUTHORIZATION_MANAGEMENT_DENIED",
+        "RoleManagementController", "ROLE_MANAGEMENT_DENIED"
+    );
+
     private final AccessAuthorization authorization;
     private final ObjectProvider<OperationRegistry> operations;
 
@@ -47,23 +54,23 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
     @Override public boolean preHandle(HttpServletRequest request,HttpServletResponse response,Object handler) throws IOException {
         if(!(handler instanceof HandlerMethod method))return true;
         String path=request.getRequestURI().substring(request.getContextPath().length());
-        String declaredPermission=null;
+        List<String> declaredPermissions=null;
         String operationId=null;
         String firstBindingId=null;
         for(var binding:method.getMethod().getAnnotationsByType(OperationBinding.class)){
             if(firstBindingId==null)firstBindingId=binding.id();
             if(!binding.enforceDeclaredPermission())continue;
-            // 先经目录校验再读取唯一权限，避免对无效引用回退到放行。
+            // 先经目录校验再读取全部声明权限；声明为空时默认拒绝（Fail-Closed）。
             var definition=operations.getObject().all().stream()
                 .filter(value->value.id().equals(binding.id())).findFirst().orElseThrow();
-            declaredPermission=definition.permissions().getFirst();
+            declaredPermissions=definition.permissions()==null?List.of():List.copyOf(definition.permissions());
             operationId=definition.id();
         }
         String auditOperationId = operationId != null ? operationId : firstBindingId;
         if (auditOperationId != null && WRITE_METHODS.contains(request.getMethod())) {
             captureWriteAudit(request, path, auditOperationId);
         }
-        if(declaredPermission==null)return true;
+        if(declaredPermissions==null)return true;
         if(path.startsWith("/bff/platform/")){
             var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
             if(auth==null||!auth.isAuthenticated()||auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
@@ -71,14 +78,9 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
             var actor=UUID.fromString(auth.getName());
             identifyAudit(operationId, actor, null);
             var subject=AccessAuthorization.Subject.platform(actor);
-            // 平台代管必须显式登记平台能力；目标租户/成员/角色归属继续由用例复核。
-            if(!authorization.hasPermission(subject,declaredPermission)){
-                // 前置操作门禁沿用各管理入口的既有拒绝契约，避免鉴权提前执行改变调用方错误处理。
-                String code=switch(method.getBeanType().getSimpleName()) {
-                    case "AuthorizationManagementController", "PolicyTemplateController" -> "AUTHORIZATION_MANAGEMENT_DENIED";
-                    case "RoleManagementController" -> "ROLE_MANAGEMENT_DENIED";
-                    default -> "PLATFORM_DENIED";
-                };
+            // 平台代管必须满足声明的全部平台能力；目标租户/成员/角色归属继续由用例复核。
+            if(declaredPermissions.isEmpty()||!hasAllPermissions(subject,declaredPermissions)){
+                String code=PLATFORM_DENIED_CODES.getOrDefault(method.getBeanType().getSimpleName(),"PLATFORM_DENIED");
                 return reject(response,403,code);
             }
             return true;
@@ -88,8 +90,25 @@ public final class EndpointOperationInterceptor implements HandlerInterceptor {
         if(!(value instanceof VerifiedTenantContext context))return reject(response,409,"TENANT_REQUIRED");
         identifyAudit(operationId, context.accountId(), context.tenantId());
         var subject=AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId());
-        if(!authorization.hasPermission(subject,declaredPermission))return reject(response,403,declaredPermission.equals("organization.permission:grant")?"GRANT_DENIED":"OPERATION_NOT_AUTHORIZED");
+        if(declaredPermissions.isEmpty()||!hasAllPermissions(subject,declaredPermissions)){
+            return reject(response,403,tenantDeniedCode(declaredPermissions));
+        }
         return true;
+    }
+
+    /** 逐项校验声明的全部操作权限，任一缺失即拒绝。 */
+    private boolean hasAllPermissions(AccessAuthorization.Subject subject, List<String> permissions) {
+        for (String permission : permissions) {
+            if (permission == null || permission.isBlank() || !authorization.hasPermission(subject, permission)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 保持既有授权管理错误码契约，其他租户业务操作统一返回 OPERATION_NOT_AUTHORIZED。 */
+    private static String tenantDeniedCode(List<String> permissions) {
+        return permissions.contains("organization.permission:grant") ? "GRANT_DENIED" : "OPERATION_NOT_AUTHORIZED";
     }
 
     /**

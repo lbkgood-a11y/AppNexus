@@ -197,6 +197,15 @@
   <field key="roleManagementControllerStatusChangeInput.reason" type="TEXT" source="原请求契约 RoleManagementController.StatusChange，RoleManagementController.platformStatus 在可信上下文执行；reason" />
   <field key="roleManagementControllerDeleteInput.confirmationCode" type="TEXT" source="原请求契约 RoleManagementController.Delete，RoleManagementController.platformDelete 在可信上下文执行；confirmationCode" />
   <field key="roleManagementControllerDeleteInput.reason" type="TEXT" source="原请求契约 RoleManagementController.Delete，RoleManagementController.platformDelete 在可信上下文执行；reason" />
+  <field key="resultAccountsRead.items.id" type="UUID" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.id" />
+  <field key="resultAccountsRead.items.name" type="TEXT" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.name" />
+  <field key="resultAccountsRead.items.detail" type="TEXT" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.detail" />
+  <field key="resultAccountsRead.items.enabled" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.enabled" />
+  <field key="resultAccountsRead.items.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.inheritDataScope" />
+  <field key="resultAccountsRead.items.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；items.expiresAt" />
+  <field key="resultAccountsRead.total" type="LONG" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；total" />
+  <field key="resultAccountsRead.page" type="INTEGER" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；page" />
+  <field key="resultAccountsRead.pageSize" type="INTEGER" source="由授权用例 AuthorizationManagementController.platformRoleAccounts 生成的 RoleSubjectPage 投影；pageSize" />
   <view name="authorizationManagementControllerAuthorizationReplaceInput">
     <bind path="ids" field="authorizationManagementControllerAuthorizationReplaceInput.ids" />
     <bind path="dataPolicies.permissionId" field="authorizationManagementControllerAuthorizationReplaceInput.dataPolicies.permissionId" />
@@ -376,8 +385,20 @@
     <bind path="version" field="role.version" />
     <bind path="updatedAt" field="role.updatedAt" />
   </view>
+  <view name="resultAccountsRead">
+    <bind path="items.id" field="resultAccountsRead.items.id" />
+    <bind path="items.name" field="resultAccountsRead.items.name" />
+    <bind path="items.detail" field="resultAccountsRead.items.detail" />
+    <bind path="items.enabled" field="resultAccountsRead.items.enabled" />
+    <bind path="items.inheritDataScope" field="resultAccountsRead.items.inheritDataScope" />
+    <bind path="items.expiresAt" field="resultAccountsRead.items.expiresAt" />
+    <bind path="total" field="resultAccountsRead.total" />
+    <bind path="page" field="resultAccountsRead.page" />
+    <bind path="pageSize" field="resultAccountsRead.pageSize" />
+  </view>
   <route operation="authorizationReplacePlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replacePlatformPermissions" input="authorizationManagementControllerAuthorizationReplaceInput" output="resultAuthorizationReplacePlatform" />
   <route operation="authorizationReadPlatform" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformPermissions" output="resultAuthorizationReadPlatform" />
+  <route operation="accountsRead" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#platformRoleAccounts" output="resultAccountsRead" />
   <route operation="list" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformList" output="resultList" />
   <route operation="setStatus" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformStatus" input="roleManagementControllerStatusChangeInput" output="resultSetStatus" />
   <route operation="delete" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#platformDelete" input="roleManagementControllerDeleteInput" />

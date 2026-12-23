@@ -17,10 +17,11 @@ import DataGrantRuleEditor from "./DataGrantRuleEditor.vue";
 import {incompleteDataPolicy,objectDefaultPolicy,persistedScope,scopeChoices,shownScope,type ScopeChoice} from "./dataGrantDraft";
 const scopeDraft=ref<Record<string,"RULES"|"RECORDS">>({});
 import {applyFieldPolicyBatch} from "./fieldPolicyDraft";
+import {diffRoleAuthorization,sampleFieldMask,type RoleAuthorizationSnapshot} from "./authorizationDiff";
 import RoleUsers from "./RoleUsers.vue";
 import SubjectAuthorization from "./SubjectAuthorization.vue";
 import PolicyTemplateActions from "./PolicyTemplateActions.vue";
-import type { SubjectAuthorizationApi,FieldDescriptor,FieldPolicy } from "./index";
+import type { AuthorizationSubject,SubjectAuthorizationApi,FieldDescriptor,FieldPolicy } from "./index";
 import type {AuthorizationCenterApi,AuthorizationAssignment,DataPolicy,ObjectScope,PermissionItem,RoleItem,RoleManagementApi,ScopeSupport,AuthorizationOption} from "./index";
 const conditionOptions=ref<DataConditionOptions>({});
 /** initialTab 决定默认页签。memberDataOnly 固定使用成员数据权限工作区，读写均由既有接口复核。 */
@@ -38,11 +39,20 @@ watch(fieldResource,()=>{if(fieldKind.value&&!fieldKinds.value.some(kind=>kind==
 const visibleFields=computed(()=>fieldCatalog.value.filter(item=>(!fieldResource.value||item.resource===fieldResource.value)&&(!fieldKind.value||item.kind===fieldKind.value)&&(!fieldQuery.value.trim()||[item.resource,item.field,item.nameZh,item.nameEn].some(value=>value.toLowerCase().includes(fieldQuery.value.trim().toLowerCase())))));
 const fieldColumns=computed<ManagementColumn[]>(()=>[
  {key:"selection",label:t("authorizationCenter.fieldSelect"),width:72},
- {key:"resource",prop:"resource",label:t("authorizationCenter.fieldResource"),minWidth:160},
+ {key:"resource",prop:"resource",label:t("authorizationCenter.fieldResource"),minWidth:150},
  {key:"name",label:t("authorizationCenter.fieldName"),minWidth:130,showOverflow:false},
  {key:"kind",label:t("authorizationCenter.fieldKind"),minWidth:100},
+ {key:"preview",label:t("authorizationCenter.fieldPreview"),minWidth:150},
  {key:"mode",label:t("authorizationCenter.fieldRule"),minWidth:170}
 ]);
+/** 展示所选保护模式下的实际前端脱敏/隐藏效果说明，帮助管理员直观复核。 */
+function fieldPreviewText(row:FieldDescriptor){
+ const mode=fieldPolicies.value.find(value=>value.resource===row.resource&&value.field===row.field)?.mode??"NONE";
+ if(mode==="MASKED")return sampleFieldMask(row.kind);
+ if(mode==="HIDDEN")return t("authorizationCenter.fieldPreviewHidden");
+ if(mode==="READ_ONLY")return t("authorizationCenter.fieldPreviewReadOnly");
+ return t("authorizationCenter.fieldPreviewNone");
+}
 function fieldKey(item:FieldDescriptor){return item.resource+":"+item.field;}
 /** 批量配置仅作用于当前筛选中已选字段，不触碰隐藏字段，不自动授予原文或查询权。 */
 function applyFields(){fieldPolicies.value=applyFieldPolicyBatch(fieldPolicies.value,visibleFields.value,new Set(fieldSelection.value),bulkFieldMode.value);}
@@ -55,8 +65,11 @@ watch(activeTab,value=>{if(isRoleTab.value)editorTab.value=value==="permissions"
 function setField(item:FieldDescriptor,mode:FieldPolicy["mode"]|"NONE"){fieldPolicies.value=fieldPolicies.value.filter(value=>value.resource!==item.resource||value.field!==item.field);if(mode!=="NONE")fieldPolicies.value.push({resource:item.resource,field:item.field,mode});}
 let requestVersion=0;
 const subjectsVisible=ref(false);
+const inspectedSubject=ref<AuthorizationSubject|null>(null);
 /** 统一弹框所有关闭路径均校验主体草稿，保存期间禁止关闭。 */
-async function updateSubjectsVisible(value:boolean){if(value||await subjectEditor.value?.canLeave()!==false)subjectsVisible.value=value;}
+async function updateSubjectsVisible(value:boolean){if(value||await subjectEditor.value?.canLeave()!==false){subjectsVisible.value=value;if(!value)inspectedSubject.value=null;}}
+/** 从角色成员或成员数据权限页签就地直达该用户的生效权限与操作诊断。 */
+function inspectSubjectDiagnostics(target:AuthorizationSubject){inspectedSubject.value=target;subjectsVisible.value=true;}
 const roleUsersEditor=ref<{canLeave:()=>Promise<boolean>}>();
 const subjectEditor=ref<{canLeave:()=>Promise<boolean>}>(),memberEditor=ref<{canLeave:()=>Promise<boolean>}>();
 /** 应用路由与页签共享离开校验；保存过程中禁止卸载，所有已挂载草稿均须确认。 */
@@ -164,15 +177,24 @@ watch(error, (message, _previous, onCleanup) => {
   ]));
   onCleanup(release);
 });
-async function loadAssignment(){if(!roleId.value)return;const request=++requestVersion;loading.value=true;ready.value=false;error.value="";baseline.value=null;fieldSelection.value=[];fieldPolicies.value=[];selected.value=[];policies.value={};objectScopes.value={};scopeDraft.value={};reason.value="";try{const value=await props.api.assignment(roleId.value);if(request!==requestVersion)return;inheritingMemberCount.value=value.inheritingMemberCount??0;dataAccessVersion.value=value.dataAccessVersion;selected.value=[...value.permissionIds];applyAssignment(value);version.value=value.roleVersion;fieldPolicies.value=[...(value.fieldPolicies??[])];baseline.value=snapshot();ready.value=true;}catch(cause){if(request===requestVersion)await setErrorFeedback(error, props.errorText(cause));}finally{if(request===requestVersion)loading.value=false;}}
+const baselineSnapshot=ref<RoleAuthorizationSnapshot|null>(null);
+function currentSnapshotData():RoleAuthorizationSnapshot{
+ return {
+  permissionIds:[...selected.value],
+  dataPolicies:JSON.parse(JSON.stringify(Object.values(policies.value))),
+  objectScopes:JSON.parse(JSON.stringify(objectScopes.value)),
+  fieldPolicies:JSON.parse(JSON.stringify(fieldPolicies.value))
+ };
+}
+async function loadAssignment(){if(!roleId.value)return;const request=++requestVersion;loading.value=true;ready.value=false;error.value="";baseline.value=null;baselineSnapshot.value=null;fieldSelection.value=[];fieldPolicies.value=[];selected.value=[];policies.value={};objectScopes.value={};scopeDraft.value={};reason.value="";try{const value=await props.api.assignment(roleId.value);if(request!==requestVersion)return;inheritingMemberCount.value=value.inheritingMemberCount??0;dataAccessVersion.value=value.dataAccessVersion;selected.value=[...value.permissionIds];applyAssignment(value);version.value=value.roleVersion;fieldPolicies.value=[...(value.fieldPolicies??[])];baseline.value=snapshot();baselineSnapshot.value=currentSnapshotData();ready.value=true;}catch(cause){if(request===requestVersion)await setErrorFeedback(error, props.errorText(cause));}finally{if(request===requestVersion)loading.value=false;}}
 /** 读取完整角色目录，避免超过每页 100 条后无法找到目标角色。 */
 async function loadRoles(){const result:RoleItem[]=[];for(let page=1;;page++){const value=await props.roleApi.list({query:"",status:"ENABLED",page,pageSize:100});result.push(...value.items);if(result.length>=value.total)return result;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}}
 async function load(){if(saving.value||!(await roleUsersEditor.value?.canLeave()??true)||!(await confirmDiscard()))return;loading.value=true;ready.value=false;error.value="";try{if(props.memberDataOnly){roles.value=await loadRoles();roleId.value=roles.value.some(role=>role.id===roleId.value)?roleId.value:(roles.value[0]?.id??"");return;}const [catalog,items,support,orgs,fields,navigation,declared,values]=await Promise.all([loadRoles(),props.api.permissions(),props.api.metadata(),props.api.organizationOptions?.()??Promise.resolve([]),props.api.fields(),props.api.menus(),props.api.declarations?.()??Promise.resolve([]),props.api.conditionOptions?.()??Promise.resolve({})]);declarations.value=declared;conditionOptions.value=values;
 if(declared.some(d=>d.dimensions?.length)){const all:import("./index").AuthorizationOption[]=[];for(let page=1;;page++){const batch=await props.subjectApi.subjects(page,"");all.push(...batch.items);if(all.length>=batch.total)break;if(!batch.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}grantMembers.value=all;}
 menus.value=navigation;fieldCatalog.value=fields;roles.value=catalog;permissions.value=items;metadata.value=support;organizations.value=orgs;roleId.value=catalog.some(item=>item.id===roleId.value)?roleId.value:(catalog[0]?.id??"");if(roleId.value)await loadAssignment();else{baseline.value=null;fieldSelection.value=[];fieldPolicies.value=[];selected.value=[];policies.value={};objectScopes.value={};reason.value="";}}catch(cause){await setErrorFeedback(error, props.errorText(cause));}finally{loading.value=false;}}
 const invalid=computed(()=>!ready.value||loading.value||!changed.value||incompleteCount.value>0||!reason.value.trim());
-/** 完整授权覆盖写影响全部角色成员；失败后要求重读版本，禁止盲目重试。 */
-async function save(){if(!roleId.value||invalid.value||saving.value)return;saving.value=true;error.value="";try{await ElMessageBox.confirm(t("authorizationCenter.roleReplaceWarning",{name:selectedRole.value?.name,count:inheritingMemberCount.value}),t("authorizationCenter.summary"),{confirmButtonText:t("organization.save"),cancelButtonText:t("organization.cancel"),type:"warning"});}catch{saving.value=false;return;}try{const value=await props.api.replace(roleId.value,{ids:[...selected.value],dataPolicies:Object.values(policies.value),objectScopes:objectScopes.value,fieldPolicies:fieldPolicies.value,dataAccessVersion:dataAccessVersion.value,version:version.value,reason:reason.value.trim()});inheritingMemberCount.value=value.inheritingMemberCount??0;dataAccessVersion.value=value.dataAccessVersion;selected.value=[...value.permissionIds];applyAssignment(value);version.value=value.roleVersion;fieldPolicies.value=[...(value.fieldPolicies??[])];baseline.value=snapshot();reason.value="";ElMessage.success(t("authorizationCenter.saved"));}catch(cause){await setErrorFeedback(error, props.errorText(cause));ready.value=false;}finally{saving.value=false;}}
+/** 完整授权覆盖写影响全部角色成员；保存前展示精确变更 Diff 与影响成员数，失败后要求重读版本。 */
+async function save(){if(!roleId.value||invalid.value||saving.value)return;saving.value=true;error.value="";try{const diff=baselineSnapshot.value?diffRoleAuthorization(baselineSnapshot.value,currentSnapshotData()):null;const message=diff?h("div",{class:"save-diff-confirm"},[h("p",t("authorizationCenter.roleReplaceWarning",{name:selectedRole.value?.name,count:inheritingMemberCount.value})),h("p",{style:"font-weight:600;margin:8px 0 4px"},t("authorizationCenter.diffSummary.title")),h("ul",{style:"margin:0;padding-left:18px"},[h("li",t("authorizationCenter.diffSummary.permissions",{added:diff.addedPermissions,removed:diff.removedPermissions})),h("li",t("authorizationCenter.diffSummary.dataScopes",{policies:diff.changedDataPolicies,defaults:diff.changedObjectScopes})),h("li",t("authorizationCenter.diffSummary.fieldPolicies",{added:diff.addedFieldPolicies,changed:diff.changedFieldPolicies,removed:diff.removedFieldPolicies}))])]):t("authorizationCenter.roleReplaceWarning",{name:selectedRole.value?.name,count:inheritingMemberCount.value});await ElMessageBox.confirm(message,t("authorizationCenter.summary"),{confirmButtonText:t("organization.save"),cancelButtonText:t("organization.cancel"),type:"warning"});}catch{saving.value=false;return;}try{const value=await props.api.replace(roleId.value,{ids:[...selected.value],dataPolicies:Object.values(policies.value),objectScopes:objectScopes.value,fieldPolicies:fieldPolicies.value,dataAccessVersion:dataAccessVersion.value,version:version.value,reason:reason.value.trim()});inheritingMemberCount.value=value.inheritingMemberCount??0;dataAccessVersion.value=value.dataAccessVersion;selected.value=[...value.permissionIds];applyAssignment(value);version.value=value.roleVersion;fieldPolicies.value=[...(value.fieldPolicies??[])];baseline.value=snapshot();baselineSnapshot.value=currentSnapshotData();reason.value="";ElMessage.success(t("authorizationCenter.saved"));}catch(cause){await setErrorFeedback(error, props.errorText(cause));ready.value=false;}finally{saving.value=false;}}
 onBeforeUnmount(()=>{++requestVersion;});
 onMounted(load);
 </script>
@@ -217,9 +239,9 @@ onMounted(load);
         <ul><li v-for="item in invalidPermissions" :key="item.id">{{ item.name }}（{{ item.code }}）：{{ t('invalidPermissionCleanup.reason') }}</li></ul>
         <el-button :disabled="!ready || saving" @click="removeInvalidPermissions">{{ t('invalidPermissionCleanup.remove') }}</el-button>
       </el-alert>
-      <RoleUsers v-if="!memberDataOnly" v-show="activeTab==='roleUsers'" ref="roleUsersEditor" :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='roleUsers'" :api="subjectApi" :error-text="errorText" />
+      <RoleUsers v-if="!memberDataOnly" v-show="activeTab==='roleUsers'" ref="roleUsersEditor" :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='roleUsers'" :api="subjectApi" :error-text="errorText" @inspect-subject="inspectSubjectDiagnostics" />
 
-      <MemberGrantEditor :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='memberData'" ref="memberEditor" v-if="subjectApi.grants" v-show="activeTab === 'memberData'" :api="subjectApi" :role-api="roleApi" :authorization-api="api" :error-text="errorText" />
+      <MemberGrantEditor :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='memberData'" ref="memberEditor" v-if="subjectApi.grants" v-show="activeTab === 'memberData'" :api="subjectApi" :role-api="roleApi" :authorization-api="api" :error-text="errorText" @inspect-subject="inspectSubjectDiagnostics" />
       <div v-if="!memberDataOnly" v-show="isRoleTab" v-loading="loading" class="authorization-grid">
         <section class="authorization-pane permission-pane">
           <div class="editor-heading"><h2>{{ t(activeTab==='permissions'?'authorizationCenter.permissions':activeTab==='data'?'authorizationCenter.roleDefaultData':'authorizationCenter.fieldSecurity') }}<InfoHint v-if="editorTab==='security'" :content="t('authorizationCenter.fieldSecurityHint')" /><InfoHint v-if="editorTab === 'data'" :content="t('authorizationCenter.dataPolicyHint')" /><InfoHint v-if="editorTab==='functions'" :content="t('authorizationCenter.menuFunctionHint')" /></h2><el-tag class="app-status-tag" v-if="changed" type="warning">{{t('authorizationCenter.unsavedChanges')}}</el-tag></div>
@@ -238,8 +260,9 @@ onMounted(load);
                 <el-button :disabled="!ready||saving||!fieldSelection.length" @click="applyFields">{{t('authorizationCenter.applyFields',{count:fieldSelection.length})}}</el-button>
               </template>
               <template #selection="{row}"><el-checkbox :model-value="fieldSelection.includes(fieldKey(row))" :aria-label="row.nameZh" :disabled="!ready||saving" @change="value=>{fieldSelection=value?[...new Set([...fieldSelection,fieldKey(row)])]:fieldSelection.filter(key=>key!==fieldKey(row));}" /></template>
-              <template #name="{row}">{{locale.startsWith('zh')?row.nameZh:row.nameEn}}<div class="permission-code">{{row.field}}</div></template>
+              <template #name="{row}">{{localizedText(locale,row.nameZh,row.nameEn)}}<div class="permission-code">{{row.field}}</div></template>
               <template #kind="{row}">{{t('authorizationCenter.fieldKinds.'+row.kind)}}</template>
+              <template #preview="{row}"><span class="permission-code">{{fieldPreviewText(row)}}</span></template>
               <template #mode="{row}">
                 <el-select :model-value="fieldPolicies.find(value=>value.resource===row.resource&&value.field===row.field)?.mode??'NONE'" :aria-label="row.nameZh+' · '+t('authorizationCenter.fieldRule')" :disabled="!ready||saving" @change="value=>setField(row,value)">
                   <el-option value="NONE" :label="t('authorizationCenter.fieldModes.NONE')" /><el-option v-for="mode in row.modes" :key="mode" :value="mode" :label="t('authorizationCenter.fieldModes.'+mode)" />
@@ -311,7 +334,7 @@ onMounted(load);
     </template>
   </BusinessWorkspace>
   <ManagedDialog :model-value="subjectsVisible" :title="t('authorizationCenter.subjectRoles')" width="min(1400px, calc(100vw - 32px))" height="min(760px, calc(100vh - 80px))" :close-on-click-modal="false" :close-on-press-escape="false" @update:model-value="updateSubjectsVisible">
-    <SubjectAuthorization v-if="subjectsVisible" ref="subjectEditor" :api="subjectApi" :role-api="roleApi" :error-text="errorText" />
+    <SubjectAuthorization v-if="subjectsVisible" ref="subjectEditor" :api="subjectApi" :role-api="roleApi" :initial-subject="inspectedSubject" :error-text="errorText" />
   </ManagedDialog>
 </template>
 <style scoped>

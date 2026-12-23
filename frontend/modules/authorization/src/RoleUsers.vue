@@ -3,35 +3,59 @@ import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ManagementTable, AppPagination, setErrorFeedback, type ManagementColumn } from "@appnexus/ui";
-import type { AuthorizationSubject, SubjectAuthorizationApi } from "./index";
+import type { AuthorizationSubject, RoleSubjectItem, SubjectAuthorizationApi } from "./index";
 
-/** 当前角色的用户加入及移除入口；复用主体快照接口，不覆盖用户已有的其他角色。 */
+/** 当前角色的用户加入及移除入口；优先使用服务端角色成员分页接口消除全目录 N+1 风暴。 */
 const props=defineProps<{roleId:string;roleName:string;active:boolean;api:SubjectAuthorizationApi;errorText:(error:unknown)=>string}>();
+const emit=defineEmits<{inspectSubject:[subject:AuthorizationSubject]}>();
 const {t}=useI18n();
 const query=ref(""),submittedQuery=ref(""),page=ref(1),memberPage=ref(1),loading=ref(false),saving=ref(false);
 const rows=ref<(AuthorizationSubject & {assigned:boolean})[]>([]);
+const total=ref(0);
+const roleMembers=ref<RoleSubjectItem[]>([]);
+const roleMembersTotal=ref(0);
+const usesServerRoleMembers=computed(()=>typeof props.api.roleMembers==="function");
 const filteredRows=computed(()=>{const keyword=submittedQuery.value.toLowerCase();return rows.value.filter(row=>[row.name,row.detail??""].some(value=>value.toLowerCase().includes(keyword)));});
-const total=computed(()=>filteredRows.value.length);
-const visibleRows=computed(()=>filteredRows.value.slice((page.value-1)*20,page.value*20));
-/** 已加入列表基于完整授权目录，不受上方用户检索及分页影响。 */
-const members=computed(()=>rows.value.filter(row=>row.assigned));
-const visibleMembers=computed(()=>members.value.slice((memberPage.value-1)*20,memberPage.value*20));
+const visibleRows=computed(()=>usesServerRoleMembers.value?rows.value:filteredRows.value.slice((page.value-1)*20,page.value*20));
+const displayTotal=computed(()=>usesServerRoleMembers.value?total.value:filteredRows.value.length);
+/** 已加入列表基于服务端角色成员分页（或在旧模拟端口下回退完整目录过滤）。 */
+const visibleMembers=computed(()=>usesServerRoleMembers.value?roleMembers.value:rows.value.filter(row=>row.assigned).slice((memberPage.value-1)*20,memberPage.value*20));
+const displayMembersTotal=computed(()=>usesServerRoleMembers.value?roleMembersTotal.value:rows.value.filter(row=>row.assigned).length);
 let requestVersion=0;
 const columns=computed<ManagementColumn[]>(()=>[
  {key:"name",prop:"name",label:t("authorizationCenter.subject"),minWidth:160},
  {key:"detail",prop:"detail",label:t("authorizationCenter.account"),minWidth:140},
- {key:"operations",label:t("tenant.operation"),minWidth:160}
+ {key:"operations",label:t("tenant.operation"),minWidth:220}
 ]);
 /**
- * 分页读取完整受控目录并按每批最多 20 人读取角色快照，保证下方已加入清单不遗漏其他页用户。
- * 任一读取失败不展示不完整总数；后到响应不能覆盖新角色，不扩大目录读取权限。
+ * 优先走服务端角色成员分页与当前页目录拉取，仅查询当前可见页（≤20 条）的角色归属，消除 O(N) 请求风暴。
  */
 async function load(){
  const request=++requestVersion;
- if(!props.roleId){rows.value=[];loading.value=false;return;}
+ if(!props.roleId){rows.value=[];total.value=0;roleMembers.value=[];roleMembersTotal.value=0;loading.value=false;return;}
  loading.value=true;
  try{
-  const role=props.roleId,items:(AuthorizationSubject & {assigned:boolean})[]=[];
+  const role=props.roleId;
+  if(props.api.roleMembers){
+   const [memberResult,subjectResult]=await Promise.all([
+    props.api.roleMembers(role,memberPage.value,"",20),
+    props.api.subjects(page.value,submittedQuery.value)
+   ]);
+   if(request!==requestVersion)return;
+   roleMembers.value=memberResult.items;
+   roleMembersTotal.value=memberResult.total;
+   const knownInRole=new Set(memberResult.items.map(item=>item.id));
+   const pageRows=await Promise.all(subjectResult.items.map(async item=>{
+    if(knownInRole.has(item.id))return {...item,assigned:true};
+    if(memberResult.total<=memberResult.items.length)return {...item,assigned:false};
+    return {...item,assigned:(await props.api.assignment(item.id)).roleIds.includes(role)};
+   }));
+   if(request!==requestVersion)return;
+   rows.value=pageRows;
+   total.value=subjectResult.total;
+   return;
+  }
+  const items:(AuthorizationSubject & {assigned:boolean})[]=[];
   for(let current=1;;current++){
    const result=await props.api.subjects(current,"");
    if(request!==requestVersion)return;
@@ -42,9 +66,10 @@ async function load(){
    if(items.length>=result.total)break;
   }
   rows.value=items;
-  page.value=Math.min(page.value,Math.max(1,Math.ceil(total.value/20)));
-  memberPage.value=Math.min(memberPage.value,Math.max(1,Math.ceil(members.value.length/20)));
- }catch(cause){if(request===requestVersion){rows.value=[];await setErrorFeedback(ref(""),props.errorText(cause));}}
+  total.value=items.length;
+  page.value=Math.min(page.value,Math.max(1,Math.ceil(filteredRows.value.length/20)));
+  memberPage.value=Math.min(memberPage.value,Math.max(1,Math.ceil(displayMembersTotal.value/20)));
+ }catch(cause){if(request===requestVersion){rows.value=[];roleMembers.value=[];await setErrorFeedback(ref(""),props.errorText(cause));}}
  finally{if(request===requestVersion)loading.value=false;}
 }
 /**
@@ -73,8 +98,9 @@ async function changeMembership(row:AuthorizationSubject,assigned:boolean){
  }catch(cause){await setErrorFeedback(ref(""),props.errorText(cause));await load();}
  finally{saving.value=false;}
 }
-function search(reset=false){if(reset)query.value="";submittedQuery.value=query.value.trim();page.value=1;}
+function search(reset=false){if(reset)query.value="";submittedQuery.value=query.value.trim();page.value=1;if(usesServerRoleMembers.value&&props.active)void load();}
 watch([()=>props.roleId,()=>props.active],()=>{if(props.active){page.value=1;memberPage.value=1;void load();}},{immediate:true});
+watch([page,memberPage],()=>{if(usesServerRoleMembers.value&&props.active)void load();});
 onBeforeUnmount(()=>{++requestVersion;});
 /** 父级切换角色或离开路由时必须等待写入完成，防止确认中的角色上下文变化。 */
 defineExpose({canLeave:async()=>!saving.value});
@@ -87,13 +113,13 @@ const saveOperation=computed(()=>location.hash.includes('/platform/')?'Account.r
    <el-form-item :label="t('authorizationCenter.subjectQuery')"><el-input v-model="query" clearable :maxlength="100" /></el-form-item>
    <el-form-item class="management-filter-actions"><el-button type="primary" native-type="submit" :disabled="loading||saving">{{t('authorizationCenter.search')}}</el-button><el-button :disabled="loading||saving" @click="search(true)">{{t('authorizationCenter.reset')}}</el-button></el-form-item>
   </el-form>
-  <ManagementTable class="role-users-table" :title="t('authorizationCenter.allUsers')" :rows="visibleRows" :columns="columns" :total="total" :loading="loading" :busy="saving" embedded @refresh="load">
+  <ManagementTable class="role-users-table" :title="t('authorizationCenter.allUsers')" :rows="visibleRows" :columns="columns" :total="displayTotal" :loading="loading" :busy="saving" embedded @refresh="load">
    <template #operations="{row}"><el-tag class="app-status-tag" v-if="row.assigned" type="success">{{t('authorizationCenter.inRole')}}</el-tag><el-button v-else v-operation="saveOperation" link type="primary" :disabled="saving||loading||!roleId||row.enabled===false" @click="changeMembership(row,true)">{{t('authorizationCenter.addToRole')}}</el-button></template>
-   <template #pagination><AppPagination v-model:current-page="page" :page-size="20" :total="total" :disabled="loading||saving" /></template>
+   <template #pagination><AppPagination v-model:current-page="page" :page-size="20" :total="displayTotal" :disabled="loading||saving" /></template>
   </ManagementTable>
-  <ManagementTable class="role-users-table role-members-table" :title="t('authorizationCenter.currentRoleUsers')" :rows="visibleMembers" :columns="columns" :total="members.length" :loading="loading" :busy="saving" embedded @refresh="load">
-   <template #operations="{row}"><el-button v-operation="saveOperation" link type="danger" :disabled="saving||loading||!roleId" @click="changeMembership(row,false)">{{t('authorizationCenter.removeFromRole')}}</el-button></template>
-   <template #pagination><AppPagination v-model:current-page="memberPage" :page-size="20" :total="members.length" :disabled="loading||saving" /></template>
+  <ManagementTable class="role-users-table role-members-table" :title="t('authorizationCenter.currentRoleUsers')" :rows="visibleMembers" :columns="columns" :total="displayMembersTotal" :loading="loading" :busy="saving" embedded @refresh="load">
+   <template #operations="{row}"><el-button link type="primary" :disabled="saving||loading" @click="emit('inspectSubject', row)">{{t('authorizationCenter.inspectEffective')}}</el-button><el-button v-operation="saveOperation" link type="danger" :disabled="saving||loading||!roleId" @click="changeMembership(row,false)">{{t('authorizationCenter.removeFromRole')}}</el-button></template>
+   <template #pagination><AppPagination v-model:current-page="memberPage" :page-size="20" :total="displayMembersTotal" :disabled="loading||saving" /></template>
   </ManagementTable>
  </section>
 </template>

@@ -50,6 +50,10 @@ public final class TenantRoleDeclaration implements com.appnexus.contracts.busin
                 DedicatedOperations.operation("TenantRole", "authorizationReadTenant", "角色授权：查看（租户）", "Grant tenant role permissions", "access.tenant.role:grant",
                         new PageOperation("roles/authorization", "/access/authorization", "角色授权：查看（租户）", "Grant tenant role permissions", "GET", "/api/access/roles/{role}/permissions")),
                 DedicatedOperations.operation("TenantRole", "authorizationReplaceTenant", "角色授权：保存授权（租户）", "Grant tenant role permissions", "access.tenant.role:grant",
-                        new PageOperation("roles/authorization", "/access/authorization", "角色授权：保存授权（租户）", "Grant tenant role permissions", "PUT", "/api/access/roles/{role}/permissions"))), access);
+                        new PageOperation("roles/authorization", "/access/authorization", "角色授权：保存授权（租户）", "Grant tenant role permissions", "PUT", "/api/access/roles/{role}/permissions")),
+                DedicatedOperations.operation("TenantRole", "membersReadManaged", "租户角色：查看关联成员（平台代管）", "Read tenant role members", "tenant.role:grant",
+                        new PageOperation("platform/tenants", "/platform/tenants", "租户角色：查看关联成员（平台代管）", "Read tenant role members", "GET", "/bff/platform/tenants/{tenant}/roles/{role}/members")),
+                DedicatedOperations.operation("TenantRole", "membersRead", "租户角色：查看关联成员", "Read tenant role members", "access.tenant.role:grant",
+                        new PageOperation("roles/authorization", "/access/authorization", "租户角色：查看关联成员", "Read tenant role members", "GET", "/api/access/roles/{role}/members"))), access);
     }
 }

@@ -35,14 +35,19 @@ function api(base:string,catalog:string,metadata:string,organizations=false):Aut
 export const tenantAuthorizationApi=api("/api/access/roles","/api/access/permissions","/api/access/data-policy-metadata",true);
 export const platformAuthorizationApi=api("/bff/platform/roles","/bff/platform/permissions?scopeType=PLATFORM","/bff/platform/data-policy-metadata?scopeType=PLATFORM");
 
-import type { SubjectAuthorizationApi, SubjectAssignment, EffectivePermission } from "@appnexus/authorization";
+import type { SubjectAuthorizationApi, SubjectAssignment, EffectivePermission, RoleSubjectItem } from "@appnexus/authorization";
 import { administrationApi } from "./administration";
 
 /** 主体路径由管理域入口固定；租户自助请求不发送 tenantId，服务端逐次校验上下文。 */
-function subjectApi(base: string, subjects: SubjectAuthorizationApi["subjects"]): SubjectAuthorizationApi {
+function subjectApi(
+  base: string,
+  subjects: SubjectAuthorizationApi["subjects"],
+  roleMembers?: SubjectAuthorizationApi["roleMembers"]
+): SubjectAuthorizationApi {
   const path = (id: string) => base + "/" + encodeURIComponent(id);
   return {
     subjects,
+    roleMembers,
     diagnostics:id=>http.request("get",path(id)+"/operation-diagnostics"),
     assignment: id => http.request<SubjectAssignment>("get", path(id) + "/roles"),
     effective: id => http.request<EffectivePermission[]>("get", path(id) + "/effective-permissions"),
@@ -50,16 +55,38 @@ function subjectApi(base: string, subjects: SubjectAuthorizationApi["subjects"])
   };
 }
 /** 平台目录每页 20 条，显示真实账号状态，不把平台角色分配到租户成员。 */
-export const platformSubjectAuthorizationApi = subjectApi("/bff/platform/users", async (page, query) => {
-  const result = await administrationApi.users(page, query);
-  return { total: result.total, items: result.items.map(item => ({ id: item.id, name: item.displayName, detail: item.username, enabled: item.enabled })) };
-});
-/** 使用授权中心自己的租户账号目录；该接口返回完整受控列表，在客户端仅做展示筛选与每页 20 条切片。 */
-export const tenantSubjectAuthorizationApi = subjectApi("/api/access/members", async (page, query) => {
-  const members = (await http.request<{memberId:string;displayName:string}[]>("get","/api/access/member-options")).map(item=>({id:item.memberId,displayName:item.displayName}));
-  const matched = members.filter(item => item.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return { total: matched.length, items: matched.slice((page - 1) * 20, page * 20).map(item => ({ id: item.id, name: item.displayName })) };
-});
+export const platformSubjectAuthorizationApi = subjectApi(
+  "/bff/platform/users",
+  async (page, query) => {
+    const result = await administrationApi.users(page, query);
+    return { total: result.total, items: result.items.map(item => ({ id: item.id, name: item.displayName, detail: item.username, enabled: item.enabled })) };
+  },
+  async (roleId, page, query, pageSize = 20) => {
+    const result = await http.request<{ items: RoleSubjectItem[]; total: number }>(
+      "get",
+      "/bff/platform/roles/" + encodeURIComponent(roleId) + "/accounts",
+      { params: { query, page, pageSize } }
+    );
+    return { items: result.items, total: result.total };
+  }
+);
+/** 使用授权中心自己的租户账号目录；关联角色成员直接走服务端分页查询，消除 N+1 风暴。 */
+export const tenantSubjectAuthorizationApi = subjectApi(
+  "/api/access/members",
+  async (page, query) => {
+    const members = (await http.request<{memberId:string;displayName:string}[]>("get","/api/access/member-options")).map(item=>({id:item.memberId,displayName:item.displayName}));
+    const matched = members.filter(item => item.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+    return { total: matched.length, items: matched.slice((page - 1) * 20, page * 20).map(item => ({ id: item.id, name: item.displayName })) };
+  },
+  async (roleId, page, query, pageSize = 20) => {
+    const result = await http.request<{ items: RoleSubjectItem[]; total: number }>(
+      "get",
+      "/api/access/roles/" + encodeURIComponent(roleId) + "/members",
+      { params: { query, page, pageSize } }
+    );
+    return { items: result.items, total: result.total };
+  }
+);
 
 /** 成员独立范围接口使用可信租户会话，完整快照写入通过 http.mutate 附带会话 CSRF。 */
 tenantSubjectAuthorizationApi.grants = {

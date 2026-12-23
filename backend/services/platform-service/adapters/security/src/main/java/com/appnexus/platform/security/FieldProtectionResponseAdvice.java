@@ -12,8 +12,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
-/** 全站响应统一脱敏入口；业务 Controller 无需逐个调用算法，可信身份缺失或处理失败时拒绝输出。 */
-@RestControllerAdvice(basePackages="com.appnexus.platform")
+/** 全站响应统一脱敏入口（覆盖平台及全部业务模块已绑定 responseType 的记录）；业务 Controller 无需逐个调用算法，可信身份缺失或处理失败时拒绝输出。 */
+@RestControllerAdvice(basePackages="com.appnexus")
 @org.springframework.core.annotation.Order(0)
 public final class FieldProtectionResponseAdvice implements ResponseBodyAdvice<Object> {
     private final FieldProtection protection;

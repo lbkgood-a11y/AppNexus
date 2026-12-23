@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { setErrorFeedback } from "@appnexus/ui";
+import { localizedText, setErrorFeedback } from "@appnexus/ui";
 import { AppPagination } from "@appnexus/ui";
 import { FloatingError } from "@appnexus/ui";
 import { InfoHint } from "@appnexus/ui";
@@ -9,8 +9,8 @@ import { useI18n } from "vue-i18n";
 import { ManagementTable, type ManagementColumn } from "@appnexus/ui";
 import type { OperationDiagnosis, AuthorizationSubject, EffectivePermission, RoleItem, RoleManagementApi, SubjectAuthorizationApi } from "./index";
 
-/** 只读展示当前用户的角色列表及权限解释，关系以服务端授权快照为准。 */
-const props = defineProps<{ api: SubjectAuthorizationApi; roleApi: RoleManagementApi; errorText: (error: unknown) => string }>();
+/** 只读展示当前用户的角色列表及权限解释，关系以服务端授权快照为准。支持指定初始主体直达诊断。 */
+const props = defineProps<{ api: SubjectAuthorizationApi; roleApi: RoleManagementApi; initialSubject?: AuthorizationSubject | null; errorText: (error: unknown) => string }>();
 const { t, te, locale } = useI18n();
 const rows = ref<AuthorizationSubject[]>([]), total = ref(0), page = ref(1), query = ref(""), submittedQuery = ref("");
 const roles = ref<RoleItem[]>([]), subject = ref<AuthorizationSubject>(), assignedRoleIds = ref<string[]>([]);
@@ -43,7 +43,10 @@ async function loadList() {
     const result = await props.api.subjects(page.value, submittedQuery.value);
     if (request !== listRequest) return;
     rows.value = result.items; total.value = result.total;
-    if (!subject.value && result.items.length) await open(result.items[0]);
+    if (!subject.value) {
+      if (props.initialSubject) await open(props.initialSubject);
+      else if (result.items.length) await open(result.items[0]);
+    }
   } catch (cause) { if (request === listRequest) await setErrorFeedback(error, props.errorText(cause)); }
   finally { if (request === listRequest) loading.value = false; }
 }
@@ -117,7 +120,7 @@ defineExpose({ canLeave: async () => true });
         <el-input v-model="diagnosticQuery" clearable :placeholder="t('operationDiagnostics.search')" />
         
         <el-collapse><el-collapse-item v-for="item in diagnosticRows" :key="item.operation.id" :name="item.operation.id">
-          <template #title>{{ locale.startsWith('zh') ? item.operation.nameZh : item.operation.nameEn }} · {{ item.operation.id }} — {{ t('operationDiagnostics.'+item.status) }}</template>
+          <template #title>{{ localizedText(locale, item.operation.nameZh, item.operation.nameEn) }} · {{ item.operation.id }} — {{ t('operationDiagnostics.'+item.status) }}</template>
           <p>{{ item.operation.policy }}</p>
           <p v-for="page in item.pages" :key="page.page">{{ page.path }}：{{ t(page.accessible ? 'operationDiagnostics.pageAllowed' : 'operationDiagnostics.pageDenied') }} / {{ t(page.visible ? 'operationDiagnostics.menuVisible' : 'operationDiagnostics.menuHidden') }}<span v-for="reason in page.reasons" :key="reason"> · {{ t('operationDiagnostics.reasons.'+reason) }}</span></p>
           <p v-for="data in item.data" :key="data.permission">{{data.permission}} · {{t('operationDiagnostics.dataScope')}}：{{data.scope==='NOT_APPLICABLE'?t('operationDiagnostics.notApplicable'):t('authorizationCenter.scopes.'+data.scope)}}<span v-if="data.organizations.length"> · {{t('authorizationCenter.organizationCount',{count:data.organizations.length})}}</span><span v-for="(mode,field) in data.fields" :key="field"> · {{field}}: {{mode}}</span></p>

@@ -1019,6 +1019,11 @@ authorizationCenter:
     more: 加载下一页
     searchFailed: 记录候选读取失败，请检查业务读取权限后重试
     summary: '指定记录 {records} 条，条件 {conditions} 项；两者同时配置时取 AND'
+    naturalSummary: '适用：{subject} ｜ 范围：{scope}'
+    retiredWarning: '已退役历史规则（不参与运行态授权，建议删除或改用当前支持条件）'
+    scopeAllRecords: '本租户全部记录'
+    scopeRecordsCount: '指定记录 {count} 条'
+    andJoiner: ' 且 '
     errors:
       subject: 请选择有效的授权主体，角色成员模式不能携带指定主体
       record: 记录标识必须为标准小写UUID
@@ -1109,6 +1114,18 @@ authorizationCenter:
     IDENTIFIER: 证件号码
     BANK_ACCOUNT: 银行账号
     TEXT: 敏感文本
+    AMOUNT: 金额 / 数值
+  fieldPreview: 脱敏样例
+  fieldPreviewNone: 按原值展示
+  fieldPreviewHidden: 响应不返回该字段
+  fieldPreviewReadOnly: 原文展示，禁止修改
+  inspectEffective: 生效权限诊断
+  customScopeBadge: 自定义
+  diffSummary:
+    title: 本次变更摘要
+    permissions: '功能权限：新增 {added} 项，移除 {removed} 项'
+    dataScopes: '数据范围：操作策略变更 {policies} 项，对象默认变更 {defaults} 项'
+    fieldPolicies: '字段保护：新增 {added} 项，调整 {changed} 项，移除 {removed} 项'
   fieldSecurity: 字段与脱敏
   memberData: 成员数据权限
   fieldSecurityHint: 在这里统一管理各资源的敏感字段，按资源或类型筛选后可批量应用规则，统一保存。多个角色命中时取更严格限制；脱敏不包含修改或查询权。

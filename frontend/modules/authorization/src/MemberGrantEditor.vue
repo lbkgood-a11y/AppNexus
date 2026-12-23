@@ -10,22 +10,31 @@ import DataGrantRuleEditor from "./DataGrantRuleEditor.vue";
 import {incompleteDataPolicy,objectDefaultPolicy,persistedScope,scopeChoices,shownScope,type ScopeChoice} from "./dataGrantDraft";
 const scopeDraft=ref<Record<string,"RULES"|"RECORDS">>({});
 import {useI18n} from "vue-i18n";
-import type {AuthorizationCenterApi,SubjectAuthorizationApi,RoleManagementApi,AuthorizationSubject,RoleItem,MemberGrant,PermissionItem,ScopeSupport,AuthorizationOption} from "./index";
+import type {AuthorizationCenterApi,SubjectAuthorizationApi,RoleManagementApi,AuthorizationSubject,RoleSubjectItem,RoleItem,MemberGrant,PermissionItem,ScopeSupport,AuthorizationOption} from "./index";
 
 /** 成员独立范围编辑复用工作台现有 Select/Form；当前主体由后端目录选择，不接收租户参数。 */
 const conditionOptions=ref<DataConditionOptions>({});
 const props=defineProps<{roleId:string;roleName:string;active:boolean;api:SubjectAuthorizationApi;roleApi:RoleManagementApi;authorizationApi:AuthorizationCenterApi;errorText:(error:unknown)=>string}>();
+const emit=defineEmits<{inspectSubject:[subject:AuthorizationSubject]}>();
 const {t,locale}=useI18n();
 const declarations=ref<import("./index").DataAccessDeclaration[]>([]);
-const relatedSubjects=ref<AuthorizationSubject[]>([]);
+const relatedSubjects=ref<RoleSubjectItem[]>([]);
+const relatedTotal=ref(0);
 const subjects=ref<AuthorizationSubject[]>([]),roles=ref<RoleItem[]>([]),permissions=ref<PermissionItem[]>([]),metadata=ref<ScopeSupport[]>([]),organizations=ref<AuthorizationOption[]>([]);
 const member=ref(""),role=ref(""),grants=ref<MemberGrant[]>([]),draft=ref<MemberGrant>(),version=ref(0),reason=ref(""),baseline=ref<string|undefined>(undefined),error=ref(""),busy=ref(false),ready=ref(false);
 /** 范围配置优先展示，角色功能只读清单放入独立页签，避免长清单挤压编辑区域。 */
 /** 成员页签内的用户列表仅影响当前编辑对象，不改变外层角色导航。 */
 const userQuery=ref(""),userPage=ref(1);
-const matchedUsers=computed(()=>relatedSubjects.value.filter(item=>[item.name,item.detail??""].some(value=>value.toLowerCase().includes(userQuery.value.trim().toLowerCase()))));
-const displayedUsers=computed(()=>matchedUsers.value.slice((userPage.value-1)*20,userPage.value*20));
-watch([userQuery,relatedSubjects],()=>{userPage.value=1;});
+const usesServerRoleMembers=computed(()=>typeof props.api.roleMembers==="function");
+const matchedUsers=computed(()=>{
+ if(usesServerRoleMembers.value)return relatedSubjects.value;
+ return relatedSubjects.value.filter(item=>[item.name,item.detail??""].some(value=>value.toLowerCase().includes(userQuery.value.trim().toLowerCase())));
+});
+const displayedUsers=computed(()=>usesServerRoleMembers.value?relatedSubjects.value:matchedUsers.value.slice((userPage.value-1)*20,userPage.value*20));
+const totalUsers=computed(()=>usesServerRoleMembers.value?relatedTotal.value:matchedUsers.value.length);
+const selectedSubject=computed(()=>relatedSubjects.value.find(item=>item.id===member.value));
+watch(userQuery,()=>{userPage.value=1;if(usesServerRoleMembers.value&&props.active)void loadRelatedMembers();});
+watch(userPage,()=>{if(usesServerRoleMembers.value&&props.active)void loadRelatedMembers();});
 const detailTab=ref("scope");
 const operationColumns=computed<ManagementColumn[]>(()=>[
  {key:"status",prop:"status",label:t("businessObject.state"),minWidth:130},
@@ -96,28 +105,37 @@ async function loadGrants(){if(!props.api.grants||!member.value)return;busy.valu
 async function loadDraft(){scopeDraft.value={};ready.value=false;draft.value=undefined;reason.value="";baseline.value=undefined;const grant=grants.value.find(value=>value.roleId===role.value);if(!grant)return;try{const current=await props.authorizationApi.assignment(role.value);rolePermissionIds.value=current.permissionIds;inheritedPolicies.value=current.dataPolicies;draft.value=JSON.parse(JSON.stringify({...grant,permissionIds:current.permissionIds,objectScopes:grant.inheritDataScope?{}:grant.objectScopes??{},dataPolicies:(grant.inheritDataScope?current.dataPolicies:grant.dataPolicies.filter(value=>!grant.inheritedPermissionIds?.includes(value.permissionId))).filter(value=>current.permissionIds.includes(value.permissionId)),roleVersion:current.roleVersion}));baseline.value=JSON.stringify(draft.value);ready.value=true;}catch(cause){await setErrorFeedback(error, props.errorText(cause));}}
 /** 完整单分支更新，失败关闭写入口并保留草稿；重读必须确认丢弃修改。 */
 async function save(){if(invalid.value||!draft.value||!props.api.grants||busy.value)return;busy.value=true;try{const value=await props.api.grants.replace(member.value,{grant:JSON.parse(JSON.stringify(draft.value)),version:version.value,reason:reason.value.trim()});grants.value=value.grants;version.value=value.authorityVersion;await loadDraft();ElMessage.success(t("authorizationCenter.saved"));}catch(cause){await setErrorFeedback(error, props.errorText(cause));ready.value=false;}finally{busy.value=false;}}
-async function initialize(){busy.value=true;try{const catalog:RoleItem[]=[];for(let page=1;;page++){const value=await props.roleApi.list({query:"",page,pageSize:100});catalog.push(...value.items);if(catalog.length>=value.total)break;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}roles.value=catalog;const members:AuthorizationSubject[]=[];for(let page=1;;page++){const value=await props.api.subjects(page,"");members.push(...value.items);if(members.length>=value.total)break;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}subjects.value=members;declarations.value=await props.authorizationApi.declarations?.()??[];[permissions.value,metadata.value,organizations.value,conditionOptions.value]=await Promise.all([props.authorizationApi.permissions(),props.authorizationApi.metadata(),props.authorizationApi.organizationOptions?.()??Promise.resolve([]),props.authorizationApi.conditionOptions?.()??Promise.resolve({})]);}catch(cause){await setErrorFeedback(error, props.errorText(cause));}finally{busy.value=false;}}
+async function initialize(){busy.value=true;try{const catalog:RoleItem[]=[];for(let page=1;;page++){const value=await props.roleApi.list({query:"",page,pageSize:100});catalog.push(...value.items);if(catalog.length>=value.total)break;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}roles.value=catalog;declarations.value=await props.authorizationApi.declarations?.()??[];[permissions.value,metadata.value,organizations.value,conditionOptions.value]=await Promise.all([props.authorizationApi.permissions(),props.authorizationApi.metadata(),props.authorizationApi.organizationOptions?.()??Promise.resolve([]),props.authorizationApi.conditionOptions?.()??Promise.resolve({})]);if(!usesServerRoleMembers.value||declarations.value.some(d=>d.dimensions?.length)){const members:AuthorizationSubject[]=[];for(let page=1;;page++){const value=await props.api.subjects(page,"");members.push(...value.items);if(members.length>=value.total)break;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}subjects.value=members;}}catch(cause){await setErrorFeedback(error, props.errorText(cause));}finally{busy.value=false;}}
 let directoryRequest=0;
-/** 仅展示可信目录中已关联左侧角色的成员；筛选不是服务端授权替代品。 */
+/** 优先走后端角色关联成员分页接口，单次请求返回关联成员与自定义范围标记，彻底消除 N+1 风暴。 */
 async function loadRelatedMembers(){
  const request=++directoryRequest,target=props.roleId;
- ready.value=false;member.value="";draft.value=undefined;baseline.value=undefined;reason.value="";relatedSubjects.value=[];
+ ready.value=false;member.value="";draft.value=undefined;baseline.value=undefined;reason.value="";relatedSubjects.value=[];relatedTotal.value=0;
  if(!props.api.grants||!target)return;
  busy.value=true;
  try{
-  const matched:AuthorizationSubject[]=[];
+  if(props.api.roleMembers){
+   const result=await props.api.roleMembers(target,userPage.value,userQuery.value.trim(),20);
+   if(request!==directoryRequest)return;
+   relatedSubjects.value=result.items;
+   relatedTotal.value=result.total;
+   if(result.items.length){member.value=result.items[0].id;await loadGrants();}
+   return;
+  }
+  const matched:RoleSubjectItem[]=[];
   for(let offset=0;offset<subjects.value.length;offset+=20){
    const batch=await Promise.all(subjects.value.slice(offset,offset+20).map(async item=>({item,assignment:await props.api.assignment(item.id)})));
    if(request!==directoryRequest)return;
    matched.push(...batch.filter(value=>value.assignment.roleIds.includes(target)).map(value=>value.item));
   }
   relatedSubjects.value=matched;
+  relatedTotal.value=matched.length;
   if(matched.length){member.value=matched[0].id;await loadGrants();}
  }catch(cause){if(request===directoryRequest)await setErrorFeedback(error,props.errorText(cause));}
  finally{if(request===directoryRequest)busy.value=false;}
 }
 onMounted(async()=>{await initialize();if(props.active)await loadRelatedMembers();});
-watch([()=>props.roleId,()=>props.active],()=>{if(props.active)void loadRelatedMembers();});
+watch([()=>props.roleId,()=>props.active],([newRole,newActive],[oldRole])=>{if(newRole!==oldRole)userPage.value=1;if(newActive)void loadRelatedMembers();});
 /** 页签切换保留组件草稿，离开整个路由由应用壳统一询问。 */
 defineExpose({ canLeave:async()=>!busy.value&&await discard() });
 </script>
@@ -131,11 +149,11 @@ defineExpose({ canLeave:async()=>!busy.value&&await discard() });
        <aside class="member-users" :aria-label="t('authorizationCenter.roleUsers')">
         <div class="member-users-heading"><strong>{{t('authorizationCenter.roleUsers')}}</strong><InfoHint :content="t('authorizationCenter.memberDataHint')" /></div>
         <el-input v-model="userQuery" clearable :maxlength="100" :aria-label="t('authorizationCenter.subjectQuery')" :placeholder="t('authorizationCenter.subjectQuery')" />
-        <div class="member-users-list"><el-button v-for="item in displayedUsers" :key="item.id" text :class="{'is-selected':item.id===member}" :aria-pressed="item.id===member" :title="item.name" :disabled="busy" @click="selectMember(item.id)">{{item.name}}</el-button><el-empty v-if="!matchedUsers.length" :image-size="48" :description="t('authorizationCenter.noRoleMembers')" /></div>
-        <div class="member-users-pagination"><AppPagination v-model:current-page="userPage" :page-size="20" :total="matchedUsers.length" layout="total, prev, next" /></div>
+        <div class="member-users-list"><el-button v-for="item in displayedUsers" :key="item.id" text :class="{'is-selected':item.id===member}" :aria-pressed="item.id===member" :title="item.name" :disabled="busy" @click="selectMember(item.id)"><span class="member-user-label">{{item.name}}</span><el-tag v-if="item.inheritDataScope===false" size="small" type="warning">{{t('authorizationCenter.customScopeBadge')}}</el-tag></el-button><el-empty v-if="!displayedUsers.length" :image-size="48" :description="t('authorizationCenter.noRoleMembers')" /></div>
+        <div class="member-users-pagination"><AppPagination v-model:current-page="userPage" :page-size="20" :total="totalUsers" layout="total, prev, next" /></div>
        </aside>
        <section class="member-detail">
-        <div class="member-role-context"><span>{{t('authorizationCenter.subjectRoles')}}</span><strong>{{roleName || '—'}}</strong></div>
+        <div class="member-role-context"><span>{{t('authorizationCenter.subjectRoles')}}</span><strong>{{roleName || '—'}}</strong><el-button v-if="selectedSubject" link type="primary" @click="emit('inspectSubject', selectedSubject)">{{t('authorizationCenter.inspectEffective')}}</el-button></div>
       <el-empty v-if="!member" :description="t(relatedSubjects.length?'authorizationCenter.selectSubject':'authorizationCenter.noRoleMembers')" />
       <el-empty v-if="member&&!grants.length" :description="t('authorizationCenter.assignRoleFirst')" />
       <template v-if="draft">
@@ -144,7 +162,7 @@ defineExpose({ canLeave:async()=>!busy.value&&await discard() });
         <section v-show="detailTab==='operations'" class="member-operations"><ManagementTable :title="t('authorizationCenter.memberOperations')" :rows="permissionExplanation" :columns="operationColumns" embedded /></section>
         <section v-show="detailTab==='scope'" class="member-scope-settings">
         <el-form-item class="member-reason" :label="t('authorizationCenter.scopeMode')"><el-radio-group :model-value="draft.inheritDataScope" :disabled="!ready||busy" @change="value=>changeScopeMode(Boolean(value))"><el-radio-button :value="true">{{t('authorizationCenter.inheritRole')}}</el-radio-button><el-radio-button :value="false">{{t('authorizationCenter.customScope')}}</el-radio-button></el-radio-group><InfoHint :content="t('authorizationCenter.scopeModeHint')" /></el-form-item>
-        <el-form-item class="member-scope-row" v-for="item in scoped" :key="item.id" :label="locale.startsWith('zh')?item.nameZh:item.nameEn">
+        <el-form-item class="member-scope-row" v-for="item in scoped" :key="item.id" :label="localizedText(locale,item.nameZh,item.nameEn)">
           <div class="scope-inputs">
             <el-select :model-value="shownScope(policy(item.id),scopeDraft[item.id])" :disabled="!ready||busy||draft.inheritDataScope" :placeholder="t('authorizationCenter.selectScope')" @change="value=>scope(item.id,value)"><el-option v-for="choice in scopeChoices(metadata.filter(value=>value.permissionId===item.id),item.code,!!conditionDimensions(declarations,item.resource,item.code).length)" :key="choice" :value="choice" :label="t('authorizationCenter.scopes.'+choice)" /></el-select>
             <div v-if="!draft.inheritDataScope && canSetDefault(item.resource)">
@@ -185,8 +203,8 @@ defineExpose({ canLeave:async()=>!busy.value&&await discard() });
 .member-users{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;padding-right:8px;border-right:1px solid var(--el-border-color-lighter)}
 .member-users-heading{display:flex;align-items:center;gap:8px;min-height:32px}
 .member-users-list{flex:1;min-height:0;overflow:auto}
-.member-users-list>.el-button{display:flex;justify-content:flex-start;width:100%;min-height:40px;margin:0;overflow:hidden}
-.member-users-list>.el-button :deep(span){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member-users-list>.el-button{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;min-height:40px;margin:0;overflow:hidden}
+.member-user-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .member-users-list>.is-selected{color:var(--el-color-primary);background:var(--el-color-primary-light-9);box-shadow:inset 2px 0 var(--el-color-primary)}
 .member-users-pagination{flex:none;overflow-x:auto;padding-top:8px;border-top:1px solid var(--el-border-color-lighter)}
 .member-detail{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;overflow:hidden}

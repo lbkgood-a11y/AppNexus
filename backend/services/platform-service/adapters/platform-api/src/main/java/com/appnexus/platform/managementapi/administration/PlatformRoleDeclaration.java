@@ -36,6 +36,8 @@ public final class PlatformRoleDeclaration implements com.appnexus.contracts.bus
                 DedicatedOperations.operation("PlatformRole", "authorizationReadPlatform", "角色授权：查看（平台）", "Grant platform role permissions", "access.role:grant",
                         new PageOperation("platform/authorization", "/platform/authorization", "角色授权：查看（平台）", "Grant platform role permissions", "GET", "/bff/platform/roles/{role}/permissions")),
                 DedicatedOperations.operation("PlatformRole", "authorizationReplacePlatform", "角色授权：保存授权（平台）", "Grant platform role permissions", "access.role:grant",
-                        new PageOperation("platform/authorization", "/platform/authorization", "角色授权：保存授权（平台）", "Grant platform role permissions", "PUT", "/bff/platform/roles/{role}/permissions"))), access);
+                        new PageOperation("platform/authorization", "/platform/authorization", "角色授权：保存授权（平台）", "Grant platform role permissions", "PUT", "/bff/platform/roles/{role}/permissions")),
+                DedicatedOperations.operation("PlatformRole", "accountsRead", "平台角色：查看关联账号", "Read platform role accounts", "access.role:grant",
+                        new PageOperation("platform/authorization", "/platform/authorization", "平台角色：查看关联账号", "Read platform role accounts", "GET", "/bff/platform/roles/{role}/accounts"))), access);
     }
 }

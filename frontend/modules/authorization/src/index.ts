@@ -16,7 +16,7 @@ export interface DataPolicy{permissionId:string;scopeType:DataScopeType;resource
 /** 强制字段展示限制；不提供修改或查询权，多个角色命中时取更严格结果。 */
 export interface FieldPolicy {resource:string;field:string;mode:"HIDDEN"|"MASKED"|"READ_ONLY"}
 /** 仅列出后端已接通执行的字段，缺少目录的能力不得由前端编造。 */
-export interface FieldDescriptor {resource:string;field:string;nameZh:string;nameEn:string;kind:"EMAIL"|"PHONE"|"PERSON_NAME"|"IDENTIFIER"|"BANK_ACCOUNT"|"TEXT";modes:FieldPolicy["mode"][]}
+export interface FieldDescriptor {resource:string;field:string;nameZh:string;nameEn:string;kind:"EMAIL"|"PHONE"|"PERSON_NAME"|"IDENTIFIER"|"BANK_ACCOUNT"|"TEXT"|"AMOUNT";modes:FieldPolicy["mode"][]}
 /** 角色完整配置；inheritingMemberCount 为当前有效继承成员数（人），缺省0，仅作影响提示。 */
 /** 对象默认范围以主资源键映射，生效操作从服务端授权快照读取。 */
 export type ObjectScope = Pick<DataPolicy, "scopeType" | "rules">;
@@ -58,6 +58,8 @@ export interface MemberGrantApi {get:(member:string)=>Promise<MemberGrantAssignm
 
 /** 授权主体展示项；ID 只用于请求定位，不代表操作者身份或租户凭据。 */
 export interface AuthorizationSubject { id: string; name: string; detail?: string; enabled?: boolean }
+/** 角色已关联主体分页项，附带租户成员的数据范围继承与有效期摘要。 */
+export interface RoleSubjectItem extends AuthorizationSubject { inheritDataScope?: boolean; expiresAt?: string | null }
 /** 主体完整角色快照；authorityVersion 必须原样回传，冲突后须重新读取。 */
 export interface SubjectAssignment { roleIds: string[]; authorityVersion: number }
 /** 单个角色的权限贡献；解释仅供排错，不能作为业务放行凭据。 */
@@ -69,6 +71,8 @@ export interface SubjectAuthorizationApi {
   /** 指定主体操作诊断；服务端复核管理域，不作为业务执行凭证。 */
   diagnostics(subjectId:string):Promise<OperationDiagnosis[]>;
   grants?:MemberGrantApi;
+  /** 服务端分页查询指定角色关联的主体，避免前端全量扫描目录引发 N+1 请求风暴。 */
+  roleMembers?(roleId: string, page: number, query: string, pageSize?: number): Promise<{ items: RoleSubjectItem[]; total: number }>;
   subjects(page: number, query: string): Promise<{ items: AuthorizationSubject[]; total: number }>;
   assignment(subjectId: string): Promise<SubjectAssignment>;
   replace(subjectId: string, input: { ids: string[]; version: number; reason: string }): Promise<SubjectAssignment>;

@@ -1097,6 +1097,11 @@ authorizationCenter:
     more: Load next page
     searchFailed: Could not read record options. Check business read access and retry.
     summary: '{records} selected records and {conditions} conditions; combined selections use AND'
+    naturalSummary: 'Applies to: {subject} | Scope: {scope}'
+    retiredWarning: 'Retired legacy rule (ignored at runtime; remove or replace with supported conditions)'
+    scopeAllRecords: 'All records in this tenant'
+    scopeRecordsCount: '{count} selected records'
+    andJoiner: ' AND '
     errors:
       subject: Select valid subjects; role-member rules cannot contain specific subjects
       record: Record identifiers must be canonical lowercase UUIDs
@@ -1193,6 +1198,18 @@ authorizationCenter:
     IDENTIFIER: Identity number
     BANK_ACCOUNT: Bank account
     TEXT: Sensitive text
+    AMOUNT: Amount / number
+  fieldPreview: Mask preview
+  fieldPreviewNone: Displayed as-is
+  fieldPreviewHidden: Omitted from response
+  fieldPreviewReadOnly: Visible, write blocked
+  inspectEffective: Effective diagnostics
+  customScopeBadge: Custom
+  diffSummary:
+    title: Change summary
+    permissions: 'Functions: +{added} added, -{removed} removed'
+    dataScopes: 'Data scopes: {policies} operation changes, {defaults} object default changes'
+    fieldPolicies: 'Field rules: +{added} added, ~{changed} updated, -{removed} removed'
   fieldSecurity: Fields and masking
   memberData: Member data access
   fieldSecurityHint: Manage sensitive fields centrally. Filter by resource or

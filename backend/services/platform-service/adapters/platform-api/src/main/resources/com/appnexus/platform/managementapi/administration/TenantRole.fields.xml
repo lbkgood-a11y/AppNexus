@@ -129,6 +129,15 @@
   <field key="resultAuthorizationReadTenant.objectScopes.*.rules.conditions.parameter" type="ENUM" source="由授权用例 AuthorizationManagementController.tenantPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.conditions.parameter" />
   <field key="resultAuthorizationReadTenant.objectScopes.*.rules.allRecords" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；objectScopes.*.rules.allRecords" />
   <field key="resultAuthorizationReadTenant.inheritedPermissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.tenantPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；inheritedPermissionIds" />
+  <field key="resultMembersRead.items.id" type="UUID" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.id" />
+  <field key="resultMembersRead.items.name" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.name" />
+  <field key="resultMembersRead.items.detail" type="TEXT" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.detail" />
+  <field key="resultMembersRead.items.enabled" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.enabled" />
+  <field key="resultMembersRead.items.inheritDataScope" type="BOOLEAN" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.inheritDataScope" />
+  <field key="resultMembersRead.items.expiresAt" type="TIMESTAMP" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；items.expiresAt" />
+  <field key="resultMembersRead.total" type="LONG" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；total" />
+  <field key="resultMembersRead.page" type="INTEGER" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；page" />
+  <field key="resultMembersRead.pageSize" type="INTEGER" source="由授权用例 AuthorizationManagementController.tenantRoleMembers 生成的 RoleSubjectPage 投影；pageSize" />
   <field key="resultAuthorizationReadManaged.permissionIds" type="UUID_LIST" source="由授权用例 AuthorizationManagementController.managedPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；permissionIds" />
   <field key="resultAuthorizationReadManaged.dataPolicies.permissionId" type="UUID" source="由授权用例 AuthorizationManagementController.managedPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.permissionId" />
   <field key="resultAuthorizationReadManaged.dataPolicies.scopeType" type="ENUM" source="由授权用例 AuthorizationManagementController.managedPermissions 生成的 ResponseEntity&lt;RolePermissionManagement.AuthorizationAssignment&gt; 投影；dataPolicies.scopeType" />
@@ -568,10 +577,23 @@
     <bind path="items.audit.createdByName" field="resultListManaged.items.audit.createdByName" />
     <bind path="items.audit.updatedByName" field="resultListManaged.items.audit.updatedByName" />
   </view>
+  <view name="resultMembersRead">
+    <bind path="items.id" field="resultMembersRead.items.id" />
+    <bind path="items.name" field="resultMembersRead.items.name" />
+    <bind path="items.detail" field="resultMembersRead.items.detail" />
+    <bind path="items.enabled" field="resultMembersRead.items.enabled" />
+    <bind path="items.inheritDataScope" field="resultMembersRead.items.inheritDataScope" />
+    <bind path="items.expiresAt" field="resultMembersRead.items.expiresAt" />
+    <bind path="total" field="resultMembersRead.total" />
+    <bind path="page" field="resultMembersRead.page" />
+    <bind path="pageSize" field="resultMembersRead.pageSize" />
+  </view>
   <route operation="authorizationReadTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantPermissions" output="resultAuthorizationReadTenant" />
   <route operation="authorizationReadManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#managedPermissions" output="resultAuthorizationReadManaged" />
   <route operation="authorizationReplaceTenant" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceTenantPermissions" input="authorizationManagementControllerAuthorizationReplaceInput" output="resultAuthorizationReplaceTenant" />
   <route operation="authorizationReplaceManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#replaceManagedPermissions" input="authorizationManagementControllerAuthorizationReplaceInput" output="resultAuthorizationReplaceManaged" />
+  <route operation="membersRead" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#tenantRoleMembers" output="resultMembersRead" />
+  <route operation="membersReadManaged" handler="com.appnexus.platform.managementapi.administration.AuthorizationManagementController#managedRoleMembers" output="resultMembersRead" />
   <route operation="list" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#tenantList" output="resultList" />
   <route operation="create" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#tenantCreate" input="roleManagementControllerCreateInput" output="resultCreate" />
   <route operation="update" handler="com.appnexus.platform.managementapi.administration.RoleManagementController#tenantUpdate" input="roleManagementControllerUpdateInput" output="resultUpdate" />

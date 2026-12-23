@@ -83,6 +83,9 @@ public class AuthorizationManagementController {
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="PlatformRole.authorizationReplacePlatform", reference=true, enforceDeclaredPermission=true)
   @PutMapping("/bff/platform/roles/{role}/permissions") ResponseEntity<RolePermissionManagement.AuthorizationAssignment> replacePlatformPermissions(Authentication a,@PathVariable UUID role,@RequestBody AuthorizationReplace input){return ok(()->checkedAuthorization(platform(a),role,input.version(),input.ids(),input.dataPolicies(),input.fieldPolicies(),input.reason(),input.dataAccessVersion(),input.objectScopes()));}
+ /** 分页查询平台角色当前关联的平台账号，避免前端全量遍历用户目录。 */
+ @com.appnexus.contracts.operation.OperationBinding(id="PlatformRole.accountsRead", reference=true, enforceDeclaredPermission=true)
+  @GetMapping("/bff/platform/roles/{role}/accounts") ResponseEntity<SubjectRoleManagement.RoleSubjectPage> platformRoleAccounts(Authentication a,@PathVariable UUID role,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize){return ok(()->subjectRoles.roleAccounts(actor(a),role,query,page,pageSize));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="Account.rolesRead", reference=true, enforceDeclaredPermission=true)
   @GetMapping("/bff/platform/users/{account}/roles") ResponseEntity<SubjectRoleManagement.Assignment> accountRoles(Authentication a,@PathVariable UUID account){return ok(()->subjectRoles.accountRoles(actor(a),account));}
@@ -97,6 +100,9 @@ public class AuthorizationManagementController {
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="TenantRole.authorizationReplaceManaged", reference=true, enforceDeclaredPermission=true)
   @PutMapping("/bff/platform/tenants/{tenant}/roles/{role}/permissions") ResponseEntity<RolePermissionManagement.AuthorizationAssignment> replaceManagedPermissions(Authentication a,@PathVariable UUID tenant,@PathVariable UUID role,@RequestBody AuthorizationReplace input){return ok(()->checkedAuthorization(managed(a,tenant),role,input.version(),input.ids(),input.dataPolicies(),input.fieldPolicies(),input.reason(),input.dataAccessVersion(),input.objectScopes()));}
+ /** 平台代管分页查询租户角色当前关联的有效成员及其范围继承摘要。 */
+ @com.appnexus.contracts.operation.OperationBinding(id="TenantRole.membersReadManaged", reference=true, enforceDeclaredPermission=true)
+  @GetMapping("/bff/platform/tenants/{tenant}/roles/{role}/members") ResponseEntity<SubjectRoleManagement.RoleSubjectPage> managedRoleMembers(Authentication a,@PathVariable UUID tenant,@PathVariable UUID role,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize){return ok(()->subjectRoles.roleMembers(managed(a,tenant),role,query,page,pageSize));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
 
  @com.appnexus.contracts.operation.OperationBinding(id="TenantMember.rolesReadManaged", reference=true, enforceDeclaredPermission=true)
@@ -115,6 +121,9 @@ public class AuthorizationManagementController {
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="TenantRole.authorizationReplaceTenant", reference=true, enforceDeclaredPermission=true)
   @PutMapping("/api/access/roles/{role}/permissions") ResponseEntity<RolePermissionManagement.AuthorizationAssignment> replaceTenantPermissions(Authentication a,HttpServletRequest r,@PathVariable UUID role,@RequestBody AuthorizationReplace input){return ok(()->checkedAuthorization(tenant(a,r),role,input.version(),input.ids(),input.dataPolicies(),input.fieldPolicies(),input.reason(),input.dataAccessVersion(),input.objectScopes()));}
+ /** 租户自治分页查询角色当前关联的有效成员及其数据范围继承摘要，消除前端 N+1 查询风暴。 */
+ @com.appnexus.contracts.operation.OperationBinding(id="TenantRole.membersRead", reference=true, enforceDeclaredPermission=true)
+  @GetMapping("/api/access/roles/{role}/members") ResponseEntity<SubjectRoleManagement.RoleSubjectPage> tenantRoleMembers(Authentication a,HttpServletRequest r,@PathVariable UUID role,@RequestParam(defaultValue="") String query,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize){return ok(()->subjectRoles.roleMembers(tenant(a,r),role,query,page,pageSize));}
  /** 操作契约关联下方真实接口；仅供展示与一致性校验，主体、权限及业务约束仍由原用例执行。 */
  @com.appnexus.contracts.operation.OperationBinding(id="TenantMember.rolesRead", reference=true, enforceDeclaredPermission=true)
   @GetMapping("/api/access/members/{member}/roles") ResponseEntity<SubjectRoleManagement.Assignment> memberRoles(Authentication a,HttpServletRequest r,@PathVariable UUID member){return ok(()->subjectRoles.memberRoles(tenant(a,r),member));}
@@ -143,8 +152,10 @@ public class AuthorizationManagementController {
      var context=tenant(a,r);
      subjectRoles.memberRoles(context,context.actorMemberId());
      if(recordResource!=null){
-       if(!Set.of("masterdata.partner","masterdata.warehouse","masterdata.product","masterdata.person","organization.unit").contains(recordResource)
-           ||recordIds==null||recordIds.size()>200){
+       // 动态校验已声明的租户业务对象资源，不再硬编码固定资源白名单。
+       boolean declaredResource=dataAccess.list(PermissionCatalog.ScopeType.TENANT).stream()
+           .anyMatch(descriptor->descriptor.resources().stream().anyMatch(res->res.resource().equals(recordResource)));
+       if(!declaredResource||recordIds==null||recordIds.size()>200){
          throw new RoleManagementException("DATA_RECORD_QUERY_INVALID","记录范围候选批次无效");
        }
        return Map.of("recordReferences",recordIds.stream().distinct()
