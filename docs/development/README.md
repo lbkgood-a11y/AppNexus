@@ -9,7 +9,7 @@
 > **不要从历史代码里随机复制模板**，按以下唯一样板与上手指南开工：
 
 - **第一步**：查阅自动生成的 [可复用资产索引](可复用资产索引.md)（前端 UI、业务组件、统一 HTTP 与后端公开接口）与 [新功能开发快速上手指南（Golden Path）](新功能开发快速上手指南.md)。
-- **人 + AI 协作模板**：开发前先填写 [新功能需求规格卡与 AI 协作模板](新功能需求规格卡与AI协作模板.md)，并按其中的 5 条防作弊红线与 5 分钟真机验收清单把关。
+- **人 + AI 协作模板与团队 Skill**：开发前先填写 [新功能需求规格卡与 AI 协作模板](新功能需求规格卡与AI协作模板.md)，并按其中的 5 条防作弊红线与 5 分钟真机验收清单把关；支持工作区 Skill 的 AI 助手会自动加载团队共享 Skill [.agents/skills/appnexus-new-feature/SKILL.md](../../.agents/skills/appnexus-new-feature/SKILL.md) 按三阶段流程推进。
 - **唯一官方样板**：
   - **全栈事务单据**：`SupplyAgreement`（`backend/services/supply-chain-service/agreement` + `frontend/modules/supply-chain`）
   - **后端树形主档**：`AccountingGroup`（`backend/services/master-data-service/.../accountinggroup`；前端国际化与 `http.mutate()` 以 `SupplyAgreement` 为准）
