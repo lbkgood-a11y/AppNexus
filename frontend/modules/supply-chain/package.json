@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./agreements": "./src/AgreementWorkspace.vue",
+    ".": "./src/agreement/index.ts",
+    "./agreements": "./src/agreement/AgreementWorkspace.vue",
     "./project": "./src/project/index.ts",
     "./projects": "./src/project/ProjectWorkspace.vue"
   },

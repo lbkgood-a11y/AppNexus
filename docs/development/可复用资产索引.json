@@ -551,14 +551,14 @@
       "package": "@appnexus/supply-chain",
       "importPath": "@appnexus/supply-chain",
       "kind": "module-contract",
-      "source": "frontend/modules/supply-chain/src/index.ts",
+      "source": "frontend/modules/supply-chain/src/agreement/index.ts",
       "summary": "供应链协议类型；决定适用侧（采购侧、销售侧或双侧）及页面路由归属。"
     },
     {
       "package": "@appnexus/supply-chain",
       "importPath": "@appnexus/supply-chain/agreements",
       "kind": "business-component",
-      "source": "frontend/modules/supply-chain/src/AgreementWorkspace.vue",
+      "source": "frontend/modules/supply-chain/src/agreement/AgreementWorkspace.vue",
       "summary": ""
     },
     {

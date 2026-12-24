@@ -1,13 +1,13 @@
 [
   {
-    "file": "frontend/modules/supply-chain/src/AgreementEditor.vue",
+    "file": "frontend/modules/supply-chain/src/agreement/AgreementEditor.vue",
     "expression": "operation",
     "operations": ["SupplyAgreement.create", "SupplyAgreement.update"],
-    "sources": ["frontend/modules/supply-chain/src/AgreementEditor.vue"],
+    "sources": ["frontend/modules/supply-chain/src/agreement/AgreementEditor.vue"],
     "reason": "明细与条款只修改当前协议表单草稿，按新建或编辑模式沿用对应的协议保存操作。"
   },
   {
-    "file": "frontend/modules/supply-chain/src/AgreementWorkspace.vue",
+    "file": "frontend/modules/supply-chain/src/agreement/AgreementWorkspace.vue",
     "expression": "commandOperations[command]",
     "operations": [
       "SupplyAgreement.submit",
@@ -17,7 +17,7 @@
       "SupplyAgreement.terminate",
       "WorkflowInstance.withdraw"
     ],
-    "sources": ["frontend/modules/supply-chain/src/AgreementWorkspace.vue"],
+    "sources": ["frontend/modules/supply-chain/src/agreement/AgreementWorkspace.vue"],
     "reason": "协议详情只有一个生命周期确认对话框，按当前命令映射到提交、提交变更、发起变更、放弃变更、申请终止或撤回审批操作，不新增通用绕行入口。"
   },
   {
@@ -686,7 +686,7 @@
     ],
     "sources": [
       "frontend/modules/master-data/src/PartnerEditor.vue",
-      "frontend/modules/supply-chain/src/AgreementEditor.vue",
+      "frontend/modules/supply-chain/src/agreement/AgreementEditor.vue",
       "backend/services/master-data-service/src/main/java/com/appnexus/masterdata/adapter/integration/partner/BusinessPartnerDeclaration.java",
       "backend/services/supply-chain-service/agreement/src/main/java/com/appnexus/supplychain/agreement/adapter/integration/agreement/SupplyAgreementDeclaration.java",
       "backend/services/platform-service/business-object/src/main/java/com/appnexus/platform/businessobject/internal/application/coding/CodingService.java"
