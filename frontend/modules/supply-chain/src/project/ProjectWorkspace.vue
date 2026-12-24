@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
-import { ElMessage, type FormInstance, type FormRules } from "element-plus";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from "element-plus";
 import {
   AppPagination,
   BusinessWorkspace,
   FloatingError,
+  LoadErrorResult,
   ManagedDialog,
   ManagementTable,
   PageHeader,
@@ -14,6 +15,10 @@ import {
   TabbedDetailTemplate,
   VxeColumn,
   VxeTable,
+  clearErrorFeedback,
+  presentLoadError,
+  setErrorFeedback,
+  type LoadIssue,
   type ManagementColumn,
   type RecordAudit
 } from "@appnexus/ui";
@@ -25,11 +30,13 @@ import {
   projectStatusTone,
   toDraftInput,
   toLineInput,
+  type ProjectCodingApi,
   type ProjectDetail,
   type ProjectFilter,
   type ProjectKind,
   type ProjectLineInput,
   type ProjectOptionsApi,
+  type ProjectRevision,
   type ProjectRow,
   type TradeProjectApi
 } from "./index";
@@ -42,6 +49,8 @@ const props = defineProps<{
   api: TradeProjectApi;
   /** 宿主注入的主数据与字典选项端口。 */
   optionsApi: ProjectOptionsApi;
+  /** 宿主注入的编码规则与发号接口端口。 */
+  codingApi?: ProjectCodingApi;
   /** 宿主注入的统一审批撤回方法。 */
   withdraw: (instanceId: string, reason: string) => Promise<unknown>;
   /** 当前租户标识，切换时重新查询列表。 */
@@ -52,7 +61,8 @@ const props = defineProps<{
 
 const route = useRoute();
 const router = useRouter();
-const { t, te } = useI18n();
+const { locale, t, te } = useI18n();
+const pageHeader = ref<InstanceType<typeof PageHeader>>();
 
 const pageKinds: Record<string, { kind: ProjectKind; titleKey: string }> = {
   "/supply-chain/projects-sale-for-buy": { kind: "SALE_FOR_BUY", titleKey: "tradeProject.pages.saleForBuy" },
@@ -70,15 +80,26 @@ const sort = ref<ProjectFilter["sort"]>("updatedAt");
 const currentPage = ref(1);
 const pageSize = ref(20);
 const loading = ref(false);
+const detailLoading = ref(false);
 const error = ref("");
+const loadIssue = ref<LoadIssue>();
 const result = ref<{ rows: ProjectRow[]; total: number }>({ rows: [], total: 0 });
 
 const detail = ref<ProjectDetail | null>(null);
 const revisions = ref<ProjectRow[]>([]);
 const approvals = ref<ProjectRow[]>([]);
+const revisionSelection = ref<string>("working");
+const historicalRevision = ref<ProjectRevision | null>(null);
+const revisionLoading = ref(false);
+const revisionError = ref("");
 const activeTab = ref("purLines");
-const editorOpen = ref(false);
+const editing = ref(false);
 const editorDetail = ref<ProjectDetail | null>(null);
+const editorRef = ref<InstanceType<typeof ProjectEditor>>();
+let listSequence = 0;
+let detailSequence = 0;
+let revisionSequence = 0;
+let actionAttempt: { signature: string; key: string } | undefined;
 
 const terminateOpen = ref(false);
 const terminateFormRef = ref<FormInstance>();
@@ -88,6 +109,9 @@ const commandBusy = ref(false);
 const deleteOpen = ref(false);
 const deleteError = ref("");
 const deleteCancelRef = ref<HTMLElement>();
+const discardOpen = ref(false);
+const discardError = ref("");
+const discardCancelRef = ref<HTMLElement>();
 
 const lineDialogOpen = ref(false);
 const lineSide = ref<"pur" | "sale">("pur");
@@ -117,10 +141,16 @@ const columns = computed<ManagementColumn[]>(() => [
 ]);
 
 const header = computed(() => detail.value?.header);
-const activeRevision = computed(() => detail.value?.working ?? detail.value?.current ?? null);
+const activeRevision = computed<ProjectRevision | null>(() => {
+  if (revisionSelection.value === "working") return detail.value?.working ?? detail.value?.current ?? null;
+  if (revisionSelection.value === "current") return detail.value?.current ?? null;
+  if (/^\d+$/.test(revisionSelection.value)) return historicalRevision.value;
+  return detail.value?.working ?? detail.value?.current ?? null;
+});
 const inApproval = computed(() => header.value?.approvalState === "SUBMITTED");
 const canEdit = computed(() => Boolean(detail.value?.working) && !inApproval.value
   && (header.value?.status === "DRAFT" || header.value?.pendingAction === "CHANGE"));
+const canEditLines = computed(() => canEdit.value && revisionSelection.value === "working");
 const canDelete = computed(() => header.value?.status === "DRAFT" && !inApproval.value && !detail.value?.current);
 const canSubmit = computed(() => header.value?.status === "DRAFT" && !inApproval.value
   && header.value?.pendingAction !== "CHANGE" && Boolean(detail.value?.working));
@@ -133,7 +163,7 @@ const canTerminate = computed(() => header.value?.status === "EFFECTIVE"
 const canComplete = canTerminate;
 const canReopen = computed(() => header.value?.status === "COMPLETED" && !inApproval.value);
 const canWithdraw = computed(() => inApproval.value && Boolean(header.value?.approvalInstanceId));
-const canCopyPur = computed(() => canEdit.value && Boolean(activeRevision.value?.purLines.length));
+const canCopyPur = computed(() => canEditLines.value && Boolean(activeRevision.value?.purLines.length));
 
 const audit = computed<RecordAudit | null>(() => {
   if (!header.value) return null;
@@ -154,26 +184,48 @@ const enumText = (prefix: string, value: unknown) => {
   const key = `${prefix}.${String(value)}`;
   return te(key) ? t(key) : String(value);
 };
+/** UTC 时间点按当前语言与浏览器时区格式化，缺省或非法值展示 “—”。 */
+const formatTimestamp = (value: unknown) => {
+  if (typeof value !== "string" || !value.trim()) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat(locale.value, { dateStyle: "medium", timeStyle: "medium" }).format(parsed);
+};
+const approvalTone = (value: unknown): "success" | "danger" | "info" | "warning" => {
+  switch (String(value ?? "")) {
+    case "APPROVED":
+      return "success";
+    case "REJECTED":
+      return "danger";
+    case "WITHDRAWN":
+      return "info";
+    default:
+      return "warning";
+  }
+};
 const rowStatusKey = (row: object) => projectStatusKey(row as ProjectRow);
 const rowStatusTone = (row: object) => projectStatusTone(projectStatusKey(row as ProjectRow));
 const asRow = (row: object) => row as ProjectRow;
 
 async function loadList(page = currentPage.value, size = pageSize.value) {
+  const sequence = ++listSequence;
   currentPage.value = page;
   pageSize.value = size;
   loading.value = true;
   error.value = "";
   try {
-    result.value = await props.api.list(
+    const next = await props.api.list(
       activePage.value.kind,
       { keyword: keyword.value || undefined, status: statusFilter.value || undefined, sort: sort.value },
       currentPage.value,
       pageSize.value
     );
+    if (sequence === listSequence) result.value = next;
   } catch (err) {
-    error.value = props.errorText(err);
+    if (sequence === listSequence) await setErrorFeedback(error, props.errorText(err));
   } finally {
-    loading.value = false;
+    if (sequence === listSequence) loading.value = false;
   }
 }
 
@@ -185,22 +237,63 @@ function resetFilters() {
 }
 
 async function loadDetail(id: string) {
+  const sequence = ++detailSequence;
+  detailLoading.value = true;
   error.value = "";
+  loadIssue.value = undefined;
+  revisionError.value = "";
   try {
-    detail.value = await props.api.detail(id);
+    const loaded = await props.api.detail(id);
+    if (sequence !== detailSequence) return;
+    detail.value = loaded;
+    revisionSelection.value = loaded.working ? "working" : "current";
+    historicalRevision.value = null;
   } catch (err) {
-    error.value = props.errorText(err);
+    if (sequence !== detailSequence) return;
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    const denied = status === 403 || status === 404;
+    if (denied) {
+      detail.value = null;
+      revisions.value = [];
+      approvals.value = [];
+    }
+    await presentLoadError(error, loadIssue, props.errorText(err), !detail.value, denied);
+    detailLoading.value = false;
     return;
+  } finally {
+    if (sequence === detailSequence) detailLoading.value = false;
   }
   const [revsRes, appsRes] = await Promise.allSettled([
     props.api.revisions(id),
     props.api.approvals(id)
   ]);
+  if (sequence !== detailSequence) return;
   revisions.value = revsRes.status === "fulfilled" ? revsRes.value : [];
   approvals.value = appsRes.status === "fulfilled" ? appsRes.value : [];
   const subFailure = [revsRes, appsRes].find(r => r.status === "rejected");
   if (subFailure && subFailure.status === "rejected") {
-    error.value = props.errorText(subFailure.reason);
+    await setErrorFeedback(error, props.errorText(subFailure.reason));
+  }
+}
+
+async function chooseRevision(choice: string) {
+  revisionSelection.value = choice;
+  historicalRevision.value = null;
+  revisionError.value = "";
+  const sequence = ++revisionSequence;
+  const id = selectedId.value;
+  if (!id || !/^\d+$/.test(choice)) {
+    revisionLoading.value = false;
+    return;
+  }
+  revisionLoading.value = true;
+  try {
+    const loaded = await props.api.revision(id, Number(choice));
+    if (sequence === revisionSequence) historicalRevision.value = loaded;
+  } catch (err) {
+    if (sequence === revisionSequence) await setErrorFeedback(revisionError, props.errorText(err));
+  } finally {
+    if (sequence === revisionSequence) revisionLoading.value = false;
   }
 }
 
@@ -216,13 +309,51 @@ function closeDetail() {
 
 function openCreate() {
   editorDetail.value = null;
-  editorOpen.value = true;
+  editing.value = true;
+  void nextTick(() => pageHeader.value?.focusBack());
 }
 
 function openEdit() {
   editorDetail.value = detail.value;
-  editorOpen.value = true;
+  editing.value = true;
+  void nextTick(() => pageHeader.value?.focusBack());
 }
+
+async function confirmDiscardEdits(): Promise<boolean> {
+  if (!editing.value || !editorRef.value?.dirty) return true;
+  try {
+    await ElMessageBox.confirm(t("tradeProject.messages.discardChanges"), t("tradeProject.actions.discardChanges"), {
+      type: "warning",
+      confirmButtonText: t("tradeProject.actions.discardChanges"),
+      cancelButtonText: t("tradeProject.actions.cancel")
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function cancelEdit() {
+  if (!(await confirmDiscardEdits())) return;
+  editing.value = false;
+  editorDetail.value = null;
+  clearErrorFeedback();
+  if (selectedId.value) {
+    void nextTick(() => pageHeader.value?.focusBack());
+    void loadDetail(selectedId.value);
+  } else {
+    void loadList();
+  }
+}
+
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (!editing.value || !editorRef.value?.dirty) return;
+  event.preventDefault();
+  event.returnValue = "";
+}
+
+onMounted(() => window.addEventListener("beforeunload", beforeUnload));
+onBeforeRouteLeave(async () => await confirmDiscardEdits());
 
 function openTerminate() {
   terminateForm.date = "";
@@ -238,6 +369,15 @@ function openDelete() {
 
 function focusDeleteCancel() {
   deleteCancelRef.value?.querySelector("button")?.focus();
+}
+
+function openDiscardChange() {
+  discardError.value = "";
+  discardOpen.value = true;
+}
+
+function focusDiscardCancel() {
+  discardCancelRef.value?.querySelector("button")?.focus();
 }
 
 function openAddLine(side: "pur" | "sale") {
@@ -273,7 +413,7 @@ async function saveLine(line: ProjectLineInput) {
     await loadDetail(selectedId.value);
     void loadList();
   } catch (err) {
-    lineError.value = props.errorText(err);
+    await setErrorFeedback(lineError, props.errorText(err));
   } finally {
     commandBusy.value = false;
   }
@@ -305,7 +445,7 @@ async function confirmRemoveLine() {
     await loadDetail(selectedId.value);
     void loadList();
   } catch (err) {
-    removeLineError.value = props.errorText(err);
+    await setErrorFeedback(removeLineError, props.errorText(err));
   } finally {
     commandBusy.value = false;
   }
@@ -316,16 +456,25 @@ const elementLabels = (raw: unknown) => {
   return list.length ? list.map(code => t("tradeProject.elements." + code)).join("、") : "—";
 };
 
-async function runAction(action: () => Promise<unknown>, successKey: string, refreshList = true) {
+/** 同一操作与版本的失败重试复用幂等键，防止网络重试产生重复状态流转。 */
+function idempotencyKeyFor(signature: string): string {
+  if (actionAttempt?.signature !== signature) {
+    actionAttempt = { signature, key: crypto.randomUUID() };
+  }
+  return actionAttempt.key;
+}
+
+async function runAction(signature: string, action: (requestId: string) => Promise<unknown>, successKey: string, refreshList = true) {
   commandBusy.value = true;
   error.value = "";
   try {
-    await action();
+    await action(idempotencyKeyFor(signature));
+    actionAttempt = undefined;
     ElMessage.success(t(successKey));
     if (selectedId.value) await loadDetail(selectedId.value);
     if (refreshList) await loadList();
   } catch (err) {
-    error.value = props.errorText(err);
+    await setErrorFeedback(error, props.errorText(err));
   } finally {
     commandBusy.value = false;
   }
@@ -335,57 +484,82 @@ const version = () => Number(header.value?.version ?? 0);
 
 function doSubmit() {
   if (!selectedId.value) return;
-  runAction(() => props.api.submit(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.submitted");
+  const ver = version();
+  void runAction(`submit:${selectedId.value}:${ver}`, key => props.api.submit(selectedId.value!, ver, key), "tradeProject.messages.submitted");
 }
 function doChange() {
   if (!selectedId.value) return;
-  runAction(() => props.api.change(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.changeStarted");
+  const ver = version();
+  void runAction(`change:${selectedId.value}:${ver}`, key => props.api.change(selectedId.value!, ver, key), "tradeProject.messages.changeStarted");
 }
-function doDiscardChange() {
-  if (!selectedId.value) return;
-  runAction(() => props.api.discardChange(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.changeDiscarded");
+async function confirmDiscardChange() {
+  if (commandBusy.value || !selectedId.value) return;
+  const ver = version();
+  commandBusy.value = true;
+  discardError.value = "";
+  try {
+    await props.api.discardChange(selectedId.value, ver, idempotencyKeyFor(`discard:${selectedId.value}:${ver}`));
+    actionAttempt = undefined;
+    discardOpen.value = false;
+    ElMessage.success(t("tradeProject.messages.changeDiscarded"));
+    await loadDetail(selectedId.value);
+    await loadList();
+  } catch (err) {
+    await setErrorFeedback(discardError, props.errorText(err));
+  } finally {
+    commandBusy.value = false;
+  }
 }
 function doSubmitChange() {
   if (!selectedId.value) return;
-  runAction(() => props.api.submitChange(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.submitted");
+  const ver = version();
+  void runAction(`submitChange:${selectedId.value}:${ver}`, key => props.api.submitChange(selectedId.value!, ver, key), "tradeProject.messages.submitted");
 }
 function doComplete() {
   if (!selectedId.value) return;
-  runAction(() => props.api.complete(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.completed");
+  const ver = version();
+  void runAction(`complete:${selectedId.value}:${ver}`, key => props.api.complete(selectedId.value!, ver, key), "tradeProject.messages.completed");
 }
 function doReopen() {
   if (!selectedId.value) return;
-  runAction(() => props.api.reopen(selectedId.value!, version(), crypto.randomUUID()), "tradeProject.messages.reopened");
+  const ver = version();
+  void runAction(`reopen:${selectedId.value}:${ver}`, key => props.api.reopen(selectedId.value!, ver, key), "tradeProject.messages.reopened");
 }
 function doCopyPurLines() {
   if (!selectedId.value) return;
-  runAction(() => props.api.copyPurLines(selectedId.value!, version(), null, false), "tradeProject.messages.copied");
+  const ver = version();
+  void runAction(`copyPur:${selectedId.value}:${ver}`, key => props.api.copyPurLines(selectedId.value!, ver, null, false, key), "tradeProject.messages.copied");
 }
 function doWithdraw() {
   const inst = header.value?.approvalInstanceId;
   if (!inst) return;
-  runAction(() => props.withdraw(String(inst), t("tradeProject.messages.withdrawReason")), "tradeProject.messages.withdrawn");
+  const ver = version();
+  void runAction(`withdraw:${inst}:${ver}`, () => props.withdraw(String(inst), t("tradeProject.messages.withdrawReason")), "tradeProject.messages.withdrawn");
 }
 async function doTerminate() {
   if (commandBusy.value || !selectedId.value) return;
   const valid = await terminateFormRef.value?.validate().catch(() => false);
   if (!valid) return;
+  const ver = version();
+  const reason = terminateForm.reason.trim();
+  const signature = `terminate:${selectedId.value}:${ver}:${terminateForm.date}:${reason}`;
   commandBusy.value = true;
   terminateError.value = "";
   try {
     await props.api.terminate(
       selectedId.value,
-      version(),
+      ver,
       terminateForm.date,
-      terminateForm.reason.trim(),
-      crypto.randomUUID()
+      reason,
+      idempotencyKeyFor(signature)
     );
+    actionAttempt = undefined;
     terminateOpen.value = false;
     ElMessage.success(t("tradeProject.messages.submitted"));
     await loadDetail(selectedId.value);
     await loadList();
   } catch (err) {
-    terminateError.value = props.errorText(err);
+    await setErrorFeedback(terminateError, props.errorText(err));
   } finally {
     commandBusy.value = false;
   }
@@ -401,13 +575,15 @@ async function confirmDelete() {
     ElMessage.success(t("tradeProject.messages.deleted"));
     await loadList();
   } catch (err) {
-    deleteError.value = props.errorText(err);
+    await setErrorFeedback(deleteError, props.errorText(err));
   } finally {
     commandBusy.value = false;
   }
 }
 
 async function onSaved(id: string) {
+  editing.value = false;
+  editorDetail.value = null;
   if (route.query.project === id) {
     await loadDetail(id);
   } else {
@@ -419,8 +595,17 @@ async function onSaved(id: string) {
 watch(
   [() => route.path, () => props.tenantId],
   () => {
+    clearErrorFeedback();
+    error.value = "";
+    loadIssue.value = undefined;
+    editing.value = false;
+    editorDetail.value = null;
     detail.value = null;
-    loadList(1, pageSize.value);
+    revisions.value = [];
+    approvals.value = [];
+    historicalRevision.value = null;
+    actionAttempt = undefined;
+    if (!selectedId.value) loadList(1, pageSize.value);
   },
   { immediate: true }
 );
@@ -428,31 +613,54 @@ watch(
 watch(
   selectedId,
   id => {
-    if (id) loadDetail(id);
-    else detail.value = null;
+    clearErrorFeedback();
+    error.value = "";
+    loadIssue.value = undefined;
+    revisionError.value = "";
+    revisionSequence++;
+    actionAttempt = undefined;
+    editing.value = false;
+    editorDetail.value = null;
+    if (id) {
+      void nextTick(() => pageHeader.value?.focusBack());
+      void loadDetail(id);
+    } else {
+      detailSequence++;
+      detailLoading.value = false;
+      detail.value = null;
+      revisions.value = [];
+      approvals.value = [];
+      historicalRevision.value = null;
+      void loadList();
+    }
   },
   { immediate: true }
 );
+
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", beforeUnload);
+  clearErrorFeedback();
+});
 </script>
 
 <template>
-  <BusinessWorkspace v-if="!selectedId" v-bind="$attrs" :title="title">
+  <BusinessWorkspace v-if="!selectedId && !editing" v-bind="$attrs" :title="title">
     <template #search>
       <el-form inline class="management-filter-form" @submit.prevent="loadList(1, pageSize)">
         <el-form-item :label="t('tradeProject.fields.projectNo')">
           <el-input
             v-model="keyword"
+            class="project-filter-keyword"
             :placeholder="t('tradeProject.filters.keyword')"
             clearable
-            style="width: 240px"
           />
         </el-form-item>
         <el-form-item :label="t('tradeProject.fields.status')">
           <el-select
             v-model="statusFilter"
+            class="project-filter-status"
             clearable
             :placeholder="t('tradeProject.fields.status')"
-            style="width: 150px"
           >
             <el-option
               v-for="s in ['DRAFT', 'EFFECTIVE', 'COMPLETED', 'EXPIRED', 'TERMINATED']"
@@ -520,22 +728,83 @@ watch(
           />
         </template>
       </ManagementTable>
-      <ProjectEditor
-        v-if="editorOpen"
-        v-model:visible="editorOpen"
-        :project-kind="activePage.kind"
-        :detail="editorDetail"
-        :api="api"
-        :options-api="optionsApi"
-        :error-text="errorText"
-        @saved="onSaved"
-      />
     </template>
   </BusinessWorkspace>
 
-  <TabbedDetailTemplate v-else v-bind="$attrs" master-data system-last>
+  <ProjectEditor
+    v-else-if="editing"
+    ref="editorRef"
+    v-bind="$attrs"
+    :project-kind="activePage.kind"
+    :detail="editorDetail"
+    :api="api"
+    :options-api="optionsApi"
+    :coding-api="codingApi"
+    :error-text="errorText"
+    @saved="onSaved"
+  >
+    <template #header="{ submit, lineDialogOpen, saving }">
+      <PageHeader
+        ref="pageHeader"
+        :title="
+          editorDetail?.header?.id
+            ? editorDetail.header.pendingAction === 'CHANGE'
+              ? t('tradeProject.headers.editChangeDraft')
+              : t('tradeProject.headers.editDraft')
+            : t('tradeProject.actions.create')
+        "
+        :breadcrumbs="[title, editorDetail?.header?.id ? t('tradeProject.breadcrumbs.edit') : t('tradeProject.breadcrumbs.new')]"
+        :back-label="t('tradeProject.actions.back')"
+        :back-disabled="saving || lineDialogOpen"
+        @back="cancelEdit"
+      >
+        <template v-if="editorDetail?.header" #meta>
+          <el-tag effect="plain">{{ editorDetail.header.projectNo }}</el-tag>
+          <el-tag class="app-status-tag" :type="rowStatusTone(editorDetail.header)">
+            {{ t("tradeProject.states." + rowStatusKey(editorDetail.header)) }}
+          </el-tag>
+        </template>
+        <template #actions>
+          <el-button :disabled="saving || lineDialogOpen" @click="cancelEdit">
+            {{ t("tradeProject.actions.cancel") }}
+          </el-button>
+          <el-button
+            v-if="!editorDetail?.header?.id"
+            v-operation="'TradeProject.create'"
+            type="primary"
+            :loading="saving"
+            :disabled="lineDialogOpen"
+            @click="submit()"
+          >
+            {{ t("tradeProject.actions.create") }}
+          </el-button>
+          <el-button
+            v-else
+            v-operation="'TradeProject.update'"
+            type="primary"
+            :loading="saving"
+            :disabled="lineDialogOpen"
+            @click="submit()"
+          >
+            {{ t("tradeProject.actions.save") }}
+          </el-button>
+        </template>
+      </PageHeader>
+    </template>
+    <template #system>
+      <h2 class="detail-section-title">{{ t("tradeProject.sections.system") }}</h2>
+      <RecordAuditDetails
+        :audit="audit ?? { createdBy: null, createdAt: null, updatedBy: null, updatedAt: null }"
+        :pending="!editorDetail?.header?.id"
+        inline
+      />
+    </template>
+  </ProjectEditor>
+
+  <TabbedDetailTemplate v-else v-bind="$attrs" v-loading="detailLoading" master-data system-last>
     <template #header>
       <PageHeader
+        ref="pageHeader"
         :title="activeRevision?.header?.projectName ? String(activeRevision.header.projectName) : title"
         :breadcrumbs="[title, header?.projectNo || '—']"
         :back-label="t('tradeProject.actions.back')"
@@ -555,7 +824,7 @@ watch(
           <el-button v-if="canWithdraw" v-operation="'WorkflowInstance.withdraw'" type="warning" plain :loading="commandBusy" @click="doWithdraw">
             {{ t("tradeProject.actions.withdraw") }}
           </el-button>
-          <el-button v-if="canDiscardChange" v-operation="'TradeProject.discardChange'" type="danger" plain :loading="commandBusy" @click="doDiscardChange">
+          <el-button v-if="canDiscardChange" v-operation="'TradeProject.discardChange'" type="danger" plain :disabled="commandBusy" @click="openDiscardChange">
             {{ t("tradeProject.actions.discardChange") }}
           </el-button>
           <el-button v-if="canTerminate" v-operation="'TradeProject.terminate'" type="danger" plain :disabled="commandBusy" @click="openTerminate">
@@ -585,15 +854,60 @@ watch(
 
     <template #content>
       <FloatingError :title="error" />
-      <div v-if="header && activeRevision" class="detail-profile-form">
+      <LoadErrorResult v-if="loadIssue" :issue="loadIssue">
+        <template #retry>
+          <el-button
+            v-operation="'TradeProject.list'"
+            :disabled="detailLoading || commandBusy"
+            @click="selectedId && loadDetail(selectedId)"
+          >
+            {{ t("tradeProject.actions.retry") }}
+          </el-button>
+        </template>
+      </LoadErrorResult>
+      <div v-else-if="header && activeRevision" class="detail-profile-form">
         <el-card shadow="never" class="detail-section">
           <template #header>
-            <div class="detail-section-heading"><h2>{{ t("tradeProject.sections.basic") }}</h2></div>
+            <div class="detail-section-heading">
+              <h2>{{ t("tradeProject.sections.basic") }}</h2>
+              <div v-if="detail" class="project-revision-picker">
+                <span class="project-revision-label">{{ t("tradeProject.fields.revisionNo") }}</span>
+                <el-select
+                  :model-value="revisionSelection"
+                  size="small"
+                  class="project-revision-select"
+                  :disabled="revisionLoading"
+                  @update:model-value="chooseRevision"
+                >
+                  <el-option
+                    v-if="detail.working"
+                    value="working"
+                    :label="t('tradeProject.revisions.working')"
+                  />
+                  <el-option
+                    v-if="detail.current"
+                    value="current"
+                    :label="t('tradeProject.revisions.currentEffective')"
+                  />
+                  <el-option
+                    v-for="row in revisions"
+                    :key="row.id"
+                    :value="String(row.revisionNo)"
+                    :label="t('tradeProject.revisions.numbered', { no: row.revisionNo })"
+                  />
+                </el-select>
+              </div>
+            </div>
           </template>
-          <dl class="detail-field-grid">
+          <FloatingError :title="revisionError" />
+          <dl v-loading="revisionLoading" class="detail-field-grid">
             <div class="detail-readonly-field">
               <dt>{{ t("tradeProject.fields.projectNo") }}</dt>
-              <dd>{{ cellText(header.projectNo) }}</dd>
+              <dd>
+                <el-tooltip :content="String(header.projectNo || '')" placement="top" :disabled="!header.projectNo">
+                  <span class="detail-code-value" tabindex="0">{{ cellText(header.projectNo) }}</span>
+                </el-tooltip>
+              </dd>
             </div>
             <div class="detail-readonly-field">
               <dt>{{ t("tradeProject.fields.status") }}</dt>
@@ -701,16 +1015,6 @@ watch(
         :error-text="errorText"
         @submit="saveLine"
       />
-      <ProjectEditor
-        v-if="editorOpen"
-        v-model:visible="editorOpen"
-        :project-kind="activePage.kind"
-        :detail="editorDetail"
-        :api="api"
-        :options-api="optionsApi"
-        :error-text="errorText"
-        @saved="onSaved"
-      />
       <ManagedDialog
         v-model="terminateOpen"
         :title="t('tradeProject.actions.terminate')"
@@ -730,7 +1034,7 @@ watch(
           @submit.prevent="doTerminate"
         >
           <el-form-item :label="t('tradeProject.fields.terminationDate')" prop="date">
-            <el-date-picker v-model="terminateForm.date" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+            <el-date-picker v-model="terminateForm.date" class="project-full-width" type="date" value-format="YYYY-MM-DD" />
           </el-form-item>
           <el-form-item :label="t('tradeProject.fields.terminationReason')" prop="reason">
             <el-input v-model="terminateForm.reason" type="textarea" :rows="3" maxlength="500" show-word-limit />
@@ -787,17 +1091,45 @@ watch(
           </el-button>
         </template>
       </ManagedDialog>
+      <ManagedDialog
+        v-model="discardOpen"
+        :title="t('tradeProject.actions.discardChange')"
+        width="min(480px, calc(100vw - 32px))"
+        :busy="commandBusy"
+        :close-on-click-modal="false"
+        @opened="focusDiscardCancel"
+      >
+        <FloatingError :title="discardError" />
+        <p>{{ t("tradeProject.messages.confirmDiscardChange") }}</p>
+        <template #footer>
+          <span ref="discardCancelRef">
+            <el-button v-operation="'TradeProject.discardChange'" :disabled="commandBusy" @click="discardOpen = false">
+              {{ t("tradeProject.actions.cancel") }}
+            </el-button>
+          </span>
+          <el-button v-operation="'TradeProject.discardChange'" type="danger" :loading="commandBusy" @click="confirmDiscardChange">
+            {{ t("tradeProject.actions.discardChange") }}
+          </el-button>
+        </template>
+      </ManagedDialog>
     </template>
 
-    <template v-if="detail" #tabs>
+    <template v-if="detail && !loadIssue" #tabs>
       <el-tabs v-model="activeTab">
         <el-tab-pane name="purLines" :label="`${t('tradeProject.tabs.purLines')} (${activeRevision?.purLines.length ?? 0})`">
-          <div v-if="canEdit" class="project-line-toolbar">
+          <div v-if="canEditLines" class="project-line-toolbar">
             <el-button v-operation="'TradeProject.update'" type="primary" size="small" :disabled="commandBusy" @click="openAddLine('pur')">
               {{ t("tradeProject.actions.addPurLine") }}
             </el-button>
           </div>
-          <VxeTable :data="activeRevision?.purLines ?? []" :row-config="{ keyField: 'id' }" border="inner" size="small">
+          <VxeTable
+            v-loading="revisionLoading"
+            :data="activeRevision?.purLines ?? []"
+            :row-config="{ keyField: 'id' }"
+            :column-config="{ resizable: true }"
+            border="inner"
+            size="small"
+          >
             <VxeColumn field="detailCategory" :title="t('tradeProject.fields.detailCategory')" width="96">
               <template #default="{ row }">{{ enumText("tradeProject.categories", row.detailCategory) }}</template>
             </VxeColumn>
@@ -809,7 +1141,7 @@ watch(
             <VxeColumn field="taxAmt" :title="t('tradeProject.fields.taxAmt')" width="104" align="right" />
             <VxeColumn field="expectDeliveryDate" :title="t('tradeProject.fields.expectDeliveryDate')" width="112" />
             <VxeColumn field="batchNo" :title="t('tradeProject.fields.batchNo')" width="100" />
-            <VxeColumn v-if="canEdit" :title="t('tradeProject.actions.operations')" width="110" fixed="right">
+            <VxeColumn v-if="canEditLines" :title="t('tradeProject.actions.operations')" width="140" fixed="right">
               <template #default="{ row, rowIndex }">
                 <el-button v-operation="'TradeProject.update'" link type="primary" :disabled="commandBusy" @click="openEditLine('pur', row, rowIndex)">
                   {{ t("tradeProject.actions.edit") }}
@@ -823,7 +1155,7 @@ watch(
         </el-tab-pane>
 
         <el-tab-pane name="saleLines" :label="`${t('tradeProject.tabs.saleLines')} (${activeRevision?.saleLines.length ?? 0})`">
-          <div v-if="canEdit" class="project-line-toolbar">
+          <div v-if="canEditLines" class="project-line-toolbar">
             <el-button v-if="canCopyPur" v-operation="'TradeProject.copyPurLines'" size="small" :loading="commandBusy" @click="doCopyPurLines">
               {{ t("tradeProject.actions.copyPurToSale") }}
             </el-button>
@@ -831,7 +1163,14 @@ watch(
               {{ t("tradeProject.actions.addSaleLine") }}
             </el-button>
           </div>
-          <VxeTable :data="activeRevision?.saleLines ?? []" :row-config="{ keyField: 'id' }" border="inner" size="small">
+          <VxeTable
+            v-loading="revisionLoading"
+            :data="activeRevision?.saleLines ?? []"
+            :row-config="{ keyField: 'id' }"
+            :column-config="{ resizable: true }"
+            border="inner"
+            size="small"
+          >
             <VxeColumn field="detailCategory" :title="t('tradeProject.fields.detailCategory')" width="96">
               <template #default="{ row }">{{ enumText("tradeProject.categories", row.detailCategory) }}</template>
             </VxeColumn>
@@ -843,7 +1182,7 @@ watch(
             <VxeColumn field="taxAmt" :title="t('tradeProject.fields.taxAmt')" width="104" align="right" />
             <VxeColumn field="expectDeliveryDate" :title="t('tradeProject.fields.expectDeliveryDate')" width="112" />
             <VxeColumn field="batchNo" :title="t('tradeProject.fields.batchNo')" width="100" />
-            <VxeColumn v-if="canEdit" :title="t('tradeProject.actions.operations')" width="110" fixed="right">
+            <VxeColumn v-if="canEditLines" :title="t('tradeProject.actions.operations')" width="140" fixed="right">
               <template #default="{ row, rowIndex }">
                 <el-button v-operation="'TradeProject.update'" link type="primary" :disabled="commandBusy" @click="openEditLine('sale', row, rowIndex)">
                   {{ t("tradeProject.actions.edit") }}
@@ -861,13 +1200,29 @@ watch(
         </el-tab-pane>
 
         <el-tab-pane name="revisions" :label="t('tradeProject.tabs.revisions')">
-          <VxeTable :data="revisions" border="inner" size="small">
-            <VxeColumn field="revisionNo" :title="t('tradeProject.fields.revisionNo')" width="90" align="right" />
+          <VxeTable :data="revisions" :column-config="{ resizable: true }" border="inner" size="small">
+            <VxeColumn field="revisionNo" :title="t('tradeProject.fields.revisionNo')" width="90" align="right">
+              <template #default="{ row }">
+                <el-button
+                  v-operation="'TradeProject.list'"
+                  link
+                  type="primary"
+                  :disabled="revisionLoading"
+                  @click="chooseRevision(String(row.revisionNo)); activeTab = 'purLines'"
+                >
+                  {{ row.revisionNo }}
+                </el-button>
+              </template>
+            </VxeColumn>
             <VxeColumn field="revisionKind" :title="t('tradeProject.fields.revisionKind')" width="110">
               <template #default="{ row }">{{ enumText("tradeProject.revisionKinds", row.revisionKind) }}</template>
             </VxeColumn>
             <VxeColumn field="revisionStatus" :title="t('tradeProject.fields.status')" width="120">
-              <template #default="{ row }">{{ enumText("tradeProject.states", row.revisionStatus) }}</template>
+              <template #default="{ row }">
+                <el-tag class="app-status-tag" :type="rowStatusTone({ status: row.revisionStatus })">
+                  {{ enumText("tradeProject.states", row.revisionStatus) }}
+                </el-tag>
+              </template>
             </VxeColumn>
             <VxeColumn field="purchaseAmount" :title="t('tradeProject.fields.purchaseAmount')" width="130" align="right" />
             <VxeColumn field="salesAmount" :title="t('tradeProject.fields.salesAmount')" width="130" align="right" />
@@ -876,26 +1231,69 @@ watch(
         </el-tab-pane>
 
         <el-tab-pane name="approvals" :label="t('tradeProject.tabs.approvals')">
-          <VxeTable :data="approvals" border="inner" size="small">
+          <VxeTable :data="approvals" :column-config="{ resizable: true }" border="inner" size="small">
             <VxeColumn field="roundNo" :title="t('tradeProject.fields.roundNo')" width="80" align="right" />
             <VxeColumn field="purpose" :title="t('tradeProject.fields.purpose')" width="120" />
             <VxeColumn field="result" :title="t('tradeProject.fields.result')" width="120">
-              <template #default="{ row }">{{ enumText("tradeProject.approvalResults", row.result) }}</template>
+              <template #default="{ row }">
+                <el-tag class="app-status-tag" :type="approvalTone(row.result)">
+                  {{ enumText("tradeProject.approvalResults", row.result) }}
+                </el-tag>
+              </template>
             </VxeColumn>
-            <VxeColumn field="submittedAt" :title="t('tradeProject.fields.submittedAt')" min-width="160" />
-            <VxeColumn field="completedAt" :title="t('tradeProject.fields.completedAt')" min-width="160" />
+            <VxeColumn field="submittedAt" :title="t('tradeProject.fields.submittedAt')" min-width="170">
+              <template #default="{ row }">{{ formatTimestamp(row.submittedAt) }}</template>
+            </VxeColumn>
+            <VxeColumn field="completedAt" :title="t('tradeProject.fields.completedAt')" min-width="170">
+              <template #default="{ row }">{{ formatTimestamp(row.completedAt) }}</template>
+            </VxeColumn>
           </VxeTable>
         </el-tab-pane>
       </el-tabs>
     </template>
 
-    <template #system>
-      <RecordAuditDetails v-if="audit" :audit="audit" />
+    <template v-if="detail && !loadIssue" #system>
+      <h2 class="detail-section-title">{{ t("tradeProject.sections.system") }}</h2>
+      <RecordAuditDetails v-if="audit" :audit="audit" inline />
     </template>
   </TabbedDetailTemplate>
 </template>
 
 <style scoped>
+.project-filter-keyword {
+  width: 240px;
+}
+
+.project-filter-status {
+  width: 150px;
+}
+
+.project-full-width {
+  width: 100%;
+}
+
+.project-revision-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-revision-label {
+  font-size: var(--el-font-size-small);
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.project-revision-select {
+  width: 168px;
+}
+
+.detail-code-value:focus-visible {
+  outline: var(--el-border-width) solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
 .project-line-toolbar {
   display: flex;
   justify-content: flex-end;
@@ -905,5 +1303,12 @@ watch(
 
 .project-line-toolbar :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+
+@media (max-width: 760px) {
+  .project-filter-keyword,
+  .project-filter-status {
+    width: 100%;
+  }
 }
 </style>

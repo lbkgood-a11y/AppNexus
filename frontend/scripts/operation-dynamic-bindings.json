@@ -1,5 +1,12 @@
 [
   {
+    "file": "frontend/modules/supply-chain/src/project/ProjectEditor.vue",
+    "expression": "operation",
+    "operations": ["TradeProject.create", "TradeProject.update"],
+    "sources": ["frontend/modules/supply-chain/src/project/ProjectEditor.vue"],
+    "reason": "明细编辑、复制采购明细及删除明细只修改当前项目表单草稿，按新建或编辑模式沿用对应的项目保存操作。"
+  },
+  {
     "file": "frontend/modules/supply-chain/src/agreement/AgreementEditor.vue",
     "expression": "operation",
     "operations": ["SupplyAgreement.create", "SupplyAgreement.update"],

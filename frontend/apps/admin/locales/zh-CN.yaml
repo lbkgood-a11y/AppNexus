@@ -4578,7 +4578,20 @@ tradeProject:
     approvals: "审批记录"
   sections:
     basic: "基本信息"
+    ownershipAndParties: "归属与往来方"
+    currencyAndElements: "币种、汇率与业务要素"
     amounts: "汇率与金额"
+    system: "系统信息"
+  headers:
+    editDraft: "编辑项目草稿"
+    editChangeDraft: "编辑变更草稿"
+  breadcrumbs:
+    new: "新建项目"
+    edit: "编辑草稿"
+  revisions:
+    currentEffective: "当前生效版本"
+    working: "工作草稿"
+    numbered: "版本 {no}"
   revisionKinds:
     INITIAL: "初始版本"
     CHANGE: "变更版本"
@@ -4616,6 +4629,8 @@ tradeProject:
     editSaleLine: "编辑销售明细"
     remove: "移除"
     operations: "操作"
+    retry: "重试"
+    discardChanges: "放弃更改"
   fields:
     projectNo: "项目编号"
     projectName: "项目名称"
@@ -4708,7 +4723,9 @@ tradeProject:
     withdrawn: "已撤回审批"
     withdrawReason: "用户主动撤回审批"
     confirmDelete: "确认永久删除该从未生效的项目草稿吗？"
+    confirmDiscardChange: "确认放弃当前变更草稿并恢复原生效版本吗？"
     confirmRemoveLine: "确认移除该明细行并立即保存吗？"
+    discardChanges: "存在未保存内容，是否放弃更改并离开？"
     lineSaved: "明细已保存"
     lineRemoved: "明细已移除"
     previewHint: "金额为前端预览，保存后以服务端重算为准"

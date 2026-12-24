@@ -40,6 +40,10 @@
     "reason": "取消关闭本地协议表单，无读写请求。"
   },
   {
+    "key": "[\"frontend/modules/supply-chain/src/project/ProjectWorkspace.vue\",\"el-button\",\"cancelEdit\",null,null,\"{{ t(\\\"tradeProject.actions.cancel\\\") }}\"]",
+    "reason": "取消关闭本地项目表单，无读写请求。"
+  },
+  {
     "key": "[\"frontend/modules/workflow/src/WorkflowDesigner.vue\",\"el-button\",\"summarySettingsOpen = false\",null,null,\"{{ t(\\\"organization.cancel\\\") }}\"]",
     "reason": "仅关闭审批摘要设置弹窗，不提交服务端请求。"
   },

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
-import { FloatingError, ManagedDialog } from "@appnexus/ui";
+import { FloatingError, ManagedDialog, setErrorFeedback } from "@appnexus/ui";
 import {
   PUR_CATEGORIES,
   SALE_CATEGORIES,
@@ -141,7 +141,7 @@ async function loadOptions() {
   ]);
   const failed = results.find(item => item.status === "rejected");
   if (failed) {
-    optionsError.value = props.errorText(failed.reason);
+    await setErrorFeedback(optionsError, props.errorText(failed.reason));
   }
   optionsLoading.value = false;
 }

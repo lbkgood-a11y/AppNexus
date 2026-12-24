@@ -4687,7 +4687,20 @@ tradeProject:
     approvals: "Approvals"
   sections:
     basic: "Basic info"
+    ownershipAndParties: "Ownership & parties"
+    currencyAndElements: "Currencies, rates & elements"
     amounts: "Rates & amounts"
+    system: "System information"
+  headers:
+    editDraft: "Edit project draft"
+    editChangeDraft: "Edit change draft"
+  breadcrumbs:
+    new: "New project"
+    edit: "Edit draft"
+  revisions:
+    currentEffective: "Current effective version"
+    working: "Working draft"
+    numbered: "Revision {no}"
   revisionKinds:
     INITIAL: "Initial"
     CHANGE: "Change"
@@ -4725,6 +4738,8 @@ tradeProject:
     editSaleLine: "Edit sales line"
     remove: "Remove"
     operations: "Actions"
+    retry: "Retry"
+    discardChanges: "Discard changes"
   fields:
     projectNo: "Project no."
     projectName: "Project name"
@@ -4817,7 +4832,9 @@ tradeProject:
     withdrawn: "Approval withdrawn"
     withdrawReason: "Withdrawn by user"
     confirmDelete: "Permanently delete this never-effective project draft?"
+    confirmDiscardChange: "Discard the current change draft and restore the effective version?"
     confirmRemoveLine: "Remove this line and save immediately?"
+    discardChanges: "Unsaved changes exist. Discard changes and leave?"
     lineSaved: "Line saved"
     lineRemoved: "Line removed"
     previewHint: "Preview only; final amounts are calculated by the server upon save."

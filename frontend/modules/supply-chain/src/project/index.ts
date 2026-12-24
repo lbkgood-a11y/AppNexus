@@ -172,8 +172,8 @@ export interface ProjectOptionsApi {
 
 /** 宿主注入的对象编码接口。 */
 export interface ProjectCodingApi {
-  listOptions(): Promise<unknown>;
-  issue(key: string, requestId: string): Promise<unknown>;
+  listOptions(): Promise<{ encoderKey: string; name: string }[]>;
+  issue(key: string, requestId: string): Promise<{ code: string }>;
 }
 
 /** 综合展示状态（主状态 + 审批中/变更中投影）。 */
