@@ -7,6 +7,7 @@ import { InfoHint } from "@appnexus/ui";
 import {computed,onMounted,ref,watch} from "vue";
 import {ElMessage,ElMessageBox} from "element-plus";
 import DataGrantRuleEditor from "./DataGrantRuleEditor.vue";
+import { REASON_PRESET_KEYS } from "./authorizationUx";
 import {incompleteDataPolicy,objectDefaultPolicy,persistedScope,scopeChoices,shownScope,type ScopeChoice} from "./dataGrantDraft";
 const scopeDraft=ref<Record<string,"RULES"|"RECORDS">>({});
 import {useI18n} from "vue-i18n";
@@ -187,7 +188,13 @@ defineExpose({ canLeave:async()=>!busy.value&&await discard() });
         <section class="member-submit">
         <div class="member-submit-heading"><h2>{{t('authorizationCenter.summary')}}</h2><span>{{roleName}} · {{relatedSubjects.find(item=>item.id===member)?.name}}</span><el-button v-operation="'TenantMember.authorizationReplace'" type="primary" :loading="busy" :disabled="invalid" @click="save">{{t('organization.save')}}</el-button></div>
         <el-form-item class="member-submit-expiry" :label="t('authorizationCenter.expiresAt')"><el-date-picker class="member-expiry" v-model="draft.expiresAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" clearable :disabled="!ready||busy" /></el-form-item>
-        <el-form-item class="member-reason" :label="t('authorizationCenter.reason')" required><el-input v-model="reason" type="textarea" :rows="1" :maxlength="500" show-word-limit :disabled="!ready||busy" /></el-form-item>
+        <el-form-item class="member-reason" :label="t('authorizationCenter.reason')" required>
+          <el-input v-model="reason" :maxlength="500" clearable show-word-limit :disabled="!ready||busy" />
+          <div class="reason-presets">
+            <span class="reason-presets-label">{{ t('authorizationCenter.reasonPresetsLabel') }}</span>
+            <el-button v-for="preset in REASON_PRESET_KEYS" :key="preset" size="small" plain :disabled="!ready||busy" @click="reason = t('authorizationCenter.reasonPresets.' + preset)">{{ t('authorizationCenter.reasonPresets.' + preset) }}</el-button>
+          </div>
+        </el-form-item>
 
         </section>
       </template>
@@ -227,7 +234,8 @@ defineExpose({ canLeave:async()=>!busy.value&&await discard() });
 .member-submit-heading span{grid-column:1;grid-row:1;margin-left:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .member-submit-expiry{grid-column:2;grid-row:1}
 .member-submit>.member-reason{grid-column:1/-1}
-.member-submit>.member-reason :deep(.el-textarea__inner){min-height:36px}
+.reason-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.reason-presets-label{font-size:12px;color:var(--el-text-color-secondary)}
 .member-submit-heading h2{font-size:var(--el-font-size-medium);margin:0}
 .member-submit-heading span{color:var(--el-text-color-secondary)}
 .member-submit-heading>.el-button{grid-column:3;grid-row:1;min-width:100px}

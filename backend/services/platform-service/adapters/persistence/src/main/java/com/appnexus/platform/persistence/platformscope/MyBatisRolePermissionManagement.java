@@ -82,6 +82,9 @@ public class MyBatisRolePermissionManagement implements RolePermissionManagement
         var required=requested.isEmpty()?Set.<UUID>of():mapper.scopedPermissions(requestedStrings).stream().map(UUID::fromString).collect(java.util.stream.Collectors.toSet());
         var previousDefaults = DataGrantPolicySupport.decodeObjectScopes(role.get("object_scope_defaults"));
         var defaults = objectScopes == null ? previousDefaults : Map.copyOf(objectScopes);
+        if (c.tenantId() != null) {
+            sqlGate.authorizeServiceRead(c.tenantId(), "access.role:validate_organizations", List.of(c.tenantId().toString()), () -> true);
+        }
         var policies = normalizePolicies(c, requested, dataPolicies);
         if (objectScopes != null && !defaults.equals(previousDefaults)) {
             DataGrantPolicySupport.validateObjectDefaults(c, required, defaults, previousDefaults, dataAccess, mapper, businessValues);

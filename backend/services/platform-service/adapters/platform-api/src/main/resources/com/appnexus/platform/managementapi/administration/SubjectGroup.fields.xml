@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='utf-8'?>
+<object type="SubjectGroup">
+  <!-- 租户用户组及成员/角色关联物理列与操作视图声明 -->
+  <field key="group.id" type="UUID" source="access_subject_group.id，用户组唯一标识 UUID；管理域为TENANT" />
+  <field key="group.tenantId" type="UUID" source="access_subject_group.tenant_id，所属可信租户 UUID；管理域为TENANT" />
+  <field key="group.code" type="TEXT" source="access_subject_group.code，用户组稳定编码；管理域为TENANT" />
+  <field key="group.name" type="TEXT" source="access_subject_group.name，用户组展示名称；管理域为TENANT" />
+  <field key="group.description" type="TEXT" source="access_subject_group.description，用户组用途说明；管理域为TENANT" />
+  <field key="group.organizationId" type="UUID" source="access_subject_group.organization_id，可选关联的本租户组织单元 UUID；管理域为TENANT" />
+  <field key="group.enabled" type="BOOLEAN" source="access_subject_group.enabled，是否启用参与权限继承；管理域为TENANT" />
+  <field key="group.version" type="LONG" source="access_subject_group.version，乐观锁版本号；管理域为TENANT" />
+  <field key="group.createdBy" type="UUID" source="access_subject_group.created_by，创建账号 UUID；管理域为TENANT" />
+  <field key="group.createdAt" type="TIMESTAMP" source="access_subject_group.created_at，创建时间 UTC；管理域为TENANT" />
+  <field key="group.updatedBy" type="UUID" source="access_subject_group.updated_by，最后修改账号 UUID；管理域为TENANT" />
+  <field key="group.updatedAt" type="TIMESTAMP" source="access_subject_group.updated_at，最后修改时间 UTC；管理域为TENANT" />
+  <field key="group.memberCount" type="LONG" source="由 SubjectGroupManagement 实时统计的有效成员数量" />
+  <field key="group.roleCount" type="LONG" source="由 SubjectGroupManagement 实时统计的绑定角色数量" />
+  <field key="member.id" type="LONG" source="access_subject_group_member.id，成员关联主键；管理域为TENANT" />
+  <field key="member.tenantId" type="UUID" source="access_subject_group_member.tenant_id，所属可信租户 UUID；管理域为TENANT" />
+  <field key="member.groupId" type="UUID" source="access_subject_group_member.group_id，所属用户组 UUID；管理域为TENANT" />
+  <field key="member.memberId" type="UUID" source="access_subject_group_member.member_id，组内租户成员 UUID；管理域为TENANT" />
+  <field key="member.createdBy" type="UUID" source="access_subject_group_member.created_by，创建账号 UUID；管理域为TENANT" />
+  <field key="member.createdAt" type="TIMESTAMP" source="access_subject_group_member.created_at，创建时间 UTC；管理域为TENANT" />
+  <field key="member.updatedBy" type="UUID" source="access_subject_group_member.updated_by，修改账号 UUID；管理域为TENANT" />
+  <field key="member.updatedAt" type="TIMESTAMP" source="access_subject_group_member.updated_at，修改时间 UTC；管理域为TENANT" />
+  <field key="roleBinding.id" type="LONG" source="access_subject_group_role.id，角色关联主键；管理域为TENANT" />
+  <field key="roleBinding.tenantId" type="UUID" source="access_subject_group_role.tenant_id，所属可信租户 UUID；管理域为TENANT" />
+  <field key="roleBinding.groupId" type="UUID" source="access_subject_group_role.group_id，所属用户组 UUID；管理域为TENANT" />
+  <field key="roleBinding.roleId" type="UUID" source="access_subject_group_role.role_id，授予的角色 UUID；管理域为TENANT" />
+  <field key="roleBinding.createdBy" type="UUID" source="access_subject_group_role.created_by，创建账号 UUID；管理域为TENANT" />
+  <field key="roleBinding.createdAt" type="TIMESTAMP" source="access_subject_group_role.created_at，创建时间 UTC；管理域为TENANT" />
+  <field key="roleBinding.updatedBy" type="UUID" source="access_subject_group_role.updated_by，修改账号 UUID；管理域为TENANT" />
+  <field key="roleBinding.updatedAt" type="TIMESTAMP" source="access_subject_group_role.updated_at，修改时间 UTC；管理域为TENANT" />
+  <field key="page.total" type="LONG" source="SubjectGroupManagement.GroupPage.total" />
+  <field key="page.page" type="INTEGER" source="SubjectGroupManagement.GroupPage.page" />
+  <field key="page.pageSize" type="INTEGER" source="SubjectGroupManagement.GroupPage.pageSize" />
+  <field key="detail.memberIds" type="UUID_LIST" source="SubjectGroupManagement.GroupDetail.memberIds" />
+  <field key="detail.roleIds" type="UUID_LIST" source="SubjectGroupManagement.GroupDetail.roleIds" />
+  <field key="input.reason" type="TEXT" source="SubjectGroupController 变更审计原因" />
+  <field key="input.ids" type="UUID_LIST" source="SubjectGroupController.ReplaceIdsInput.ids" />
+
+  <view name="createInput">
+    <bind path="code" field="group.code" />
+    <bind path="name" field="group.name" />
+    <bind path="description" field="group.description" />
+    <bind path="organizationId" field="group.organizationId" />
+  </view>
+  <view name="updateInput">
+    <bind path="name" field="group.name" />
+    <bind path="description" field="group.description" />
+    <bind path="organizationId" field="group.organizationId" />
+    <bind path="version" field="group.version" />
+  </view>
+  <view name="statusInput">
+    <bind path="enabled" field="group.enabled" />
+    <bind path="version" field="group.version" />
+    <bind path="reason" field="input.reason" />
+  </view>
+  <view name="deleteInput">
+    <bind path="version" field="group.version" />
+    <bind path="reason" field="input.reason" />
+  </view>
+  <view name="replaceIdsInput">
+    <bind path="ids" field="input.ids" />
+    <bind path="version" field="group.version" />
+    <bind path="reason" field="input.reason" />
+  </view>
+  <view name="groupOutput">
+    <bind path="id" field="group.id" />
+    <bind path="code" field="group.code" />
+    <bind path="name" field="group.name" />
+    <bind path="description" field="group.description" />
+    <bind path="organizationId" field="group.organizationId" />
+    <bind path="enabled" field="group.enabled" />
+    <bind path="version" field="group.version" />
+    <bind path="memberCount" field="group.memberCount" />
+    <bind path="roleCount" field="group.roleCount" />
+    <bind path="updatedAt" field="group.updatedAt" />
+  </view>
+  <view name="pageOutput">
+    <bind path="items.id" field="group.id" />
+    <bind path="items.code" field="group.code" />
+    <bind path="items.name" field="group.name" />
+    <bind path="items.description" field="group.description" />
+    <bind path="items.organizationId" field="group.organizationId" />
+    <bind path="items.enabled" field="group.enabled" />
+    <bind path="items.version" field="group.version" />
+    <bind path="items.memberCount" field="group.memberCount" />
+    <bind path="items.roleCount" field="group.roleCount" />
+    <bind path="items.updatedAt" field="group.updatedAt" />
+    <bind path="total" field="page.total" />
+    <bind path="page" field="page.page" />
+    <bind path="pageSize" field="page.pageSize" />
+  </view>
+  <view name="detailOutput">
+    <bind path="group.id" field="group.id" />
+    <bind path="group.code" field="group.code" />
+    <bind path="group.name" field="group.name" />
+    <bind path="group.description" field="group.description" />
+    <bind path="group.organizationId" field="group.organizationId" />
+    <bind path="group.enabled" field="group.enabled" />
+    <bind path="group.version" field="group.version" />
+    <bind path="group.memberCount" field="group.memberCount" />
+    <bind path="group.roleCount" field="group.roleCount" />
+    <bind path="group.updatedAt" field="group.updatedAt" />
+    <bind path="memberIds" field="detail.memberIds" />
+    <bind path="roleIds" field="detail.roleIds" />
+  </view>
+
+  <route operation="list" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#list" output="pageOutput" />
+  <route operation="read" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#detail" output="detailOutput" />
+  <route operation="create" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#create" input="createInput" output="groupOutput" />
+  <route operation="update" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#update" input="updateInput" output="groupOutput" />
+  <route operation="setStatus" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#setStatus" input="statusInput" output="groupOutput" />
+  <route operation="delete" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#delete" input="deleteInput" />
+  <route operation="replaceMembers" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#replaceMembers" input="replaceIdsInput" output="detailOutput" />
+  <route operation="replaceRoles" handler="com.appnexus.platform.managementapi.administration.SubjectGroupController#replaceRoles" input="replaceIdsInput" output="detailOutput" />
+</object>

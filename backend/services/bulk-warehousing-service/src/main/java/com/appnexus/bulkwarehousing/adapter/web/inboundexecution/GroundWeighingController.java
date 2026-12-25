@@ -35,7 +35,7 @@ public final class GroundWeighingController {
 
     /** @param request 可信会话 @param input 毛重命令 @return 已提交版本 */
     @PostMapping("/api/bulk-inbound-metering-orders:record-gross")
-    @OperationBinding(id="BulkInboundMeteringOrder.record_gross",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.record_gross",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<GroundWeighingUseCase.GroundWeighingResult> recordGroundGross(HttpServletRequest request,
             @RequestBody RecordGroundGrossRequest input) {
         return response(weighing.gross(context(request),new GroundWeighingUseCase.Gross(input.taskId(),
@@ -44,7 +44,7 @@ public final class GroundWeighingController {
 
     /** @param request 可信会话 @param id 作业 UUID @param input 监卸及版本 @return 已提交版本 */
     @PostMapping("/api/bulk-inbound-tasks/{id}:confirm-unloading")
-    @OperationBinding(id="BulkInboundTask.confirm_unloading",reference=true)
+    @OperationBinding(id="BulkInboundTask.confirm_unloading",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<GroundWeighingUseCase.GroundWeighingResult> confirmGroundUnloading(HttpServletRequest request,
             @PathVariable UUID id,@RequestBody ConfirmGroundUnloadingRequest input) {
         return response(weighing.unload(context(request),new GroundWeighingUseCase.Unload(id,
@@ -53,7 +53,7 @@ public final class GroundWeighingController {
 
     /** @param request 可信会话 @param input 皮重命令 @return 差重或退车事实 */
     @PostMapping("/api/bulk-inbound-metering-orders:record-tare")
-    @OperationBinding(id="BulkInboundMeteringOrder.record_tare",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.record_tare",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<GroundWeighingUseCase.GroundWeighingResult> recordGroundTare(HttpServletRequest request,
             @RequestBody RecordGroundTareRequest input) {
         return response(weighing.tare(context(request),new GroundWeighingUseCase.Tare(input.taskId(),

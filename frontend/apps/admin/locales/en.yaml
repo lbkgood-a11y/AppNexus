@@ -1093,6 +1093,7 @@ authorizationCenter:
       CURRENT_PERSON: Current person
       CURRENT_ORGANIZATION: Current organization
       CURRENT_ORGANIZATION_SUBTREE: Current organization and descendants
+      CURRENT_WAREHOUSE: Warehouses of current organization
     recordSearch: Search accessible records by name or code
     more: Load next page
     searchFailed: Could not read record options. Check business read access and retry.
@@ -1160,10 +1161,27 @@ authorizationCenter:
   applyTemplate: Apply template
   templateSaved: Policy template saved
   templateHint: Templates capture saved functions, data scopes and field
-    restrictions. Save or discard current changes and enter a reason below
-    before applying.
+    restrictions. Save or discard unsaved changes before saving or applying.
+  templateDirtyNotice: Unsaved changes exist for this role. Save or discard your draft before saving or applying templates.
   templateWarning: Applying replaces this role's functions, data scopes and field
     restrictions and affects related grants. Continue?
+  expandAllMenus: Expand all
+  collapseAllMenus: Collapse all
+  reasonPresetsLabel: Quick reasons:
+  reasonPresets:
+    onboarding: Initial onboarding / role setup
+    roleAdjustment: Job responsibility adjustment
+    revocation: Role transfer / offboarding revocation
+    routineAudit: Routine permission review
+  batchAddSelected: Add selected ({count})
+  batchRemoveSelected: Remove selected ({count})
+  batchAddConfirm: Add {count} selected users to role "{role}" while retaining their existing roles. Enter a reason.
+  batchRemoveConfirm: Remove {count} selected users from role "{role}" and revoke permissions contributed by this role. Other roles remain unchanged. Enter a reason.
+  batchPartialResult: Updated {succeeded} users; {failed} failed due to concurrency or status changes. The list has been refreshed.
+  groupsSelectAllMembers: Select all candidates (max 500)
+  groupsClearMembers: Clear members
+  groupsMemberCounter: '{count} / 500 selected'
+  groupsNoBindingChange: No changes to members or roles
   menuFunctions: Menus and functions
   resourceView: By resource
   functionView: Permission view
@@ -1205,6 +1223,26 @@ authorizationCenter:
   fieldPreviewReadOnly: Visible, write blocked
   inspectEffective: Effective diagnostics
   customScopeBadge: Custom
+  subjectGroups: Subject groups
+  groups:
+    hint: Batch assign roles to tenant members by user group or department. Enabled groups grant functions, row scopes, and field restrictions in real time.
+    create: New group
+    edit: Edit group
+    code: Group code
+    name: Group name
+    description: Description
+    organization: Linked organization (optional)
+    search: Search group code or name
+    summary: Assignment summary
+    counts: '{members} members · {roles} roles'
+    configureBindings: Members & roles
+    members: Group members
+    roles: Assigned roles
+    enable: Enable
+    disable: Disable
+    enableConfirm: Enable group "{name}" so members inherit all assigned roles immediately. Enter a reason.
+    disableConfirm: Disable group "{name}" to immediately revoke roles granted via this group. Enter a reason.
+    deleteConfirm: Delete group "{name}" and unlink all members and roles. Enter a reason.
   diffSummary:
     title: Change summary
     permissions: 'Functions: +{added} added, -{removed} removed'
@@ -2909,6 +2947,18 @@ operationDiagnostics:
   menuHidden: Menu hidden
   title: User operation permission diagnostics
   search: Find operation, name or permission
+  filterAll: All ({count})
+  filterGranted: Granted ({count})
+  filterObjectCheck: Object check ({count})
+  filterDenied: Denied ({count})
+  effectiveSearch: Find permission code or source role
+  effectiveAll: All ({count})
+  effectiveActive: Effective ({count})
+  effectiveInactive: Inactive ({count})
+  pageAccessSection: Page & menu access
+  dataScopeSection: Data scope & field protection
+  permissionSourceSection: Permission sources
+  policyLabel: Policy
   limits: Checks functional grant sources only. Runtime identity and navigation gates are checked; object/business state is not checked. This is not execution authorization.
   FUNCTION_GRANTED: Functional permissions granted
   NOT_GRANTED: Functional permissions missing

@@ -18,8 +18,10 @@ import {incompleteDataPolicy,objectDefaultPolicy,persistedScope,scopeChoices,sho
 const scopeDraft=ref<Record<string,"RULES"|"RECORDS">>({});
 import {applyFieldPolicyBatch} from "./fieldPolicyDraft";
 import {diffRoleAuthorization,sampleFieldMask,type RoleAuthorizationSnapshot} from "./authorizationDiff";
+import {REASON_PRESET_KEYS} from "./authorizationUx";
 import RoleUsers from "./RoleUsers.vue";
 import SubjectAuthorization from "./SubjectAuthorization.vue";
+import SubjectGroupManager from "./SubjectGroupManager.vue";
 import PolicyTemplateActions from "./PolicyTemplateActions.vue";
 import type { AuthorizationSubject,SubjectAuthorizationApi,FieldDescriptor,FieldPolicy } from "./index";
 import type {AuthorizationCenterApi,AuthorizationAssignment,DataPolicy,ObjectScope,PermissionItem,RoleItem,RoleManagementApi,ScopeSupport,AuthorizationOption} from "./index";
@@ -60,7 +62,22 @@ function selectFields(enabled:boolean){const visible=visibleFields.value.map(fie
 watch([fieldResource,fieldKind,fieldQuery],()=>{fieldSelection.value=[];});
 
 const isRoleTab=computed(()=>["permissions","data","security"].includes(activeTab.value));
-watch(activeTab,value=>{if(isRoleTab.value)editorTab.value=value==="permissions"?"functions":value;});
+/** 切入租户全局「用户组授权」页签时自动收起左侧角色栏，避免与当前选中角色产生隶属误解；切回角色相关页签恢复原折叠状态。 */
+let savedTreeCollapsed=false;
+watch(activeTab,(value,previous)=>{
+ if(isRoleTab.value)editorTab.value=value==="permissions"?"functions":value;
+ if(value==="subjectGroups"&&previous!=="subjectGroups"){
+  savedTreeCollapsed=treeCollapsed.value;
+  treeCollapsed.value=true;
+ }else if(previous==="subjectGroups"&&value!=="subjectGroups"){
+  treeCollapsed.value=savedTreeCollapsed;
+ }
+});
+const templatesVisible=ref(false);
+const menuExpandSignal=ref<{mode:"expand"|"collapse";version:number}>({mode:"expand",version:0});
+function toggleAllMenuBranches(mode:"expand"|"collapse"){
+ menuExpandSignal.value={mode,version:menuExpandSignal.value.version+1};
+}
 /** 展示模式只提供服务端目录已声明的强制限制，清空代表移除限制而非授予原文权。 */
 function setField(item:FieldDescriptor,mode:FieldPolicy["mode"]|"NONE"){fieldPolicies.value=fieldPolicies.value.filter(value=>value.resource!==item.resource||value.field!==item.field);if(mode!=="NONE")fieldPolicies.value.push({resource:item.resource,field:item.field,mode});}
 let requestVersion=0;
@@ -71,9 +88,10 @@ async function updateSubjectsVisible(value:boolean){if(value||await subjectEdito
 /** 从角色成员或成员数据权限页签就地直达该用户的生效权限与操作诊断。 */
 function inspectSubjectDiagnostics(target:AuthorizationSubject){inspectedSubject.value=target;subjectsVisible.value=true;}
 const roleUsersEditor=ref<{canLeave:()=>Promise<boolean>}>();
+const subjectGroupsEditor=ref<{canLeave:()=>Promise<boolean>}>();
 const subjectEditor=ref<{canLeave:()=>Promise<boolean>}>(),memberEditor=ref<{canLeave:()=>Promise<boolean>}>();
 /** 应用路由与页签共享离开校验；保存过程中禁止卸载，所有已挂载草稿均须确认。 */
-async function canLeave(){return !saving.value&&(await roleUsersEditor.value?.canLeave()??true)&&await confirmDiscard()&&(await subjectEditor.value?.canLeave()??true)&&(await memberEditor.value?.canLeave()??true);}
+async function canLeave(){return !saving.value&&(await roleUsersEditor.value?.canLeave()??true)&&(await subjectGroupsEditor.value?.canLeave()??true)&&await confirmDiscard()&&(await subjectEditor.value?.canLeave()??true)&&(await memberEditor.value?.canLeave()??true);}
 defineExpose({canLeave});
 const {t,locale,te}=useI18n();
 /** 已知资源显示业务名称，未知资源保留稳定标识，不猜测领域含义。 */
@@ -190,8 +208,9 @@ async function loadAssignment(){if(!roleId.value)return;const request=++requestV
 /** 读取完整角色目录，避免超过每页 100 条后无法找到目标角色。 */
 async function loadRoles(){const result:RoleItem[]=[];for(let page=1;;page++){const value=await props.roleApi.list({query:"",status:"ENABLED",page,pageSize:100});result.push(...value.items);if(result.length>=value.total)return result;if(!value.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}}
 async function load(){if(saving.value||!(await roleUsersEditor.value?.canLeave()??true)||!(await confirmDiscard()))return;loading.value=true;ready.value=false;error.value="";try{if(props.memberDataOnly){roles.value=await loadRoles();roleId.value=roles.value.some(role=>role.id===roleId.value)?roleId.value:(roles.value[0]?.id??"");return;}const [catalog,items,support,orgs,fields,navigation,declared,values]=await Promise.all([loadRoles(),props.api.permissions(),props.api.metadata(),props.api.organizationOptions?.()??Promise.resolve([]),props.api.fields(),props.api.menus(),props.api.declarations?.()??Promise.resolve([]),props.api.conditionOptions?.()??Promise.resolve({})]);declarations.value=declared;conditionOptions.value=values;
-if(declared.some(d=>d.dimensions?.length)){const all:import("./index").AuthorizationOption[]=[];for(let page=1;;page++){const batch=await props.subjectApi.subjects(page,"");all.push(...batch.items);if(all.length>=batch.total)break;if(!batch.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}grantMembers.value=all;}
+if(declared.some(d=>d.dimensions?.length)||props.api.groups){const all:import("./index").AuthorizationOption[]=[];for(let page=1;;page++){const batch=await props.subjectApi.subjects(page,"");all.push(...batch.items);if(all.length>=batch.total)break;if(!batch.items.length)throw new Error(t("authorizationCenter.roleListChanged"));}grantMembers.value=all;}
 menus.value=navigation;fieldCatalog.value=fields;roles.value=catalog;permissions.value=items;metadata.value=support;organizations.value=orgs;roleId.value=catalog.some(item=>item.id===roleId.value)?roleId.value:(catalog[0]?.id??"");if(roleId.value)await loadAssignment();else{baseline.value=null;fieldSelection.value=[];fieldPolicies.value=[];selected.value=[];policies.value={};objectScopes.value={};reason.value="";}}catch(cause){await setErrorFeedback(error, props.errorText(cause));}finally{loading.value=false;}}
+const liveDiff=computed(()=>changed.value&&baselineSnapshot.value?diffRoleAuthorization(baselineSnapshot.value,currentSnapshotData()):null);
 const invalid=computed(()=>!ready.value||loading.value||!changed.value||incompleteCount.value>0||!reason.value.trim());
 /** 完整授权覆盖写影响全部角色成员；保存前展示精确变更 Diff 与影响成员数，失败后要求重读版本。 */
 async function save(){if(!roleId.value||invalid.value||saving.value)return;saving.value=true;error.value="";try{const diff=baselineSnapshot.value?diffRoleAuthorization(baselineSnapshot.value,currentSnapshotData()):null;const message=diff?h("div",{class:"save-diff-confirm"},[h("p",t("authorizationCenter.roleReplaceWarning",{name:selectedRole.value?.name,count:inheritingMemberCount.value})),h("p",{style:"font-weight:600;margin:8px 0 4px"},t("authorizationCenter.diffSummary.title")),h("ul",{style:"margin:0;padding-left:18px"},[h("li",t("authorizationCenter.diffSummary.permissions",{added:diff.addedPermissions,removed:diff.removedPermissions})),h("li",t("authorizationCenter.diffSummary.dataScopes",{policies:diff.changedDataPolicies,defaults:diff.changedObjectScopes})),h("li",t("authorizationCenter.diffSummary.fieldPolicies",{added:diff.addedFieldPolicies,changed:diff.changedFieldPolicies,removed:diff.removedFieldPolicies}))])]):t("authorizationCenter.roleReplaceWarning",{name:selectedRole.value?.name,count:inheritingMemberCount.value});await ElMessageBox.confirm(message,t("authorizationCenter.summary"),{confirmButtonText:t("organization.save"),cancelButtonText:t("organization.cancel"),type:"warning"});}catch{saving.value=false;return;}try{const value=await props.api.replace(roleId.value,{ids:[...selected.value],dataPolicies:Object.values(policies.value),objectScopes:objectScopes.value,fieldPolicies:fieldPolicies.value,dataAccessVersion:dataAccessVersion.value,version:version.value,reason:reason.value.trim()});inheritingMemberCount.value=value.inheritingMemberCount??0;dataAccessVersion.value=value.dataAccessVersion;selected.value=[...value.permissionIds];applyAssignment(value);version.value=value.roleVersion;fieldPolicies.value=[...(value.fieldPolicies??[])];baseline.value=snapshot();baselineSnapshot.value=currentSnapshotData();reason.value="";ElMessage.success(t("authorizationCenter.saved"));}catch(cause){await setErrorFeedback(error, props.errorText(cause));ready.value=false;}finally{saving.value=false;}}
@@ -218,7 +237,10 @@ onMounted(load);
             <div class="role-list-scroll">
             <el-tree :data="visibleRoles" node-key="id" :props="{label:'name'}" :current-node-key="roleId" :highlight-current="false" :expand-on-click-node="false" :aria-label="t('authorizationCenter.roles')">
               <template #default="{data}">
-                <el-button text class="role-node" :class="{'is-selected':data.id===roleId}" :disabled="saving || loading" :aria-pressed="data.id===roleId" :title="data.name" @click.stop="selectRole(data.id)"><span>{{ data.name }}</span></el-button>
+                <el-button text class="role-node" :class="{'is-selected':data.id===roleId}" :disabled="saving || loading" :aria-pressed="data.id===roleId" :title="data.name + ' (' + data.code + ')'" @click.stop="selectRole(data.id)">
+                  <div class="role-node-title"><span>{{ data.name }}</span><el-tag v-if="data.roleType==='SYSTEM'" size="small" type="info" effect="plain">{{ t('roleManagement.types.SYSTEM') }}</el-tag></div>
+                  <span class="role-node-code">{{ data.code }}</span>
+                </el-button>
               </template>
             </el-tree>
             <el-empty v-if="!filteredRoles.length" :image-size="56" :description="t(roleQuery ? 'authorizationCenter.noMatchingRoles' : 'authorizationCenter.noRoles')" />
@@ -227,24 +249,32 @@ onMounted(load);
           </div>
         </template>
         <template #table>
-          <div class="authorization-content" :class="{'is-role-users':activeTab==='roleUsers','is-role-editor':isRoleTab||activeTab==='memberData','is-field-editor':activeTab==='security'}">
+          <div class="authorization-content" :class="{'is-role-users':activeTab==='roleUsers'||activeTab==='subjectGroups','is-role-editor':isRoleTab||activeTab==='memberData','is-field-editor':activeTab==='security'}">
       <el-tabs v-if="!memberDataOnly" v-model="activeTab">
         <el-tab-pane :label="t('authorizationCenter.permissions')" name="permissions" />
         <el-tab-pane v-if="metadata.length" :label="t('authorizationCenter.roleDefaultData')" name="data" />
         <el-tab-pane :label="t('authorizationCenter.fieldSecurity')" name="security" />
         <el-tab-pane v-if="subjectApi.grants" :label="t('authorizationCenter.memberData')" name="memberData" />
         <el-tab-pane :label="t('authorizationCenter.roleUsers')" name="roleUsers" />
+        <el-tab-pane v-if="api.groups" :label="t('authorizationCenter.subjectGroups')" name="subjectGroups" />
       </el-tabs>
       <el-alert v-if="isRoleTab && invalidPermissions.length" type="warning" :closable="false" :title="t('invalidPermissionCleanup.title')">
         <ul><li v-for="item in invalidPermissions" :key="item.id">{{ item.name }}（{{ item.code }}）：{{ t('invalidPermissionCleanup.reason') }}</li></ul>
         <el-button :disabled="!ready || saving" @click="removeInvalidPermissions">{{ t('invalidPermissionCleanup.remove') }}</el-button>
       </el-alert>
       <RoleUsers v-if="!memberDataOnly" v-show="activeTab==='roleUsers'" ref="roleUsersEditor" :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='roleUsers'" :api="subjectApi" :error-text="errorText" @inspect-subject="inspectSubjectDiagnostics" />
+      <SubjectGroupManager v-if="!memberDataOnly && api.groups" v-show="activeTab==='subjectGroups'" ref="subjectGroupsEditor" :api="api.groups" :active="activeTab==='subjectGroups'" :organizations="organizations" :members="grantMembers" :roles="roles" :error-text="errorText" />
 
       <MemberGrantEditor :role-id="roleId" :role-name="selectedRole?.name??''" :active="activeTab==='memberData'" ref="memberEditor" v-if="subjectApi.grants" v-show="activeTab === 'memberData'" :api="subjectApi" :role-api="roleApi" :authorization-api="api" :error-text="errorText" @inspect-subject="inspectSubjectDiagnostics" />
       <div v-if="!memberDataOnly" v-show="isRoleTab" v-loading="loading" class="authorization-grid">
         <section class="authorization-pane permission-pane">
-          <div class="editor-heading"><h2>{{ t(activeTab==='permissions'?'authorizationCenter.permissions':activeTab==='data'?'authorizationCenter.roleDefaultData':'authorizationCenter.fieldSecurity') }}<InfoHint v-if="editorTab==='security'" :content="t('authorizationCenter.fieldSecurityHint')" /><InfoHint v-if="editorTab === 'data'" :content="t('authorizationCenter.dataPolicyHint')" /><InfoHint v-if="editorTab==='functions'" :content="t('authorizationCenter.menuFunctionHint')" /></h2><el-tag class="app-status-tag" v-if="changed" type="warning">{{t('authorizationCenter.unsavedChanges')}}</el-tag></div>
+          <div class="editor-heading">
+            <h2>{{ t(activeTab==='permissions'?'authorizationCenter.permissions':activeTab==='data'?'authorizationCenter.roleDefaultData':'authorizationCenter.fieldSecurity') }}<InfoHint v-if="editorTab==='security'" :content="t('authorizationCenter.fieldSecurityHint')" /><InfoHint v-if="editorTab === 'data'" :content="t('authorizationCenter.dataPolicyHint')" /><InfoHint v-if="editorTab==='functions'" :content="t('authorizationCenter.menuFunctionHint')" /></h2>
+            <div class="editor-heading-actions">
+              <el-tag class="app-status-tag" v-if="changed" type="warning">{{t('authorizationCenter.unsavedChanges')}}</el-tag>
+              <el-button v-if="props.api.templates && roleId" size="small" :disabled="loading || saving || !ready" @click="templatesVisible = true">{{ t('authorizationCenter.templates') }}</el-button>
+            </div>
+          </div>
           <template v-if="editorTab === 'security'">
             
             <el-empty v-if="!fieldCatalog.length" :description="t('authorizationCenter.noFieldCatalog')" />
@@ -276,8 +306,14 @@ onMounted(load);
             <el-checkbox v-model="onlySelected">{{ t('authorizationCenter.onlySelected') }}</el-checkbox>
           </el-form>
           
-          <el-radio-group v-if="editorTab==='functions'" v-model="functionView" class="function-view" :aria-label="t('authorizationCenter.functionView')"><el-radio-button value="menus">{{t('authorizationCenter.menuFunctions')}}</el-radio-button><el-radio-button value="resources">{{t('authorizationCenter.resourceView')}}</el-radio-button></el-radio-group>
-          <template v-if="editorTab==='functions'&&functionView==='menus'"><!-- 授权说明收束为可聚焦的提示入口，不占用整行说明区域。 --><MenuPermissionBranch v-for="node in menuTree" :key="node.id" :node="node" :selected="selected" :disabled="!ready||saving" @toggle="toggleMenu" /></template>
+          <div v-if="editorTab==='functions'" class="function-toolbar">
+            <el-radio-group v-model="functionView" class="function-view" :aria-label="t('authorizationCenter.functionView')"><el-radio-button value="menus">{{t('authorizationCenter.menuFunctions')}}</el-radio-button><el-radio-button value="resources">{{t('authorizationCenter.resourceView')}}</el-radio-button></el-radio-group>
+            <div v-if="functionView==='menus'&&menuTree.length" class="menu-expand-actions">
+              <el-button link type="primary" size="small" @click="toggleAllMenuBranches('expand')">{{ t('authorizationCenter.expandAllMenus') }}</el-button>
+              <el-button link type="primary" size="small" @click="toggleAllMenuBranches('collapse')">{{ t('authorizationCenter.collapseAllMenus') }}</el-button>
+            </div>
+          </div>
+          <template v-if="editorTab==='functions'&&functionView==='menus'"><!-- 授权说明收束为可聚焦的提示入口，不占用整行说明区域。 --><MenuPermissionBranch v-for="node in menuTree" :key="node.id" :node="node" :selected="selected" :disabled="!ready||saving" :expand-signal="menuExpandSignal" @toggle="toggleMenu" /></template>
           <el-empty v-if="!grouped.length" :description="t(permissions.length ? 'authorizationCenter.noMatchingPermissions' : 'authorizationCenter.noPermissions')" />
           <div v-for="[resource,items] in (editorTab==='functions'&&functionView==='menus'?[]:grouped)" :key="resource" class="permission-group">
             <template v-if="editorTab === 'functions' || items.some(item => selected.includes(item.id) && supports(item.id).length)">
@@ -316,15 +352,26 @@ onMounted(load);
           </template>
         </section>
         <section class="authorization-pane summary-pane">
-          <div class="save-summary"><h2>{{ t('authorizationCenter.summary') }}</h2><span>{{ selectedRole?.name || '—' }}</span><el-tag effect="plain">{{ t('authorizationCenter.selectedCount') }} · {{ selected.length }}</el-tag></div>
-          <div class="summary-actions">
-          <PolicyTemplateActions :api="props.api" :role-id="roleId" :version="version" :busy="saving || loading || !ready" :dirty="changed" :reason="reason" :error-text="props.errorText" @applied="loadAssignment" />
+          <div class="save-bar-top">
+            <div class="save-summary">
+              <h2>{{ t('authorizationCenter.summary') }}</h2>
+              <span>{{ selectedRole?.name || '—' }}</span>
+              <el-tag size="small" effect="plain">{{ t('authorizationCenter.selectedCount') }} · {{ selected.length }}</el-tag>
+              <el-tag v-if="liveDiff && (liveDiff.addedPermissions || liveDiff.removedPermissions)" size="small" type="warning" effect="plain">
+                +{{ liveDiff.addedPermissions }} / -{{ liveDiff.removedPermissions }}
+              </el-tag>
+              <el-button v-if="incompleteCount" link type="warning" @click="activeTab='data';query='';onlySelected=true">{{ t('authorizationCenter.pendingScopes', { count: incompleteCount }) }}</el-button>
+            </div>
             <el-button v-operation="'@role:grant'" class="save-button" type="primary" @click="save" :loading="saving" :disabled="invalid">{{ t('organization.save') }}</el-button>
           </div>
-          <el-button v-if="incompleteCount" link type="warning" @click="activeTab='data';query='';onlySelected=true">{{ t('authorizationCenter.pendingScopes', { count: incompleteCount }) }}</el-button>
           <el-form class="business-border-label-form save-form" label-position="top" @submit.prevent="save">
-            <el-form-item :label="t('authorizationCenter.reason')" required><el-input v-model="reason" type="textarea" :rows="2" :maxlength="500" show-word-limit :disabled="!ready || saving" /></el-form-item>
-            <el-alert v-if="incompleteCount" type="warning" :title="t('authorizationCenter.incomplete')" :closable="false" show-icon />
+            <el-form-item :label="t('authorizationCenter.reason')" required>
+              <el-input v-model="reason" :maxlength="500" clearable show-word-limit :disabled="!ready || saving" />
+            </el-form-item>
+            <div class="reason-presets">
+              <span class="reason-presets-label">{{ t('authorizationCenter.reasonPresetsLabel') }}</span>
+              <el-button v-for="preset in REASON_PRESET_KEYS" :key="preset" size="small" plain :disabled="!ready || saving" @click="reason = t('authorizationCenter.reasonPresets.' + preset)">{{ t('authorizationCenter.reasonPresets.' + preset) }}</el-button>
+            </div>
           </el-form>
         </section>
       </div>
@@ -335,6 +382,9 @@ onMounted(load);
   </BusinessWorkspace>
   <ManagedDialog :model-value="subjectsVisible" :title="t('authorizationCenter.subjectRoles')" width="min(1400px, calc(100vw - 32px))" height="min(760px, calc(100vh - 80px))" :close-on-click-modal="false" :close-on-press-escape="false" @update:model-value="updateSubjectsVisible">
     <SubjectAuthorization v-if="subjectsVisible" ref="subjectEditor" :api="subjectApi" :role-api="roleApi" :initial-subject="inspectedSubject" :error-text="errorText" />
+  </ManagedDialog>
+  <ManagedDialog v-if="props.api.templates" v-model="templatesVisible" :title="t('authorizationCenter.templates') + (selectedRole ? ' · ' + selectedRole.name : '')" width="min(560px, calc(100vw - 32px))" :close-on-click-modal="false">
+    <PolicyTemplateActions v-if="templatesVisible" :api="props.api" :role-id="roleId" :version="version" :busy="saving || loading || !ready" :dirty="changed" :reason="reason" :error-text="props.errorText" @applied="() => { templatesVisible = false; void loadAssignment(); }" />
   </ManagedDialog>
 </template>
 <style scoped>
@@ -362,14 +412,20 @@ onMounted(load);
 .role-browser>.el-input{flex:none}
 .role-list-scroll{flex:1;min-height:0;overflow:auto}
 .role-pagination{margin-top:auto;overflow-x:auto;flex-shrink:0;padding-top:8px;border-top:1px solid var(--el-border-color-lighter)}
-.role-node{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;height:auto;min-height:48px;padding:6px 8px;margin:0;overflow:hidden}
-.role-node span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role-node{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;height:auto;min-height:52px;padding:6px 8px;margin:0;overflow:hidden}
+.role-node-title{display:flex;align-items:center;gap:6px;width:100%;min-width:0}
+.role-node-title>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.role-node-code{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-family:monospace;color:var(--el-text-color-secondary);margin-top:2px}
 .role-node.is-selected{background:var(--el-color-primary-light-9);color:var(--el-color-primary);box-shadow:inset 2px 0 var(--el-color-primary)}
-.role-browser :deep(.el-tree-node__content){height:auto;min-height:48px}
+.role-node.is-selected .role-node-code{color:var(--el-color-primary)}
+.role-browser :deep(.el-tree-node__content){height:auto;min-height:52px}
 .role-browser :deep(.el-tree-node__expand-icon.is-leaf){display:none}
-.role-node :deep(.el-button__text){display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}
+.role-node :deep(.el-button__text){display:flex;flex-direction:column;align-items:flex-start;min-width:0;width:100%;max-width:100%}
 /* 查询、视图切换和首个分组之间采用 4px 紧凑间距，不影响数据范围及字段表单。 */
-.function-view{margin-bottom:4px}
+.function-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.function-view{margin-bottom:0}
+.menu-expand-actions{display:flex;align-items:center;gap:4px}
+.editor-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .authorization-grid{display:flex;flex-direction:column;min-width:0}
 .authorization-pane{min-width:0;padding:var(--app-content-padding,12px);background:var(--el-bg-color)}
 .authorization-pane+.authorization-pane{border-top:1px solid var(--el-border-color-lighter)}
@@ -401,14 +457,16 @@ h2{font-size:var(--el-font-size-medium);margin:0;font-weight:600}
 .field-filter{display:flex;flex-wrap:wrap;gap:12px;padding:8px;background:var(--el-fill-color-lighter);margin:8px 0;border-radius:var(--el-border-radius-base)}
 .field-filter .el-form-item{min-width:160px;flex:1;margin-bottom:0}
 .field-bulk-mode{width:150px}
-/* 紧凑布局保留模板操作、变更原因及保存校验。 */
-.summary-pane{display:flex;flex-direction:column;gap:8px}
+/* 底部保存条紧凑排布：保留实时变更摘要、单行审计原因与常用原因预设，释放主编辑视口高度。 */
+.summary-pane{display:flex;flex-direction:column;gap:6px;padding:8px var(--app-content-padding,12px)}
+.save-bar-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .save-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:0}
 .save-summary>span{color:var(--el-text-color-secondary)}
-.save-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:end}
+.save-form{display:flex;flex-direction:column;gap:6px}
 .save-form>.el-form-item{margin-bottom:0}
-.save-form>.el-alert{grid-column:1/-1;grid-row:1}
-.save-button{min-width:120px;align-self:end}
+.reason-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.reason-presets-label{font-size:12px;color:var(--el-text-color-secondary)}
+.save-button{min-width:108px}
 @media(min-width:701px) and (max-width:1100px){.permission-items-functions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1100px){.permission-row{grid-template-columns:minmax(0,1fr) minmax(160px,1fr)}.permission-row>.el-select:last-child{grid-column:2}.permission-row.function-row{grid-template-columns:1fr}}
 /* 手机恢复自然纵向滚动，避免底部摘要挤压字段表体和触控区域。 */

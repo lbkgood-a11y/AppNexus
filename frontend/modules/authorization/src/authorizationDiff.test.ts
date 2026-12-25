@@ -39,24 +39,25 @@ describe("角色授权变更差异与退役规则识别", () => {
     });
   });
 
-  it("识别已退役的组织主体、组织/人员来源维度及历史动态参数并过滤可选维度", () => {
+  it("开放组织主体及全部标准动态参数维度并保持安全白名单", () => {
     const dimensions: DataDimension[] = [
-      { field: "organizationId", nameZh: "归属组织", nameEn: "Organization", valueType: "UUID", operators: ["EQ"], source: "ORGANIZATION", parameters: ["CURRENT_ORGANIZATION"] },
-      { field: "createdBy", nameZh: "创建人", nameEn: "Creator", valueType: "UUID", operators: ["EQ"], source: "ACCOUNT", parameters: ["CURRENT_ACCOUNT", "CURRENT_PERSON"] },
-      { field: "partnerType", nameZh: "客商类型", nameEn: "Partner type", valueType: "TEXT", operators: ["EQ", "IN"], source: "DICTIONARY", dictionary: "partner_type" }
+      { field: "organizationId", nameZh: "归属组织", nameEn: "Organization", valueType: "UUID", operators: ["EQ"], source: "ORGANIZATION", parameters: ["CURRENT_ORGANIZATION", "CURRENT_ORGANIZATION_SUBTREE"] },
+      { field: "createdBy", nameZh: "创建人", nameEn: "Creator", valueType: "UUID", operators: ["EQ"], source: "ACCOUNT", parameters: ["CURRENT_ACCOUNT"] },
+      { field: "warehouseId", nameZh: "仓库", nameEn: "Warehouse", valueType: "UUID", operators: ["EQ", "IN"], source: "WAREHOUSE", parameters: ["CURRENT_WAREHOUSE"] }
     ];
 
     const orgSubjectRule: DataGrantRule = { subjectType: "ORGANIZATION", subjectIds: [], recordIds: [], conditions: [], allRecords: true };
-    const orgConditionRule: DataGrantRule = { subjectType: "ROLE_MEMBERS", subjectIds: [], recordIds: [], conditions: [{ field: "organizationId", operator: "EQ", values: [] }], allRecords: false };
-    const currentAccountRule: DataGrantRule = { subjectType: "ROLE_MEMBERS", subjectIds: [], recordIds: [], conditions: [{ field: "createdBy", operator: "EQ", values: [], parameter: "CURRENT_ACCOUNT" }], allRecords: false };
+    const orgSubtreeRule: DataGrantRule = { subjectType: "ROLE_MEMBERS", subjectIds: [], recordIds: [], conditions: [{ field: "organizationId", operator: "EQ", values: [], parameter: "CURRENT_ORGANIZATION_SUBTREE" }], allRecords: false };
+    const warehouseRule: DataGrantRule = { subjectType: "ROLE_MEMBERS", subjectIds: [], recordIds: [], conditions: [{ field: "warehouseId", operator: "EQ", values: [], parameter: "CURRENT_WAREHOUSE" }], allRecords: false };
 
-    expect(isRetiredRule(orgSubjectRule, dimensions)).toBe(true);
-    expect(isRetiredRule(orgConditionRule, dimensions)).toBe(true);
-    expect(isRetiredRule(currentAccountRule, dimensions)).toBe(false);
+    expect(isRetiredRule(orgSubjectRule, dimensions)).toBe(false);
+    expect(isRetiredRule(orgSubtreeRule, dimensions)).toBe(false);
+    expect(isRetiredRule(warehouseRule, dimensions)).toBe(false);
 
     const active = activeConditionDimensions(dimensions);
-    expect(active.map(d => d.field)).toEqual(["createdBy", "partnerType"]);
-    expect(active[0].parameters).toEqual(["CURRENT_ACCOUNT"]);
+    expect(active.map(d => d.field)).toEqual(["organizationId", "createdBy", "warehouseId"]);
+    expect(active[0].parameters).toEqual(["CURRENT_ORGANIZATION", "CURRENT_ORGANIZATION_SUBTREE"]);
+    expect(active[2].parameters).toEqual(["CURRENT_WAREHOUSE"]);
   });
 
   it("返回与后端一致的字段脱敏样例", () => {

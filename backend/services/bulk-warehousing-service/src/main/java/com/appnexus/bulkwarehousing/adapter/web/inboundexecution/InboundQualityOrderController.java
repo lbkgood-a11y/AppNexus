@@ -48,7 +48,7 @@ public final class InboundQualityOrderController {
      * @return 已登记质检单 UUID 及作业版本
      */
     @PostMapping("/api/bulk-inbound-quality-orders:register-sample")
-    @OperationBinding(id="BulkInboundQualityOrder.register_sample", reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.register_sample", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<RegisterInboundSampleUseCase.Registered> registerSample(HttpServletRequest request,
             @RequestBody RegisterSampleRequest input) {
         if (input.taskVersion() == null) throw new Rejection(400, "INBOUND_SAMPLE_INPUT_INVALID");
@@ -64,7 +64,7 @@ public final class InboundQualityOrderController {
      * @return 同作业模板计算的判定和新版本
      */
     @PostMapping("/api/bulk-inbound-quality-orders/{id}:decide")
-    @OperationBinding(id="BulkInboundQualityOrder.decide_quality", reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.decide_quality", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<DecideInboundQualityUseCase.Decided> decideQuality(HttpServletRequest request,
             @PathVariable UUID id, @RequestBody DecideInboundQualityRequest input) {
         if (input.taskVersion() == null || input.qualityRowVersion() == null) {
@@ -77,7 +77,7 @@ public final class InboundQualityOrderController {
 
     /** @param request 可信认证会话 @param input 关联原作业的外观和质保书 @return 判定及作业版本 */
     @PostMapping("/api/bulk-inbound-quality-orders:inspect-steel")
-    @OperationBinding(id="BulkInboundQualityOrder.inspect_steel",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.inspect_steel",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<InspectInboundSteelUseCase.SteelInspection> inspectSteel(HttpServletRequest request,
             @RequestBody InspectInboundSteelRequest input) {
         if(input.taskVersion()==null || input.certificateVerified()==null || input.appearanceVerified()==null) {

@@ -100,11 +100,18 @@ public final class PartnerDataAccess implements DataAccessDeclaration.Executor, 
      * @param previous 已锁定原记录的原始属性；新建时为空
      */
     public Input prepare(VerifiedTenantContext c,String id,Input input,Map<String,String> previous){
-        var modes=restrictions(c);var attrs=merge(input.attributes(),previous,modes.get(ROOT));
+        var modes=restrictions(c);var attrs=merge(c,ROOT,input.attributes(),previous,modes.get(ROOT));
         return new Input(input.code(),input.name(),attrs,input.version(),details(c,id,input.contacts(),false,modes.get(CONTACT)),details(c,id,input.bankAccounts(),true,modes.get(BANK)),input.organizationId());
     }
-    private Map<String,String> merge(Map<String,String> supplied,Map<String,String> previous,Map<String,FieldSecurity.Mode> modes){
+    private Map<String,String> merge(VerifiedTenantContext c,String resource,Map<String,String> supplied,Map<String,String> previous,Map<String,FieldSecurity.Mode> modes){
         var result=new LinkedHashMap<>(previous);if(supplied!=null)result.putAll(supplied);
+        if(supplied!=null&&!modes.isEmpty()){
+            try{
+                protection.assertWritable(subject(c),resource,supplied,previous);
+            }catch(SecurityException denied){
+                throw new Rejection(403,"DATA_FIELD_WRITE_DENIED");
+            }
+        }
         for(String field:modes.keySet()){
             if(supplied!=null&&supplied.containsKey(field)&&!Objects.equals(supplied.get(field),previous.get(field)))throw new Rejection(403,"DATA_FIELD_WRITE_DENIED");
             if(previous.containsKey(field))result.put(field,previous.get(field));else result.remove(field);
@@ -115,7 +122,8 @@ public final class PartnerDataAccess implements DataAccessDeclaration.Executor, 
     private List<DetailInput> details(VerifiedTenantContext c,String id,List<DetailInput> supplied,boolean bank,Map<String,FieldSecurity.Mode> modes){
         if(supplied==null)return null;var existing=id==null?List.<Detail>of():PartnerDetails.read(detailMapper,c,id,bank,null);
         var known=new HashMap<String,Detail>();existing.forEach(row->known.put(row.id(),row));var retained=new HashSet<String>();var result=new ArrayList<DetailInput>();
-        for(var row:supplied){if(row==null)throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");var old=row.id()==null?null:known.get(row.id());if(row.id()!=null&&old==null)throw new Rejection(409,"MASTER_DATA_CHANGED");if(old!=null)retained.add(old.id());result.add(new DetailInput(row.id(),merge(row.values(),old==null?Map.of():old.values(),modes)));}
+        String resource=bank?BANK:CONTACT;
+        for(var row:supplied){if(row==null)throw new Rejection(400,"MASTER_DATA_INPUT_INVALID");var old=row.id()==null?null:known.get(row.id());if(row.id()!=null&&old==null)throw new Rejection(409,"MASTER_DATA_CHANGED");if(old!=null)retained.add(old.id());result.add(new DetailInput(row.id(),merge(c,resource,row.values(),old==null?Map.of():old.values(),modes)));}
         if(!modes.isEmpty()&&existing.stream().anyMatch(row->!retained.contains(row.id())))throw new Rejection(403,"DATA_FIELD_WRITE_DENIED");
         return List.copyOf(result);
     }

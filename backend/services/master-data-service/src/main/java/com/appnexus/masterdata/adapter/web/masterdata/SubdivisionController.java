@@ -36,7 +36,7 @@ public final class SubdivisionController {
    * @param scope     业务列表范围，支持当前租户自定义节点；默认空串不限制，包含真实后代，仍强制租户边界
    * @return 当前分支对应分页结果；树与标准选项不代表已建立的租户业务记录
    */
-  @OperationBinding(id = "Subdivision.list", reference = true)
+  @OperationBinding(id = "Subdivision.list", reference = true, enforceDeclaredPermission = true)
   @RecordAuditNames(paths = {"rows.audit"})
   @ResponseReferenceNames({
       @Binding(path = "rows", type = "geography", id = "attributes.countryCode", name = "countryCodeName", uuid = false),
@@ -60,21 +60,21 @@ public final class SubdivisionController {
   }
 
   /** 新增行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "Subdivision.create", reference = true)
+  @OperationBinding(id = "Subdivision.create", reference = true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r, @RequestBody Input input) {
     return service.create(context(r), Kind.SUBDIVISION, input);
   }
 
   /** 编辑行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "Subdivision.update", reference = true)
+  @OperationBinding(id = "Subdivision.update", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r, @PathVariable String id, @RequestBody Input input) {
     service.update(context(r), Kind.SUBDIVISION, id, input);
   }
 
   /** 启停行政区划；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "Subdivision.setStatus", reference = true)
+  @OperationBinding(id = "Subdivision.setStatus", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r, @PathVariable String id, @RequestBody Status input) {
     service.setStatus(context(r), Kind.SUBDIVISION, id, input);

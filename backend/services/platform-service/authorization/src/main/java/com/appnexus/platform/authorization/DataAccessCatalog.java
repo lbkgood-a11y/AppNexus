@@ -72,7 +72,7 @@ public final class DataAccessCatalog {
         return switch(dimension.source()){
             case "TEXT" -> dimension.dictionary().isEmpty();
             case "ACCOUNT","PERSON" -> "UUID".equals(dimension.valueType())&&dimension.dictionary().isEmpty();
-            case "ORGANIZATION" -> "UUID".equals(dimension.valueType())&&dimension.dictionary().isEmpty();
+            case "ORGANIZATION","WAREHOUSE" -> "UUID".equals(dimension.valueType())&&dimension.dictionary().isEmpty();
             case "DICTIONARY" -> "TEXT".equals(dimension.valueType())&&dimension.dictionary().matches("[a-z][a-z0-9_]{0,63}");
             default -> false;
         };
@@ -82,6 +82,7 @@ public final class DataAccessCatalog {
             case "ACCOUNT" -> "createdBy".equals(dimension.field())?Set.of("CURRENT_ACCOUNT"):Set.<String>of();
             case "PERSON" -> Set.of("CURRENT_PERSON");
             case "ORGANIZATION" -> Set.of("CURRENT_ORGANIZATION","CURRENT_ORGANIZATION_SUBTREE");
+            case "WAREHOUSE" -> Set.of("CURRENT_WAREHOUSE");
             default -> Set.<String>of();
         };
         return allowed.containsAll(dimension.parameters())&&(dimension.parameters().isEmpty()||dimension.operators().contains("EQ"))

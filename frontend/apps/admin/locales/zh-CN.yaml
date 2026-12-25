@@ -1015,6 +1015,7 @@ authorizationCenter:
       CURRENT_PERSON: 当前人员
       CURRENT_ORGANIZATION: 当前组织
       CURRENT_ORGANIZATION_SUBTREE: 当前组织及下级
+      CURRENT_WAREHOUSE: 当前组织归属仓库
     recordSearch: 输入名称或编码搜索可访问记录
     more: 加载下一页
     searchFailed: 记录候选读取失败，请检查业务读取权限后重试
@@ -1081,8 +1082,26 @@ authorizationCenter:
   saveTemplate: 保存当前策略模板
   applyTemplate: 应用模板
   templateSaved: 策略模板已保存
-  templateHint: 模板保存已持久化的完整功能、数据和字段策略。应用前先保存或放弃当前修改，并在下方填写变更原因。
+  templateHint: 模板保存已持久化的完整功能、数据和字段策略。应用前请先保存或放弃当前未保存修改。
+  templateDirtyNotice: 当前角色存在未保存修改，请先保存或放弃草稿后再保存或应用策略模板。
   templateWarning: 应用模板将完整覆盖当前角色的功能、数据范围和字段限制，并影响所有相关授权。确认继续？
+  expandAllMenus: 全部展开
+  collapseAllMenus: 全部收起
+  reasonPresetsLabel: 常用原因：
+  reasonPresets:
+    onboarding: 新员工/新岗位初始授权
+    roleAdjustment: 岗位职责调整
+    revocation: 调岗/离职权限回收
+    routineAudit: 日常权限巡检调整
+  batchAddSelected: 批量加入所选（{count}）
+  batchRemoveSelected: 批量移出所选（{count}）
+  batchAddConfirm: 将选中的 {count} 名用户批量加入角色“{role}”，保留其已有的其他角色。请填写变更原因。
+  batchRemoveConfirm: 将选中的 {count} 名用户批量移出角色“{role}”，撤销该角色贡献的权限。其他角色保持不变，请填写变更原因。
+  batchPartialResult: 已处理 {succeeded} 名用户，{failed} 名用户因并发冲突或状态变化未更新，已自动刷新列表。
+  groupsSelectAllMembers: 全选候选（上限 500）
+  groupsClearMembers: 清空成员
+  groupsMemberCounter: 已选 {count} / 500 人
+  groupsNoBindingChange: 成员与角色均无变更
   menuFunctions: 菜单与功能
   resourceView: 按资源查看
   functionView: 功能展示方式
@@ -1121,6 +1140,26 @@ authorizationCenter:
   fieldPreviewReadOnly: 原文展示，禁止修改
   inspectEffective: 生效权限诊断
   customScopeBadge: 自定义
+  subjectGroups: 用户组授权
+  groups:
+    hint: 按用户组或部门归类批量管理成员与角色；启用后组内成员实时继承组绑定角色的功能、行范围与字段限制。
+    create: 新建用户组
+    edit: 编辑用户组
+    code: 用户组编码
+    name: 用户组名称
+    description: 用途说明
+    organization: 关联组织（可选）
+    search: 检索用户组编码或名称
+    summary: 关联规模
+    counts: '{members} 名成员 · {roles} 个角色'
+    configureBindings: 成员与角色
+    members: 组内成员
+    roles: 批量授予角色
+    enable: 启用
+    disable: 停用
+    enableConfirm: 启用用户组“{name}”后，组内成员将立即继承该组绑定的全部角色权限，请填写原因。
+    disableConfirm: 停用用户组“{name}”后，该组授予的全部角色权限将立即失效，请填写原因。
+    deleteConfirm: 删除用户组“{name}”将解除其全部成员与角色关联，请填写原因。
   diffSummary:
     title: 本次变更摘要
     permissions: '功能权限：新增 {added} 项，移除 {removed} 项'
@@ -2800,6 +2839,18 @@ operationDiagnostics:
   menuHidden: 菜单不可见
   title: 用户操作权限诊断
   search: 查找功能名称、操作标识或权限码
+  filterAll: 全部（{count}）
+  filterGranted: 已具备（{count}）
+  filterObjectCheck: 需对象检查（{count}）
+  filterDenied: 权限不足（{count}）
+  effectiveSearch: 查找权限码或来源角色
+  effectiveAll: 全部（{count}）
+  effectiveActive: 已生效（{count}）
+  effectiveInactive: 未生效（{count}）
+  pageAccessSection: 页面与菜单准入
+  dataScopeSection: 数据范围与字段保护
+  permissionSourceSection: 权限来源明细
+  policyLabel: 判定策略
   limits: 当前检查功能授权来源；账号/成员与页面准入按当前权威数据检查；具体对象和业务状态未检查。不能据此认定实际操作一定成功。
   FUNCTION_GRANTED: 功能权限已具备
   NOT_GRANTED: 功能权限不足

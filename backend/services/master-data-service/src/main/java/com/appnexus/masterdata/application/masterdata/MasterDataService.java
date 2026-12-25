@@ -292,11 +292,19 @@ public final class MasterDataService implements com.appnexus.masterdata.api.mast
         row.audit(),row.contacts(),row.bankAccounts(),row.organizationId(),Map.of(Kind.WAREHOUSE.resource(),modes));
   }
 
-  /** 限制字段仅可省略，拒绝任何显式提交，避免利用写入结果猜测隐藏原值。 */
+  /** 限制字段通过统一 FieldProtection.assertWritable 门禁复核，同时拒绝任何显式提交以免猜测隐藏原值。 */
   private Input warehouseInput(VerifiedTenantContext c,Kind kind,Input input,Map<String,String> previous){
     if(kind!=Kind.WAREHOUSE||fieldProtection==null)return input;
-    var modes=fieldProtection.restrictions(warehouseSubject(c),kind.resource());
+    var subject=warehouseSubject(c);
+    var modes=fieldProtection.restrictions(subject,kind.resource());
     var supplied=input.attributes()==null?Map.<String,String>of():input.attributes();
+    if(!modes.isEmpty()&&!supplied.isEmpty()){
+      try{
+        fieldProtection.assertWritable(subject,kind.resource(),supplied,previous);
+      }catch(SecurityException denied){
+        throw new Rejection(403,"DATA_FIELD_WRITE_DENIED");
+      }
+    }
     var values=new LinkedHashMap<>(supplied);
     for(var field:modes.keySet()){
       if(supplied.containsKey(field))

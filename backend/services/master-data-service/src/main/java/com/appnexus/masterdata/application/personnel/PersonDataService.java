@@ -147,7 +147,7 @@ public final class PersonDataService implements com.appnexus.masterdata.organiza
   }
 
   private Input protectedInput(VerifiedTenantContext context,Input input,Map<String,String> previous){
-    var values=fieldPolicy.preserve(input.attributes(),previous,fieldPolicy.modes(context,PersonFieldPolicy.PERSON));
+    var values=fieldPolicy.preserve(context,PersonFieldPolicy.PERSON,input.attributes(),previous,fieldPolicy.modes(context,PersonFieldPolicy.PERSON));
     return new Input(input.code(),input.name(),values,input.version());
   }
 

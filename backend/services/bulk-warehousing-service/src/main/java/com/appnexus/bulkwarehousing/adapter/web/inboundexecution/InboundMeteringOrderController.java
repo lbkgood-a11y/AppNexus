@@ -39,7 +39,7 @@ public final class InboundMeteringOrderController {
 
     /** @param request 安全链验证的可信会话 @param input 外部凭证及作业版本 @return 已提交计量结果 */
     @PostMapping("/api/bulk-inbound-metering-orders:register-external")
-    @OperationBinding(id="BulkInboundMeteringOrder.register_external", reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.register_external", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<RegisterExternalMeasurementUseCase.ExternalMeasurementRegistration> registerExternal(HttpServletRequest request,
             @RequestBody RegisterExternalMeasurementRequest input) {
         if (!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)) {
@@ -56,7 +56,7 @@ public final class InboundMeteringOrderController {
 
     /** @param request 可信会话 @param input 实际和理计事实及作业版本 @return 已确认双计量 */
     @PostMapping("/api/bulk-inbound-metering-orders:confirm-steel")
-    @OperationBinding(id="BulkInboundMeteringOrder.confirm_steel",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.confirm_steel",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ConfirmSteelMeasurementUseCase.SteelMeasurement> confirmSteel(HttpServletRequest request,
             @RequestBody ConfirmSteelMeasurementRequest input) {
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))

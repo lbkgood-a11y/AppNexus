@@ -9,7 +9,7 @@ public final class DataGrantRules {
     public enum SubjectType { ROLE_MEMBERS, MEMBER, ORGANIZATION }
     /** 首批条件运算，集合值内取 OR；不提供脚本、取反及模糊匹配。 */
     public enum Operator { EQ, IN, RESOLVED_IN }
-    /** 请求上下文参数；仓库保留协议标识，目录拒绝配置。 */
+    /** 请求上下文动态参数：按服务端可信身份与归属实时解析，保存时不写入身份 UUID。 */
     public enum Parameter { CURRENT_ACCOUNT, CURRENT_PERSON, CURRENT_ORGANIZATION, CURRENT_ORGANIZATION_SUBTREE, CURRENT_WAREHOUSE }
     /** 条件字段类型；UUID 使用二进制比较，TEXT 采用业务列原有比较语义。 */
     public enum ValueType { UUID, TEXT }
@@ -68,7 +68,8 @@ public final class DataGrantRules {
         return switch(rule.subjectType()) {
             case ROLE_MEMBERS -> true;
             case MEMBER -> rule.subjectIds().contains(memberId);
-            case ORGANIZATION -> false;
+            case ORGANIZATION -> organizationIds != null && !organizationIds.isEmpty()
+                    && rule.subjectIds().stream().anyMatch(organizationIds::contains);
         };
     }
     /** 本次执行跨角色合并最多100条规则及10000个记录/条件值；超限拒绝，不静默丢弃授权。 */

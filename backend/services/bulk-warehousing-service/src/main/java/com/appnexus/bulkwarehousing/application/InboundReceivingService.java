@@ -202,11 +202,27 @@ public final class InboundReceivingService implements InboundReceiving, Business
         notice.appointmentNo(),notice.plannedConveyance(),notice.driver());
   }
 
-  /** 受限字段缺省时保留原值，拒绝以脱敏值或其他文本覆盖原文。 */
+  /** 通过统一 FieldProtection.assertWritable 复核受限司机字段，拒绝以脱敏占位符或任意文本覆盖原文。 */
   private Driver checkDriverFields(VerifiedTenantContext context,Driver incoming,Driver existing) {
-    var modes=fields.restrictions(AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId()),"warehousing.inbound");
+    var subject=AccessAuthorization.Subject.tenant(context.accountId(),context.tenantId(),context.memberId());
+    var modes=fields.restrictions(subject,"warehousing.inbound");
     var old=existing==null?new Driver(null,null,null):existing;
     if(incoming==null)return old;
+    if(!modes.isEmpty()){
+      var submitted=new java.util.LinkedHashMap<String,Object>();
+      if(incoming.driverName()!=null)submitted.put("driverName",incoming.driverName());
+      if(incoming.driverPhone()!=null)submitted.put("driverPhone",incoming.driverPhone());
+      if(incoming.driverIdNumber()!=null)submitted.put("driverIdNumber",incoming.driverIdNumber());
+      var current=new java.util.LinkedHashMap<String,Object>();
+      current.put("driverName",old.driverName());
+      current.put("driverPhone",old.driverPhone());
+      current.put("driverIdNumber",old.driverIdNumber());
+      try{
+        fields.assertWritable(subject,"warehousing.inbound",submitted,current);
+      }catch(SecurityException denied){
+        throw new Rejection(403,"INBOUND_FIELD_DENIED");
+      }
+    }
     return new Driver(driverValue(modes,"driverName",incoming.driverName(),old.driverName()),
         driverValue(modes,"driverPhone",incoming.driverPhone(),old.driverPhone()),
         driverValue(modes,"driverIdNumber",incoming.driverIdNumber(),old.driverIdNumber()));

@@ -36,7 +36,7 @@ public final class CountryRegionController {
    * @param scope     业务列表范围，支持当前租户自定义节点；默认空串不限制，包含真实后代，仍强制租户边界
    * @return 当前分支对应分页结果；树与标准选项不代表已建立的租户业务记录
    */
-  @OperationBinding(id = "CountryRegion.list", reference = true)
+  @OperationBinding(id = "CountryRegion.list", reference = true, enforceDeclaredPermission = true)
   @RecordAuditNames(paths = {"rows.audit"})
   @ResponseReferenceNames({
       @Binding(path = "rows", type = "geography", id = "attributes.parentCode", name = "parentCodeName", uuid = false)})
@@ -59,21 +59,21 @@ public final class CountryRegionController {
   }
 
   /** 新增国别地区；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "CountryRegion.create", reference = true)
+  @OperationBinding(id = "CountryRegion.create", reference = true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r, @RequestBody Input input) {
     return service.create(context(r), Kind.COUNTRY_REGION, input);
   }
 
   /** 编辑国别地区；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "CountryRegion.update", reference = true)
+  @OperationBinding(id = "CountryRegion.update", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r, @PathVariable String id, @RequestBody Input input) {
     service.update(context(r), Kind.COUNTRY_REGION, id, input);
   }
 
   /** 启停国别地区；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "CountryRegion.setStatus", reference = true)
+  @OperationBinding(id = "CountryRegion.setStatus", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r, @PathVariable String id, @RequestBody Status input) {
     service.setStatus(context(r), Kind.COUNTRY_REGION, id, input);

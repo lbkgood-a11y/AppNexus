@@ -28,26 +28,26 @@ public final class CommodityTemplateController {
     /** @return 加载已授权分页及总数 */
     @GetMapping
     @RecordAuditSource(table="bw_commodity_template",path="rows")
-    @OperationBinding(id="BulkCommodityTemplate.list",reference=true)
+    @OperationBinding(id="BulkCommodityTemplate.list",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> listCommodityTemplates(HttpServletRequest request,
             @RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int pageSize) {
         var result=templates.list(context(request),page,pageSize); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("total",result.total(),"rows",result.rows().stream().map(row->output("list",row)).toList()));
     }
     /** @return 新草稿 */
     @PostMapping
-    @OperationBinding(id="BulkCommodityTemplate.save",reference=true)
+    @OperationBinding(id="BulkCommodityTemplate.save",reference=true, enforceDeclaredPermission = true)
     public Map<String,Object> createCommodityTemplate(HttpServletRequest request,@RequestBody Map<String,Object> body){var input=bind("save",body,"draft.",CommodityTemplateDraft.class);
         return output("save",templates.create(context(request),input));}
     /** @return 更新后的未发布草稿 */
     @PutMapping("/{id}")
-    @OperationBinding(id="BulkCommodityTemplate.save",reference=true)
+    @OperationBinding(id="BulkCommodityTemplate.save",reference=true, enforceDeclaredPermission = true)
     public Map<String,Object> updateCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody Map<String,Object> body){
         var input=bind("save",body,"",CommodityTemplateEdit.class);
         return output("save",templates.update(context(request),id,input));
     }
     /** @return 发布后的当前版本 */
     @PostMapping("/{id}:publish")
-    @OperationBinding(id="BulkCommodityTemplate.publish",reference=true)
+    @OperationBinding(id="BulkCommodityTemplate.publish",reference=true, enforceDeclaredPermission = true)
     public Map<String,Object> publishCommodityTemplate(HttpServletRequest request,@PathVariable UUID id,@RequestBody Map<String,Object> body){
         var input=bind("publish",body,"",CommodityTemplatePublication.class);
         return output("publish",templates.publish(context(request),id,input));

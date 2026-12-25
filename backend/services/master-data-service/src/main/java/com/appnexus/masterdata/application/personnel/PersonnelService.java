@@ -105,7 +105,7 @@ public final class PersonnelService implements com.appnexus.masterdata.organizat
       bump(c,person,input.version());
       var previous=Map.<String,String>of();
       if(id!=null){var old=statements.readDetailContent(c.tenantId().toString(),person,id,section.code);if(!old.isEmpty())previous=decode(old.getFirst());}
-      var values=validate(section,fieldPolicy.preserve(input.values(),previous,fieldPolicy.modes(c,PersonFieldPolicy.DETAIL)));
+      var values=validate(section,fieldPolicy.preserve(c,PersonFieldPolicy.DETAIL,input.values(),previous,fieldPolicy.modes(c,PersonFieldPolicy.DETAIL)));
       validateReferences(c,section,values);
       if(!dictionaries.reference(c.tenantId(),c.accountId(),"PersonDetail",person+":"+key,BusinessValueCatalog.PERSON,values,previous))throw invalid();
       if(section==Section.ORGANIZATIONS||section==Section.POSITIONS){

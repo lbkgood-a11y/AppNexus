@@ -33,30 +33,30 @@ public final class PersonController {
     this.service=service;this.personnel=personnel;this.geography=geography;this.fields=declaration.fieldModel().orElseThrow();this.json=json;
   }
   /** 查询人员摘要；只从已完成字段保护的当前页批量回填在职状态名称。 */
-  @OperationBinding(id="Person.list", reference=true)
+  @OperationBinding(id="Person.list", reference=true, enforceDeclaredPermission = true)
   @ResponseReferenceNames(@Binding(path="rows",type="dictionary:employment_status",
       id="attributes.employmentStatus",name="employmentStatusName",uuid=false))
   @GetMapping("")
   public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size) {var result=service.list(context(r),Kind.PERSON,keyword,enabled,page,size);return Map.of("total",result.total(),"rows",result.rows().stream().map(row->project("list",row,"")).toList());}
   /** 查询当前成员人员档案的字段限制，不返回人员资料。 */
-  @OperationBinding(id="Person.fieldRestrictions", reference=true)
+  @OperationBinding(id="Person.fieldRestrictions", reference=true, enforceDeclaredPermission = true)
   @GetMapping("/field-restrictions")
   public Object fieldRestrictions(HttpServletRequest request){return fields.operations().get("fieldRestrictions").project(service.fieldRestrictions(context(request)),"fieldRestrictions.");}
   /** 新增人员管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Person.create", reference=true)
+  @OperationBinding(id="Person.create", reference=true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r,@RequestBody Map<String,Object> raw) {return project("create",service.create(context(r),Kind.PERSON,bind("create",raw,"",Input.class)),"");}
   /** 编辑人员管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Person.update", reference=true)
+  @OperationBinding(id="Person.update", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> raw) {service.update(context(r),Kind.PERSON,id,bind("update",raw,"",Input.class));}
   /** 启停人员管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Person.setStatus", reference=true)
+  @OperationBinding(id="Person.setStatus", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> raw) {service.setStatus(context(r),Kind.PERSON,id,bind("setStatus",raw,"",Status.class));}
 
   /** 读取人员详情；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.read", reference=true)
+  @OperationBinding(id="Person.read", reference=true, enforceDeclaredPermission = true)
  @ResponseReferenceNames({
      @Binding(path="details",type="organization",id="values.organizationId",name="organizationName"),
      @Binding(path="details",type="position",id="values.positionId",name="positionName"),
@@ -96,37 +96,37 @@ public final class PersonController {
     return result;}
 
   /** 读取人员关联目录；geography 默认 false，true 在相同人员权限下返回本租户地理摘要。复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.options", reference=true)
+  @OperationBinding(id="Person.options", reference=true, enforceDeclaredPermission = true)
   @GetMapping("/options")
   public Object options(HttpServletRequest r,@RequestParam(defaultValue="false") boolean geography){var c=context(r);var options=personnel.options(c);return geography?this.geography.nodes(c.tenantId()).stream().map(row->project("options",row,"options.geography.")).toList():project("options",options,"options.");}
 
   /** 新增人员明细；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.createDetail", reference=true)
+  @OperationBinding(id="Person.createDetail", reference=true, enforceDeclaredPermission = true)
   @PostMapping("/{id}/details/{section}")
   public Object createDetail(HttpServletRequest r,@PathVariable String id,@PathVariable String section,@RequestBody Map<String,Object> raw){return project("createDetail",personnel.saveDetail(context(r),id,section,null,detailInput("createDetail",section,raw)),"detail.");}
 
   /** 编辑人员明细；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.updateDetail", reference=true)
+  @OperationBinding(id="Person.updateDetail", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/details/{section}/{detailId}")
   public Object updateDetail(HttpServletRequest r,@PathVariable String id,@PathVariable String section,@PathVariable String detailId,@RequestBody Map<String,Object> raw){return project("updateDetail",personnel.saveDetail(context(r),id,section,detailId,detailInput("updateDetail",section,raw)),"detail.");}
 
   /** 删除人员明细；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.deleteDetail", reference=true)
+  @OperationBinding(id="Person.deleteDetail", reference=true, enforceDeclaredPermission = true)
   @DeleteMapping("/{id}/details/{section}/{detailId}")
   public void deleteDetail(HttpServletRequest r,@PathVariable String id,@PathVariable String section,@PathVariable String detailId,@RequestParam Map<String,String> query){personnel.deleteDetail(context(r),id,section,detailId,version("deleteDetail",query));}
 
   /** 分配人员用户；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.assign", reference=true)
+  @OperationBinding(id="Person.assign", reference=true, enforceDeclaredPermission = true)
   @PostMapping("/{id}/users")
   public Object assign(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> raw){return project("assign",personnel.assign(context(r),id,null,assignmentInput("assign",raw)),"assignment.");}
 
   /** 编辑人员用户关联；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.updateAssignment", reference=true)
+  @OperationBinding(id="Person.updateAssignment", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/users/{assignmentId}")
   public Object updateAssignment(HttpServletRequest r,@PathVariable String id,@PathVariable String assignmentId,@RequestBody Map<String,Object> raw){return project("updateAssignment",personnel.assign(context(r),id,assignmentId,assignmentInput("updateAssignment",raw)),"assignment.");}
 
   /** 解除人员用户关联；复用可信租户、独立权限和父档案版本，不扩大账号任职或业务权限。 */
-  @OperationBinding(id="Person.unassign", reference=true)
+  @OperationBinding(id="Person.unassign", reference=true, enforceDeclaredPermission = true)
   @DeleteMapping("/{id}/users/{assignmentId}")
   public void unassign(HttpServletRequest r,@PathVariable String id,@PathVariable String assignmentId,@RequestParam Map<String,String> query){personnel.unassign(context(r),id,assignmentId,version("unassign",query));}
 

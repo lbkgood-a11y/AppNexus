@@ -118,28 +118,28 @@ export function sampleFieldMask(kind: FieldDescriptor["kind"]): string {
   }
 }
 
+const ACTIVE_PARAMETERS = new Set([
+  "CURRENT_ACCOUNT",
+  "CURRENT_PERSON",
+  "CURRENT_ORGANIZATION",
+  "CURRENT_ORGANIZATION_SUBTREE",
+  "CURRENT_WAREHOUSE"
+]);
+
 /**
- * 判断组合规则是否命中后端已退役的组织主体、组织/人员来源维度或历史动态参数。
- * 与后端 DataGrantPolicySupport.retiredRule 保持一致，避免前端展示无效选项或静默保存失败。
+ * 判断组合规则是否包含未受支持的未知动态参数；已全面开放 ORGANIZATION 主体及全部 5 类标准动态参数。
  */
-export function isRetiredRule(rule: DataGrantRule, dimensions: DataDimension[]): boolean {
-  if (rule.subjectType === "ORGANIZATION") return true;
-  return rule.conditions.some(condition => {
-    if (condition.parameter && condition.parameter !== "CURRENT_ACCOUNT") return true;
-    const dimension = dimensions.find(item => item.field === condition.field);
-    return dimension?.source === "ORGANIZATION" || dimension?.source === "PERSON";
-  });
+export function isRetiredRule(rule: DataGrantRule, _dimensions: DataDimension[]): boolean {
+  return rule.conditions.some(condition => Boolean(condition.parameter) && !ACTIVE_PARAMETERS.has(condition.parameter!));
 }
 
 /**
- * 过滤掉后端已退役不可保存的组织/人员来源维度与非 CURRENT_ACCOUNT 动态参数，供新建条件选择使用。
+ * 返回当前可配置的条件维度清单，仅保留平台已接通的标准动态参数。
  * @param dimensions 业务对象声明的原始维度列表
  */
 export function activeConditionDimensions(dimensions: DataDimension[]): DataDimension[] {
-  return dimensions
-    .filter(dimension => dimension.source !== "ORGANIZATION" && dimension.source !== "PERSON")
-    .map(dimension => ({
-      ...dimension,
-      parameters: dimension.parameters?.filter(param => param === "CURRENT_ACCOUNT")
-    }));
+  return dimensions.map(dimension => ({
+    ...dimension,
+    parameters: dimension.parameters?.filter(param => ACTIVE_PARAMETERS.has(param))
+  }));
 }

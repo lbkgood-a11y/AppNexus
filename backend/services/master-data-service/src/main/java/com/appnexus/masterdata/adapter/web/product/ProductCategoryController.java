@@ -22,27 +22,27 @@ public final class ProductCategoryController {
   }
   /** 查询分页；关键词最多200字符，页码默认1，每页默认20且范围1至100。 */
   @GetMapping
-  @OperationBinding(id="ProductCategory.list", reference=true)
+  @OperationBinding(id="ProductCategory.list", reference=true, enforceDeclaredPermission = true)
   public Object list(HttpServletRequest request,@RequestParam(defaultValue="") String keyword,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String parentId){
     var result=service.categories(context(request),parentId,keyword,page,size);return fields.page("list",result.rows(),result.total(),"");
   }
   /** 新增档案，编码同租户唯一，不接受审计或身份。 */
   @PostMapping
-  @OperationBinding(id="ProductCategory.create", reference=true)
+  @OperationBinding(id="ProductCategory.create", reference=true, enforceDeclaredPermission = true)
   public Object create(HttpServletRequest request,@RequestBody java.util.Map<String,Object> body){
     var input=fields.input("create",body,"",CategoryInput.class);
     return fields.row("create",service.createCategory(context(request),input),"");
   }
   /** 修改档案，使用当前version，编码不允许修改。 */
   @PutMapping("/{id}")
-  @OperationBinding(id="ProductCategory.update", reference=true)
+  @OperationBinding(id="ProductCategory.update", reference=true, enforceDeclaredPermission = true)
   public Object update(HttpServletRequest request,@PathVariable String id,@RequestBody java.util.Map<String,Object> body){
     var input=fields.input("update",body,"",CategoryInput.class);
     return fields.row("update",service.updateCategory(context(request),id,input),"");
   }
   /** 独立启停，CAS失败不推进正文或审计。 */
   @PutMapping("/{id}/status")
-  @OperationBinding(id="ProductCategory.setStatus", reference=true)
+  @OperationBinding(id="ProductCategory.setStatus", reference=true, enforceDeclaredPermission = true)
   public Object status(HttpServletRequest request,@PathVariable String id,@RequestBody java.util.Map<String,Object> body){
     var input=fields.input("setStatus",body,"",Status.class);
     return fields.row("setStatus",service.statusCategory(context(request),id,input),"");
@@ -50,14 +50,14 @@ public final class ProductCategoryController {
 
   /** 发布四槽明确完整的不可变配置，SPEC为空；服务单位规则必填。 */
   @PostMapping("/{id}/configurations")
-  @OperationBinding(id="ProductCategory.publishConfiguration", reference=true)
+  @OperationBinding(id="ProductCategory.publishConfiguration", reference=true, enforceDeclaredPermission = true)
   public Object publish(HttpServletRequest request,@PathVariable String id,@RequestBody java.util.Map<String,Object> body){
     var input=fields.input("publishConfiguration",body,"configuration.",java.util.Set.of("version"),Publish.class);
     return fields.row("publishConfiguration",service.publish(context(request),id,input),"configuration.");
   }
   /** 固定版本读取，不重新解析当前指针。 */
   @GetMapping("/{id}/configurations/{configId}")
-  @OperationBinding(id="ProductCategory.readConfiguration", reference=true)
+  @OperationBinding(id="ProductCategory.readConfiguration", reference=true, enforceDeclaredPermission = true)
   public Object configuration(HttpServletRequest request,@PathVariable String id,@PathVariable String configId){return fields.row("readConfiguration",service.configuration(context(request),id,configId),"configuration.");}
 
   private static VerifiedTenantContext context(HttpServletRequest request){

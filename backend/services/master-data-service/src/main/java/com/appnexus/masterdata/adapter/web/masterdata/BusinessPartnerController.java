@@ -29,7 +29,7 @@ public final class BusinessPartnerController {
    * @param organizationAction 归属候选用途，默认 read；create 或 update 还须具备对应功能权限，仅 dataAccess=true 时生效
     */
  @com.appnexus.contracts.operation.RecordAuditNames(paths={"audit","rows.audit","rows.contacts.audit","rows.bankAccounts.audit"})
-  @OperationBinding(id="BusinessPartner.list",reference=true)
+  @OperationBinding(id="BusinessPartner.list",reference=true, enforceDeclaredPermission = true)
  @ResponseReferenceNames({
      @Binding(path="rows",type="organization",id="organizationId",name="organizationName"),
      @Binding(path="rows",type="dictionary:partner_nature",id="attributes.nature",name="natureName",uuid=false),
@@ -44,15 +44,15 @@ public final class BusinessPartnerController {
   @GetMapping("")
   public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String id,@RequestParam(defaultValue="false") boolean options,@RequestParam(defaultValue="false") boolean geography,@RequestParam(defaultValue="false") boolean dataAccess,@RequestParam(defaultValue="read") String organizationAction) {if(dataAccess)return view(MasterProfileFields.View.DATA_ACCESS,service.partnerAccess(context(r),organizationAction));if(geography)return view(MasterProfileFields.View.GEOGRAPHY,service.geographyCatalog(context(r),Kind.PARTNER));if(options)return view(MasterProfileFields.View.OPTIONS,service.dictionaryOptions(context(r),Kind.PARTNER));return view(MasterProfileFields.View.RECORDS,service.list(context(r),Kind.PARTNER,keyword,enabled,page,size,id));}
   /** 新增客商管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="BusinessPartner.create",reference=true)
+  @OperationBinding(id="BusinessPartner.create",reference=true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r,@RequestBody Map<String,Object> input) {return fields.operations().get("create").project(service.create(context(r),Kind.PARTNER,bind("create",input,Input.class)),"");}
   /** 编辑客商管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="BusinessPartner.update",reference=true)
+  @OperationBinding(id="BusinessPartner.update",reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.update(context(r),Kind.PARTNER,id,bind("update",input,Input.class));}
   /** 启停客商管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="BusinessPartner.setStatus",reference=true)
+  @OperationBinding(id="BusinessPartner.setStatus",reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.setStatus(context(r),Kind.PARTNER,id,bind("setStatus",input,Status.class));}
 

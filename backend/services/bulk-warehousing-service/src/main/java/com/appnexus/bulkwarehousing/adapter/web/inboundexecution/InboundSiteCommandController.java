@@ -19,22 +19,22 @@ public final class InboundSiteCommandController {
     public InboundSiteCommandController(InboundSiteCommands commands){this.commands=commands;}
     /** @return 当前授权动作的车次回执状态 */
     @PostMapping("/gate")
-    @OperationBinding(id="BulkInboundTask.raise_site_gate",reference=true)
+    @OperationBinding(id="BulkInboundTask.raise_site_gate",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<InboundSiteCommandStatus> gateInboundSiteCommand(HttpServletRequest r,@PathVariable UUID id,
             @RequestBody InboundSiteCommandRequest input){return result(commands.send(context(r),id,Action.RAISE_GATE,input));}
     /** @return 当前授权动作的车次回执状态 */
     @PostMapping("/call")
-    @OperationBinding(id="BulkInboundTask.call_site_number",reference=true)
+    @OperationBinding(id="BulkInboundTask.call_site_number",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<InboundSiteCommandStatus> callInboundSiteCommand(HttpServletRequest r,@PathVariable UUID id,
             @RequestBody InboundSiteCommandRequest input){return result(commands.send(context(r),id,Action.CALL_NUMBER,input));}
     /** @return 当前授权动作的车次回执状态 */
     @PostMapping("/print")
-    @OperationBinding(id="BulkInboundTask.print_site_ticket",reference=true)
+    @OperationBinding(id="BulkInboundTask.print_site_ticket",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<InboundSiteCommandStatus> printInboundSiteCommand(HttpServletRequest r,@PathVariable UUID id,
             @RequestBody InboundSiteCommandRequest input){return result(commands.send(context(r),id,Action.PRINT_TASK_SLIP,input));}
     /** @return 不含设备原始响应及物流身份的状态 */
     @GetMapping("/{commandId}")
-    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true)
+    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<InboundSiteCommandStatus> inboundSiteCommandStatus(HttpServletRequest r,@PathVariable UUID id,
             @PathVariable UUID commandId){return result(commands.status(context(r),id,commandId));}
     private static ResponseEntity<InboundSiteCommandStatus> result(InboundSiteCommandStatus value){

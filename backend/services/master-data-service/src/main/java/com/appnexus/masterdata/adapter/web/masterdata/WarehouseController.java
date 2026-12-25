@@ -24,7 +24,7 @@ import static com.appnexus.masterdata.api.masterdata.MasterData.*;
 public final class WarehouseController {
   private final MasterDataManagement service;
   /** 返回本人仓库字段模式，即使本租户尚无仓库记录。 */
-  @OperationBinding(id="Warehouse.fieldRestrictions", reference=true)
+  @OperationBinding(id="Warehouse.fieldRestrictions", reference=true, enforceDeclaredPermission = true)
   @GetMapping("/field-restrictions")
   public Object fieldRestrictions(HttpServletRequest request){
     return fields.operations().get("fieldRestrictions").project(service.warehouseFieldRestrictions(context(request)),MasterProfileFields.restrictionPrefix("masterdata.warehouse"));
@@ -38,7 +38,7 @@ public final class WarehouseController {
   }
   /** 查询仓库管理；id缺省分页，传UUID查询已授权详情；options默认false，true只返回本租户字典，仍复核仓库读取权限。 */
  @com.appnexus.contracts.operation.RecordAuditNames(paths={"audit","rows.audit"})
-  @OperationBinding(id="Warehouse.list", reference=true)
+  @OperationBinding(id="Warehouse.list", reference=true, enforceDeclaredPermission = true)
  @ResponseReferenceNames({
      @Binding(path="rows",type="organization",id="organizationId",name="organizationName"),
      @Binding(path="rows",type="dictionary:warehouse_type",id="attributes.warehouseType",name="warehouseTypeName",uuid=false),
@@ -47,15 +47,15 @@ public final class WarehouseController {
   @GetMapping("")
   public Object list(HttpServletRequest r,@RequestParam(defaultValue="") String keyword,@RequestParam(required=false) Boolean enabled,@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String id,@RequestParam(defaultValue="false") boolean options,@RequestParam(defaultValue="false") boolean geography,@RequestParam(required=false) String organizationAction) {if(organizationAction!=null)return view(MasterProfileFields.View.ORGANIZATIONS,service.warehouseOrganizations(context(r),organizationAction));if(geography)return view(MasterProfileFields.View.GEOGRAPHY,service.geographyCatalog(context(r),Kind.WAREHOUSE));if(options)return view(MasterProfileFields.View.OPTIONS,service.warehouseOptions(context(r)));return view(MasterProfileFields.View.RECORDS,service.list(context(r),Kind.WAREHOUSE,keyword,enabled,page,size,id));}
   /** 新增仓库管理；geography 默认 false，为 true 返回本租户地理摘要，仍复核当前业务读取权。真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Warehouse.create", reference=true)
+  @OperationBinding(id="Warehouse.create", reference=true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r,@RequestBody Map<String,Object> input) {return fields.operations().get("create").project(service.create(context(r),Kind.WAREHOUSE,bind("create",input,Input.class)),"");}
   /** 编辑仓库管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Warehouse.update", reference=true)
+  @OperationBinding(id="Warehouse.update", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.update(context(r),Kind.WAREHOUSE,id,bind("update",input,Input.class));}
   /** 启停仓库管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id="Warehouse.setStatus", reference=true)
+  @OperationBinding(id="Warehouse.setStatus", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input) {service.setStatus(context(r),Kind.WAREHOUSE,id,bind("setStatus",input,Status.class));}
 
@@ -69,7 +69,7 @@ public final class WarehouseController {
                                    MasterDataManagement.LoginWarehouse current) {}
 
   /** 读取登录候选和当前仓库，停用、撤权及身份切换后不返回旧选择。 */
-  @OperationBinding(id="Warehouse.selectLogin", reference=true)
+  @OperationBinding(id="Warehouse.selectLogin", reference=true, enforceDeclaredPermission = true)
   @GetMapping("/login-selection")
   public ResponseEntity<Map<String,Object>> loginSelection(HttpServletRequest request){
     var context=context(request);
@@ -87,7 +87,7 @@ public final class WarehouseController {
   }
 
   /** 通过 Cookie/CSRF 入口保存本次会话选择；每次提交均重新核验功能、行范围和仓库状态。 */
-  @OperationBinding(id="Warehouse.selectLogin", reference=true)
+  @OperationBinding(id="Warehouse.selectLogin", reference=true, enforceDeclaredPermission = true)
   @PutMapping("/login-selection")
   public ResponseEntity<Map<String,Object>> selectLoginWarehouse(HttpServletRequest request,
       @RequestBody Map<String,Object> raw){

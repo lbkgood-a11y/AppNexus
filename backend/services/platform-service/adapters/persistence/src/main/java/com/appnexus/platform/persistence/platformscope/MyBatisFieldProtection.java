@@ -3,25 +3,49 @@ package com.appnexus.platform.persistence.platformscope;
 import com.appnexus.platform.authorization.*;
 import java.lang.reflect.Array;
 import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-/** 通用字段投影执行器；同一次 HTTP 请求内按主体+资源安全复用策略（不跨请求缓存），不修改原 DTO，不按字段名猜测算法。 */
+/** 通用字段投影执行器；同一次只读 HTTP 请求内按主体+资源安全复用策略（不跨请求缓存），合并直接角色与用户组角色限制，不修改原 DTO。 */
 @Service
 public final class MyBatisFieldProtection implements FieldProtection,DataAccessDeclaration.Executor {
     private static final String REQUEST_CACHE_ATTR = MyBatisFieldProtection.class.getName() + ".requestRestrictions";
     private final FieldProtectionMapper mapper;
     private final DataAccessCatalog catalog;
+    private final ScopedWriteGate sqlGate;
+    private final TransactionTemplate readTransaction;
     private record Binding(PermissionCatalog.ScopeType scope,DataAccessDeclaration.Resource resource) {}
     private final Map<Class<?>,Binding> bindings;
+    /** 单测及无事务依赖的精简构造函数。 */
+    public MyBatisFieldProtection(FieldProtectionMapper mapper,DataAccessCatalog catalog){
+        this(mapper, catalog, null, null);
+    }
     /**
      * 自动投影绑定来自统一对象声明；启动时校验真实 record 及字段类型（文本或数值敏感列），失配禁止服务启动。
      * @param mapper 有效角色策略查询；数据库异常必须向上传播，不能回退原文
      * @param catalog 只读代码目录，不接受客户端传入类名或字段路径
+     * @param sqlGateProvider 延迟解析的服务读许可门禁，用于读取用户组继承字段限制
+     * @param txProvider 延迟解析的事务管理器，确保在 HTTP ResponseAdvice 阶段也能在只读事务内读取用户组限制
      */
-    public MyBatisFieldProtection(FieldProtectionMapper mapper,DataAccessCatalog catalog){
+    @Autowired
+    public MyBatisFieldProtection(FieldProtectionMapper mapper,DataAccessCatalog catalog,
+                                  ObjectProvider<ScopedWriteGate> sqlGateProvider,
+                                  ObjectProvider<PlatformTransactionManager> txProvider){
         this.mapper=mapper;this.catalog=catalog;
+        this.sqlGate = sqlGateProvider == null ? null : sqlGateProvider.getIfAvailable();
+        var tx = txProvider == null ? null : txProvider.getIfAvailable();
+        if (tx != null) {
+            var template = new TransactionTemplate(tx);
+            template.setReadOnly(true);
+            this.readTransaction = template;
+        } else {
+            this.readTransaction = null;
+        }
         var result=new HashMap<Class<?>,Binding>();
         for(var scope:PermissionCatalog.ScopeType.values())for(var object:catalog.list(scope))for(var resource:object.resources()){
             if(resource.responseType().isEmpty())continue;
@@ -68,6 +92,19 @@ public final class MyBatisFieldProtection implements FieldProtection,DataAccessD
         var rows=subject.tenantId()==null?mapper.platform(subject.accountId().toString(),resource):mapper.tenant(subject.accountId().toString(),subject.tenantId().toString(),subject.memberId().toString(),resource);
         var result=new HashMap<String,FieldSecurity.Mode>();
         for(var row:rows)result.merge((String)row.get("field_code"),FieldSecurity.Mode.valueOf((String)row.get("display_mode")),FieldSecurity::stricter);
+        if (subject.tenantId() != null && sqlGate != null && readTransaction != null) {
+            var groupRows = readTransaction.execute(status -> {
+                sqlGate.authorizeServiceRead(subject.tenantId(), "access.field:group_read",
+                        List.of(subject.accountId().toString(), subject.memberId().toString(), resource), () -> true);
+                return mapper.tenantGroupFields(subject.accountId().toString(), subject.tenantId().toString(),
+                        subject.memberId().toString(), resource);
+            });
+            if (groupRows != null) {
+                for (var row : groupRows) {
+                    result.merge((String) row.get("field_code"), FieldSecurity.Mode.valueOf((String) row.get("display_mode")), FieldSecurity::stricter);
+                }
+            }
+        }
         var immutable = Map.copyOf(result);
         if (requestCache != null && cacheKey != null) {
             requestCache.put(cacheKey, immutable);

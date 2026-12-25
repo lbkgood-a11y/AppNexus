@@ -43,7 +43,7 @@ public final class InboundReceiptOrderController {
 
     /** @return 已存在或新开的入库草稿，不产生库存 */
     @PostMapping(OpenInboundReceiptUseCase.PATH)
-    @OperationBinding(id="BulkWarehouseReceiptOrder.open_draft", reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.open_draft", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<OpenInboundReceiptUseCase.OpenedInboundReceipt> openInboundReceipt(
             HttpServletRequest request,@RequestBody OpenInboundReceiptRequest input) {
         if (!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)) {
@@ -73,7 +73,7 @@ public final class InboundReceiptOrderController {
 
     /** @param request 安全链验证的会话 @param input 草稿位置和引用 @return 已提交单据及版本 */
     @PostMapping("/api/bulk-inbound-receipt-orders:create-bulk-draft")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.create_bulk_draft", reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.create_bulk_draft", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<CreateBulkReceiptDraftUseCase.BulkReceiptDraft> createBulkDraft(HttpServletRequest request,
             @RequestBody CreateBulkReceiptDraftRequest input) {
         if (!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)) {
@@ -96,7 +96,7 @@ public final class InboundReceiptOrderController {
      * @return 已提交过账或已授权的幂等结果
      */
     @PostMapping("/api/bulk-inbound-receipt-orders/{id}:post")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.post", reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.post", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<PostInboundReceiptUseCase.InboundReceiptPosting> postInboundReceipt(HttpServletRequest request,
             @PathVariable UUID id, @RequestHeader("Idempotency-Key") String key, @RequestBody PostInboundReceiptRequest input) {
         if (!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)) {
@@ -118,7 +118,7 @@ public final class InboundReceiptOrderController {
      * @return 已提交或已授权的幂等冲红结果
      */
     @PostMapping("/api/bulk-inbound-receipt-orders/{id}:reverse")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.reverse", reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.reverse", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReverseInboundReceiptUseCase.InboundReceiptReversal> reverseInboundReceipt(HttpServletRequest request,
             @PathVariable UUID id, @RequestHeader("Idempotency-Key") String key, @RequestBody ReverseInboundReceiptRequest input) {
         if (!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context)) {
@@ -134,7 +134,7 @@ public final class InboundReceiptOrderController {
 
     /** @param request 可信会话 @param input 钢铁多行草稿 @return 已提交入库单版本 */
     @PostMapping("/api/bulk-inbound-receipt-orders:create-steel-draft")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.create_steel_draft",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.create_steel_draft",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<CreateSteelReceiptDraftUseCase.SteelReceiptDraft> createSteelDraft(HttpServletRequest request,
             @RequestBody CreateSteelReceiptDraftRequest input) {
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))

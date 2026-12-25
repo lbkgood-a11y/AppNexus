@@ -23,7 +23,7 @@ public final class InboundReceivingController {
   /** @param request 经安全链的请求 @param notice 待审批通知内容，签发由流程终态完成 */
   @PostMapping("/api/bulk-inbound-receipts:issue")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @OperationBinding(id="BulkInboundReceipt.issue",reference=true)
+  @OperationBinding(id="BulkInboundReceipt.issue",reference=true, enforceDeclaredPermission = true)
   public void submit(HttpServletRequest request, @RequestBody InboundReceiving.Notice notice) {
     receiving.submit(context(request),notice);
   }
@@ -31,7 +31,7 @@ public final class InboundReceivingController {
   /** @param request 可信租户请求 @param id 通知 UUID @param input 原版本与完整修改内容 */
   @PutMapping("/api/bulk-inbound-notices/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @OperationBinding(id="BulkInboundReceipt.update",reference=true)
+  @OperationBinding(id="BulkInboundReceipt.update",reference=true, enforceDeclaredPermission = true)
   public void update(HttpServletRequest request,@PathVariable String id,@RequestBody InboundReceiving.Update input) {
     if(input==null || input.notice()==null || !id.equals(input.notice().id()))throw new Rejection(400,"INBOUND_INPUT_INVALID");
     receiving.update(context(request),input);

@@ -34,7 +34,7 @@ public final class InboundTaskRegistrationController {
      * @return 当前通知已授权的模板和最近 20 条车次
      */
     @GetMapping(CreateInboundTaskUseCase.PATH)
-    @OperationBinding(id="BulkInboundTask.create_from_notice", reference=true)
+    @OperationBinding(id="BulkInboundTask.create_from_notice", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<CreateInboundTaskUseCase.InboundArrivalContext> inboundNoticeArrivals(HttpServletRequest request,@PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(registration.context(subject(request),id));
     }
@@ -46,7 +46,7 @@ public final class InboundTaskRegistrationController {
      * @return 已登记车次及当前状态
      */
     @PostMapping(CreateInboundTaskUseCase.PATH)
-    @OperationBinding(id="BulkInboundTask.create_from_notice", reference=true)
+    @OperationBinding(id="BulkInboundTask.create_from_notice", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<CreateInboundTaskUseCase.InboundArrivalTask> registerInboundNoticeArrival(HttpServletRequest request,@PathVariable UUID id,
             @RequestBody CreateInboundTaskUseCase.InboundArrivalCommand command) {
         var actor=subject(request);

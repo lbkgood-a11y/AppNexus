@@ -46,6 +46,10 @@ public interface RolePermissionMapper {
     /** 授权主体必须是当前租户有效成员，不能使用全局账号标识。 */
     @Select({"<script>","SELECT COUNT(*) FROM tenant_member WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND enabled=TRUE AND removed_at IS NULL AND id IN", "<foreach collection='ids' item='id' open='(' separator=',' close=')'>UUID_TO_BIN(#{id})</foreach>","</script>"})
     int validMembers(@Param("tenant") String tenant,@Param("ids") List<String> ids);
+    /** 校验组织主体或组织维度条件值全部属于当前租户的启用组织，防止跨租户组织标识进入策略。 */
+    @com.appnexus.persistence.mybatis.GuardedScope(tenant="tenant",serviceOperation="access.role:validate_organizations",serviceKeys={"tenant"},serviceRead=true)
+    @Select({"<script>","SELECT COUNT(*) FROM tenant_organization_unit WHERE tenant_id=UUID_TO_BIN(#{tenant}) AND enabled=TRUE AND id IN", "<foreach collection='ids' item='id' open='(' separator=',' close=')'>UUID_TO_BIN(#{id})</foreach>","</script>"})
+    int validOrganizations(@Param("tenant") String tenant,@Param("ids") List<String> ids);
     @Select("SELECT EXISTS(SELECT 1 FROM access_permission_scope_type WHERE permission_id=UUID_TO_BIN(#{permission}) AND scope_type=#{scopeType} AND resource_type=#{resource} AND scope_type IN ('ALL','RULES'))")
     boolean supportsPolicy(@Param("permission") String permission,@Param("scopeType") String scopeType,@Param("resource") String resource);
     @Delete("DELETE FROM access_role_permission WHERE role_id=UUID_TO_BIN(#{role})")

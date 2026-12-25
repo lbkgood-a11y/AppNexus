@@ -14,7 +14,7 @@ public final class ProductApprovalController {
  /** 当前商品版本及申请组织；组织须为当前有效任职，不能伪造审批路由。 */
  public record Submit(Long version,String organizationId){}
  /** 提交行为由唯一业务Provider声明，接口只引用；Idempotency-Key必须规范UUID。 */
- @PostMapping("/{id}/approval") @OperationBinding(id="ProductApproval.submit",reference=true)
+ @PostMapping("/{id}/approval") @OperationBinding(id="ProductApproval.submit",reference=true, enforceDeclaredPermission = true)
  public Object submit(HttpServletRequest r,@PathVariable String id,@RequestBody Map<String,Object> input){
      Map<String,Object> logical=new LinkedHashMap<>(input);
      if(logical.containsKey("basisVersion"))throw invalid();
@@ -34,10 +34,10 @@ public final class ProductApprovalController {
  }
  private static MasterData.Rejection invalid(){return new MasterData.Rejection(400,"PRODUCT_INPUT_INVALID");}
  /** 原商品读取权限内审批轮次和四审计，不暴露任意对象申请。 */
- @GetMapping("/{id}/approvals") @RecordAuditSource(table="md_product_approval") @OperationBinding(id="Product.readApprovals", reference=true)
+ @GetMapping("/{id}/approvals") @RecordAuditSource(table="md_product_approval") @OperationBinding(id="Product.readApprovals", reference=true, enforceDeclaredPermission = true)
  public Object list(HttpServletRequest r,@PathVariable String id){return service.list(tenant(r),id);}
  /** 审批组织候选沿用平台有效任职，不开放整个组织目录。 */
- @GetMapping("/approval-organizations") @OperationBinding(id="Product.readApprovalOrganizations", reference=true)
+ @GetMapping("/approval-organizations") @OperationBinding(id="Product.readApprovalOrganizations", reference=true, enforceDeclaredPermission = true)
  public Object organizations(HttpServletRequest r){return service.organizations(workflow(r,false));}
  /** 任务受限原文读取；领域按当前有效任务复核，不凭请求ID扩大商品读取权。 */
  @GetMapping("/approval-requests/{id}") @OperationBinding(id="Product.readApprovalSnapshot", reference=true, eligibility=OperationBinding.Eligibility.OBJECT)

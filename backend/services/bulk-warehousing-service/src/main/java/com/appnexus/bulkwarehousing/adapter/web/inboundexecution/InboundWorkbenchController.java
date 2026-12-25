@@ -29,7 +29,7 @@ public final class InboundWorkbenchController {
 
     /** @return 受权限、鲜度及当前盲检状态约束的读数。 */
     @GetMapping(ReadInboundSiteTelemetry.PATH)
-    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true)
+    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundSiteTelemetry.InboundSiteReading> inboundSiteReading(
             HttpServletRequest request,@PathVariable UUID id) {
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))
@@ -46,7 +46,7 @@ public final class InboundWorkbenchController {
      * @return 不缓存的授权队列和状态计数
      */
     @GetMapping(ReadInboundWorkbenchUseCase.PATH)
-    @OperationBinding(id="BulkInboundTask.read_workbench_queue", reference=true)
+    @OperationBinding(id="BulkInboundTask.read_workbench_queue", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundWorkbenchUseCase.QueuePage> queue(HttpServletRequest request,
             @RequestParam(required=false) ReadInboundWorkbenchUseCase.Stage stage,
             @RequestParam(required=false) UUID afterId, @RequestParam(defaultValue="20") int limit,
@@ -66,7 +66,7 @@ public final class InboundWorkbenchController {
      * @return 禁止缓存的授权作业台账
      */
     @GetMapping(ReadInboundWorkbenchUseCase.LIST_PATH)
-    @OperationBinding(id="BulkInboundTask.read_task_list", reference=true)
+    @OperationBinding(id="BulkInboundTask.read_task_list", reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundWorkbenchUseCase.TaskPage> inboundTaskList(HttpServletRequest request,
             @RequestParam(required=false) String number,
             @RequestParam(required=false) ReadInboundWorkbenchUseCase.TaskStatus status,
@@ -80,7 +80,7 @@ public final class InboundWorkbenchController {
 
     /** @param request 可信会话 @param id 作业 UUID @return 当前授权的工作台聚合详情 */
     @GetMapping("/api/bulk-inbound-workbench/tasks/{id}")
-    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true)
+    @OperationBinding(id="BulkInboundTask.read_workbench_detail",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundWorkbenchDetailUseCase.WorkbenchDetail> inboundWorkbenchDetail(HttpServletRequest request,
             @PathVariable UUID id) {
         if(!(request.getAttribute(VerifiedTenantContext.class.getName()) instanceof VerifiedTenantContext context))
@@ -90,28 +90,28 @@ public final class InboundWorkbenchController {
 
     /** @param request 可信会话 @param id 作业 UUID @return 可见的非盲检身份 */
     @GetMapping("/api/bulk-inbound-workbench/tasks/{id}/identity")
-    @OperationBinding(id="BulkInboundTask.read_workbench_identity",reference=true)
+    @OperationBinding(id="BulkInboundTask.read_workbench_identity",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> workbenchIdentity(HttpServletRequest request,@PathVariable UUID id) {
         return card(request,id,ReadInboundWorkbenchDetailUseCase.Card.IDENTITY);
     }
 
     /** @param request 可信会话 @param id 作业 UUID @return 授权质检卡片 */
     @GetMapping("/api/bulk-inbound-workbench/tasks/{id}/quality")
-    @OperationBinding(id="BulkInboundQualityOrder.read_workbench_quality",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.read_workbench_quality",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> workbenchQuality(HttpServletRequest request,@PathVariable UUID id) {
         return card(request,id,ReadInboundWorkbenchDetailUseCase.Card.QUALITY);
     }
 
     /** @param request 可信会话 @param id 作业 UUID @return 授权计量卡片 */
     @GetMapping("/api/bulk-inbound-workbench/tasks/{id}/metering")
-    @OperationBinding(id="BulkInboundMeteringOrder.read_workbench_meter",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.read_workbench_meter",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> workbenchMeter(HttpServletRequest request,@PathVariable UUID id) {
         return card(request,id,ReadInboundWorkbenchDetailUseCase.Card.METERING);
     }
 
     /** @param request 可信会话 @param id 作业 UUID @return 授权入库卡片 */
     @GetMapping("/api/bulk-inbound-workbench/tasks/{id}/receipt")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.read_workbench_receipt",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.read_workbench_receipt",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> workbenchReceipt(HttpServletRequest request,@PathVariable UUID id) {
         return card(request,id,ReadInboundWorkbenchDetailUseCase.Card.RECEIPT);
     }

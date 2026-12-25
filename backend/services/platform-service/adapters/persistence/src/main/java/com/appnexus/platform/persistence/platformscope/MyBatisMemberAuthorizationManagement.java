@@ -39,6 +39,7 @@ public class MyBatisMemberAuthorizationManagement implements MemberAuthorization
         if(role.roleVersion()!=grant.roleVersion())throw error("ROLE_VERSION_CONFLICT","角色已变化，请重新读取");
         if(!role.permissionIds().equals(grant.permissionIds()))throw error("PERMISSION_SCOPE_MISMATCH","功能权限由角色统一管理，请重新读取当前角色权限");
         String tenant=context.tenantId().toString(),member=memberId.toString(),roleId=grant.roleId().toString();
+        sqlGate.authorizeServiceRead(context.tenantId(), "access.role:validate_organizations", List.of(tenant), () -> true);
         var required=grant.permissionIds().isEmpty()?Set.<UUID>of():roleMapper.scopedPermissions(strings(grant.permissionIds())).stream().map(UUID::fromString).collect(java.util.stream.Collectors.toSet());
         var policies=new HashMap<UUID,RolePermissionManagement.DataPolicy>();
         for(var policy:grant.inheritDataScope()?Set.<RolePermissionManagement.DataPolicy>of():grant.dataPolicies()) {

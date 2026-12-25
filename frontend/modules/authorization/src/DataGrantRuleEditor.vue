@@ -68,18 +68,18 @@ function summary(rule:DataGrantRule){
  const scope=parts.length?parts.join(t('authorizationCenter.rules.andJoiner')):t('authorizationCenter.rules.summary',{records:rule.recordIds.length,conditions:rule.conditions.length});
  return t('authorizationCenter.rules.naturalSummary',{subject,scope});
 }
-/** 当前规则允许选择的授权主体；历史 ORGANIZATION 仅在已存规则中只读回显。 */
-function subjectTypesFor(rule:DataGrantRule):DataGrantRule["subjectType"][]{
- return rule.subjectType==='ORGANIZATION'?['ROLE_MEMBERS','MEMBER','ORGANIZATION']:['ROLE_MEMBERS','MEMBER'];
+/** 当前规则允许选择的全部授权主体（本角色成员、指定租户成员、指定组织的有效成员）。 */
+function subjectTypesFor(_rule:DataGrantRule):DataGrantRule["subjectType"][]{
+ return ['ROLE_MEMBERS','MEMBER','ORGANIZATION'];
 }
-/** 当前条件行可选维度：仅开放当前可用维度，并保留已保存的历史退役字段以便回显与删除。 */
+/** 当前条件行可选维度：开放对象声明的全部活跃维度。 */
 function dimensionsForCondition(currentField:string):DataDimension[]{
  const list=selectableDimensions.value;
  if(!currentField||list.some(d=>d.field===currentField))return list;
  const legacy=props.dimensions.find(d=>d.field===currentField);
  return legacy?[...list,legacy]:list;
 }
-/** 当前条件行可选动态参数：仅开放 CURRENT_ACCOUNT，保留历史已存参数以便回显。 */
+/** 当前条件行可选动态参数：开放该维度声明的全部标准动态参数。 */
 function parametersForCondition(fieldName:string,currentParam?:DataConditionParameter|null):DataConditionParameter[]{
  const active=selectableDimensions.value.find(d=>d.field===fieldName)?.parameters??[];
  if(currentParam&&!active.includes(currentParam))return [...active,currentParam];
@@ -126,7 +126,7 @@ function addCondition(index:number){if(selectableDimensions.value.length)update(
     <el-button :disabled="disabled" @click="remove(index)">{{t('authorizationCenter.rules.remove')}}</el-button>
    </div>
    <el-form-item v-if="!recordsOnly" :label="t('authorizationCenter.rules.subject')">
-    <el-select :model-value="rule.subjectType" :disabled="disabled" @change="value=>subject(index,value)"><el-option v-for="type in subjectTypesFor(rule)" :key="type" :value="type" :disabled="type==='ORGANIZATION'" :label="t('authorizationCenter.rules.subjects.'+type)" /></el-select>
+    <el-select :model-value="rule.subjectType" :disabled="disabled" @change="value=>subject(index,value)"><el-option v-for="type in subjectTypesFor(rule)" :key="type" :value="type" :label="t('authorizationCenter.rules.subjects.'+type)" /></el-select>
    </el-form-item>
    <el-form-item v-if="rule.subjectType!=='ROLE_MEMBERS'" :label="t('authorizationCenter.rules.subjectValues')">
     <el-select :model-value="rule.subjectIds" multiple filterable :disabled="disabled" :multiple-limit="500" @update:model-value="value=>update(rules=>{rules[index].subjectIds=value})"><el-option v-for="option in rule.subjectType==='MEMBER'?members:organizations" :key="option.id" :value="option.id" :label="option.name" /></el-select>
@@ -140,11 +140,11 @@ function addCondition(index:number){if(selectableDimensions.value.length)update(
    </el-form-item>
    <el-checkbox v-if="!recordsOnly" :model-value="rule.allRecords" :disabled="disabled||!!rule.recordIds.length||!!rule.conditions.length" @update:model-value="value=>update(rules=>{rules[index].allRecords=Boolean(value)})">{{t('authorizationCenter.rules.all')}}</el-checkbox>
    <div v-for="(condition,ci) in rule.conditions" :key="ci" class="grant-condition">
-    <el-select :model-value="condition.field" :disabled="disabled" :aria-label="t('authorizationCenter.rules.field')" @change="value=>field(index,ci,value)"><el-option v-for="dimension in dimensionsForCondition(condition.field)" :key="dimension.field" :value="dimension.field" :disabled="dimension.source==='ORGANIZATION'||dimension.source==='PERSON'" :label="localizedText(locale,dimension.nameZh,dimension.nameEn)" /></el-select>
+    <el-select :model-value="condition.field" :disabled="disabled" :aria-label="t('authorizationCenter.rules.field')" @change="value=>field(index,ci,value)"><el-option v-for="dimension in dimensionsForCondition(condition.field)" :key="dimension.field" :value="dimension.field" :label="localizedText(locale,dimension.nameZh,dimension.nameEn)" /></el-select>
     <el-select :model-value="condition.operator" :disabled="disabled||!!condition.parameter" :aria-label="t('authorizationCenter.rules.operator')" @update:model-value="value=>update(rules=>{rules[index].conditions[ci].operator=value;rules[index].conditions[ci].values=[]})"><el-option v-for="operator in dimensions.find(d=>d.field===condition.field)?.operators??[]" :key="operator" :value="operator" :label="t('authorizationCenter.rules.operators.'+operator)" /></el-select>
     <el-select v-if="parametersForCondition(condition.field,condition.parameter).length" :model-value="condition.parameter||'FIXED'" :disabled="disabled" :aria-label="t('authorizationCenter.rules.parameter')" @update:model-value="value=>parameter(index,ci,value)">
      <el-option v-if="!dynamicOnly(condition.field)" value="FIXED" :label="t('authorizationCenter.rules.parameters.FIXED')" />
-     <el-option v-for="item in parametersForCondition(condition.field,condition.parameter)" :key="item" :value="item" :disabled="item!=='CURRENT_ACCOUNT'" :label="t('authorizationCenter.rules.parameters.'+item)" />
+     <el-option v-for="item in parametersForCondition(condition.field,condition.parameter)" :key="item" :value="item" :label="t('authorizationCenter.rules.parameters.'+item)" />
     </el-select>
     <el-select v-if="!condition.parameter&&!dynamicOnly(condition.field)" :model-value="condition.values" multiple filterable :allow-create="!conditionSource(condition.field)?.source||conditionSource(condition.field)?.source==='TEXT'" default-first-option :multiple-limit="condition.operator==='EQ'?1:100" :disabled="disabled" :aria-label="t('authorizationCenter.rules.values')" @update:model-value="value=>update(rules=>{rules[index].conditions[ci].values=value})">
      <el-option v-for="option in conditionChoices(condition.field,condition.values)" :key="option.value" :value="option.value" :label="option.name" :disabled="!option.enabled&&!condition.values.includes(option.value)" />

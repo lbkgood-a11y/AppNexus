@@ -35,7 +35,7 @@ public final class WarehouseQueryController {
    */
   @com.appnexus.contracts.operation.RecordAuditNames(paths={"rows.audit"})
   @GetMapping("/api/bulk-warehouse-inventory")
-  @OperationBinding(id="BulkWarehouseStockBalance.read_overview",reference=true)
+  @OperationBinding(id="BulkWarehouseStockBalance.read_overview",reference=true, enforceDeclaredPermission = true)
   public WarehouseBalances.OverviewPage inventory(HttpServletRequest request,
       @RequestParam(required=false) String warehouseId,@RequestParam(required=false) String ownerId,
       @RequestParam(required=false) String productId,@RequestParam(required=false) String afterId,
@@ -74,7 +74,7 @@ public final class WarehouseQueryController {
       @Binding(path="rows",type="warehouse",id="warehouseId",name="warehouseName"),
       @Binding(path="rows",type="partner",id="ownerId",name="ownerName")})
   @GetMapping("/api/bulk-inbound-notices")
-  @OperationBinding(id="BulkWarehouseStockBalance.list_inbound_notices",reference=true)
+  @OperationBinding(id="BulkWarehouseStockBalance.list_inbound_notices",reference=true, enforceDeclaredPermission = true)
   public WarehouseBalances.NoticePage inboundNotices(HttpServletRequest request,
       @RequestParam(required=false) String documentNo,@RequestParam(required=false) String warehouseId,
       @RequestParam(required=false) String ownerId,@RequestParam(required=false) String appointmentNo,
@@ -98,7 +98,7 @@ public final class WarehouseQueryController {
       @Binding(path="lines",type="product-sku",id="identityId",name="identityName",when="identityKind",equalsValue="SKU"),
       @Binding(path="lines",type="product-unit",id="unitId",name="unitName")})
   @GetMapping("/api/bulk-warehouse-documents/INBOUND_NOTICE/{documentNo}")
-  @OperationBinding(id="BulkWarehouseStockBalance.read_document",reference=true)
+  @OperationBinding(id="BulkWarehouseStockBalance.read_document",reference=true, enforceDeclaredPermission = true)
   public WarehouseBalances.DocumentDetail warehouseDocument(HttpServletRequest request,
       @PathVariable String documentNo) {
     return balances.document(context(request),WarehouseBalances.DocumentKind.INBOUND_NOTICE,documentNo);

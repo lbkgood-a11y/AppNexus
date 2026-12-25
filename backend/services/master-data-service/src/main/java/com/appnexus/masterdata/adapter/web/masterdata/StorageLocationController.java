@@ -20,7 +20,7 @@ public final class StorageLocationController {
   }
 
   /** 查询本租户档案；scope 为直属上级编码，缺省不限；page 从1开始，size 为1–100条，默认20；id 缺省分页，指定UUID读取详情。 */
-  @OperationBinding(id = "StorageLocation.list", reference = true)
+  @OperationBinding(id = "StorageLocation.list", reference = true, enforceDeclaredPermission = true)
   @RecordAuditNames(paths = {"rows.audit"})
   @GetMapping("")
   public Object list(HttpServletRequest r, @RequestParam(defaultValue = "") String keyword,
@@ -31,21 +31,21 @@ public final class StorageLocationController {
   }
 
   /** 新增库位；上级必须为当前租户启用档案，编码创建后不可修改，初始启用。 */
-  @OperationBinding(id = "StorageLocation.create", reference = true)
+  @OperationBinding(id = "StorageLocation.create", reference = true, enforceDeclaredPermission = true)
   @PostMapping("")
   public Object create(HttpServletRequest r, @RequestBody Input input) {
     return service.create(context(r), Kind.STORAGE_LOCATION, input);
   }
 
   /** 编辑库位管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "StorageLocation.update", reference = true)
+  @OperationBinding(id = "StorageLocation.update", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}")
   public void update(HttpServletRequest r, @PathVariable String id, @RequestBody Input input) {
     service.update(context(r), Kind.STORAGE_LOCATION, id, input);
   }
 
   /** 启停库位管理；真实鉴权、租户与并发校验由同一业务执行器负责。 */
-  @OperationBinding(id = "StorageLocation.setStatus", reference = true)
+  @OperationBinding(id = "StorageLocation.setStatus", reference = true, enforceDeclaredPermission = true)
   @PutMapping("/{id}/status")
   public void setStatus(HttpServletRequest r, @PathVariable String id, @RequestBody Status input) {
     service.setStatus(context(r), Kind.STORAGE_LOCATION, id, input);

@@ -39,8 +39,15 @@ final class PersonFieldPolicy {
         return Collections.unmodifiableMap(result);
     }
 
-    /** 即使提交的受限值与原值相同也拒绝，以免通过成功与失败猜测原文。 */
-    Map<String,String> preserve(Map<String,String> supplied,Map<String,String> old,Map<String,FieldSecurity.Mode> modes) {
+    /** 先经统一 FieldProtection.assertWritable 门禁复核，同时拒绝提交任意受限字段以免通过成败猜测原文。 */
+    Map<String,String> preserve(VerifiedTenantContext context,String resource,Map<String,String> supplied,Map<String,String> old,Map<String,FieldSecurity.Mode> modes) {
+        if(protection!=null&&context!=null&&supplied!=null&&!modes.isEmpty()){
+            try{
+                protection.assertWritable(Subject.tenant(context.accountId(),context.tenantId(),context.memberId()),resource,supplied,old);
+            }catch(SecurityException rejected){
+                throw denied();
+            }
+        }
         var result = supplied==null ? new LinkedHashMap<String,String>() : new LinkedHashMap<>(supplied);
         for(var field : modes.keySet()) {
             if(result.containsKey(field))throw denied();

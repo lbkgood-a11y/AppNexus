@@ -39,15 +39,28 @@ export interface AuthorizationMenu{id:string;parentId:string|null;titleZh:string
 /** 模板能力仅在真实后端已接入的管理域提供；应用使用当前角色版本与原因。 */
 /** 代码声明只读投影；资源能力版本不由管理员填写，操作引用已有功能目录。 */
 /** 受控条件维度，来源于业务对象代码声明，不允许输入 SQL 字段。 */
-export interface DataDimension{field:string;nameZh:string;nameEn:string;valueType:"UUID"|"TEXT";operators:("EQ"|"IN")[];source?:"TEXT"|"ORGANIZATION"|"DICTIONARY"|"ACCOUNT"|"PERSON";dictionary?:string;operationCodes?:string[];parameters?:DataConditionParameter[]}
+export interface DataDimension{field:string;nameZh:string;nameEn:string;valueType:"UUID"|"TEXT";operators:("EQ"|"IN")[];source?:"TEXT"|"ORGANIZATION"|"DICTIONARY"|"ACCOUNT"|"PERSON"|"WAREHOUSE";dictionary?:string;operationCodes?:string[];parameters?:DataConditionParameter[]}
 /** 动态参数是已登记的上下文来源，保存时不携带身份 UUID。 */
-export type DataConditionParameter="CURRENT_ACCOUNT"|"CURRENT_PERSON"|"CURRENT_ORGANIZATION"|"CURRENT_ORGANIZATION_SUBTREE";
+export type DataConditionParameter="CURRENT_ACCOUNT"|"CURRENT_PERSON"|"CURRENT_ORGANIZATION"|"CURRENT_ORGANIZATION_SUBTREE"|"CURRENT_WAREHOUSE";
 /** 同条规则内记录与所有条件取 AND；多条规则取 OR，空范围必须显式 allRecords。 */
 export interface DataGrantRule{subjectType:"ROLE_MEMBERS"|"MEMBER"|"ORGANIZATION";subjectIds:string[];recordIds:string[];conditions:{field:string;operator:"EQ"|"IN";values:string[];parameter?:DataConditionParameter|null}[];allRecords:boolean}
 /** 已声明字典的候选；禁用项只用于回显原策略。 */
 export type DataConditionOptions=Record<string,{value:string;name:string;enabled:boolean}[]>;
 export interface DataAccessDeclaration{objectType:string;scope?:"TENANT"|"PLATFORM";version:number;operations?:{operationId:string;permissionCode:string}[];dimensions?:DataDimension[];resources:{resource:string;parentResource:string;nameZh:string;nameEn:string;fields:FieldDescriptor[]}[]}
-export interface AuthorizationCenterApi{recordSearch?:DataRecordSearch;conditionOptions?:()=>Promise<DataConditionOptions>;declarations?:()=>Promise<DataAccessDeclaration[]>;templates?:{list:(role:string)=>Promise<PolicyTemplate[]>;save:(role:string,name:string)=>Promise<PolicyTemplate>;apply:(role:string,template:string,version:number,reason:string)=>Promise<AuthorizationAssignment>};menus:()=>Promise<AuthorizationMenu[]>;permissions:()=>Promise<PermissionItem[]>;metadata:()=>Promise<ScopeSupport[]>;fields:()=>Promise<FieldDescriptor[]>;assignment:(roleId:string)=>Promise<AuthorizationAssignment>;replace:(roleId:string,input:{ids:string[];dataPolicies:DataPolicy[];fieldPolicies:FieldPolicy[];version:number;reason:string;dataAccessVersion?:string;objectScopes?:Record<string,ObjectScope>})=>Promise<AuthorizationAssignment>;organizationOptions?:()=>Promise<AuthorizationOption[]>}
+/** 租户用户组摘要（支持按组或部门归类批量授角色）。 */
+export interface SubjectGroupItem{id:string;code:string;name:string;description?:string|null;organizationId?:string|null;enabled:boolean;version:number;memberCount:number;roleCount:number;updatedAt?:string|null}
+export interface SubjectGroupDetail{group:SubjectGroupItem;memberIds:string[];roleIds:string[]}
+export interface SubjectGroupApi{
+  list:(query:string,enabled:boolean|undefined,page:number,pageSize?:number)=>Promise<{items:SubjectGroupItem[];total:number;page:number;pageSize:number}>;
+  detail:(id:string)=>Promise<SubjectGroupDetail>;
+  create:(input:{code:string;name:string;description?:string;organizationId?:string|null})=>Promise<SubjectGroupItem>;
+  update:(id:string,input:{name:string;description?:string;organizationId?:string|null;version:number})=>Promise<SubjectGroupItem>;
+  setStatus:(id:string,input:{enabled:boolean;version:number;reason:string})=>Promise<SubjectGroupItem>;
+  remove:(id:string,input:{version:number;reason:string})=>Promise<void>;
+  replaceMembers:(id:string,input:{ids:string[];version:number;reason:string})=>Promise<SubjectGroupDetail>;
+  replaceRoles:(id:string,input:{ids:string[];version:number;reason:string})=>Promise<SubjectGroupDetail>;
+}
+export interface AuthorizationCenterApi{groups?:SubjectGroupApi;recordSearch?:DataRecordSearch;conditionOptions?:()=>Promise<DataConditionOptions>;declarations?:()=>Promise<DataAccessDeclaration[]>;templates?:{list:(role:string)=>Promise<PolicyTemplate[]>;save:(role:string,name:string)=>Promise<PolicyTemplate>;apply:(role:string,template:string,version:number,reason:string)=>Promise<AuthorizationAssignment>};menus:()=>Promise<AuthorizationMenu[]>;permissions:()=>Promise<PermissionItem[]>;metadata:()=>Promise<ScopeSupport[]>;fields:()=>Promise<FieldDescriptor[]>;assignment:(roleId:string)=>Promise<AuthorizationAssignment>;replace:(roleId:string,input:{ids:string[];dataPolicies:DataPolicy[];fieldPolicies:FieldPolicy[];version:number;reason:string;dataAccessVersion?:string;objectScopes?:Record<string,ObjectScope>})=>Promise<AuthorizationAssignment>;organizationOptions?:()=>Promise<AuthorizationOption[]>}
 
 /** 成员角色分支；功能持续跟随角色，expiresAt 为 UTC ISO 时间或 null（长期）。 */
 /** 成员范围模式：true 持续继承角色；false 使用独立配置；修改须显式保存。 */

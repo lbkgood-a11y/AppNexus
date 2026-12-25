@@ -90,17 +90,20 @@ public final class DataGrantPolicySupport {
         catalog.validateRules(permission,policy.resourceType(),policy.rules());
         // 同条策略跨规则重复主体只查验一次；所有条件仍完整保留，不能为优化而合并授权分支。
         var members=new TreeSet<UUID>();
+        var organizations=new TreeSet<UUID>();
         for(var rule:policy.rules()) {
             if(rule.subjectType()==DataGrantRules.SubjectType.MEMBER)members.addAll(rule.subjectIds());
+            if(rule.subjectType()==DataGrantRules.SubjectType.ORGANIZATION)organizations.addAll(rule.subjectIds());
         }
         var dimensions=catalog.dimensions(permission,policy.resourceType());
-        if(policy.rules().stream().anyMatch(rule -> retiredRule(rule, dimensions)))throw new IllegalArgumentException("DATA_SCOPE_UNSUPPORTED");
         var bindings=new TreeMap<String,String>();
         var values=new TreeMap<String,Set<String>>();
         for(var rule:policy.rules())for(var condition:rule.conditions()){
             if(condition.parameter()!=null)continue;
             var dimension=dimensions.stream().filter(d->d.field().equals(condition.field())).findFirst().orElseThrow();
-            if("DICTIONARY".equals(dimension.source())){
+            if("ORGANIZATION".equals(dimension.source())){
+                condition.values().stream().map(UUID::fromString).forEach(organizations::add);
+            }else if("DICTIONARY".equals(dimension.source())){
                 bindings.put(dimension.dictionary(),dimension.dictionary());
                 values.computeIfAbsent(dimension.dictionary(),key->new HashSet<>()).addAll(condition.values());
             }
@@ -114,29 +117,28 @@ public final class DataGrantPolicySupport {
             });
         }
         // 每规则500个主体，策略最多20条；分批上限500，避免不同规则合计形成超长IN查询。
-        validateSubjects(tenant,members,mapper);
+        validateSubjects(tenant,members,false,mapper);
+        validateSubjects(tenant,organizations,true,mapper);
     }
-    /** 仅在原管理事务内分批验证权威主体；空集合不发SQL，任何批次失败使整个保存回滚。 */
-    private static void validateSubjects(UUID tenant,Set<UUID> subjects,RolePermissionMapper mapper) {
+    /** 仅在原管理事务内分批验证权威主体或组织；空集合不发SQL，任何批次失败使整个保存回滚。 */
+    private static void validateSubjects(UUID tenant,Set<UUID> subjects,boolean organization,RolePermissionMapper mapper) {
         var ids=subjects.stream().map(UUID::toString).sorted().toList();
         for(int offset=0;offset<ids.size();offset+=500) {
             var batch=ids.subList(offset,Math.min(offset+500,ids.size()));
-            int found=mapper.validMembers(tenant.toString(),batch);
+            int found=organization?mapper.validOrganizations(tenant.toString(),batch):mapper.validMembers(tenant.toString(),batch);
             if(found!=batch.size())throw new IllegalArgumentException("DATA_GRANT_SUBJECT_INVALID");
         }
     }
     /**
-     * @param rule 历史或待保存的完整授权分支
+     * 组合授权已正式开放 ORGANIZATION 主体及全部受控动态参数（CURRENT_ACCOUNT / CURRENT_PERSON / CURRENT_ORGANIZATION / CURRENT_ORGANIZATION_SUBTREE / CURRENT_WAREHOUSE）；
+     * 保留静态辅助签名以便既有调用点兼容，当前所有已通过目录校验的规则均为有效活跃规则。
+     * @param rule 待判定规则分支
      * @param dimensions 操作声明的维度
-     * @return 分支是否引用退役主体、动态参数或组织范围
+     * @return 仅对 null 规则返回 true
      */
     static boolean retiredRule(DataGrantRules.Rule rule,
             List<com.appnexus.contracts.businessobject.BusinessObjects.DataDimension> dimensions) {
-        if (rule.subjectType() == DataGrantRules.SubjectType.ORGANIZATION) return true;
-        return rule.conditions().stream().anyMatch(condition ->
-                (condition.parameter() != null && condition.parameter() != DataGrantRules.Parameter.CURRENT_ACCOUNT)
-                || dimensions.stream().anyMatch(dimension -> dimension.field().equals(condition.field())
-                        && Set.of("ORGANIZATION", "PERSON").contains(dimension.source())));
+        return rule == null;
     }
     /** 新写入的默认即使暂未生效，也须关联至少一个已授权操作并验证主体和条件。 */
     static void validateObjectDefaults(RoleManagement.Context context, Set<UUID> required,

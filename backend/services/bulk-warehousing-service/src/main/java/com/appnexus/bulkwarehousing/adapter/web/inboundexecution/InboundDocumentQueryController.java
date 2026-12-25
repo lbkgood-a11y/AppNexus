@@ -34,7 +34,7 @@ public final class InboundDocumentQueryController {
      * @return 已授权单据及相同条件下的总数
      */
     @GetMapping("/api/bulk-inbound-quality-orders")
-    @OperationBinding(id="BulkInboundQualityOrder.list_documents",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.list_documents",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundDocumentsUseCase.InboundDocumentPage> listQuality(HttpServletRequest request,
             @RequestParam(name="number",required=false) String number,@RequestParam(name="page",defaultValue="1") int page,
             @RequestParam(name="pageSize",defaultValue="20") int pageSize) {
@@ -47,7 +47,7 @@ public final class InboundDocumentQueryController {
      * @return 当前租户的授权单据详情
      */
     @GetMapping("/api/bulk-inbound-quality-orders/{id}")
-    @OperationBinding(id="BulkInboundQualityOrder.read_document",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.read_document",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> readQuality(HttpServletRequest request,@PathVariable UUID id) {
         return noStore(documents.detail(context(request),Kind.QUALITY,id));
     }
@@ -60,7 +60,7 @@ public final class InboundDocumentQueryController {
      * @return 已授权单据及相同条件下的总数
      */
     @GetMapping("/api/bulk-inbound-metering-orders")
-    @OperationBinding(id="BulkInboundMeteringOrder.list_documents",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.list_documents",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundDocumentsUseCase.InboundDocumentPage> listMetering(HttpServletRequest request,
             @RequestParam(name="number",required=false) String number,@RequestParam(name="page",defaultValue="1") int page,
             @RequestParam(name="pageSize",defaultValue="20") int pageSize) {
@@ -74,7 +74,7 @@ public final class InboundDocumentQueryController {
      */
     @GetMapping("/api/bulk-inbound-metering-orders/{id}")
     @RecordAuditSource(table="bw_metering_order")
-    @OperationBinding(id="BulkInboundMeteringOrder.read_document",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.read_document",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> readMetering(HttpServletRequest request,@PathVariable UUID id) {
         return noStore(documents.detail(context(request),Kind.METERING,id));
     }
@@ -87,7 +87,7 @@ public final class InboundDocumentQueryController {
      * @return 已授权单据及相同条件下的总数
      */
     @GetMapping("/api/bulk-inbound-receipt-orders")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.list_documents",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.list_documents",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<ReadInboundDocumentsUseCase.InboundDocumentPage> listReceipt(HttpServletRequest request,
             @RequestParam(name="number",required=false) String number,@RequestParam(name="page",defaultValue="1") int page,
             @RequestParam(name="pageSize",defaultValue="20") int pageSize) {
@@ -101,14 +101,14 @@ public final class InboundDocumentQueryController {
      */
     @GetMapping("/api/bulk-inbound-receipt-orders/{id}")
     @RecordAuditSource(table="bw_receipt_order")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.read_document",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.read_document",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<Map<String,Object>> readReceipt(HttpServletRequest request,@PathVariable UUID id) {
         return noStore(documents.detail(context(request),Kind.RECEIPT,id));
     }
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-quality-orders:register-sample")
-    @OperationBinding(id="BulkInboundQualityOrder.register_sample",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.register_sample",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsSAMPLE(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.SAMPLE, taskNo));
@@ -116,7 +116,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-quality-orders:inspect-steel")
-    @OperationBinding(id="BulkInboundQualityOrder.inspect_steel",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.inspect_steel",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsINSPECT(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.INSPECT, taskNo));
@@ -124,7 +124,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-metering-orders:record-gross")
-    @OperationBinding(id="BulkInboundMeteringOrder.record_gross",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.record_gross",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsGROSS(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.GROSS, taskNo));
@@ -132,7 +132,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-metering-orders:register-external")
-    @OperationBinding(id="BulkInboundMeteringOrder.register_external",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.register_external",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsEXTERNAL(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.EXTERNAL, taskNo));
@@ -140,7 +140,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-metering-orders:confirm-steel")
-    @OperationBinding(id="BulkInboundMeteringOrder.confirm_steel",reference=true)
+    @OperationBinding(id="BulkInboundMeteringOrder.confirm_steel",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsDUAL(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.DUAL, taskNo));
@@ -148,7 +148,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-receipt-orders:create-bulk-draft")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.create_bulk_draft",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.create_bulk_draft",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsBULK(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.BULK, taskNo));
@@ -156,7 +156,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 当前命令授权范围内的最小候选投影 */
     @GetMapping("/api/bulk-inbound-receipt-orders:create-steel-draft")
-    @OperationBinding(id="BulkWarehouseReceiptOrder.create_steel_draft",reference=true)
+    @OperationBinding(id="BulkWarehouseReceiptOrder.create_steel_draft",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<TaskOption>> optionsLPN(HttpServletRequest request,
             @RequestParam(name="taskNo", required=false) String taskNo) {
         return noStore(documents.taskOptions(context(request), Creation.LPN, taskNo));
@@ -164,7 +164,7 @@ public final class InboundDocumentQueryController {
 
     /** @return 不含放行区间的当前化验项目 */
     @GetMapping("/api/bulk-inbound-quality-orders/{id}:decide")
-    @OperationBinding(id="BulkInboundQualityOrder.decide_quality",reference=true)
+    @OperationBinding(id="BulkInboundQualityOrder.decide_quality",reference=true, enforceDeclaredPermission = true)
     public ResponseEntity<List<ReadInboundDocumentsUseCase.LabMetricOption>> labMetrics(
             HttpServletRequest request,@PathVariable UUID id) {
         return noStore(documents.labMetrics(context(request),id));
